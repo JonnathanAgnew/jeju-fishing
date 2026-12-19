@@ -8,6 +8,9 @@ import { CookingScene } from './scenes/CookingScene';
 import { NightSummaryScene } from './scenes/NightSummaryScene';
 import { UpgradeShopScene } from './scenes/UpgradeShopScene';
 import { state } from './state/GameState';
+import { audio } from './systems/AudioManager';
+
+audio.init();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -25,4 +28,4 @@ const game = new Phaser.Game({
 });
 
 // Debug handles for the browser console (e.g. __state.money = 9999).
-Object.assign(window, { __game: game, __state: state });
+Object.assign(window, { __game: game, __state: state, __audio: audio });

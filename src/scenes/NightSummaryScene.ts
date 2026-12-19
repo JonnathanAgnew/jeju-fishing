@@ -1,6 +1,8 @@
 // Night wrap-up: earnings, reviews, star rating, and the rival leaderboard.
 import Phaser from 'phaser';
+import { PERFECT_ACCURACY } from '../config/cookingData';
 import { COLORS, PALETTE } from '../config/gameConfig';
+import { audio } from '../systems/AudioManager';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
@@ -12,6 +14,8 @@ export class NightSummaryScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(300, 23, 20, 28);
     this.add.image(0, 0, 'night').setOrigin(0).setAlpha(0.55);
+    audio.setAmbient('night');
+    audio.stopLoops();
 
     const night = state.day;
     const prev = state.rating;
@@ -34,21 +38,23 @@ export class NightSummaryScene extends Phaser.Scene {
     text(this, 18, 16, `Night ${night} wrap-up`, { color: PALETTE.foam, scale: 2 });
     const earn = text(this, 18, 44, money(0), { color: PALETTE.canola, scale: 3 });
     this.tweens.addCounter({ from: 0, to: res.earnings, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => earn.setText(money(tw.getValue() ?? 0)) });
-    const perfect = state.served.filter((p) => p.accuracy >= 0.99).length;
+    const perfect = state.served.filter((p) => p.accuracy >= PERFECT_ACCURACY).length;
+    const bestStreak = state.served.reduce((m, p) => Math.max(m, p.streak ?? 0), 0);
     const cravings = state.served.filter((p) => p.craving).length;
     const lines = [
       `Guests served: ${state.served.length}`,
       `Perfect plates: ${perfect}`,
+      ...(bestStreak >= 2 ? [`Best streak: ${bestStreak} in a row`] : []),
       `Craving plates: ${cravings}`,
       ...(state.unserved ? [`Sent home hungry: ${state.unserved}`] : []),
       `Satisfaction: ${Math.round(res.avgSatisfaction * 100)}%`,
     ];
     lines.forEach((l, i) => text(this, 18, 78 + i * 12, l, { color: PALETTE.foam }));
     text(this, 18, 150, 'Tonight', { color: COLORS.dim });
-    text(this, 18, 160, stars(res.stars), { color: PALETTE.canola, scale: 2 });
+    stars(this, 18, 160, res.stars, { scale: 2 });
     text(this, 18, 184, 'Overall rating', { color: COLORS.dim });
     const delta = res.newRating - prev;
-    text(this, 18, 194, stars(res.newRating), { color: PALETTE.canola, scale: 2 });
+    stars(this, 18, 194, res.newRating, { scale: 2 });
     const deltaMsg = Math.abs(delta) < 0.05 ? `Holding at ${prev.toFixed(1)}` : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta).toFixed(1)} from ${prev.toFixed(1)}`;
     text(this, 18, 214, deltaMsg, { color: Math.abs(delta) < 0.05 ? COLORS.dim : delta > 0 ? COLORS.green : COLORS.red });
     text(this, 18, 226, `Jar: ${money(state.money)}`, { color: PALETTE.foam });
@@ -57,7 +63,8 @@ export class NightSummaryScene extends Phaser.Scene {
     text(this, 220, 16, 'What guests are saying', { color: PALETTE.tangerine });
     let y = 30;
     reviews.forEach((r) => {
-      text(this, 220, y, `${'^'.repeat(r.stars)}  ${r.author}`, { color: PALETTE.canola });
+      stars(this, 220, y, r.stars, { number: false });
+      text(this, 274, y + 1, r.author, { color: PALETTE.canola });
       const body = text(this, 220, y + 11, `"${r.text}"`, { color: PALETTE.foam, maxWidth: 244 });
       y += 11 + body.height + 10;
     });
@@ -70,7 +77,7 @@ export class NightSummaryScene extends Phaser.Scene {
       const c = row.you ? PALETTE.turquoise : PALETTE.foam;
       text(this, 220, ry, `${i + 1}`, { color: COLORS.dim });
       text(this, 234, ry, row.name, { color: c });
-      text(this, 462, ry, `^ ${row.rating.toFixed(1)}`, { color: PALETTE.canola, origin: [1, 0] });
+      stars(this, 399, ry - 1, row.rating);
     });
 
     button(this, 104, 240, 94, 16, 'Visit the shop', () => goTo(this, 'UpgradeShop'));

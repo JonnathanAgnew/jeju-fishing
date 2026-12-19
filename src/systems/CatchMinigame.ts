@@ -22,7 +22,12 @@ export class CatchMinigame {
   private zoneTarget: number;
   private retargetIn = 0;
   private time = 0;
-  private inZone = true;
+  inZone = true;
+  // Turbulence from bar shake: a random-walk force on the needle and a jitter offset on the zone.
+  private turbDir = 0;
+  private turbIn = 0;
+  private zoneJitter = 0;
+  private zoneJitterTarget = 0;
 
   private readonly root: Phaser.GameObjects.Container;
   private readonly g: Phaser.GameObjects.Graphics;
@@ -30,7 +35,7 @@ export class CatchMinigame {
   private readonly barX: number;
   private readonly barY = 18;
 
-  constructor(scene: Phaser.Scene, readonly tier: FishTier, private rod: RodDef) {
+  constructor(scene: Phaser.Scene, readonly tier: FishTier, private rod: RodDef, private seaChaos = 1) {
     this.def = FISH[tier].minigame;
     const bw = MINIGAME.barWidth;
     this.zoneW = (this.def.zoneWidth + rod.zoneBonus) * bw;
@@ -56,7 +61,7 @@ export class CatchMinigame {
 
   /** chaos multiplier: ramps from 1 at the bite to rampMult at the surface, calmed by the rod. */
   private chaos(): number {
-    return this.rod.chaosMult * Phaser.Math.Linear(1, this.def.rampMult, Math.pow(this.progress, 1.3));
+    return this.rod.chaosMult * this.seaChaos * Phaser.Math.Linear(1, this.def.rampMult, Math.pow(this.progress, 1.3));
   }
 
   update(dt: number, input: CatchInput): void {
@@ -78,8 +83,19 @@ export class CatchMinigame {
     if (this.tier >= 3) this.zoneX += Math.sin(this.time * (6 + this.tier * 2)) * (chaos - 1) * 18 * dt;
     this.zoneX = Phaser.Math.Clamp(this.zoneX, this.zoneW / 2, bw - this.zoneW / 2);
 
+    // Real bar shake: as a high-tier fish nears the surface, turbulence kicks the needle around and
+    // jolts the green zone. Both feed the in-zone test, so it changes the fight, not just the look.
+    const shake = this.shakeAmount();
+    this.turbIn -= dt;
+    if (this.turbIn <= 0) {
+      this.turbIn = MINIGAME.shakeRetarget * Phaser.Math.FloatBetween(0.5, 1.5);
+      this.turbDir = Phaser.Math.FloatBetween(-1, 1);
+      this.zoneJitterTarget = Phaser.Math.FloatBetween(-1, 1) * shake * MINIGAME.shakeZoneJitter;
+    }
+    this.zoneJitter = Phaser.Math.Linear(this.zoneJitter, this.zoneJitterTarget, Math.min(1, dt * 25));
+
     // Needle physics.
-    let accel = 0;
+    let accel = this.turbDir * shake * MINIGAME.shakeNeedleKick;
     if (input.left) accel -= MINIGAME.needleAccel;
     if (input.right) accel += MINIGAME.needleAccel;
     if (input.pointerX !== null) {
@@ -92,7 +108,7 @@ export class CatchMinigame {
     this.needleX += this.needleV * dt;
     if (this.needleX < 0 || this.needleX > bw) { this.needleX = Phaser.Math.Clamp(this.needleX, 0, bw); this.needleV = 0; }
 
-    this.inZone = Math.abs(this.needleX - this.zoneX) <= this.zoneW / 2;
+    this.inZone = Math.abs(this.needleX - this.zoneCenter()) <= this.zoneW / 2;
     if (this.inZone) {
       this.progress += this.def.reelRate * this.rod.reelMult * dt;
       this.tension = Math.min(this.tensionMax, this.tension + MINIGAME.tensionRegen * dt);
@@ -105,10 +121,21 @@ export class CatchMinigame {
     this.draw();
   }
 
+  /** Shake in px: grows with tier, progress toward the surface, and sea conditions; the rod calms it. */
+  private shakeAmount(): number {
+    return this.def.shake * this.rod.chaosMult * this.seaChaos * Math.pow(this.progress, 1.5);
+  }
+
+  /** Where the green zone really is this frame, including turbulence jitter. */
+  private zoneCenter(): number {
+    const bw = MINIGAME.barWidth;
+    return Phaser.Math.Clamp(this.zoneX + this.zoneJitter, this.zoneW / 2, bw - this.zoneW / 2);
+  }
+
   private draw(): void {
     const g = this.g;
     const bw = MINIGAME.barWidth;
-    const shakeAmt = this.def.shake * this.rod.chaosMult * Math.pow(this.progress, 1.5);
+    const shakeAmt = this.shakeAmount() * MINIGAME.visualShake;
     const sx = shakeAmt > 0 ? Math.round(Phaser.Math.FloatBetween(-shakeAmt, shakeAmt)) : 0;
     const sy = shakeAmt > 0 ? Math.round(Phaser.Math.FloatBetween(-shakeAmt, shakeAmt) * 0.6) : 0;
     const x = this.barX + sx;
@@ -118,7 +145,7 @@ export class CatchMinigame {
     g.fillStyle(PALETTE.basaltDark).fillRect(x - 1, y - 1, bw + 2, 12);
     g.fillStyle(0x10304a).fillRect(x, y, bw, 10);
     // Green zone
-    const zl = Math.round(this.zoneX - this.zoneW / 2);
+    const zl = Math.round(this.zoneCenter() - this.zoneW / 2);
     g.fillStyle(this.inZone ? 0x9cf07e : COLORS.green).fillRect(x + zl, y, Math.round(this.zoneW), 10);
     g.fillStyle(0xd8ffc8).fillRect(x + zl, y, Math.round(this.zoneW), 1);
     // Needle

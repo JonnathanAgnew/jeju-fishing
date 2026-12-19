@@ -17,10 +17,11 @@ npm run typecheck
 | Where | Action |
 | --- | --- |
 | Briefing | Space or click to head out |
-| Fishing | Space or click to drop the hook, again to reel an empty hook back. A/D, arrows or the mouse steer while it sinks |
+| Fishing | Hold Space or the left mouse button to drop the hook, let go to reel it up, hold again to drop back down. The hook snags the first fish it touches on the way down or up. A/D, arrows or the mouse steer. "End day early" finishes the morning |
 | Catch fight | Hold A/D (or hold the mouse button and drag) to keep the yellow needle in the green zone |
 | Cooler | Click fish to keep or release. "Pack best value" picks the most valuable set that fits |
-| Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve. Space or L toggles the lid, 1-3 select a grill slot, the bottom rows season and top the selected fish |
+| Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve once it reaches at least Light Sear. Space or L toggles the lid, 1-3 select a grill slot, the bottom rows season and top the selected fish. The night ends by itself once every fish is served |
+| Day and night | Esc, P or the II button pauses (resume, sound and music toggles, return to title) |
 
 Progress saves to `localStorage` each night and after each purchase. In the browser console,
 `__state` is the live game state (try `__state.money = 5000` before visiting the shop).
@@ -34,16 +35,22 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 | `upgradeData.ts` | Boats/coolers, rods Lv.1-5, locked locations |
 | `cookingData.ts` | Grill heat rates, doneness thresholds, seasonings/toppings, accuracy weights |
 | `rivalData.ts` | Rival restaurants, star-rating blend, review text |
+| `seaData.ts` | Daily Sea Conditions (Calm Seas, Strong Current, Tuna Run, Clear Waters) and their effects |
+
+All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio, no files).
 
 ### Defaults I chose where the design notes were silent
 
 - **Cravings:** weights T1 30, T2 30, T3 25, T4 9, T5 6 (2 distinct tiers a day).
 - **Catch fight:** green zone 34% of the bar at T1 down to 18% at T5. Chaos (zone speed and dart frequency) ramps from 1x at the bite to 1.15x (T1) … 3.0x (T5) at the surface. Bar shake 0 px (T1) to 5 px (T5). Out of the zone the line loses 0.30-0.60 of its buffer per second; in the zone it regains 0.18/s.
-- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
+- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels an empty hook up at 340 px/s (vs 200), reels fish 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
 - **Boats:** Old Kayak 10 slots, Dinghy 15 ($250), Skiff 22 ($600), Trawler 30 ($1200), Island Cruiser 40 ($2200).
 - **Customers:** one guest per fish in the cooler, up to 3 seated. Empty cooler means a skipped night (1.5 stars).
-- **Grill:** heat 35-100 (shown as 90-340 C). Lid closed +20/s, open -11/s. Cook rate 9.5/s at max heat, 1.3x with the lid closed, slower for bigger fish. Stages start at Light Sear 22, Medium 46, Well-Blackened 68, Burnt 88.
+- **Grill:** heat 35-100 (shown as 90-340 C). Lid closed +10/s, open -5.5/s (v0.2 halved both). Cook rate 9.5/s at max heat, 1.3x with the lid closed, slower for bigger fish. Stages start at Light Sear 22, Medium 50, Well-Blackened 68, Burnt 79, so the orderable windows narrow from 28 to 18 to 11 points.
 - **Accuracy:** doneness 50% (one stage off earns 45% of that), seasoning 25%, topping 25%. Raw or Burnt earns 0 for doneness. Payout = price x 2.0 craving x accuracy, never below 10%.
+- **Perfect-plate streak:** each consecutive 100% plate after the first adds +10% (2 in a row +10%, 3 in a row +20%, ...). Any imperfect plate resets it.
+- **Catch shake:** high-tier shake now pushes the needle (70 px/s² per shake px) and jolts the green zone (2.4 px per shake px), on top of a smaller visual wobble.
+- **Sea Conditions:** Calm Seas 0.85x fight chaos and swim speed; Strong Current 1.12x chaos, 1.4x swim, 16 px/s hook drift; Tuna Run +3 bluefin; Clear Waters lighter deep silhouettes and a wider aim highlight.
 - **Stars:** tonight = 1 + 4 x average accuracy, blended 40% into the running rating (starts at 3.0).
 - **Rivals:** Grandma Kim Haenyeo Kitchen 4.6, Halla Hoe Hut 4.3, Seongsan Sunrise Grill 3.8, Udo Peanut Fish Shack 3.2, each drifting a little every day.
 
