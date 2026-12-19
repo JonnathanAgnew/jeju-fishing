@@ -2,17 +2,15 @@
 // Safe in scrolling scenes (scrollFactor 0, no interactive parts) and across scene shutdown.
 import Phaser from 'phaser';
 import { badgeById, type BadgeIcon, type BadgeMetal } from '../config/journalData';
-import { GAME_WIDTH, GLASS, PALETTE } from '../config/gameConfig';
+import { PALETTE } from '../config/gameConfig';
 import type { Award } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { fromRows } from './art';
 import { stickerTexture } from './stickers';
-import { glassPanel, money, text } from './widgets';
+import { money } from './widgets';
+import { h, mountSceneUi } from './dom/UiOverlay';
+import './dom/awards.css';
 
-const DEPTH = 150;
-const W = 264;
-const H = 36;
-const Y = 48; // rests just under the fishing HUD
 const HOLD_MS = 1900;
 
 // ---------- medal art (11x13) ----------
@@ -79,18 +77,18 @@ const isBig = (icon: BadgeIcon) => icon.kind === 'sticker' || (icon.kind === 'me
 
 // ---------- queue ----------
 
-interface Runner { queue: Award[]; busy: boolean; current: Phaser.GameObjects.Container | null; timer: Phaser.Time.TimerEvent | null; }
+interface Runner { queue: Award[]; busy: boolean; current: HTMLElement | null; timer: Phaser.Time.TimerEvent | null; layer: HTMLElement | null; }
 const runners = new WeakMap<Phaser.Scene, Runner>();
 
 function runnerFor(scene: Phaser.Scene): Runner {
   let r = runners.get(scene);
   if (!r) {
-    const run: Runner = { queue: [], busy: false, current: null, timer: null };
+    const run: Runner = { queue: [], busy: false, current: null, timer: null, layer: null };
     runners.set(scene, run);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       run.queue.length = 0;
       run.timer?.remove(false);
-      if (run.current) { scene.tweens.killTweensOf(run.current); run.current.destroy(); }
+      run.current?.remove();
       run.current = null; run.timer = null; run.busy = false;
       runners.delete(scene);
     });
@@ -112,48 +110,39 @@ function next(scene: Phaser.Scene, r: Runner): void {
   if (!a) { r.busy = false; return; }
   r.busy = true;
   const icon = iconFor(a);
-  const c = build(scene, a, icon);
-  r.current = c;
+  const el = build(scene, a, icon);
+  r.current = el;
   if (isBig(icon)) audio.perfect(); else audio.coin();
-
-  const x = Math.round((GAME_WIDTH - W) / 2);
-  c.setPosition(x, -H - 4);
-  scene.tweens.add({ targets: c, y: Y, duration: 260, ease: 'Back.easeOut' });
-  const ico = c.getByName('icon') as Phaser.GameObjects.Image | null;
-  if (ico) {
-    const s = ico.scale;
-    ico.setScale(s * 1.8).setAlpha(0);
-    scene.tweens.add({ targets: ico, scale: s, alpha: 1, duration: 220, delay: 180, ease: 'Quad.easeIn' });
-  }
+  // Timed on the scene clock, so a toast waits while the game is paused.
   r.timer = scene.time.delayedCall(HOLD_MS, () => {
     r.timer = null;
-    scene.tweens.add({
-      targets: c, y: -H - 4, alpha: 0.4, duration: 220, ease: 'Quad.easeIn',
-      onComplete: () => { c.destroy(); if (r.current === c) r.current = null; next(scene, r); },
+    el.classList.add('is-leaving');
+    r.timer = scene.time.delayedCall(240, () => {
+      r.timer = null;
+      el.remove();
+      if (r.current === el) r.current = null;
+      next(scene, r);
     });
   });
 }
 
-function build(scene: Phaser.Scene, a: Award, icon: BadgeIcon): Phaser.GameObjects.Container {
-  const c = scene.add.container(0, 0).setDepth(DEPTH);
-  const g = scene.add.graphics();
-  const accent = icon.kind === 'sticker' ? GLASS.teal : GLASS.gold;
-  // Frosted ice glass toast: a denser frost under the glass, an accent bar at the left and a deep
-  // ocean glass well for the icon.
-  g.fillStyle(GLASS.ice, 0.55).fillRoundedRect(0, 0, W, H, 9);
-  glassPanel(g, 0, 0, W, H, { tone: 'ice', radius: 9 });
-  glassPanel(g, 4, 4, 28, 28, { tone: 'deep', radius: 7, shadow: false });
-  g.fillStyle(accent, 1).fillRoundedRect(W - 4, 8, 2, H - 16, 1);
-  c.add(g);
-
-  const { key, scale } = badgeIconTexture(scene, icon, 26);
-  c.add(scene.add.image(18, 17, key).setScale(scale).setName('icon'));
-
+/** HTML glass toast (drawn above the scene's DOM HUD, which a canvas toast would sit under). */
+function build(scene: Phaser.Scene, a: Award, icon: BadgeIcon): HTMLElement {
+  const r = runnerFor(scene);
+  if (!r.layer || !r.layer.isConnected) {
+    const key = scene.scene.key;
+    r.layer = mountSceneUi(scene, key === 'Cooking' || key === 'NightSummary' ? 'ember' : 'nautical', 'award-ui');
+  }
+  const { key } = badgeIconTexture(scene, icon, 26);
   const label = icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
-  c.add(text(scene, 38, 3, label, { color: GLASS.navySoft, scale: 0.8 }));
-  c.add(text(scene, 38, 12, a.title, { color: GLASS.navy, bold: true }));
-  c.add(text(scene, 38, 23, a.detail, { color: GLASS.navySoft, scale: 0.9 }));
-  if (a.cash > 0) c.add(text(scene, W - 9, 4, `+${money(a.cash)}`, { color: GLASS.green, origin: [1, 0], bold: true }));
-  c.setScrollFactor(0, 0, true);
-  return c;
+  const img = h('img', { class: 'award-ico', alt: '', src: scene.textures.getBase64(key) });
+  const el = h('div', { class: `glass award ${icon.kind === 'sticker' ? 'award--teal' : ''}`.trim(), role: 'status' },
+    h('div', { class: 'award-well' }, img),
+    h('div', { class: 'award-text' },
+      h('div', { class: 'award-label' }, label),
+      h('div', { class: 'award-title' }, a.title),
+      h('div', { class: 'award-detail' }, a.detail)),
+    a.cash > 0 ? h('div', { class: 'award-cash' }, `+${money(a.cash)}`) : null);
+  r.layer.append(el);
+  return el;
 }

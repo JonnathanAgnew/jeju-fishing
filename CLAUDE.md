@@ -75,6 +75,14 @@
 - **UI Scale default is now Compact 85%** (key `jeju-fishing-ui-scale-v2`).
 - **Title screen** and **Pause menu** are HTML glass. The Phaser canvas keeps only the pixel-art lake. Title settings gear opens Sound / Music / UI Scale. Other scenes still use the Phaser glass kit in `widgets.ts`.
 
+## v0.3 Alpha, Pass 4 (built): glass HUDs + new pixel-art sets on the 3 core screens
+- **Fishing:** Jeju coast backdrop (`src/ui/fishing/coastArt.ts`: Hallasan, Seongsan, basalt sea stacks, clouds, gulls, boat ripples; kelp/bubbles T1-T2, coral + sunken stone lantern T3-T4, volcanic trench + glowing specks T5; haenyeo / turtle / Calm-Seas dolphin cameos). DOM HUD `src/ui/dom/fishingHud.ts` (+ `.css`, `.theme-nautical`): day/clock, sea pill, cravings chips, cooler pill, brass depth finder, depth-tier tag, hint, End day early, briefing and end-of-day cards.
+- **Harbor Shop:** golden-hour dock (`src/ui/shop/harborArt.ts`: boathouse, pilings, swaying lanterns, the player's real boat on a cleat, dock cat that hops up after a purchase, "Jay's Bait & Tackle" chalkboard, gulls). DOM UI `src/ui/dom/shopOverlay.ts` (`.theme-boathouse`): wallet, Boat & Cooler and Fishing Rod cards with crisp RenderTexture-snapshot previews, Locations strip, bottom nav.
+- **Beach Grill:** moonlit charcoal shack (`src/ui/cooking/shackArt.ts`: string lights, flickering neon fish sign, spice shelf, coals and embers that follow grill temp, crab / boombox / cooler eggs). DOM UI `src/ui/dom/cookingOverlay.ts` (`.theme-ember`): top bar with Pause, 3 order tickets (click = click that guest; no timers; nothing leaks while the lid is closed), temp gauge + lid toggle + Serve, seasoning/topping trays. PauseMenu's own HUD button is hidden on this scene by scoped CSS.
+- **Award toasts** (`milestonePopup.ts`) are DOM now (`src/ui/dom/awards.css`), so they show above the HUD layers.
+- Each scene's CSS is scoped under its own layer class; workers never edit `glass.css`, `UiOverlay.ts` or `uiScale.ts`.
+- Still Phaser UI: Avatar/Boat customize, Cooler select, Night summary, Fish Journal, Transition vignettes, catch minigame bar.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 20× Lv.1), 16 species:**
