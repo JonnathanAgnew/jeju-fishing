@@ -1,5 +1,5 @@
 // Runtime game state: persistent progress + the current day's catch/cooler/night results.
-import { CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FISH, FISH_TIERS, type FishTier } from '../config/fishData';
+import { CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FISH, FISH_TIERS, SPECIES, speciesById, type FishTier } from '../config/fishData';
 import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
 import { BOATS, RODS } from '../config/upgradeData';
 import { RIVALS } from '../config/rivalData';
@@ -39,19 +39,21 @@ export interface BoatCosmetics {
 /** Fish Journal collection stats. */
 export interface JournalData {
   caught: Record<FishTier, number>; // lifetime catches per tier
+  species: Record<string, number>; // lifetime catches per species id (v0.3)
   bestPlate: number; // best single-plate payout ($)
   perfectPlates: number; // lifetime 100% plates
   badges: string[]; // ids of journal milestones already awarded (see JournalSystem)
 }
 
-export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, bestPlate: 0, perfectPlates: 0, badges: [] });
+export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, species: {}, bestPlate: 0, perfectPlates: 0, badges: [] });
 export const defaultCosmetics = (): BoatCosmetics => ({ ownedPaints: [], paint: -1, decals: {} });
 
 
-export interface CaughtFish { id: number; tier: FishTier; }
+export interface CaughtFish { id: number; tier: FishTier; species: string; }
 
 export interface ServedPlate {
   tier: FishTier;
+  species: string;
   accuracy: number; // 0-1
   payout: number;
   craving: boolean;
@@ -74,6 +76,7 @@ export interface SaveData {
   boatCosmetics?: BoatCosmetics;
   journal?: JournalData;
   rivalsPassed?: number[];
+  resumeAt?: 'morning' | 'harbor'; // where Continue picks up (v0.3)
 }
 
 let nextFishId = 1;
@@ -91,6 +94,7 @@ export class GameState {
   avatar: AvatarSettings = { ...DEFAULT_AVATAR };
   boatCosmetics: BoatCosmetics = defaultCosmetics();
   journal: JournalData = emptyJournal();
+  resumeAt: 'morning' | 'harbor' = 'morning'; // Continue reopens the Harbor if you left from there
   rivalsPassed: number[] = []; // RIVALS indices whose rating you've passed (one-time milestone + cooler sticker)
 
   // Per-day, not saved.
@@ -155,8 +159,9 @@ export class GameState {
 
   isCraving(tier: FishTier): boolean { return this.cravings.includes(tier); }
 
-  addCatch(tier: FishTier): CaughtFish {
-    const f = { id: nextFishId++, tier };
+  addCatch(speciesId: string): CaughtFish {
+    const sp = speciesById(speciesId);
+    const f = { id: nextFishId++, tier: sp.tier, species: sp.id };
     this.caught.push(f);
     return f;
   }
@@ -181,6 +186,7 @@ export class GameState {
       day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
+      resumeAt: this.resumeAt,
     };
   }
 
@@ -199,6 +205,7 @@ export class GameState {
     this.boatCosmetics = sanitizeCosmetics(d.boatCosmetics);
     this.journal = sanitizeJournal(d.journal);
     this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
+    this.resumeAt = d.resumeAt === 'harbor' ? 'harbor' : 'morning';
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }
@@ -242,7 +249,20 @@ function sanitizeJournal(j: Partial<JournalData> | undefined): JournalData {
   for (const t of FISH_TIERS) out.caught[t] = Math.max(0, Math.floor(Number(j.caught?.[t]) || 0));
   out.bestPlate = Math.max(0, Number(j.bestPlate) || 0);
   out.perfectPlates = Math.max(0, Math.floor(Number(j.perfectPlates) || 0));
-  out.badges = Array.isArray(j.badges) ? j.badges.filter((b) => typeof b === 'string') : [];
+  const badges = Array.isArray(j.badges) ? j.badges.filter((b) => typeof b === 'string') : [];
+  if (j.species && typeof j.species === 'object') {
+    for (const sp of SPECIES) {
+      const n = Math.max(0, Math.floor(Number(j.species[sp.id]) || 0));
+      if (n) out.species[sp.id] = n;
+    }
+  } else {
+    // v0.2 save: one species per tier. Credit those catches to the tier's classic species.
+    for (const t of FISH_TIERS) if (out.caught[t]) out.species[CLASSIC_SPECIES[t]] = out.caught[t];
+  }
+  // v0.2 badge ids were per tier (discover-3, species-3-15); v0.3 ids are per species.
+  out.badges = [...new Set(badges.map((b) => b
+    .replace(/^discover-([1-5])$/, (_, t) => `discover-${CLASSIC_SPECIES[Number(t) as FishTier]}`)
+    .replace(/^species-([1-5])-(\d+)$/, (_, t, n) => `species-${CLASSIC_SPECIES[Number(t) as FishTier]}-${n}`)))];
   return out;
 }
 

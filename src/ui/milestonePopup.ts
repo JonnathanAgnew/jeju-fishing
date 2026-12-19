@@ -61,7 +61,7 @@ export function medalTexture(scene: Phaser.Scene, metal: BadgeMetal | 'locked'):
 /** Texture key + display scale for a badge icon, sized to fit roughly `box` px. */
 export function badgeIconTexture(scene: Phaser.Scene, icon: BadgeIcon, box = 24): { key: string; scale: number } {
   if (icon.kind === 'fish') {
-    const key = `fish-${icon.tier}`;
+    const key = `fish-${icon.species}`;
     const f = scene.textures.getFrame(key);
     const s = f ? Math.max(1, Math.floor(box / Math.max(f.width, f.height))) : 1;
     return { key, scale: s };

@@ -12,6 +12,14 @@ export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
 
   create(): void {
+    // Clean slate: stop anything still running, paused or asleep behind the title (an overlay or a
+    // paused Day/Night scene), so Continue always starts a fresh, responsive scene.
+    for (const sc of this.scene.manager.getScenes(false)) {
+      const key = sc.scene.key;
+      if (key === 'Title' || key === 'Boot') continue;
+      const st = sc.sys.settings.status;
+      if (st >= Phaser.Scenes.START && st < Phaser.Scenes.SHUTDOWN) this.scene.stop(key);
+    }
     this.cameras.main.fadeIn(400, 23, 20, 28);
     this.add.image(0, 0, 'title-bg').setOrigin(0);
     audio.setAmbient(null);
@@ -32,7 +40,7 @@ export class TitleScene extends Phaser.Scene {
     vg.fillStyle(PALETTE.basaltDark).fillRect(GAME_WIDTH - vw - 6, 6, vw, 13);
     vg.fillStyle(PALETTE.tangerine).fillRect(GAME_WIDTH - vw - 5, 7, vw - 2, 11);
     vg.fillStyle(0xffc070).fillRect(GAME_WIDTH - vw - 5, 7, vw - 2, 1);
-    text(this, GAME_WIDTH - 6 - vw / 2, 13, 'v0.2 Alpha', { color: PALETTE.basaltDark, origin: [0.5, 0.5], shadow: false });
+    text(this, GAME_WIDTH - 6 - vw / 2, 13, 'v0.3 Alpha', { color: PALETTE.basaltDark, origin: [0.5, 0.5], shadow: false });
 
     const hasSave = SaveSystem.hasSave();
     const g = this.add.graphics();
@@ -44,9 +52,7 @@ export class TitleScene extends Phaser.Scene {
       // New fishers start at the avatar screen, then the morning vignette.
       goTo(this, 'AvatarCustomize', { returnTo: 'Transition', returnData: { kind: 'morning', next: 'Fishing' }, newGame: true });
     });
-    const cont = button(this, MENU_X - 60, 126, 120, 16, 'Continue', () => {
-      if (SaveSystem.load()) goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
-    });
+    const cont = button(this, MENU_X - 60, 126, 120, 16, 'Continue', () => this.continueGame());
     if (hasSave) {
       const probe = new GameState();
       try {
@@ -59,6 +65,13 @@ export class TitleScene extends Phaser.Scene {
     }
 
     text(this, GAME_WIDTH / 2, 258, 'Hold Space or the mouse to drop, let go to reel. A/D steers.', { color: PALETTE.foam, origin: [0.5, 0.5] });
-    this.input.keyboard?.once('keydown-ENTER', () => { if (hasSave && SaveSystem.load()) goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' }); });
+    this.input.keyboard?.once('keydown-ENTER', () => { if (hasSave) this.continueGame(); });
+  }
+
+  /** Continue picks up where you left: the Harbor Shop if you quit from there, else the next morning. */
+  private continueGame(): void {
+    if (!SaveSystem.load()) return;
+    if (state.resumeAt === 'harbor') goTo(this, 'UpgradeShop');
+    else goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
   }
 }

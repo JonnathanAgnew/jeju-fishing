@@ -5,7 +5,12 @@ import { BOATS, LOCKED_LOCATIONS, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
-import { button, goTo, money, stonePanel, text } from '../ui/widgets';
+import { currentBoatLook } from '../ui/boatArt';
+import { boatPreview, drawArrow, drawRodPreview, previewWindow } from '../ui/gearPreview';
+import { button, goTo, money, stonePanel, stopOverlays, text } from '../ui/widgets';
+
+/** Draws one gear preview window: the player's current gear, or the next upgrade tier. */
+type PreviewFn = (g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, which: 'now' | 'next') => void;
 
 interface StatRow { label: string; cur: number; next: number | null; max: number; fmt: (v: number) => string; }
 
@@ -16,6 +21,11 @@ export class UpgradeShopScene extends Phaser.Scene {
   constructor() { super('UpgradeShop'); }
 
   create(): void {
+    // Always come up live: input on, and Continue brings you back here if you quit from the Harbor.
+    this.input.enabled = true;
+    stopOverlays(this);
+    state.resumeAt = 'harbor';
+    SaveSystem.save();
     this.cameras.main.fadeIn(250, 23, 20, 28);
     this.build();
   }
@@ -34,7 +44,13 @@ export class UpgradeShopScene extends Phaser.Scene {
       `${state.boat.name}, ${state.boat.cooler.toLowerCase()}`, boatNext,
       boatNext ? `Next: ${boatNext.name}` : '',
       [{ label: 'Cooler slots', cur: state.boat.capacity, next: boatNext?.capacity ?? null, max: BOATS[BOATS.length - 1].capacity, fmt: (v) => `${v}` }],
-      () => { state.boatLevel += 1; });
+      () => { state.boatLevel += 1; },
+      (pg, px, py, pw, ph, which) => {
+        // Current boat wears its real paint, decal and stickers; the next one shows any decal you already own for it.
+        previewWindow(pg, px, py, pw, ph, 'sea');
+        const look = currentBoatLook();
+        boatPreview(this, px, py, pw, ph, which === 'now' ? look : { ...look, level: state.boatLevel + 1 }).setDepth(2);
+      });
 
     const rod = state.rod;
     const rodNext = state.rodLevel < RODS.length ? RODS[state.rodLevel] : null;
@@ -52,28 +68,33 @@ export class UpgradeShopScene extends Phaser.Scene {
         // Steadiness: how much the rod calms a fish's darting and shake (inverse of chaosMult).
         { label: 'Steadiness', cur: 1 / rod.chaosMult, next: rodNext ? 1 / rodNext.chaosMult : null, max: 1 / top.chaosMult, fmt: (v) => pct(v, 1 / base.chaosMult) },
       ],
-      () => { state.rodLevel += 1; });
+      () => { state.rodLevel += 1; },
+      (pg, px, py, pw, ph, which) => {
+        previewWindow(pg, px, py, pw, ph, 'rack');
+        drawRodPreview(pg, px, py, pw, ph, which === 'now' ? state.rodLevel : state.rodLevel + 1);
+      });
 
     // Locations
-    stonePanel(g, 8, 156, GAME_WIDTH - 16, 80, PALETTE.basalt, 0.95);
-    text(this, 18, 162, 'Locations', { color: PALETTE.tangerine });
+    // Locations: a compact strip so the gear cards have room for their previews.
+    stonePanel(g, 8, 194, GAME_WIDTH - 16, 42, PALETTE.basalt, 0.95);
+    text(this, 14, 198, 'Locations', { color: PALETTE.tangerine });
     const cards = [{ name: 'Beach Grill', dish: 'Grilled catch', open: true }, ...LOCKED_LOCATIONS.map((l) => ({ name: l.name, dish: l.dish, open: false }))];
     cards.forEach((c, i) => {
-      const x = 18 + i * 150, y = 174;
-      g.fillStyle(PALETTE.basaltDark).fillRect(x, y, 142, 56);
-      g.fillStyle(c.open ? 0x24506a : 0x231f2a).fillRect(x + 1, y + 1, 140, 54);
-      text(this, x + 6, y + 6, c.name, { color: c.open ? PALETTE.foam : COLORS.dim });
-      text(this, x + 6, y + 18, c.dish, { color: c.open ? PALETTE.turquoise : COLORS.dim });
-      text(this, x + 6, y + 38, c.open ? 'Open now' : 'Coming soon', { color: c.open ? COLORS.green : PALETTE.tangerine });
+      const x = 14 + i * 152, y = 208;
+      g.fillStyle(PALETTE.basaltDark).fillRect(x, y, 146, 24);
+      g.fillStyle(c.open ? 0x24506a : 0x231f2a).fillRect(x + 1, y + 1, 144, 22);
+      text(this, x + 5, y + 4, c.name, { color: c.open ? PALETTE.foam : COLORS.dim });
+      text(this, x + 5, y + 14, c.dish, { color: c.open ? PALETTE.turquoise : COLORS.dim });
+      text(this, x + 141, y + 14, c.open ? 'Open now' : 'Coming soon', { color: c.open ? COLORS.green : PALETTE.tangerine, origin: [1, 0] });
       if (!c.open) {
         // Padlock
-        g.fillStyle(PALETTE.tangerine).fillRect(x + 122, y + 30, 12, 10);
-        g.lineStyle(2, PALETTE.tangerine).strokeRect(x + 125, y + 24, 6, 8);
-        g.fillStyle(PALETTE.basaltDark).fillRect(x + 127, y + 33, 2, 4);
+        g.fillStyle(PALETTE.tangerine).fillRect(x + 133, y + 4, 8, 6);
+        g.lineStyle(1, PALETTE.tangerine).strokeRect(x + 134.5, y + 1.5, 5, 4);
+        g.fillStyle(PALETTE.basaltDark).fillRect(x + 136, y + 6, 2, 2);
       }
     });
 
-    button(this, GAME_WIDTH - 158, 240, 150, 18, `Head out for day ${state.day}`, () => { SaveSystem.save(); goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' }); });
+    button(this, GAME_WIDTH - 158, 240, 150, 18, `Head out for day ${state.day}`, () => { state.resumeAt = 'morning'; SaveSystem.save(); goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' }); });
     // Harbor extras: avatar, boat customization and the fish journal.
     button(this, 102, 240, 70, 18, 'Your fisher', () => { SaveSystem.save(); goTo(this, 'AvatarCustomize', { returnTo: 'UpgradeShop' }); }, { color: PALETTE.foam });
     button(this, 176, 240, 70, 18, 'Boat look', () => { SaveSystem.save(); goTo(this, 'BoatCustomize', { returnTo: 'UpgradeShop' }); }, { color: PALETTE.foam });
@@ -87,9 +108,9 @@ export class UpgradeShopScene extends Phaser.Scene {
    */
   private upgradeCard<T extends { level: number; name: string; cost: number }>(
     g: Phaser.GameObjects.Graphics, x: number, y: number, title: string, level: number, max: number,
-    current: string, next: T | null, nextName: string, rows: StatRow[], apply: () => void,
+    current: string, next: T | null, nextName: string, rows: StatRow[], apply: () => void, preview: PreviewFn,
   ): void {
-    const w = 228, h = 108;
+    const w = 228, h = 146;
     stonePanel(g, x, y, w, h, PALETTE.basalt, 0.95);
     text(this, x + 10, y + 8, title, { color: PALETTE.tangerine });
     for (let i = 0; i < max; i++) {
@@ -98,12 +119,25 @@ export class UpgradeShopScene extends Phaser.Scene {
     }
     text(this, x + 10, y + 19, current, { color: PALETTE.foam });
 
+    // Side-by-side gear preview: what you have now -> what the next tier looks like.
+    const pw = 96, ph = 40, py = y + 30;
+    if (next) {
+      preview(g, x + 8, py, pw, ph, 'now');
+      preview(g, x + w - 8 - pw, py, pw, ph, 'next');
+      drawArrow(g, x + w / 2, py + ph / 2, STAT_NEXT);
+      text(this, x + 11, py + 2, 'Now', { color: STAT_NOW, depth: 3 });
+      text(this, x + w - 11, py + 2, 'Next', { color: STAT_NEXT, origin: [1, 0], depth: 3 });
+    } else {
+      preview(g, x + (w - pw) / 2, py, pw, ph, 'now');
+      text(this, x + (w - pw) / 2 + 3, py + 2, 'Yours', { color: STAT_NOW, depth: 3 });
+    }
+
     const curX = x + 94, nextX = x + 156, barW = 30;
-    const rowsTop = rows.length > 2 ? y + 40 : y + 50;
+    const rowsTop = rows.length > 2 ? y + 84 : y + 98;
     text(this, curX, rowsTop - 11, 'Now', { color: STAT_NOW });
     text(this, nextX, rowsTop - 11, next ? 'Upgrade' : 'Maxed', { color: next ? STAT_NEXT : COLORS.dim });
     rows.forEach((r, i) => {
-      const ry = rowsTop + i * 9;
+      const ry = rowsTop + i * 8;
       text(this, x + 10, ry, r.label, { color: COLORS.dim });
       const bar = (bx: number, v: number, color: number) => {
         g.fillStyle(PALETTE.basaltDark).fillRect(bx, ry + 1, barW + 2, 6);

@@ -1,7 +1,7 @@
 // Generates every placeholder texture procedurally so the game runs with zero art files.
 // Drop real Aseprite/LDtk exports into public/assets later and load them in preload().
 import Phaser from 'phaser';
-import { OCEAN } from '../config/fishData';
+import { CLASSIC_SPECIES, FISH_TIERS, OCEAN, SPECIES, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
@@ -82,11 +82,9 @@ export class BootScene extends Phaser.Scene {
   }
 
   private makeFish() {
-    makeFish(this, 'fish-1', { length: 12, height: 5, body: 0x4f90b8, belly: 0xd8e8f0, accent: 0x1f3a5a, tail: 'fork', stripes: 'wavy', dorsal: 'low' });
-    makeFish(this, 'fish-2', { length: 14, height: 7, body: 0xe2604e, belly: 0xf6c0a8, accent: PALETTE.canola, tail: 'fan', stripes: 'band', dorsal: 'low' });
-    makeFish(this, 'fish-3', { length: 16, height: 8, body: 0x4a4e5c, belly: 0x7a7e8c, accent: 0x2a2630, tail: 'fan', stripes: 'none', dorsal: 'spiny' });
-    makeFish(this, 'fish-4', { length: 28, height: 4, body: 0xd8e0ea, belly: 0xf4f8fc, accent: 0x9aa8bc, tail: 'ribbon', stripes: 'none', dorsal: 'low' });
-    makeFish(this, 'fish-5', { length: 24, height: 10, body: 0x24407a, belly: 0xc8d4e4, accent: PALETTE.canola, tail: 'fork', stripes: 'none', dorsal: 'finlets' });
+    // One texture per species (fish-<id>), plus fish-1..fish-5 tier icons from each tier's classic species.
+    for (const sp of SPECIES) makeFish(this, fishTexture(sp.id), sp.art);
+    for (const t of FISH_TIERS) makeFish(this, `fish-${t}`, speciesById(CLASSIC_SPECIES[t]).art);
   }
 
   private makeCustomers() {

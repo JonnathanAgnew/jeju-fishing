@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.2 Alpha`** (Option A demo + the v0.2 feel, customization and progression passes below).
+**Current version: `v0.3 Alpha`** (Option A demo + the v0.2 passes and v0.3 Pass 1 below; v0.3 Pass 2 still to come).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -54,14 +54,21 @@
 
 ---
 
+## v0.3 Alpha, Pass 1 (built)
+- **Catch controls:** the needle follows the mouse X automatically (no click), with capped speed and acceleration toward the cursor so it never teleports; `A`/`D` and arrows take over when pressed (`MINIGAME.pointer*` in `fishData.ts`). Empty-hook reel-back speed halved (Rod Lv.1 100 → Lv.5 170 px/s). Day 1 shows a fading control hint card.
+- **Beach Grill:** closed-lid heat rises at full speed to ~180°C, then tapers asymptotically toward max (`GRILL.taper*` in `cookingData.ts`). Double-click a grilling fish or its guest to plate and serve instantly (fly-to-guest animation + rating popup); a single click only selects. A Burnt plate pays `$0` and scores 0% satisfaction.
+- **Soft-lock fix:** `goTo` ignores a second navigation while a fade is running and stops overlays; the Title screen stops any leftover paused scene. Continue returns to the Harbor Shop if you quit from there (`resumeAt` in the save).
+- **Harbor gear previews:** Boat and Rod cards show pixel-art Now → Next windows (your boat's real paint, decals and stickers) via `src/ui/gearPreview.ts`.
+- **16 species** (`SPECIES` in `fishData.ts`): each tier's base fight is scaled by species traits (darters speed up the green zone, heavy fish drain line strength). Cravings stay per tier. Journal tracks species with tier tabs; v0.2 saves migrate to the classic species of each tier.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
-- **Non-Linear Base Sell Prices (Lv.5 = 20× Lv.1):**
-  - **Tier 1** (Jeju Mackerel — Surface): 1 slot, `$10` ($10/slot)
-  - **Tier 2** (Red Tilefish — Shallows): 2 slots, `$30` ($15/slot)
-  - **Tier 3** (Black Rockfish — Mid-Water): 3 slots, `$75` ($25/slot)
-  - **Tier 4** (Giant Hairtail — Deep Reef): 4 slots, `$140` ($35/slot)
-  - **Tier 5** (Jeju Bluefin Tuna — Abyss): 5 slots, `$200` ($40/slot)
+- **Non-Linear Base Sell Prices (Lv.5 ≈ 20× Lv.1), 16 species:**
+  - **Tier 1** (Surface, 1 slot): Sardine `$8`, Anchovy `$7`, Jeju Mackerel `$10`, Yellow Croaker `$13`
+  - **Tier 2** (Shallows, 2 slots): Flying Fish `$26`, Red Tilefish `$30`, Spanish Mackerel `$34`
+  - **Tier 3** (Mid-Water, 3 slots): Black Rockfish `$75`, Red Sea Bream `$82`, Yellowtail `$70`
+  - **Tier 4** (Deep Reef, 4 slots): Giant Hairtail `$140`, Amberjack `$135`, Longtooth Grouper `$155`
+  - **Tier 5** (Abyss, 5 slots): Jeju Bluefin Tuna `$200`, Swordfish `$190`, Hammerhead Shark `$180`
 - **Tonight's Cravings:** 2 distinct fish tiers per day, `2.0×` payout bonus, weighted heavily toward Tiers 1–3.
 
 ---
@@ -104,7 +111,7 @@ jeju-fishing/
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene
     ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem
-    └── ui/          # widgets, PauseMenu, uiScale, avatarArt, boatArt, milestonePopup, stickers
+    └── ui/          # widgets, PauseMenu, uiScale, avatarArt, boatArt, gearPreview, milestonePopup, stickers
 
 
 Use delta for all timers, movement, heat, and minigame physics.

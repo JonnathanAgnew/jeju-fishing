@@ -46,16 +46,19 @@ All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio,
 
 ### Defaults I chose where the design notes were silent
 
-- **Cravings:** weights T1 30, T2 30, T3 25, T4 9, T5 6 (2 distinct tiers a day).
+- **Cravings:** weights T1 30, T2 30, T3 25, T4 9, T5 6 (2 distinct tiers a day). A craving covers every species in that tier.
+- **16 species (v0.3):** each tier's base fight is scaled per species in `fishData.ts` (`fight` multipliers). Darters (Sardine, Anchovy, Flying Fish, Spanish Mackerel, Yellowtail, Swordfish) move the green zone faster; heavy fish (Croaker, Sea Bream, Amberjack, Grouper, Hammerhead) drain line strength faster and reel slower.
+- **Catch needle (v0.3):** follows the mouse X with no click, at up to 210 px/s and 900 px/s² (same as A/D), so it never teleports. A/D or the arrows take over as soon as they are pressed.
+- **Double-click serve (v0.3):** two clicks within 350 ms on a grilling fish or its guest serve it; one click only selects. Raw fish still can't be served.
 - **Catch fight:** green zone 34% of the bar at T1 down to 18% at T5. Chaos (zone speed and dart frequency) ramps from 1x at the bite to 1.15x (T1) … 3.0x (T5) at the surface. Bar shake 0 px (T1) to 5 px (T5). Out of the zone the line loses 0.30-0.60 of its buffer per second; in the zone it regains 0.18/s.
-- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels an empty hook up at 340 px/s (vs 200), reels fish 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
+- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels an empty hook up at 170 px/s (vs 100; v0.3 halved these), reels fish 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
 - **Boats:** Old Kayak 10 slots, Dinghy 15 ($250), Skiff 22 ($600), Trawler 30 ($1200), Island Cruiser 40 ($2200).
 - **Customers:** one guest per fish in the cooler, up to 3 seated. Empty cooler means a skipped night (1.5 stars).
-- **Grill:** heat 35-100 (shown as 90-340 C). Lid closed +10/s, open -5.5/s (v0.2 halved both). Cook rate 9.5/s at max heat, 1.3x with the lid closed, slower for bigger fish. Stages start at Light Sear 22, Medium 50, Well-Blackened 68, Burnt 79, so the orderable windows narrow from 28 to 18 to 11 points.
-- **Accuracy:** doneness 50% (one stage off earns 45% of that), seasoning 25%, topping 25%. Raw or Burnt earns 0 for doneness. Payout = price x 2.0 craving x accuracy, never below 10%.
+- **Grill:** heat 35-100 (shown as 90-340 C). Lid closed +10/s up to 180 C, then a tapered, asymptotic rise (v0.3: 200 C at ~3 s, 280 C at ~8 s, 300 C at ~11 s, 320 C at ~20 s); open -5.5/s. Cook rate 9.5/s at max heat, 1.3x with the lid closed, slower for bigger fish. Stages start at Light Sear 22, Medium 50, Well-Blackened 68, Burnt 79, so the orderable windows narrow from 28 to 18 to 11 points.
+- **Accuracy:** doneness 50% (one stage off earns 45% of that), seasoning 25%, topping 25%. Raw or Burnt earns 0 for doneness. Payout = species price x 2.0 craving x accuracy, never below 10%, except a Burnt plate, which pays $0 and scores 0% (v0.3).
 - **Perfect-plate streak:** each consecutive 100% plate after the first adds +10% (2 in a row +10%, 3 in a row +20%, ...). Any imperfect plate resets it.
 - **Catch shake:** high-tier shake now pushes the needle (70 px/s² per shake px) and jolts the green zone (2.4 px per shake px), on top of a smaller visual wobble.
-- **Sea Conditions:** Calm Seas 0.85x fight chaos and swim speed; Strong Current 1.12x chaos, 1.4x swim, 16 px/s hook drift; Tuna Run +3 bluefin; Clear Waters lighter deep silhouettes and a wider aim highlight.
+- **Sea Conditions:** Calm Seas 0.85x fight chaos and swim speed; Strong Current 1.12x chaos, 1.4x swim, 16 px/s hook drift; Tuna Run +3 Jeju Bluefin; Clear Waters lighter deep silhouettes and a wider aim highlight.
 - **Stars:** tonight = 1 + 4 x average accuracy, blended 40% into the running rating (starts at 3.0).
 - **Rivals:** Grandma Kim Haenyeo Kitchen 4.6, Halla Hoe Hut 4.3, Seongsan Sunrise Grill 3.8, Udo Peanut Fish Shack 3.2, each drifting a little every day.
 

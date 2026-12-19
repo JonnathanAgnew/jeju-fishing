@@ -29,7 +29,13 @@ export const GRILL = {
   tempMin: 35, // floor with the lid open (0-100 scale)
   tempMax: 100,
   tempStart: 60,
-  lidClosedRise: 10, // temp/s gained with the lid closed (v0.2: halved from 20)
+  lidClosedRise: 10, // temp/s gained with the lid closed below the taper (v0.2: halved from 20)
+  // v0.3 tapered heat: full speed up to taperStartC, then the rise rate eases off asymptotically,
+  // rate = lidClosedRise * ((max - t) / (max - taperStart)) ^ taperExponent, so it never rockets to max.
+  // taperBlendC smooths the hand-off so there is no kink in the curve at taperStartC.
+  taperStartC: 180,
+  taperBlendC: 20, // the taper fades in over 180-200 C
+  taperExponent: 1.6,
   lidOpenFall: 5.5, // temp/s lost with the lid open (v0.2: halved from 11)
   cookRateAtMax: 9.5, // progress/s at temp 100
   cookExponent: 1.4, // cook rate = max * (temp/100)^exp
@@ -44,8 +50,11 @@ export const DONENESS_ADJACENT_CREDIT = 0.45;
 export const PERFECT_ACCURACY = 0.999; // at or above this a plate counts as 100% perfect
 // Perfect-plate streak: each consecutive perfect plate after the first adds this much payout (x2 = +10%, x3 = +20%...).
 export const STREAK_BONUS_PER_PLATE = 0.1;
+export const DOUBLE_CLICK_MS = 350; // two clicks on the same fish or guest within this = instant serve
+export const SERVE_FLY_MS = 320; // plate flight from the grill to the guest
 export const AUTO_END_NIGHT_DELAY = 1.8; // s after the last plate before the night summary opens
-export const MIN_PAYOUT_FRACTION = 0.1; // even a bad plate pays this fraction (tip jar mercy)
+export const MIN_PAYOUT_FRACTION = 0.1; // even a bad plate pays this fraction (tip jar mercy), except burnt ones
+export const BURNT_PAYS_ZERO = true; // v0.3: a Burnt plate pays $0 and scores 0% satisfaction
 
 // How customers pick orders: seasoning/topping weights (index aligned with arrays above).
 export const SEASONING_WEIGHTS = [15, 25, 20, 20, 20];

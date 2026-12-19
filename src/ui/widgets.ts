@@ -144,10 +144,31 @@ export function pinToCamera(scene: Phaser.Scene, obj: Phaser.GameObjects.Contain
   return (nx, ny) => { px = nx; py = ny; follow(); };
 }
 
-/** Fade to another scene. */
+const leaving = new WeakSet<Phaser.Scene>();
+
+/**
+ * Fade to another scene. Only the first call per scene counts, so two quick clicks (say Journal,
+ * then Title screen) can't start two scenes on top of each other. Overlays launched over this scene
+ * (the Fish Journal from the pause menu) are stopped first so nothing is left paused behind.
+ */
 export function goTo(scene: Phaser.Scene, key: string, data?: object): void {
+  if (leaving.has(scene)) return;
+  leaving.add(scene);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => leaving.delete(scene));
+  scene.input.enabled = false;
   scene.cameras.main.fadeOut(220, 23, 20, 28);
-  scene.cameras.main.once('camerafadeoutcomplete', () => scene.scene.start(key, data));
+  scene.cameras.main.once('camerafadeoutcomplete', () => {
+    leaving.delete(scene);
+    scene.input.enabled = true;
+    stopOverlays(scene);
+    scene.scene.start(key, data);
+  });
+}
+
+/** Stop overlay scenes (currently the Fish Journal) so a scene change never leaves one running. */
+export function stopOverlays(scene: Phaser.Scene): void {
+  const mgr = scene.scene;
+  if (scene.scene.key !== 'FishJournal' && (mgr.isActive('FishJournal') || mgr.isPaused('FishJournal'))) mgr.stop('FishJournal');
 }
 
 /** One DOM keydown listener per scene (non-repeating), removed when the scene shuts down. */

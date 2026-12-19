@@ -1,10 +1,10 @@
 // Night cycle, Location 1: Beach Grill. Three grill slots, up to three seated guests, no patience timers.
 import Phaser from 'phaser';
 import {
-  AUTO_END_NIGHT_DELAY, DONENESS, DONENESS_THRESHOLDS, GRILL, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY,
+  AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY,
   SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
-import { FISH } from '../config/fishData';
+import { fishTexture, speciesById } from '../config/fishData';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
@@ -79,6 +79,8 @@ export class CookingScene extends Phaser.Scene {
   private elapsed = 0;
   private flashUntil = 0;
   private hintScale = 1;
+  // Double-click tracking: what was last clicked, when, and whether its fish was already cooking then.
+  private lastTap: { key: string; at: number } = { key: '', at: -1e9 };
 
   constructor() { super('Cooking'); }
 
@@ -102,6 +104,7 @@ export class CookingScene extends Phaser.Scene {
     this.finished = false;
     this.grillReady = false;
     this.pause = null;
+    this.lastTap = { key: '', at: -1e9 };
     state.served = [];
     state.unserved = 0;
   }
@@ -126,6 +129,7 @@ export class CookingScene extends Phaser.Scene {
       status: 'waiting' as const,
       order: {
         tier: f.tier,
+        species: f.species,
         doneness: Phaser.Utils.Array.GetRandom(ORDERABLE_DONENESS),
         seasoning: weighted(SEASONINGS, SEASONING_WEIGHTS),
         topping: weighted(TOPPINGS, TOPPING_WEIGHTS),
@@ -209,7 +213,7 @@ export class CookingScene extends Phaser.Scene {
     this.grillG = this.add.graphics();
     for (let i = 0; i < 3; i++) {
       const zone = this.add.zone(SLOT_X[i], GRATE_Y, 78, 52).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => this.select(i));
+      zone.on('pointerdown', () => this.clickSlot(i));
       this.slotLabels.push(text(this, SLOT_X[i], 176, '', { origin: [0.5, 0], color: PALETTE.foam }));
     }
   }
@@ -305,24 +309,51 @@ export class CookingScene extends Phaser.Scene {
     g.fillStyle(TOPPING_COLORS[o.topping]).fillRect(9, 38, 5, 5);
     if (craving) g.fillStyle(PALETTE.canola).fillRect(103, 1, 16, 10);
     const ink = 0x2a2630;
-    v.lines[0].setText(FISH[o.tier].shortName).setTint(ink).setPosition(8, 4);
+    v.lines[0].setText(speciesById(o.species).shortName).setTint(ink).setPosition(8, 4);
     v.lines[1].setText(o.doneness).setTint(0xb8461a).setPosition(8, 15);
     v.lines[2].setText(o.seasoning).setTint(ink).setPosition(19, 26);
     v.lines[3].setText(o.topping).setTint(ink).setPosition(19, 37);
     v.badge.setVisible(craving);
-    v.status.setText(guest.status === 'cooking' ? 'Click to serve' : guest.status === 'waiting' ? 'Click to cook' : '');
+    v.status.setText(guest.status === 'cooking' ? 'Double-click to serve' : guest.status === 'waiting' ? 'Click to cook' : '');
     v.status.setTint(guest.status === 'cooking' ? PALETTE.canola : PALETTE.foam);
+  }
+
+  /**
+   * True when this click is the second of a double-click on the same fish. Both clicks must land on
+   * the same grilling fish (via its slot or its guest), so the click that puts a fish on the grill
+   * can never count toward serving it.
+   */
+  private isDoubleClick(key: string): boolean {
+    const now = this.game.loop.time;
+    const double = this.lastTap.key === key && now - this.lastTap.at <= DOUBLE_CLICK_MS;
+    this.lastTap = double ? { key: '', at: -1e9 } : { key, at: now };
+    return double;
+  }
+
+  private tapKey(slot: number): string { return `fish-${this.grill.slots[slot].fish?.id ?? -1}`; }
+
+  /** Single click selects a grilling fish; double-click plates and serves it. */
+  private clickSlot(i: number) {
+    if (!this.grill.slots[i]?.fish) { this.select(i); return; }
+    if (this.isDoubleClick(this.tapKey(i))) { this.serve(i); return; }
+    this.select(i);
   }
 
   private clickSeat(i: number) {
     const guest = this.seats[i];
     if (!guest || guest.status === 'leaving') return;
     const slot = this.grill.slots.findIndex((s) => s.seat === i && s.fish);
-    if (slot >= 0) { this.serve(slot); return; }
+    if (slot >= 0) {
+      // Single click on a guest whose fish is cooking just selects it (safe); a double-click serves.
+      if (this.isDoubleClick(this.tapKey(slot))) this.serve(slot);
+      else this.select(slot);
+      return;
+    }
     const placed = this.grill.place(guest.fish, i);
     if (placed < 0) { this.flash('The grill is full. Serve a fish first.', COLORS.red); return; }
+    this.lastTap = { key: '', at: -1e9 };
     guest.status = 'cooking';
-    const img = this.add.image(SLOT_X[placed], GRATE_Y - 2, `fish-${guest.fish.tier}`).setScale(guest.fish.tier >= 4 ? 0.9 : 1.2);
+    const img = this.add.image(SLOT_X[placed], GRATE_Y - 2, fishTexture(guest.fish.species)).setScale(guest.fish.tier >= 4 ? 0.9 : 1.2);
     this.fishOnGrill[placed] = img;
     this.grillG.setDepth(0); img.setDepth(1);
     this.select(placed);
@@ -340,34 +371,70 @@ export class CookingScene extends Phaser.Scene {
       this.flash(this.grill.lidClosed ? 'Still raw under that lid. Keep cooking.' : 'Still raw! Cook it to at least Light Sear.', COLORS.red);
       return;
     }
-    const acc = accuracy({ tier: slot.fish.tier, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, guest.order);
-    const craving = state.isCraving(slot.fish.tier);
+    const fish = slot.fish;
+    const burnt = done === 'Burnt';
+    const acc = accuracy({ tier: fish.tier, species: fish.species, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, guest.order);
+    const craving = state.isCraving(fish.tier);
     // Perfect-plate streak: plate 2 of a streak earns +10%, plate 3 +20%, and so on. Any miss resets it.
     const perfect = acc >= PERFECT_ACCURACY;
     this.streak = perfect ? this.streak + 1 : 0;
     const streakBonus = perfect ? (this.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
-    const pay = Math.round(payout(slot.fish.tier, acc, craving) * (1 + streakBonus));
-    state.served.push({ tier: slot.fish.tier, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    const pay = Math.round(payout(fish.species, acc, craving, done) * (1 + streakBonus));
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
     this.earnings += pay;
-    showAwards(this, recordPlate(pay, perfect));
+    const awards = recordPlate(pay, perfect);
     this.grill.take(slotIdx);
     this.fishOnGrill[slotIdx]?.destroy();
     this.fishOnGrill[slotIdx] = null;
     if (this.selected === slotIdx) this.selected = -1;
 
     guest.status = 'leaving';
-    const v = this.seatViews[seat];
-    const mood = perfect ? 'Perfect!' : acc >= 0.85 ? 'Great' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
-    const moodColor = acc >= 0.6 ? COLORS.green : acc >= 0.35 ? PALETTE.canola : COLORS.red;
-    const pop = text(this, v.sprite.x, 72, `${mood} +${money(pay)}${streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : ''}`,
-      { origin: [0.5, 0.5], color: moodColor, depth: 30, align: 1 });
-    this.tweens.add({ targets: pop, y: 40, alpha: 0, duration: 1400, delay: 400, onComplete: () => pop.destroy() });
-    audio.coin();
-    if (perfect) this.perfectStamp(v.sprite.x, v.sprite.y - 30);
     this.seats[seat] = null;
     this.refreshSeat(seat);
+    const v = this.seatViews[seat];
+
+    // Plate it: the fish flies from the grill to its guest, then the rating pops.
+    const plate = this.add.container(SLOT_X[slotIdx], GRATE_Y - 2).setDepth(35);
+    const pg = this.add.graphics();
+    pg.fillStyle(PALETTE.basaltDark).fillEllipse(0, 4, 30, 9);
+    pg.fillStyle(0xf4ecd8).fillEllipse(0, 3, 28, 7);
+    const pf = this.add.image(0, 0, fishTexture(fish.species)).setTint(DONENESS_TINT[done]).setScale(fish.tier >= 4 ? 0.8 : 1);
+    plate.add([pg, pf]);
+    const tx = v.sprite.x, ty = v.sprite.y - 26;
+    const sx = plate.x, sy = plate.y;
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: SERVE_FLY_MS, ease: 'Sine.easeInOut',
+      onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        plate.setPosition(Phaser.Math.Linear(sx, tx, t), Phaser.Math.Linear(sy, ty, t) - Math.sin(t * Math.PI) * 26);
+      },
+      onComplete: () => {
+        plate.destroy();
+        this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus });
+        showAwards(this, awards);
+      },
+    });
+  }
+
+  /** Rating popup over the guest once their plate lands, then they leave and the seat refills. */
+  private ratePlate(seat: number, r: { acc: number; pay: number; perfect: boolean; burnt: boolean; streakBonus: number }) {
+    const v = this.seatViews[seat];
+    const { acc, pay, perfect, burnt, streakBonus } = r;
+    const mood = burnt ? 'Burnt!' : perfect ? 'Perfect!' : acc >= 0.85 ? 'Great' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
+    const moodColor = burnt ? COLORS.red : acc >= 0.6 ? COLORS.green : acc >= 0.35 ? PALETTE.canola : COLORS.red;
+    const line2 = burnt ? '\nno pay, rating down' : streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : '';
+    const pop = text(this, v.sprite.x, 72, `${mood} +${money(pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, depth: 30, align: 1 });
+    this.tweens.add({ targets: pop, y: 40, alpha: 0, duration: 1400, delay: burnt ? 900 : 400, onComplete: () => pop.destroy() });
+    if (burnt) {
+      audio.snap();
+      this.cameras.main.shake(120, 0.004);
+      this.tweens.add({ targets: v.sprite, angle: { from: -8, to: 8 }, duration: 70, yoyo: true, repeat: 3, onComplete: () => v.sprite.setAngle(0) });
+    } else {
+      audio.coin();
+    }
+    if (perfect) this.perfectStamp(v.sprite.x, v.sprite.y - 30);
     this.tweens.add({
-      targets: v.sprite, alpha: 0, x: v.sprite.x + 30, duration: 500, delay: 500,
+      targets: v.sprite, alpha: 0, x: v.sprite.x + 30, duration: 500, delay: burnt ? 700 : 500,
       onComplete: () => { v.sprite.setVisible(false).setX(this.seatX(seat) + 75); this.time.delayedCall(500, () => this.seatNext(seat)); },
     });
   }
@@ -465,7 +532,7 @@ export class CookingScene extends Phaser.Scene {
     if (this.time.now > this.flashUntil) {
       this.hud.hint.setTint(PALETTE.foam);
       this.hud.hint.setText(allDone ? 'Everyone is fed. Closing up the grill...'
-        : sel ? 'Season, top, then Serve (or click the guest). Space toggles the lid.'
+        : sel ? 'Season, top, then Serve. Double-click a fish or its guest to serve fast.'
           : 'Click a guest to put their fish on the grill.');
     }
   }

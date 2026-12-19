@@ -1,14 +1,14 @@
 // Order accuracy, payouts, nightly stars, reviews and the rival leaderboard.
 import Phaser from 'phaser';
 import {
-  ACCURACY_WEIGHTS, DONENESS, DONENESS_ADJACENT_CREDIT, MIN_PAYOUT_FRACTION, type Doneness, type Seasoning, type Topping,
+  ACCURACY_WEIGHTS, BURNT_PAYS_ZERO, DONENESS, DONENESS_ADJACENT_CREDIT, MIN_PAYOUT_FRACTION, type Doneness, type Seasoning, type Topping,
 } from '../config/cookingData';
-import { CRAVING_MULTIPLIER, FISH, type FishTier } from '../config/fishData';
+import { CRAVING_MULTIPLIER, speciesById, type FishTier } from '../config/fishData';
 import { RATING, REVIEWER_NAMES, REVIEWS, RIVALS } from '../config/rivalData';
 import type { GameState, ServedPlate } from '../state/GameState';
 
-export interface Order { tier: FishTier; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
-export interface Plate { tier: FishTier; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
+export interface Order { tier: FishTier; species: string; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
+export interface Plate { tier: FishTier; species: string; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
 
 export function donenessScore(got: Doneness, want: Doneness): number {
   if (got === 'Raw' || got === 'Burnt') return 0;
@@ -17,13 +17,17 @@ export function donenessScore(got: Doneness, want: Doneness): number {
 }
 
 export function accuracy(plate: Plate, order: Order): number {
+  // A burnt plate is inedible: no credit for seasoning or topping, and it counts as 0% satisfaction.
+  if (plate.doneness === 'Burnt') return 0;
   return ACCURACY_WEIGHTS.doneness * donenessScore(plate.doneness, order.doneness)
     + ACCURACY_WEIGHTS.seasoning * (plate.seasoning === order.seasoning ? 1 : 0)
     + ACCURACY_WEIGHTS.topping * (plate.topping === order.topping ? 1 : 0);
 }
 
-export function payout(tier: FishTier, acc: number, craving: boolean): number {
-  return Math.round(FISH[tier].price * (craving ? CRAVING_MULTIPLIER : 1) * Math.max(MIN_PAYOUT_FRACTION, acc));
+/** Plate payout. Burnt fish pay nothing; any other plate keeps the tip-jar minimum. */
+export function payout(species: string, acc: number, craving: boolean, doneness?: Doneness): number {
+  if (doneness === 'Burnt' && BURNT_PAYS_ZERO) return 0;
+  return Math.round(speciesById(species).price * (craving ? CRAVING_MULTIPLIER : 1) * Math.max(MIN_PAYOUT_FRACTION, acc));
 }
 
 export interface NightResult { earnings: number; avgSatisfaction: number; stars: number; newRating: number; }

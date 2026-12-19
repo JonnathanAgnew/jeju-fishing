@@ -1,12 +1,12 @@
 // End of day: catch exceeds the cooler, so choose which fish to keep and which to release.
 import Phaser from 'phaser';
-import { CRAVING_MULTIPLIER, FISH } from '../config/fishData';
+import { CRAVING_MULTIPLIER, FISH, fishTexture, speciesById } from '../config/fishData';
 import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { GameState, state, type CaughtFish } from '../state/GameState';
 import { uiScale } from '../ui/uiScale';
 import { button, goTo, money, stonePanel, text, type Button } from '../ui/widgets';
 
-const value = (f: CaughtFish) => FISH[f.tier].price * (state.isCraving(f.tier) ? CRAVING_MULTIPLIER : 1);
+const value = (f: CaughtFish) => speciesById(f.species).price * (state.isCraving(f.tier) ? CRAVING_MULTIPLIER : 1);
 
 /** Exact 0/1 knapsack on slots: the most valuable set that fits. */
 function bestPack(fish: CaughtFish[], cap: number): Set<number> {
@@ -38,7 +38,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     this.tiles = [];
-    const sorted = [...state.caught].sort((a, b) => b.tier - a.tier || a.id - b.id);
+    const sorted = [...state.caught].sort((a, b) => b.tier - a.tier || a.species.localeCompare(b.species) || a.id - b.id);
     this.keep = bestPack(sorted, state.capacity);
 
     this.add.image(0, 0, 'ocean').setOrigin(0).setTint(0x9a7a8a);
@@ -73,13 +73,14 @@ export class CoolerSelectScene extends Phaser.Scene {
     sorted.slice(0, c2 * maxRows).forEach((f, i) => {
       const tile = this.add.container(Math.round(18 + (i % c2) * cellW), Math.round(top + Math.floor(i / c2) * cellH)).setScale(k);
       const g = this.add.graphics();
-      const icon = this.add.image(11, twoLine ? 8 : h / 2, `fish-${f.tier}`).setScale(f.tier >= 4 ? 0.55 : 0.8);
+      const icon = this.add.image(11, twoLine ? 8 : h / 2, fishTexture(f.species));
+      icon.setScale(Math.min(0.8, 20 / icon.width)); // long fish (swordfish, hairtail) shrink to fit the tile
       const label = text(this, 26, twoLine ? h / 2 - 8 : h / 2 - 4, '', { shadow: false });
       const badge = text(this, 4, h - 9, '2x', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
       const zone = this.add.zone(w / 2, h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => { if (this.keep.has(f.id)) this.keep.delete(f.id); else this.keep.add(f.id); this.refresh(); });
       tile.add([g, icon, label, badge, zone]);
-      const name = cols === 3 || w * k >= 130 ? FISH[f.tier].name : FISH[f.tier].shortName;
+      const name = cols === 3 || w * k >= 130 ? speciesById(f.species).name : speciesById(f.species).shortName;
       this.tiles.push({ f, g, label, icon, badge, name, twoLine, w, h });
     });
 

@@ -1,12 +1,12 @@
 // Fish Journal milestones + Rival milestones: every badge, threshold and cash bonus lives here.
-import { FISH, FISH_TIERS, type FishTier } from './fishData';
+import { FISH, SPECIES, type FishTier } from './fishData';
 import { RIVALS } from './rivalData';
 
 /** Visual used for a badge: a fish sprite, a medal of a given metal, or a rival sticker. */
 export type BadgeMetal = 'bronze' | 'silver' | 'gold' | 'jade';
 export type BadgeIcon =
-  | { kind: 'fish'; tier: FishTier }
-  | { kind: 'medal'; metal: BadgeMetal; tier?: FishTier } // tier: small fish crest on the medal
+  | { kind: 'fish'; species: string }
+  | { kind: 'medal'; metal: BadgeMetal; species?: string }
   | { kind: 'sticker'; rival: number };
 
 export type BadgeGroup = 'discover' | 'species' | 'extra' | 'rival';
@@ -31,16 +31,16 @@ export const SPECIES_THRESHOLDS = [5, 15, 30] as const;
 export const SPECIES_METALS: BadgeMetal[] = ['bronze', 'silver', 'gold'];
 export const SPECIES_RANKS = ['Bronze', 'Silver', 'Gold'];
 
-/** Cash per species tier badge, indexed [tier][rank]. Deeper fish pay more. */
+/** Cash per species badge, indexed [tier][rank]. Deeper fish pay more. (v0.3: trimmed since there are 16 species now.) */
 export const SPECIES_CASH: Record<FishTier, [number, number, number]> = {
-  1: [30, 75, 150],
-  2: [50, 120, 250],
-  3: [80, 200, 400],
-  4: [120, 300, 600],
-  5: [160, 400, 800],
+  1: [20, 45, 90],
+  2: [30, 75, 150],
+  3: [50, 120, 240],
+  4: [75, 180, 360],
+  5: [100, 240, 480],
 };
 
-export const ALL_SPECIES_CASH = 250;
+export const ALL_SPECIES_CASH = 500;
 export const TOTAL_CATCH_GOAL = 100;
 export const TOTAL_CATCH_CASH = 300;
 export const PERFECT_GOALS: [number, number][] = [[5, 100], [25, 400]]; // [plates, cash]
@@ -51,30 +51,31 @@ export const RIVAL_PASS_CASH = 100;
 
 // ---------- badge ids ----------
 
-export const discoverId = (t: FishTier) => `discover-${t}`;
-export const speciesId = (t: FishTier, rank: number) => `species-${t}-${SPECIES_THRESHOLDS[rank]}`;
+export const discoverId = (species: string) => `discover-${species}`;
+export const speciesId = (species: string, rank: number) => `species-${species}-${SPECIES_THRESHOLDS[rank]}`;
+export const ALL_SPECIES_ID = `all-species-${SPECIES.length}`;
 export const rivalId = (i: number) => `rival-${i}`;
 
 // ---------- definitions ----------
 
 const species: BadgeDef[] = [];
 const discover: BadgeDef[] = [];
-for (const t of FISH_TIERS) {
-  const f = FISH[t];
+for (const f of SPECIES) {
+  const t = f.tier;
   discover.push({
-    id: discoverId(t), group: 'discover', title: `New species: ${f.name}`,
-    detail: `Tier ${t} from the ${f.zone}`,
-    short: f.shortName, cash: DISCOVER_CASH[t], icon: { kind: 'fish', tier: t },
+    id: discoverId(f.id), group: 'discover', title: `New species: ${f.name}`,
+    detail: `Tier ${t} from the ${FISH[t].zone}`,
+    short: f.shortName, cash: DISCOVER_CASH[t], icon: { kind: 'fish', species: f.id },
   });
   SPECIES_THRESHOLDS.forEach((n, r) => species.push({
-    id: speciesId(t, r), group: 'species', title: `${SPECIES_RANKS[r]} ${f.shortName}`,
+    id: speciesId(f.id, r), group: 'species', title: `${SPECIES_RANKS[r]} ${f.shortName}`,
     detail: `${n} ${f.name} caught`, short: `${SPECIES_RANKS[r]} x${n}`,
-    cash: SPECIES_CASH[t][r], icon: { kind: 'medal', metal: SPECIES_METALS[r], tier: t },
+    cash: SPECIES_CASH[t][r], icon: { kind: 'medal', metal: SPECIES_METALS[r], species: f.id },
   }));
 }
 
 export const EXTRA_BADGES: BadgeDef[] = [
-  { id: 'all-species', group: 'extra', title: 'Whole sea charted', detail: 'All 5 species discovered', short: 'Full chart', cash: ALL_SPECIES_CASH, icon: { kind: 'medal', metal: 'jade' } },
+  { id: ALL_SPECIES_ID, group: 'extra', title: 'Whole sea charted', detail: `All ${SPECIES.length} species discovered`, short: 'Full chart', cash: ALL_SPECIES_CASH, icon: { kind: 'medal', metal: 'jade' } },
   { id: `total-${TOTAL_CATCH_GOAL}`, group: 'extra', title: 'Century of fish', detail: `${TOTAL_CATCH_GOAL} fish caught in all`, short: `${TOTAL_CATCH_GOAL} fish`, cash: TOTAL_CATCH_CASH, icon: { kind: 'medal', metal: 'gold' } },
   ...PERFECT_GOALS.map(([n, cash], i): BadgeDef => ({
     id: `perfect-${n}`, group: 'extra', title: i === 0 ? 'Steady tongs' : 'Grill whisperer',
