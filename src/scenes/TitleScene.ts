@@ -1,0 +1,52 @@
+import Phaser from 'phaser';
+import { GAME_WIDTH, PALETTE, SAVE_KEY } from '../config/gameConfig';
+import { SaveSystem } from '../state/SaveSystem';
+import { GameState, state } from '../state/GameState';
+import { button, goTo, money, stonePanel, text } from '../ui/widgets';
+
+// Menu sits left over Hallasan so the sunrise over Seongsan Ilchulbong stays clear.
+const MENU_X = 140;
+
+export class TitleScene extends Phaser.Scene {
+  constructor() { super('Title'); }
+
+  create(): void {
+    this.cameras.main.fadeIn(400, 23, 20, 28);
+    this.add.image(0, 0, 'title-bg').setOrigin(0);
+
+    // The title is the one bold moment: big pixel type, rising with the sun once.
+    const title = this.add.container(0, 0);
+    const shadow = text(this, GAME_WIDTH / 2 + 2, 44, 'Jeju Fishing', { scale: 4, color: PALETTE.basaltDark, origin: [0.5, 0.5], shadow: false });
+    const main = text(this, GAME_WIDTH / 2, 42, 'Jeju Fishing', { scale: 4, color: PALETTE.foam, origin: [0.5, 0.5], shadow: false });
+    const sub = text(this, GAME_WIDTH / 2, 70, 'Catch it at dawn. Grill it by moonlight.', { color: PALETTE.canola, origin: [0.5, 0.5] });
+    title.add([shadow, main, sub]);
+    title.y = 20; title.alpha = 0;
+    this.tweens.add({ targets: title, y: 0, alpha: 1, duration: 900, ease: 'Cubic.easeOut' });
+
+    const hasSave = SaveSystem.hasSave();
+    const g = this.add.graphics();
+    stonePanel(g, MENU_X - 70, 96, 140, hasSave ? 70 : 52, PALETTE.basalt, 0.92);
+
+    button(this, MENU_X - 60, 104, 120, 16, 'New game', () => {
+      state.newGame();
+      SaveSystem.save();
+      goTo(this, 'Fishing');
+    });
+    const cont = button(this, MENU_X - 60, 126, 120, 16, 'Continue', () => {
+      if (SaveSystem.load()) goTo(this, 'Fishing');
+    });
+    if (hasSave) {
+      const probe = new GameState();
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) probe.fromSave(JSON.parse(raw));
+        text(this, MENU_X, 152, `Day ${probe.day}, ${money(probe.money)} in the jar`, { color: PALETTE.foam, origin: [0.5, 0.5] });
+      } catch { /* ignore */ }
+    } else {
+      cont.setEnabled(false);
+    }
+
+    text(this, GAME_WIDTH / 2, 258, 'A/D or mouse to steer. Space or click to cast.', { color: PALETTE.foam, origin: [0.5, 0.5] });
+    this.input.keyboard?.once('keydown-ENTER', () => { if (hasSave && SaveSystem.load()) goTo(this, 'Fishing'); });
+  }
+}

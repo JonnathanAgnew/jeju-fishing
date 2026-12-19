@@ -1,0 +1,63 @@
+// Order accuracy, payouts, nightly stars, reviews and the rival leaderboard.
+import Phaser from 'phaser';
+import {
+  ACCURACY_WEIGHTS, DONENESS, DONENESS_ADJACENT_CREDIT, MIN_PAYOUT_FRACTION, type Doneness, type Seasoning, type Topping,
+} from '../config/cookingData';
+import { CRAVING_MULTIPLIER, FISH, type FishTier } from '../config/fishData';
+import { RATING, REVIEWER_NAMES, REVIEWS, RIVALS } from '../config/rivalData';
+import type { GameState, ServedPlate } from '../state/GameState';
+
+export interface Order { tier: FishTier; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
+export interface Plate { tier: FishTier; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
+
+export function donenessScore(got: Doneness, want: Doneness): number {
+  if (got === 'Raw' || got === 'Burnt') return 0;
+  const diff = Math.abs(DONENESS.indexOf(got) - DONENESS.indexOf(want));
+  return diff === 0 ? 1 : diff === 1 ? DONENESS_ADJACENT_CREDIT : 0;
+}
+
+export function accuracy(plate: Plate, order: Order): number {
+  return ACCURACY_WEIGHTS.doneness * donenessScore(plate.doneness, order.doneness)
+    + ACCURACY_WEIGHTS.seasoning * (plate.seasoning === order.seasoning ? 1 : 0)
+    + ACCURACY_WEIGHTS.topping * (plate.topping === order.topping ? 1 : 0);
+}
+
+export function payout(tier: FishTier, acc: number, craving: boolean): number {
+  return Math.round(FISH[tier].price * (craving ? CRAVING_MULTIPLIER : 1) * Math.max(MIN_PAYOUT_FRACTION, acc));
+}
+
+export interface NightResult { earnings: number; avgSatisfaction: number; stars: number; newRating: number; }
+
+export function scoreNight(served: ServedPlate[], prevRating: number): NightResult {
+  const earnings = served.reduce((s, p) => s + p.payout, 0);
+  const avg = served.length ? served.reduce((s, p) => s + p.accuracy, 0) / served.length : 0;
+  const stars = served.length ? 1 + 4 * avg : RATING.emptyNightStars;
+  const newRating = Phaser.Math.Clamp(prevRating * (1 - RATING.blendNew) + stars * RATING.blendNew, 1, 5);
+  return { earnings, avgSatisfaction: avg, stars, newRating: Math.round(newRating * 10) / 10 };
+}
+
+export interface Review { author: string; stars: number; text: string; }
+
+export function writeReviews(served: ServedPlate[], avg: number): Review[] {
+  const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+  const names = Phaser.Utils.Array.Shuffle([...REVIEWER_NAMES]);
+  if (!served.length) return [{ author: names[0], stars: 1, text: REVIEWS.empty }];
+  const band = avg >= 0.85 ? 'great' : avg >= 0.65 ? 'good' : avg >= 0.4 ? 'meh' : 'bad';
+  const bandStars = { great: 5, good: 4, meh: 3, bad: 2 }[band];
+  const out: Review[] = [{ author: names[0], stars: bandStars, text: pick(REVIEWS[band]) }];
+  const burnt = served.some((p) => p.doneness === 'Burnt');
+  const raw = served.some((p) => p.doneness === 'Raw');
+  const happyCraving = served.some((p) => p.craving && p.accuracy >= 0.7);
+  if (burnt) out.push({ author: names[1], stars: 1, text: REVIEWS.burnt });
+  else if (raw) out.push({ author: names[1], stars: 1, text: REVIEWS.raw });
+  else if (happyCraving) out.push({ author: names[1], stars: 5, text: REVIEWS.craving });
+  return out;
+}
+
+export interface BoardRow { name: string; rating: number; you: boolean; }
+
+export function leaderboard(state: GameState): BoardRow[] {
+  const rows: BoardRow[] = RIVALS.map((r, i) => ({ name: r.name, rating: state.rivalRatings[i], you: false }));
+  rows.push({ name: 'Your Beach Grill', rating: state.rating, you: true });
+  return rows.sort((a, b) => b.rating - a.rating || (a.you ? -1 : 1));
+}

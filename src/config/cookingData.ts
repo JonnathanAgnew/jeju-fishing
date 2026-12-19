@@ -1,0 +1,47 @@
+// Grill heat, cook stages, seasonings/toppings, and payout accuracy weights.
+import type { FishTier } from './fishData';
+
+export const GRILL_SLOTS = 3;
+export const MAX_SEATED_CUSTOMERS = 3;
+
+export const DONENESS = ['Raw', 'Light Sear', 'Medium', 'Well-Blackened', 'Burnt'] as const;
+export type Doneness = (typeof DONENESS)[number];
+export const ORDERABLE_DONENESS: Doneness[] = ['Light Sear', 'Medium', 'Well-Blackened'];
+
+// Cook progress 0-100. Stage begins at these thresholds.
+export const DONENESS_THRESHOLDS: Record<Doneness, number> = {
+  Raw: 0, 'Light Sear': 22, Medium: 46, 'Well-Blackened': 68, Burnt: 88,
+};
+
+export const SEASONINGS = ['Plain', 'Salt & Pepper', 'Old Bay Spice', 'Garlic & Herb', 'Jeju Chili Rub'] as const;
+export const TOPPINGS = ['None', 'Soy Sauce', 'Mayo', 'Tartar Sauce', 'Citrus Ponzu'] as const;
+export type Seasoning = (typeof SEASONINGS)[number];
+export type Topping = (typeof TOPPINGS)[number];
+export const SEASONING_COLORS: Record<Seasoning, number> = {
+  Plain: 0xdddddd, 'Salt & Pepper': 0x8a8a8a, 'Old Bay Spice': 0xd4882a, 'Garlic & Herb': 0x7cc456, 'Jeju Chili Rub': 0xe0402a,
+};
+export const TOPPING_COLORS: Record<Topping, number> = {
+  None: 0x555555, 'Soy Sauce': 0x5a3420, Mayo: 0xfff2c0, 'Tartar Sauce': 0xe8e8b0, 'Citrus Ponzu': 0xffb830,
+};
+
+export const GRILL = {
+  tempMin: 35, // floor with the lid open (0-100 scale)
+  tempMax: 100,
+  tempStart: 60,
+  lidClosedRise: 20, // temp/s gained with the lid closed
+  lidOpenFall: 11, // temp/s lost with the lid open
+  cookRateAtMax: 9.5, // progress/s at temp 100
+  cookExponent: 1.4, // cook rate = max * (temp/100)^exp
+  lidClosedCookBonus: 1.3, // extra multiplier while the lid traps heat
+  tierCookMult: { 1: 1.15, 2: 1.0, 3: 0.88, 4: 0.78, 5: 0.68 } as Record<FishTier, number>,
+  displayTempC: [90, 340] as [number, number], // thermometer label range in C
+};
+
+// Accuracy = weighted sum. Doneness: exact = 1, one stage off (not raw/burnt) = partial, raw/burnt = 0.
+export const ACCURACY_WEIGHTS = { doneness: 0.5, seasoning: 0.25, topping: 0.25 };
+export const DONENESS_ADJACENT_CREDIT = 0.45;
+export const MIN_PAYOUT_FRACTION = 0.1; // even a bad plate pays this fraction (tip jar mercy)
+
+// How customers pick orders: seasoning/topping weights (index aligned with arrays above).
+export const SEASONING_WEIGHTS = [15, 25, 20, 20, 20];
+export const TOPPING_WEIGHTS = [15, 25, 15, 20, 25];

@@ -1,0 +1,61 @@
+# Jeju Fishing (Option A MVP)
+
+Day fishing, cooler packing, night beach-grill cooking, reviews and upgrades. Phaser 3.90 + TypeScript + Vite.
+Every sprite and background is generated in `src/scenes/BootScene.ts`, so it runs with no art files.
+
+## Run it
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # tsc --noEmit + production build into dist/
+npm run typecheck
+```
+
+## Controls
+
+| Where | Action |
+| --- | --- |
+| Briefing | Space or click to head out |
+| Fishing | Space or click to drop the hook, again to reel an empty hook back. A/D, arrows or the mouse steer while it sinks |
+| Catch fight | Hold A/D (or hold the mouse button and drag) to keep the yellow needle in the green zone |
+| Cooler | Click fish to keep or release. "Pack best value" picks the most valuable set that fits |
+| Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve. Space or L toggles the lid, 1-3 select a grill slot, the bottom rows season and top the selected fish |
+
+Progress saves to `localStorage` each night and after each purchase. In the browser console,
+`__state` is the live game state (try `__state.money = 5000` before visiting the shop).
+
+## Where to tune things (`src/config/`)
+
+| File | What lives there |
+| --- | --- |
+| `gameConfig.ts` | Day length (90 s), resolution, palette, save key |
+| `fishData.ts` | Fish prices/slots, craving weights, ocean layout, per-tier catch difficulty, needle physics |
+| `upgradeData.ts` | Boats/coolers, rods Lv.1-5, locked locations |
+| `cookingData.ts` | Grill heat rates, doneness thresholds, seasonings/toppings, accuracy weights |
+| `rivalData.ts` | Rival restaurants, star-rating blend, review text |
+
+### Defaults I chose where the design notes were silent
+
+- **Cravings:** weights T1 30, T2 30, T3 25, T4 9, T5 6 (2 distinct tiers a day).
+- **Catch fight:** green zone 34% of the bar at T1 down to 18% at T5. Chaos (zone speed and dart frequency) ramps from 1x at the bite to 1.15x (T1) … 3.0x (T5) at the surface. Bar shake 0 px (T1) to 5 px (T5). Out of the zone the line loses 0.30-0.60 of its buffer per second; in the zone it regains 0.18/s.
+- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
+- **Boats:** Old Kayak 10 slots, Dinghy 15 ($250), Skiff 22 ($600), Trawler 30 ($1200), Island Cruiser 40 ($2200).
+- **Customers:** one guest per fish in the cooler, up to 3 seated. Empty cooler means a skipped night (1.5 stars).
+- **Grill:** heat 35-100 (shown as 90-340 C). Lid closed +20/s, open -11/s. Cook rate 9.5/s at max heat, 1.3x with the lid closed, slower for bigger fish. Stages start at Light Sear 22, Medium 46, Well-Blackened 68, Burnt 88.
+- **Accuracy:** doneness 50% (one stage off earns 45% of that), seasoning 25%, topping 25%. Raw or Burnt earns 0 for doneness. Payout = price x 2.0 craving x accuracy, never below 10%.
+- **Stars:** tonight = 1 + 4 x average accuracy, blended 40% into the running rating (starts at 3.0).
+- **Rivals:** Grandma Kim Haenyeo Kitchen 4.6, Halla Hoe Hut 4.3, Seongsan Sunrise Grill 3.8, Udo Peanut Fish Shack 3.2, each drifting a little every day.
+
+## Visual direction
+
+Made with the frontend-design skill (`.claude/skills/frontend-design/`). The palette comes from Jeju itself:
+basalt `#2a2630`, Hallabong tangerine `#f39a2b`, Seongsan turquoise `#3fc6c0`, canola `#f5d94a`, abyss indigo `#1d1b4a`, sea foam `#eaf4ef`.
+UI panels are porous volcanic stone, not generic cards. Text uses a hand-drawn 5x7 pixel font with lowercase (`src/ui/pixelFont.ts`), so copy is in sentence case.
+The one bold moment is the title: sunrise over Seongsan Ilchulbong behind a batdam stone wall and canola field.
+Gradients are banded with Bayer dithering for the 16-bit look.
+
+## Swapping in real art
+
+`BootScene` makes textures with these keys: `fish-1`..`fish-5`, `kayak`, `hook`, `cust-0`..`cust-5`, `ocean`, `cliffs`, `night`, `title-bg`, `kelp`, `smoke`, `flame`.
+Load an Aseprite/LDtk export under the same key in a `preload()` and skip its generator.
