@@ -1,9 +1,9 @@
 // LOCKED API (owner: Avatar agent). Player avatar art: 24x32 px frames generated at runtime from
 // AvatarSettings, with idle (breathing bob + occasional blink), walk and sit animations.
-// STUB: replace the internals; keep every exported name and signature.
 import Phaser from 'phaser';
-import { AVATAR_SIZE, CLOTH_COLORS, HAIR_COLORS, SKIN_TONES } from '../config/avatarData';
+import { AVATAR_SIZE } from '../config/avatarData';
 import { state, type AvatarSettings } from '../state/GameState';
+import { renderFrame, type FramePose } from './avatar/render';
 
 export type AvatarAnim = 'idle' | 'walk' | 'sit';
 
@@ -14,6 +14,23 @@ export function avatarId(a: AvatarSettings): string {
   return `${a.body[0]}${a.hair}-${a.hairColor}-${a.skin}-${a.outfit}-${a.top}-${a.bottom}`;
 }
 
+// Sheet layout, one AVATAR_SIZE frame each.
+const POSES: FramePose[] = [
+  { legs: 'stand', bob: 0, blink: false, look: 0, swing: 0 }, // 0 idle up
+  { legs: 'stand', bob: 1, blink: false, look: 0, swing: 0 }, // 1 idle down (breath out)
+  { legs: 'stand', bob: 0, blink: true, look: 0, swing: 0 }, // 2 idle blink
+  { legs: 'stepL', bob: 1, blink: false, look: 1, swing: 1 }, // 3 walk: left foot lifted
+  { legs: 'stand', bob: 0, blink: false, look: 1, swing: 0 }, // 4 walk: passing
+  { legs: 'stepR', bob: 1, blink: false, look: 1, swing: -1 }, // 5 walk: right foot lifted
+  { legs: 'stand', bob: 0, blink: false, look: 1, swing: 0 }, // 6 walk: passing
+  { legs: 'sit', bob: 0, blink: false, look: 0, swing: 0 }, // 7 sit up
+  { legs: 'sit', bob: 1, blink: false, look: 0, swing: 0 }, // 8 sit down
+  { legs: 'sit', bob: 0, blink: true, look: 0, swing: 0 }, // 9 sit blink
+];
+
+// A slow breath with one quick blink roughly every 3 seconds. [frame offset, ms]
+const BREATH: [number, number][] = [[0, 520], [1, 520], [0, 520], [1, 520], [0, 380], [2, 130], [0, 90], [1, 520]];
+
 /**
  * Build (once per look) the spritesheet texture and its animations. Frames are AVATAR_SIZE.
  * 'sit' frames show the avatar seated (for boats); 'walk' faces right.
@@ -21,27 +38,26 @@ export function avatarId(a: AvatarSettings): string {
 export function ensureAvatar(scene: Phaser.Scene, a: AvatarSettings = state.avatar): AvatarKeys {
   const id = avatarId(a);
   const keys: AvatarKeys = { texture: `avatar-${id}`, idle: `avatar-${id}-idle`, walk: `avatar-${id}-walk`, sit: `avatar-${id}-sit` };
-  if (scene.textures.exists(keys.texture)) return keys;
   const { w, h } = AVATAR_SIZE;
-  const frames = 4;
-  const tex = scene.textures.createCanvas(keys.texture, w * frames, h)!;
-  const ctx = tex.getContext();
-  const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
-  for (let f = 0; f < frames; f++) {
-    const ox = f * w;
-    ctx.fillStyle = hex(SKIN_TONES[a.skin].color); ctx.fillRect(ox + 8, 4, 8, 8);
-    ctx.fillStyle = hex(HAIR_COLORS[a.hairColor].color); ctx.fillRect(ox + 7, 2, 10, 4);
-    ctx.fillStyle = hex(CLOTH_COLORS[a.top].color); ctx.fillRect(ox + 6, 12, 12, 10);
-    ctx.fillStyle = hex(CLOTH_COLORS[a.bottom].color); ctx.fillRect(ox + 7, 22, 10, f === 3 ? 4 : 10);
+  if (!scene.textures.exists(keys.texture)) {
+    const tex = scene.textures.createCanvas(keys.texture, w * POSES.length, h)!;
+    const ctx = tex.getContext();
+    POSES.forEach((pose, f) => {
+      const img = ctx.createImageData(w, h);
+      img.data.set(renderFrame(a, pose));
+      ctx.putImageData(img, f * w, 0);
+      tex.add(f, 0, f * w, 0, w, h);
+    });
+    tex.refresh();
   }
-  for (let f = 0; f < frames; f++) tex.add(f, 0, f * w, 0, w, h);
-  tex.refresh();
-  const mk = (key: string, fr: number[], rate: number) => {
-    if (!scene.anims.exists(key)) scene.anims.create({ key, frames: fr.map((frame) => ({ key: keys.texture, frame })), frameRate: rate, repeat: -1 });
+  // Animations are global, so they survive scene changes; durations are exact (msPerFrame 0).
+  const mk = (key: string, fr: [number, number][], repeat = -1) => {
+    if (scene.anims.exists(key)) return;
+    scene.anims.create({ key, frames: fr.map(([frame, duration]) => ({ key: keys.texture, frame, duration })), frameRate: 1000, repeat });
   };
-  mk(keys.idle, [0, 1], 2);
-  mk(keys.walk, [1, 2], 6);
-  mk(keys.sit, [3], 1);
+  mk(keys.idle, BREATH);
+  mk(keys.walk, [[3, 130], [4, 130], [5, 130], [6, 130]]);
+  mk(keys.sit, BREATH.map(([f, d]) => [f + 7, d]));
   return keys;
 }
 

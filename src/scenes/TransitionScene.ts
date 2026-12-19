@@ -1,17 +1,399 @@
-// LOCKED (owner: Vignette agent). ~2.5 s skippable day/night transition vignettes.
-// STUB: replace the internals; keep the class name, scene key 'Transition' and init data shape.
+// Day/night transition vignettes (~2.5 s, skippable with click, Space or Enter).
+//   morning: sunrise harbor. The avatar walks the dock, hops into the boat, and heads out to sea.
+//   evening: sunset beach. The boat runs ashore, the avatar walks to the Beach Grill, lights come on.
+// The world is a 240x135 stage drawn at camera zoom 2 (chunky pixels, a big readable avatar);
+// captions live on a second, unzoomed UI camera. All motion runs off one delta-driven clock.
 import Phaser from 'phaser';
-import { GAME_WIDTH, PALETTE } from '../config/gameConfig';
-import { button, goTo, text } from '../ui/widgets';
+import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { state } from '../state/GameState';
+import { makeAvatar, playAvatar } from '../ui/avatarArt';
+import { BoatView, boatDims } from '../ui/boatArt';
+import { goTo, onKey, text } from '../ui/widgets';
+import {
+  DECK_Y, DOCK_END, DOCK_X, HZ, PAN, STALL, VH, VW, WATER, ensureVignetteArt, shoreX,
+} from '../ui/vignette/vignetteArt';
 
 export interface TransitionData { kind: 'morning' | 'evening'; next: string; nextData?: object; }
 
+const SUNRISE_X = 150; // sun comes up in the gap west of Seongsan Ilchulbong
+const LENGTH = { morning: 2.55, evening: 2.6 }; // seconds before the scene hands over
+const UI_Y = 4000; // UI objects live far below the stage, where only the UI camera looks
+const BAR_TOP = 14;
+const BAR_BOTTOM = 28;
+const FADE = { r: 23, g: 20, b: 28 }; // matches goTo()
+
+interface Particle { obj: Phaser.GameObjects.Image; vx: number; vy: number; age: number; life: number; a0: number; grow: number; }
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
+const easeInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2;
+const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
+
 export class TransitionScene extends Phaser.Scene {
-  private data0: TransitionData = {} as TransitionData;
+  private data0: TransitionData = { kind: 'morning', next: 'Fishing' };
+  private t = 0;
+  private leaving = false;
+  private uiCam!: Phaser.Cameras.Scene2D.Camera;
+  private progress!: Phaser.GameObjects.Rectangle;
+  private particles: Particle[] = [];
+  private wakeClock = 0;
+  private boat!: BoatView;
+  private boatW = 56;
+  private boatX0 = 0;
+  private walker: Phaser.GameObjects.Sprite | null = null;
+  private rider: Phaser.GameObjects.Sprite | null = null;
+  private phase = 0; // story beat reached, so one-off events fire exactly once
+  private glints: { img: Phaser.GameObjects.Image; phase: number; speed: number }[] = [];
+  private streaks: Phaser.GameObjects.Image[] = [];
+  private glintScale = 1;
+  // morning
+  private sun!: Phaser.GameObjects.Image;
+  private gulls: { img: Phaser.GameObjects.Image; vx: number; flap: number }[] = [];
+  private hopFrom = { x: 0, y: 0 };
+  // evening
+  private duskLayers: Phaser.GameObjects.Image[] = [];
+  private shade!: Phaser.GameObjects.Rectangle;
+  private foam!: Phaser.GameObjects.Graphics;
+  private bulbs: { dot: Phaser.GameObjects.Rectangle; halo: Phaser.GameObjects.Image; color: number; at: number }[] = [];
+  private grillGlow: Phaser.GameObjects.Image[] = [];
+  private smokeClock = 0;
+
   constructor() { super('Transition'); }
-  init(data: TransitionData): void { this.data0 = data ?? ({} as TransitionData); }
+
+  init(data: TransitionData): void {
+    this.data0 = { kind: data?.kind === 'evening' ? 'evening' : 'morning', next: data?.next ?? 'Fishing', nextData: data?.nextData };
+  }
+
   create(): void {
-    text(this, GAME_WIDTH / 2, 40, 'Transition (stub)', { origin: [0.5, 0.5], color: PALETTE.foam, scale: 2 });
-    button(this, GAME_WIDTH / 2 - 50, 200, 100, 18, 'Continue', () => goTo(this, this.data0.next ?? 'Fishing', this.data0.nextData));
+    this.t = 0; this.glintScale = 1; this.leaving = false; this.phase = 0; this.wakeClock = 0; this.smokeClock = 0;
+    this.particles = []; this.glints = []; this.streaks = []; this.gulls = [];
+    this.duskLayers = []; this.bulbs = []; this.grillGlow = [];
+    this.walker = null; this.rider = null;
+
+    const kind = this.data0.kind;
+    ensureVignetteArt(this, kind);
+
+    const cam = this.cameras.main;
+    cam.setOrigin(0, 0).setZoom(GAME_WIDTH / VW).setScroll(0, 0).setBackgroundColor(PALETTE.basaltDark);
+    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT).setScroll(0, UI_Y);
+    cam.fadeIn(240, FADE.r, FADE.g, FADE.b);
+    this.uiCam.fadeIn(240, FADE.r, FADE.g, FADE.b);
+
+    if (kind === 'morning') this.buildMorning(); else this.buildEvening();
+    this.buildUi();
+
+    // Skip: any click, Space or Enter (ignoring the first instant so the press that opened us can't).
+    this.input.on('pointerdown', () => this.skip());
+    onKey(this, (e) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') this.skip(); });
+  }
+
+  // ------------------------------------------------------------------ shared
+
+  private buildUi(): void {
+    const kind = this.data0.kind;
+    const y0 = UI_Y;
+    const bar = (y: number, h: number) => this.add.rectangle(0, y0 + y, GAME_WIDTH, h, PALETTE.basaltDark).setOrigin(0);
+    bar(0, BAR_TOP);
+    bar(GAME_HEIGHT - BAR_BOTTOM, BAR_BOTTOM);
+    // A hairline that fills while the vignette plays, so the wait reads as finite.
+    this.add.rectangle(0, y0 + GAME_HEIGHT - BAR_BOTTOM, GAME_WIDTH, 1, PALETTE.basalt).setOrigin(0);
+    this.progress = this.add.rectangle(0, y0 + GAME_HEIGHT - BAR_BOTTOM, 0, 1, kind === 'morning' ? PALETTE.canola : PALETTE.tangerine).setOrigin(0);
+
+    const title = kind === 'morning' ? `Day ${state.day}` : `Night ${state.day}`;
+    const sub = kind === 'morning' ? 'Heading out at sunrise' : 'The Beach Grill opens';
+    const cy = y0 + GAME_HEIGHT - BAR_BOTTOM / 2;
+    const t = text(this, 12, cy, title, { scale: 2, origin: [0, 0.5], color: kind === 'morning' ? PALETTE.canola : PALETTE.tangerine });
+    text(this, 12 + t.width + 10, cy + 2, sub, { origin: [0, 0.5], color: PALETTE.foam });
+    text(this, GAME_WIDTH - 10, cy + 2, 'Click or Space to skip', { origin: [1, 0.5], color: 0x9d97a8 });
+  }
+
+  private skip(): void {
+    if (this.t < 0.15) return;
+    this.finish();
+  }
+
+  private finish(): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.uiCam.fadeOut(220, FADE.r, FADE.g, FADE.b);
+    goTo(this, this.data0.next, this.data0.nextData);
+  }
+
+  update(_time: number, deltaMs: number): void {
+    const dt = Math.min(deltaMs, 50) / 1000; // clamp so a background-tab hitch doesn't teleport things
+    this.t += dt;
+    const len = LENGTH[this.data0.kind];
+    this.progress.width = Math.round(GAME_WIDTH * clamp01(this.t / len));
+
+    for (const g of this.glints) {
+      g.phase += dt * g.speed;
+      const s = Math.sin(g.phase);
+      g.img.setAlpha(s > 0.4 ? ((s - 0.4) / 0.6) * this.glintScale : 0);
+    }
+    for (const s of this.streaks) {
+      s.x -= dt * (3 + (s.y - WATER) * 0.15);
+      if (s.x < -20) s.x += VW + PAN + 40;
+    }
+
+    if (this.data0.kind === 'morning') this.updateMorning(dt); else this.updateEvening(dt);
+    this.updateParticles(dt);
+    if (this.t >= len) this.finish();
+  }
+
+  private spawn(key: string, x: number, y: number, o: { vx?: number; vy?: number; life: number; tint?: number; alpha?: number; w?: number; h?: number; depth: number; grow?: number; add?: boolean }): void {
+    const obj = this.add.image(Math.round(x), Math.round(y), key).setDepth(o.depth).setAlpha(o.alpha ?? 1);
+    if (o.tint !== undefined) obj.setTint(o.tint);
+    if (o.w || o.h) obj.setDisplaySize(o.w ?? 1, o.h ?? 1);
+    if (o.add) obj.setBlendMode(Phaser.BlendModes.ADD);
+    this.particles.push({ obj, vx: o.vx ?? 0, vy: o.vy ?? 0, age: 0, life: o.life, a0: o.alpha ?? 1, grow: o.grow ?? 0 });
+  }
+
+  private updateParticles(dt: number): void {
+    this.particles = this.particles.filter((p) => {
+      p.age += dt;
+      if (p.age >= p.life) { p.obj.destroy(); return false; }
+      p.obj.x += p.vx * dt;
+      p.obj.y += p.vy * dt;
+      if (p.grow) p.obj.setScale(p.obj.scaleX + p.grow * dt);
+      p.obj.setAlpha(p.a0 * (1 - p.age / p.life));
+      return true;
+    });
+  }
+
+  /** Foam trail behind a moving boat: two rows that spread into a V and fade. */
+  private wake(dt: number, speed: number): void {
+    if (speed < 8) return;
+    this.wakeClock += dt;
+    const every = Phaser.Math.Clamp(1.2 / speed, 0.02, 0.08);
+    while (this.wakeClock >= every) {
+      this.wakeClock -= every;
+      const sx = this.boat.x - this.boatW / 2 + 2;
+      for (const side of [-1, 1]) {
+        this.spawn('px', sx + Phaser.Math.Between(-2, 1), WATER + (side > 0 ? 1 : 0), {
+          vx: -speed * 0.08, vy: side * 3, life: 0.7, tint: PALETTE.foam, alpha: 0.85, w: Phaser.Math.Between(2, 4), h: 1, depth: 19,
+        });
+      }
+      if (Math.random() < 0.4) this.spawn('px', sx - 2, WATER - 1, { vx: -speed * 0.2, vy: -6, life: 0.35, tint: 0xffffff, alpha: 0.9, w: 1, h: 1, depth: 21 });
+    }
+  }
+
+  private splash(x: number, y: number): void {
+    for (let i = 0; i < 8; i++) {
+      this.spawn('droplet', x + Phaser.Math.Between(-6, 6), y, {
+        vx: Phaser.Math.Between(-18, 18), vy: Phaser.Math.Between(-26, -10), life: 0.45, alpha: 0.9, depth: 26,
+      });
+    }
+  }
+
+  private addGlints(cx: number, depth: number, sf: number): void {
+    for (let i = 0; i < 16; i++) {
+      const dy = 2 + Math.pow(Math.random(), 0.8) * (VH - HZ - 6);
+      const spread = 4 + dy * 0.6;
+      const img = this.add.image(Math.round(cx + Phaser.Math.FloatBetween(-spread, spread)), Math.round(HZ + dy), 'vig-glint')
+        .setDepth(depth).setScrollFactor(sf, 1).setAlpha(0);
+      this.glints.push({ img, phase: Math.random() * Math.PI * 2, speed: 3 + Math.random() * 4 });
+    }
+  }
+
+  private addStreaks(color: number, alpha: number): void {
+    for (let i = 0; i < 9; i++) {
+      const y = WATER + 4 + Math.round(Math.random() * (VH - WATER - 8));
+      const w = 4 + Math.round((y - WATER) * 0.35 + Math.random() * 6);
+      this.streaks.push(this.add.image(Math.round(Math.random() * (VW + PAN)), y, 'px').setOrigin(0, 0.5)
+        .setDisplaySize(w, 1).setTint(color).setAlpha(alpha).setDepth(5));
+    }
+  }
+
+  // ------------------------------------------------------------------ morning
+
+  private buildMorning(): void {
+    const sf = 0.1; // far layers barely move when the camera pans after the boat
+    this.add.image(0, 0, 'vig-dawn-sky').setOrigin(0).setScrollFactor(sf, 1).setDepth(0);
+    this.sun = this.add.image(SUNRISE_X, HZ + 8, 'vig-dawn-sun').setScrollFactor(sf, 1).setDepth(1);
+    this.add.image(0, HZ + 1, 'vig-dawn-peaks').setOrigin(0, 1).setScrollFactor(0.15, 1).setDepth(2);
+    this.add.image(0, HZ, 'vig-dawn-sea').setOrigin(0).setScrollFactor(sf, 1).setDepth(3);
+    this.addGlints(SUNRISE_X, 4, sf);
+    this.addStreaks(0xbfeaf0, 0.35);
+    for (let i = 0; i < 2; i++) {
+      const img = this.add.image(-10 - i * 22, 22 + i * 9, 'vig-gull-0').setDepth(6).setScrollFactor(0.5, 1);
+      this.gulls.push({ img, vx: 22 + i * 5, flap: i * 0.1 });
+    }
+    this.add.image(DOCK_X, DECK_Y - 16, 'vig-dock').setOrigin(0).setDepth(10);
+
+    const look = undefined; // BoatView defaults to the player's current boat look
+    this.boatW = boatDims(state.boatLevel).w;
+    this.boatX0 = Math.round(DOCK_END + this.boatW / 2 + 1);
+    this.boat = new BoatView(this, this.boatX0, WATER, look).setDepth(20);
+    this.walker = makeAvatar(this, 30, DECK_Y, { anim: 'walk' }).setDepth(25);
+  }
+
+  private updateMorning(dt: number): void {
+    const t = this.t;
+    const WALK_END = 0.85, HOP_END = 1.12, DEPART = 1.22;
+    this.sun.y = Math.round(HZ + 8 - 20 * easeOut(clamp01(t / 2.4)));
+    for (const g of this.gulls) {
+      g.img.x += g.vx * dt;
+      g.img.y += Math.sin((t + g.flap) * 3) * 2 * dt;
+      g.img.setTexture(Math.floor((t + g.flap) / 0.16) % 2 ? 'vig-gull-1' : 'vig-gull-0');
+    }
+
+    // Beat 1: walk the dock.
+    if (this.phase === 0 && this.walker) {
+      this.walker.x = Math.round(lerp(30, DOCK_END - 7, seg(t, 0, WALK_END)));
+      if (t >= WALK_END) {
+        this.phase = 1;
+        this.hopFrom = { x: this.walker.x, y: DECK_Y };
+        playAvatar(this.walker, 'idle');
+      }
+    }
+    // Beat 2: hop down into the boat, landing on its seat.
+    if (this.phase === 1 && this.walker) {
+      const p = seg(t, WALK_END, HOP_END);
+      const seat = this.boat.anchors.seat;
+      const tx = this.boat.x + seat.x, ty = this.boat.y + seat.y;
+      this.walker.x = Math.round(lerp(this.hopFrom.x, tx, p));
+      this.walker.y = Math.round(lerp(this.hopFrom.y, ty, p) - Math.sin(p * Math.PI) * 9);
+      if (p >= 1) {
+        this.phase = 2;
+        this.walker.destroy();
+        this.walker = null;
+        this.rider = makeAvatar(this, 0, 0, { anim: 'sit' });
+        this.boat.attachRider(this.rider);
+        this.splash(tx, WATER);
+      }
+    }
+    // Beat 3: cast off. The boat accelerates right; the camera drifts after it.
+    if (t >= DEPART) {
+      const d = t - DEPART;
+      const accel = 240;
+      this.boat.x = Math.round(this.boatX0 + 0.5 * accel * d * d);
+      this.wake(dt, accel * d);
+      this.cameras.main.scrollX = Math.round(PAN * easeInOut(clamp01(d / 1.3)));
+    }
+  }
+
+  // ------------------------------------------------------------------ evening
+
+  private buildEvening(): void {
+    this.add.image(0, 0, 'vig-sunset-sky').setOrigin(0).setDepth(0);
+    const duskSky = this.add.image(0, 0, 'vig-dusk-sky').setOrigin(0).setDepth(0.5).setAlpha(0);
+    this.sun = this.add.image(50, HZ - 8, 'vig-sunset-sun').setDepth(1);
+    this.add.image(0, HZ + 1, 'vig-dusk-peaks').setOrigin(0, 1).setDepth(2);
+    this.add.image(0, HZ, 'vig-sunset-sea').setOrigin(0).setDepth(3);
+    const duskSea = this.add.image(0, HZ, 'vig-dusk-sea').setOrigin(0).setDepth(3.5).setAlpha(0);
+    this.duskLayers = [duskSky, duskSea];
+    this.addGlints(50, 4, 1);
+    this.addStreaks(0xffb880, 0.3);
+
+    this.add.image(0, HZ, 'vig-beach').setOrigin(0).setDepth(10);
+    this.foam = this.add.graphics().setDepth(11);
+    this.add.image(STALL.x, STALL.y, 'vig-stall').setOrigin(0, 1).setDepth(12);
+    // Fish emblem on the roof board.
+    if (this.textures.exists('fish-1')) this.add.image(STALL.x + STALL.w / 2, STALL.y - STALL.h + 2, 'fish-1').setOrigin(0.5, 1).setDepth(12);
+    this.add.image(209, 113, 'vig-grill').setOrigin(0.5, 1).setDepth(14);
+
+    // String lights: a sagging wire between the awning posts, bulbs dark until the grill opens.
+    const p0 = { x: STALL.x + 2, y: STALL.y - STALL.h + 13 }, p1 = { x: STALL.x + STALL.w - 3, y: STALL.y - STALL.h + 13 };
+    const wire = this.add.graphics().setDepth(42);
+    const sag = (u: number) => ({ x: lerp(p0.x, p1.x, u), y: lerp(p0.y, p1.y, u) + Math.sin(u * Math.PI) * 6 });
+    wire.fillStyle(0x141020);
+    for (let i = 0; i <= 60; i++) { const q = sag(i / 60); wire.fillRect(Math.round(q.x), Math.round(q.y), 1, 1); }
+    const colors = [PALETTE.canola, PALETTE.tangerine, PALETTE.foam, PALETTE.turquoise];
+    const N = 8;
+    for (let i = 0; i < N; i++) {
+      const q = sag((i + 0.5) / N);
+      const color = colors[i % colors.length];
+      const halo = this.add.image(Math.round(q.x), Math.round(q.y) + 2, 'vig-glow').setTint(color).setScale(0.36)
+        .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41);
+      const dot = this.add.rectangle(Math.round(q.x), Math.round(q.y) + 1, 2, 2, 0x4a4352).setOrigin(0.5, 0).setDepth(43);
+      // Bulbs flick on left to right; the fifth one stutters before catching.
+      this.bulbs.push({ dot, halo, color, at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0) });
+    }
+    // Coal glow on the grill and a warm pool of light on the sand.
+    this.grillGlow = [
+      this.add.image(208, 101, 'vig-glow').setTint(PALETTE.tangerine).setScale(0.7),
+      this.add.image(204, 116, 'vig-glow').setTint(0xffa040).setScale(2.6, 1.1),
+    ].map((g) => g.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41));
+
+    // Night falls over the foreground too; the lamps and glow sit above this shade.
+    this.shade = this.add.rectangle(0, 0, VW, VH, PALETTE.indigo).setOrigin(0).setAlpha(0).setDepth(40);
+
+    this.boatW = boatDims(state.boatLevel).w;
+    this.boatX0 = -this.boatW;
+    this.boat = new BoatView(this, this.boatX0, WATER).setDepth(20);
+    this.rider = makeAvatar(this, 0, 0, { anim: 'sit' });
+    this.boat.attachRider(this.rider);
+  }
+
+  private updateEvening(dt: number): void {
+    const t = this.t;
+    const ARRIVE = 1.0, HOP_END = 1.28, WALK_END = 1.85;
+    const night = easeInOut(clamp01(t / 2.5));
+    this.duskLayers.forEach((l) => l.setAlpha(night * 0.92));
+    this.glintScale = 1 - night * 0.8;
+    this.shade.setAlpha(night * 0.38);
+    this.sun.y = Math.round(HZ - 8 + 20 * clamp01(t / 2.2));
+    this.sun.setAlpha(1 - night * 0.4);
+
+    // Waves wash up and down the sand.
+    const wash = (Math.sin(t * 3.2) + 1) * 1.6;
+    this.foam.clear();
+    for (let y = 85; y < VH; y++) {
+      const x = Math.round(shoreX(y) - wash - (y % 3 === 0 ? 1 : 0));
+      this.foam.fillStyle(PALETTE.foam, 0.85).fillRect(x, y, 2, 1);
+      if (y % 2 === 0) this.foam.fillStyle(0xbfeaf0, 0.5).fillRect(x - 3, y, 1, 1);
+    }
+
+    // Beat 1: run in toward the beach and ease to a stop at the water's edge.
+    const stopX = Math.round(shoreX(WATER) - this.boatW / 2 + 2);
+    if (this.phase === 0) {
+      const p = seg(t, 0, ARRIVE);
+      const prev = this.boat.x;
+      this.boat.x = Math.round(lerp(this.boatX0, stopX, easeOut(p)));
+      this.wake(dt, dt > 0 ? (this.boat.x - prev) / dt : 0);
+      if (p >= 1) {
+        this.phase = 1;
+        const seat = this.boat.anchors.seat;
+        this.hopFrom = { x: this.boat.x + seat.x, y: this.boat.y + seat.y };
+        this.rider?.destroy();
+        this.rider = null;
+        this.walker = makeAvatar(this, this.hopFrom.x, this.hopFrom.y, { anim: 'idle' }).setDepth(25);
+      }
+    }
+    // Beat 2: hop out onto the sand.
+    const land = { x: Math.round(shoreX(WATER + 3)) + 6, y: WATER + 3 };
+    if (this.phase === 1 && this.walker) {
+      const p = seg(t, ARRIVE, HOP_END);
+      this.walker.x = Math.round(lerp(this.hopFrom.x, land.x, p));
+      this.walker.y = Math.round(lerp(this.hopFrom.y, land.y, p) - Math.sin(p * Math.PI) * 8);
+      if (p >= 1) { this.phase = 2; playAvatar(this.walker, 'walk'); }
+    }
+    // Beat 3: walk up to the grill.
+    if (this.phase === 2 && this.walker) {
+      const p = seg(t, HOP_END, WALK_END);
+      this.walker.x = Math.round(lerp(land.x, 186, p));
+      this.walker.y = Math.round(lerp(land.y, 113, p));
+      if (p >= 1) { this.phase = 3; playAvatar(this.walker, 'idle'); }
+    }
+    // Beat 4: lights on, coals glowing, first smoke.
+    for (const b of this.bulbs) {
+      const on = t >= b.at && !(b.at > 2.1 && t < b.at + 0.06 && t > b.at + 0.02);
+      b.dot.setFillStyle(on ? b.color : 0x4a4352);
+      b.halo.setAlpha(on ? 0.45 : 0);
+    }
+    const heat = seg(t, 1.9, 2.4);
+    const flicker = 0.85 + Math.sin(t * 23) * 0.08 + Math.sin(t * 37) * 0.07;
+    this.grillGlow[0].setAlpha(heat * 0.8 * flicker);
+    this.grillGlow[1].setAlpha(heat * 0.28 * flicker);
+    if (t > 1.95) {
+      this.smokeClock += dt;
+      while (this.smokeClock >= 0.11) {
+        this.smokeClock -= 0.11;
+        this.spawn('smoke', 206 + Phaser.Math.Between(-4, 4), 100, {
+          vx: Phaser.Math.Between(-3, 5), vy: -Phaser.Math.Between(10, 16), life: 1.1, tint: 0xc8bccc, alpha: 0.55, depth: 44, grow: 0.9,
+        });
+      }
+    }
   }
 }

@@ -6,7 +6,7 @@ export const DECAL_COST = 150;
 
 // 10 buyable kayak paints. The kayak starts in its free factory finish (paint index -1).
 export const PAINTS: { name: string; hull: number }[] = [
-  { name: 'Sunset Orange', hull: 0xf08a2a },
+  { name: 'Sunrise Violet', hull: 0x7a56b0 },
   { name: 'Hallabong Tangerine', hull: 0xf3a63a },
   { name: 'Seongsan Turquoise', hull: 0x3fc6c0 },
   { name: 'Canola Yellow', hull: 0xf5d94a },
