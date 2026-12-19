@@ -1,0 +1,31 @@
+/* Award toasts (journal medals, rival milestones): drop in under the top HUD, above every scene's DOM. */
+.award-ui { z-index: 5; }
+.award-ui .award {
+  position: absolute; left: 50%; top: 4.6em;
+  transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.7em;
+  min-width: 19em; max-width: 90%;
+  padding: 0.45em 1em 0.45em 0.45em;
+  border-radius: 1em;
+  animation: award-in 300ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+.award-ui .award.is-leaving { animation: award-out 220ms ease-in both; }
+.award-ui .award-well {
+  flex: none; width: 2.6em; height: 2.6em; border-radius: 0.7em;
+  display: grid; place-items: center;
+  background: rgba(0, 0, 0, 0.22); border: 1px solid var(--glass-rim);
+}
+.award-ui .award-ico { width: 2em; height: 2em; object-fit: contain; image-rendering: pixelated; }
+.award-ui .award-text { flex: 1; min-width: 0; }
+.award-ui .award-label { font-size: 0.72em; color: var(--glass-text-soft); }
+.award-ui .award-title { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.05em; }
+.award-ui .award-detail { font-size: 0.8em; color: var(--glass-text-soft); }
+.award-ui .award-cash { font-weight: 700; color: #7ee0a6; }
+.award-ui .award::after {
+  content: ''; position: absolute; right: 0.35em; top: 22%; bottom: 22%; width: 3px; border-radius: 2px;
+  background: var(--accent);
+}
+.award-ui .award--teal::after { background: #3cc6b5; }
+@keyframes award-in { from { opacity: 0; transform: translate(-50%, -1.2em); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes award-out { to { opacity: 0; transform: translate(-50%, -1em); } }
+@media (prefers-reduced-motion: reduce) { .award-ui .award, .award-ui .award.is-leaving { animation: none; } }

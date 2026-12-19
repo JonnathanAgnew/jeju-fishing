@@ -1,0 +1,278 @@
+// Beach Grill HUD in HTML "Moonlit Ember Glass" (theme-ember), drawn over the moonlit shack.
+//
+// Layout (canvas-anchored, so the grill grates and guests stay clear at every UI Scale):
+//   top bar        Night X · Beach Grill, star rating, $ earned, fish left, streak, Close up, Pause
+//   ticket rail    three diner tickets, one over each guest (clicking a ticket = clicking that guest)
+//   bottom-left    ember-to-charcoal grill temperature gauge, lid toggle, Serve
+//   bottom-right   seasoning and topping trays + the instant-serve hint (sits below the grill legs)
+// Everything else lets clicks fall through to the canvas (grates, guests). No patience timers anywhere.
+import Phaser from 'phaser';
+import { glassButton, h, mountSceneUi } from './UiOverlay';
+import './cookingOverlay.css';
+
+/** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
+export const SEASON_LABELS = ['Plain', 'Salt & Pepper', 'Old Bay', 'Garlic & Herb', 'Jeju Chili'] as const;
+export const TOPPING_LABELS = ['None', 'Soy', 'Mayo', 'Tartar', 'Ponzu'] as const;
+
+export interface CookingHandlers {
+  pause(): void;
+  closeUp(): void;
+  toggleLid(): void;
+  serve(): void;
+  season(i: number): void;
+  topping(i: number): void;
+  ticket(i: number): void;
+}
+
+export interface TicketView {
+  guest: string;
+  fish: string;
+  tier: number;
+  craving: boolean;
+  doneness: string;
+  seasonIdx: number;
+  toppingIdx: number;
+  seasonColor: string;
+  toppingColor: string;
+  /** Footer line, e.g. "Click to start grilling". Never shows exact progress while the lid is closed. */
+  status: string;
+  state: 'waiting' | 'cooking' | 'ready';
+  selected: boolean;
+}
+
+export interface TopView { night: number; rating: number; earned: string; fishLeft: number; streak: number; streakPct: number; }
+
+const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+export { hexCss };
+
+function svgIcon(paths: string[], fill = false): SVGSVGElement {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  if (fill) svg.setAttribute('fill', 'currentColor');
+  else {
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+  }
+  for (const d of paths) {
+    const p = document.createElementNS(ns, 'path');
+    p.setAttribute('d', d);
+    svg.append(p);
+  }
+  return svg;
+}
+const pauseIcon = () => svgIcon(['M7 5h3.6v14H7z', 'M13.4 5H17v14h-3.6z'], true);
+// Grill lid: a dome with a handle, raised a little when open.
+const lidClosedIcon = () => svgIcon(['M4 16h16', 'M5.5 16a6.5 6.5 0 0 1 13 0', 'M10.5 8.6h3', 'M12 8.6V7']);
+const lidOpenIcon = () => svgIcon(['M4 19h16', 'M5.5 12.5a6.5 6.5 0 0 1 13 0Z', 'M12 6V4.5', 'M8 16.5v-1M12 16.5v-1M16 16.5v-1']);
+
+/** Cached text setter: only touches the DOM when the string changes. */
+function textSlot(el: HTMLElement) {
+  let last: string | null = null;
+  return (s: string) => { if (s !== last) { last = s; el.textContent = s; } };
+}
+function classSlot(el: HTMLElement, cls: string) {
+  let last: boolean | null = null;
+  return (on: boolean) => { if (on !== last) { last = on; el.classList.toggle(cls, on); } };
+}
+
+interface TicketEls {
+  root: HTMLElement;
+  key: string;
+}
+
+export class CookingOverlay {
+  readonly layer: HTMLElement;
+  private setNight: (s: string) => void;
+  private setRating: (s: string) => void;
+  private setEarned: (s: string) => void;
+  private setLeft: (s: string) => void;
+  private setStreak: (s: string) => void;
+  private streakOn: (b: boolean) => void;
+  private closeBtn: HTMLButtonElement;
+  private setClose: (s: string) => void;
+  private tickets: TicketEls[] = [];
+  private setTemp: (s: string) => void;
+  private gaugeFill: HTMLElement;
+  private gauge: HTMLElement;
+  private lastGauge = -1;
+  private lidBtn: HTMLButtonElement;
+  private lastLid: boolean | null = null;
+  private serveBtn: HTMLButtonElement;
+  private lastServe: boolean | null = null;
+  private seasonBtns: HTMLButtonElement[] = [];
+  private toppingBtns: HTMLButtonElement[] = [];
+  private trayKey = '';
+  private toast: HTMLElement;
+  private toastTimer = 0;
+
+  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[]) {
+    this.layer = mountSceneUi(scene, 'ember', 'cook-ui');
+
+    // ---------- top bar ----------
+    const night = h('span', { class: 'cook-night__n' });
+    const rating = h('span', { class: 'cook-num' });
+    const earned = h('span', { class: 'cook-num' });
+    const left = h('span', { class: 'cook-num' });
+    const streak = h('span', { class: 'glass glass-pill cook-streak' });
+    this.setNight = textSlot(night);
+    this.setRating = textSlot(rating);
+    this.setEarned = textSlot(earned);
+    this.setLeft = textSlot(left);
+    this.setStreak = textSlot(streak);
+    this.streakOn = classSlot(streak, 'is-on');
+    this.closeBtn = glassButton('Close up', () => this.on.closeUp(), { class: 'cook-close' });
+    this.setClose = textSlot(this.closeBtn);
+    const pauseBtn = glassButton(pauseIcon(), () => this.on.pause(), { variant: 'icon', class: 'cook-pause', ariaLabel: 'Pause (Esc or P)' });
+    const top = h('div', { class: 'cook-top' },
+      h('div', { class: 'cook-top__group' },
+        h('div', { class: 'glass glass-pill cook-night' }, night, h('span', { class: 'cook-night__place' }, 'Beach Grill')),
+        h('div', { class: 'glass glass-pill cook-stat cook-stat--rating', title: 'Your star rating' }, h('span', { class: 'cook-star', 'aria-hidden': 'true' }, '★'), rating),
+        h('div', { class: 'glass glass-pill cook-stat cook-stat--earned' }, earned, h('span', { class: 'cook-unit' }, 'earned')),
+        h('div', { class: 'glass glass-pill cook-stat' }, left, h('span', { class: 'cook-unit cook-unit--left' }, 'fish left')),
+        streak),
+      h('div', { class: 'cook-top__group cook-top__group--end' }, this.closeBtn, pauseBtn));
+
+    // ---------- ticket rail ----------
+    const rail = h('div', { class: 'cook-rail' });
+    for (let i = 0; i < 3; i++) {
+      const root = h('div', { class: `cook-ticket ui-interactive seat-${i}`, role: 'button', tabindex: '-1', hidden: true });
+      root.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        this.on.ticket(i);
+      });
+      rail.append(root);
+      this.tickets.push({ root, key: '' });
+    }
+
+    // ---------- bottom-left: temperature gauge + lid ----------
+    this.gaugeFill = h('div', { class: 'cook-gauge__cover' });
+    this.gauge = h('div', { class: 'cook-gauge', role: 'meter', 'aria-label': 'Grill temperature', 'aria-valuemin': '0', 'aria-valuemax': '100' },
+      h('div', { class: 'cook-gauge__track' }), this.gaugeFill,
+      h('div', { class: 'cook-gauge__ticks' }, h('i'), h('i'), h('i'), h('i')));
+    const temp = h('span', { class: 'cook-temp__v' });
+    this.setTemp = textSlot(temp);
+    this.lidBtn = glassButton('', () => this.on.toggleLid(), { class: 'cook-lid' });
+    this.serveBtn = glassButton([h('span', {}, 'Serve'), h('kbd', {}, 'Enter')], () => this.on.serve(), { variant: 'primary', class: 'cook-serve' });
+    const panel = h('div', { class: 'glass cook-heat' },
+      this.gauge,
+      h('div', { class: 'cook-heat__body' },
+        h('div', { class: 'cook-temp' }, h('span', { class: 'cook-temp__label' }, 'Grill temp'), temp),
+        this.lidBtn, this.serveBtn));
+
+    // ---------- bottom-right: seasoning + topping trays ----------
+    const row = (label: string, labels: readonly string[], colors: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
+      const pills = labels.map((l, i) => {
+        const b = glassButton([h('span', { class: 'cook-swatch', style: `--sw:${colors[i]}` }), h('span', {}, l)], () => fn(i), { class: 'cook-chip' });
+        b.setAttribute('aria-pressed', 'false');
+        into.push(b);
+        return b;
+      });
+      return h('div', { class: 'cook-tray__row', role: 'group', 'aria-label': label }, h('span', { class: 'cook-tray__label' }, label), ...pills);
+    };
+    const tray = h('div', { class: 'glass cook-tray' },
+      row('Seasoning', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
+      row('Topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
+      h('div', { class: 'cook-tray__hint' }, 'Double-click a plated fish to instant-serve'));
+
+    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
+
+    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, this.toast);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
+  }
+
+  setTop(v: TopView): void {
+    this.setNight(`Night ${v.night}`);
+    this.setRating(v.rating.toFixed(1));
+    this.setEarned(v.earned);
+    this.setLeft(String(v.fishLeft));
+    this.streakOn(v.streak >= 1);
+    this.setStreak(v.streak >= 2 ? `Streak ×${v.streak} · +${v.streakPct}%` : v.streak === 1 ? 'Streak ×1' : '');
+  }
+
+  setCloseLabel(s: string): void { this.setClose(s); }
+  setCloseEnabled(on: boolean): void { this.closeBtn.disabled = !on; }
+
+  setTicket(i: number, t: TicketView | null): void {
+    const el = this.tickets[i];
+    const key = t ? JSON.stringify(t) : '';
+    if (key === el.key) return;
+    el.key = key;
+    if (!t) { el.root.hidden = true; el.root.replaceChildren(); return; }
+    el.root.hidden = false;
+    el.root.classList.toggle('is-selected', t.selected);
+    el.root.classList.toggle('is-cooking', t.state !== 'waiting');
+    el.root.setAttribute('aria-label', `${t.guest} wants ${t.fish}, ${t.doneness}, ${SEASON_LABELS[t.seasonIdx]}, ${TOPPING_LABELS[t.toppingIdx]}`);
+    el.root.replaceChildren(
+      h('div', { class: 'cook-ticket__head' },
+        h('span', { class: 'cook-ticket__guest' }, t.guest),
+        t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Tonight\u2019s craving pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
+      h('div', { class: 'cook-ticket__line' },
+        h('span', { class: 'cook-ticket__fish' }, t.fish),
+        h('span', { class: `cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness)),
+      h('div', { class: 'cook-ticket__chips' },
+        h('span', { class: 'cook-ticket__add' }, h('span', { class: 'cook-swatch', style: `--sw:${t.seasonColor}` }), SEASON_LABELS[t.seasonIdx]),
+        h('span', { class: 'cook-ticket__add' }, h('span', { class: 'cook-swatch', style: `--sw:${t.toppingColor}` }), TOPPING_LABELS[t.toppingIdx])),
+      h('div', { class: `cook-ticket__status is-${t.state}` }, t.status));
+  }
+
+  /** frac 0..1 of the grill's range; the gauge glows hotter as it fills. */
+  setGauge(tempC: number, frac: number, lidClosed: boolean): void {
+    this.setTemp(`${tempC}°C`);
+    const q = Math.round(Phaser.Math.Clamp(frac, 0, 1) * 200) / 200;
+    if (q !== this.lastGauge) {
+      this.lastGauge = q;
+      this.gaugeFill.style.height = `${(1 - q) * 100}%`;
+      this.gauge.style.setProperty('--heat', String(q));
+      this.gauge.setAttribute('aria-valuenow', String(Math.round(q * 100)));
+    }
+    if (lidClosed !== this.lastLid) {
+      this.lastLid = lidClosed;
+      this.lidBtn.replaceChildren(lidClosed ? lidOpenIcon() : lidClosedIcon(), h('span', {}, lidClosed ? 'Open Lid' : 'Close Lid'), h('kbd', {}, 'Space'));
+      this.lidBtn.setAttribute('aria-pressed', String(lidClosed));
+      this.lidBtn.classList.toggle('is-closed', lidClosed);
+    }
+  }
+
+  /** Tray state: which chips match the selected fish (-1 = no fish selected, chips dim). */
+  setTray(seasonIdx: number, toppingIdx: number, hasSelection: boolean): void {
+    const key = `${seasonIdx}|${toppingIdx}|${hasSelection}`;
+    if (key === this.trayKey) return;
+    this.trayKey = key;
+    this.layer.querySelector('.cook-tray')?.classList.toggle('is-idle', !hasSelection);
+    this.seasonBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(hasSelection && i === seasonIdx)));
+    this.toppingBtns.forEach((b, i) => b.setAttribute('aria-pressed', String(hasSelection && i === toppingIdx)));
+    if (hasSelection !== this.lastServe) {
+      this.lastServe = hasSelection;
+      this.serveBtn.disabled = !hasSelection;
+    }
+  }
+
+  /** Short message in the middle of the counter; tone 'warn' for mistakes, 'info' for guidance. */
+  flash(msg: string, tone: 'warn' | 'info' | 'good' = 'info', ms = 1600): void {
+    this.toast.textContent = msg;
+    this.toast.dataset.tone = tone;
+    this.toast.classList.remove('is-on');
+    void this.toast.offsetWidth; // restart the pop animation
+    this.toast.classList.add('is-on');
+    window.clearTimeout(this.toastTimer);
+    if (ms > 0) this.toastTimer = window.setTimeout(() => this.toast.classList.remove('is-on'), ms);
+  }
+}
+
+/** Empty-cooler night: a single ember-glass card that leads to the reviews. */
+export function mountEmptyNight(scene: Phaser.Scene, onContinue: () => void): HTMLElement {
+  const layer = mountSceneUi(scene, 'ember', 'cook-ui cook-ui--empty');
+  const btn = glassButton('See the reviews', onContinue, { variant: 'primary' });
+  layer.append(h('div', { class: 'glass cook-empty', role: 'dialog', 'aria-label': 'The cooler is empty' },
+    h('h2', {}, 'The cooler is empty'),
+    h('p', {}, 'No fish, no grill tonight. Catch more tomorrow and the regulars will be back.'),
+    btn));
+  requestAnimationFrame(() => btn.focus({ preventScroll: true }));
+  return layer;
+}

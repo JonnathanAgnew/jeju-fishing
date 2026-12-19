@@ -1,0 +1,315 @@
+/* Fishing HUD: Nautical Sea-Glass (theme-nautical). Everything is scoped under .fishing-hud.
+   Sizes are in em (root = 16px x --k x --ui-scale), so the HUD tracks the canvas and UI Scale. */
+
+.fishing-hud {
+  --brass: #e2b664;
+  --brass-hi: #fbe6ae;
+  --brass-lo: #9a6a26;
+  --gold-top: #ffe6a6;
+  --gold-bot: #f1b44e;
+  --gold-ink: #3a2408;
+  --seaglass: #a6ecd8;
+  --coral: #ff8a72;
+
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0.45em;
+  padding: 0.6em;
+  container-type: size;
+  container-name: fhud;
+}
+
+.fishing-hud .glass-pill { font-size: 0.9em; display: inline-flex; align-items: center; gap: 0.5em; line-height: 1.2; }
+
+/* ---------- Top bar ------------------------------------------------------------------------------ */
+.fishing-hud .fh-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas: 'left crave right';
+  align-items: start;
+  gap: 0.5em;
+}
+.fishing-hud .fh-left { grid-area: left; display: flex; flex-direction: column; align-items: flex-start; gap: 0.32em; }
+.fishing-hud .fh-cravings { grid-area: crave; }
+.fishing-hud .fh-right { grid-area: right; display: flex; justify-content: flex-end; }
+
+/* Not enough room for three across: cravings take their own row under the side pills. */
+@container fhud (max-width: 44em) {
+  .fishing-hud .fh-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: 'left right' 'crave crave';
+  }
+  .fishing-hud .fh-cravings { justify-self: center; margin-top: -0.2em; }
+}
+
+.fishing-hud .fh-day { font-weight: 700; }
+.fishing-hud .fh-day__label { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 600; letter-spacing: 0.01em; }
+.fishing-hud .fh-sep { width: 1px; height: 0.95em; background: var(--glass-rim); }
+.fishing-hud .fh-clock { min-width: 2.6em; font-variant-numeric: tabular-nums; }
+.fishing-hud .fh-day.is-low .fh-clock { color: var(--coral); animation: fh-pulse 1s ease-in-out infinite; }
+
+.fishing-hud .fh-sea { font-size: 0.8em; color: var(--glass-text-soft); padding: 0.3em 0.85em 0.3em 0.7em; }
+.fishing-hud .fh-dot {
+  width: 0.62em; height: 0.62em; border-radius: 50%; flex: none; display: inline-block;
+  background: var(--dot, #7fdc6a);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5), 0 0 0.5em var(--dot, #7fdc6a);
+}
+
+.fishing-hud .fh-cravings { padding: 0.26em 0.32em 0.26em 0.95em; gap: 0.4em; }
+.fishing-hud .fh-cravings__label { color: var(--glass-text-soft); margin-right: 0.1em; }
+.fishing-hud .fh-chip {
+  display: inline-flex; align-items: center; gap: 0.38em;
+  padding: 0.16em 0.6em 0.16em 0.4em;
+  border-radius: 999px;
+  color: var(--gold-ink); font-weight: 800; font-size: 0.95em;
+  background: linear-gradient(180deg, var(--gold-top) 0%, var(--gold-bot) 100%);
+  border: 1px solid rgba(255, 244, 214, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0.25em 0.7em -0.25em rgba(150, 90, 10, 0.6);
+  white-space: nowrap;
+}
+.fishing-hud .fh-fish {
+  display: block; height: 1.05em; width: auto; flex: none;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 1px 0 rgba(58, 36, 8, 0.35));
+}
+.fishing-hud .fh-fish--t4, .fishing-hud .fh-fish--t5 { height: 0.9em; }
+
+.fishing-hud .fh-cooler { gap: 0.45em; }
+.fishing-hud .fh-cooler__icon { width: 1.05em; height: 1.05em; color: var(--seaglass); flex: none; }
+.fishing-hud .fh-cooler.is-over { border-color: rgba(255, 150, 130, 0.7); }
+.fishing-hud .fh-cooler.is-over .fh-cooler__icon, .fishing-hud .fh-cooler.is-over span { color: var(--coral); }
+
+/* ---------- Middle: depth tag (left) and depth finder (right) ------------------------------------ */
+.fishing-hud .fh-mid {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  min-height: 0;
+}
+.fishing-hud .fh-tag {
+  display: inline-flex; align-items: center; gap: 0.45em;
+  font-size: 0.8em; font-weight: 700;
+  padding: 0.3em 0.75em 0.3em 0.6em;
+  border-radius: 0.55em 999px 999px 0.55em;
+  border-left: 0.22em solid var(--seaglass);
+  white-space: nowrap;
+}
+.fishing-hud .fh-tag__depth { color: var(--glass-text-soft); font-weight: 600; }
+.fishing-hud .fh-tag__depth[hidden] { display: none; }
+.fishing-hud .fh-tag__crave {
+  display: none;
+  padding: 0.05em 0.45em; border-radius: 999px;
+  color: var(--gold-ink); font-weight: 800;
+  background: linear-gradient(180deg, var(--gold-top), var(--gold-bot));
+}
+.fishing-hud .fh-tag.is-craving { border-left-color: var(--brass); }
+.fishing-hud .fh-tag.is-craving .fh-tag__crave { display: inline-block; }
+
+/* The memorable piece: a brass-bezelled depth finder tube. */
+.fishing-hud .fh-finder {
+  align-self: center;
+  height: 15em; max-height: 100%;
+  padding: 0.24em;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass-lo) 0%, var(--brass-hi) 38%, var(--brass) 62%, var(--brass-lo) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 230, 0.7),
+    0 0.15em 0.3em rgba(var(--shadow-tint), 0.3),
+    0 0.6em 1.6em -0.4em rgba(var(--shadow-tint), 0.55);
+}
+.fishing-hud .fh-finder__tube {
+  position: relative;
+  width: 1.05em; height: 100%;
+  border-radius: 999px;
+  display: flex; flex-direction: column;
+  box-shadow: inset 0 0 0 1px rgba(4, 20, 34, 0.55), inset 0.18em 0 0.3em rgba(255, 255, 255, 0.2);
+}
+.fishing-hud .fh-band {
+  position: relative; flex: 1 1 0;
+  display: flex; align-items: center; justify-content: center;
+  border-bottom: 1px solid rgba(4, 20, 34, 0.35);
+}
+.fishing-hud .fh-band:last-of-type { border-bottom: 0; }
+.fishing-hud .fh-band--t1 { background: #6fdcd2; border-radius: 999px 999px 0 0; }
+.fishing-hud .fh-band--t2 { background: #34a9bb; }
+.fishing-hud .fh-band--t3 { background: #2368ad; }
+.fishing-hud .fh-band--t4 { background: #1d3d84; }
+.fishing-hud .fh-band--t5 { background: #15123e; border-radius: 0 0 999px 999px; }
+.fishing-hud .fh-band__num {
+  font-size: 0.58em; font-weight: 800; line-height: 1;
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+}
+.fishing-hud .fh-band--t1 .fh-band__num { color: rgba(8, 44, 60, 0.75); text-shadow: none; }
+/* Craved bands: a gold pip on the bezel's outer edge. */
+.fishing-hud .fh-band.is-craving::before {
+  content: ''; position: absolute; left: -0.82em; top: 50%;
+  width: 0.42em; height: 0.42em; border-radius: 50%;
+  transform: translateY(-50%);
+  background: radial-gradient(circle at 35% 30%, #fff4cc 0%, #f1b44e 60%, #b07a1c 100%);
+  box-shadow: 0 0 0.45em rgba(255, 206, 110, 0.9);
+}
+.fishing-hud .fh-marker {
+  position: absolute; left: -0.42em; right: -0.42em;
+  top: calc(var(--d, 0) * 100%);
+  height: 0.5em; margin-top: -0.25em;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff3c8 0%, #f3c25e 55%, #c8902e 100%);
+  border: 1px solid rgba(70, 44, 8, 0.65);
+  box-shadow: 0 0 0.6em rgba(255, 210, 120, 0.85);
+  opacity: 0.35;
+  transition: opacity 200ms ease;
+}
+.fishing-hud .fh-finder.is-down .fh-marker { opacity: 1; }
+
+/* ---------- Bottom row ------------------------------------------------------------------------------ */
+.fishing-hud .fh-bottom {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 0.6em;
+  /* PauseMenu's round button sits bottom-left (2.4em wide at 0.55em). */
+  padding-left: 2.9em;
+  min-height: 2.4em;
+}
+.fishing-hud .fh-hint-slot { display: flex; justify-content: center; min-width: 0; padding-left: 7.5em; }
+.fishing-hud .fh-hint {
+  font-size: 0.82em; font-weight: 600;
+  white-space: normal; text-align: center;
+  max-width: 34em;
+  padding: 0.42em 1em;
+  --glass-bg: rgba(6, 26, 42, 0.62);
+}
+.fishing-hud .fh-hint[hidden] { display: none; }
+.fishing-hud .fh-end { font-size: 0.86em; padding: 0.55em 1.1em; }
+.fishing-hud .fh-end[hidden] { display: none; }
+.fishing-hud .fh-end:disabled { opacity: 0.5; cursor: default; filter: none; transform: none; }
+
+/* Day 1 controls card, floating over the bottom row. */
+.fishing-hud .fh-day1 {
+  position: absolute; left: 50%; bottom: calc(100% + 0.5em);
+  transform: translateX(-50%);
+  display: flex; gap: 0.95em; flex-wrap: wrap; justify-content: center;
+  width: max-content; max-width: 42em;
+  padding: 0.5em 1em;
+  border-radius: 0.9em;
+  font-size: 0.8em; font-weight: 600;
+  color: var(--glass-text-soft);
+  animation: fh-rise 300ms ease-out both;
+  transition: opacity 400ms ease;
+}
+.fishing-hud .fh-day1 b { color: var(--brass); font-weight: 800; }
+.fishing-hud .fh-day1.is-leaving { opacity: 0; }
+
+/* ---------- Toasts ------------------------------------------------------------------------------------ */
+.fishing-hud .fh-toasts {
+  position: absolute; left: 0; right: 0; top: 31%;
+  display: flex; flex-direction: column; align-items: center; gap: 0.4em;
+  pointer-events: none;
+}
+.fishing-hud .fh-toast {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 600; font-size: 1.45em;
+  padding: 0.28em 0.95em;
+  border-radius: 999px;
+  white-space: nowrap;
+  animation: fh-toast 1600ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+}
+.fishing-hud .fh-toast--craving {
+  color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-top), var(--gold-bot));
+  border: 1px solid rgba(255, 244, 214, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0.5em 1.4em -0.3em rgba(150, 90, 10, 0.6);
+}
+.fishing-hud .fh-toast--snap {
+  color: #fff4ef;
+  background: linear-gradient(180deg, #f2836c, #cf5444);
+  border: 1px solid rgba(255, 196, 180, 0.6);
+  box-shadow: 0 0.5em 1.3em -0.35em rgba(120, 30, 20, 0.6);
+}
+
+/* ---------- Briefing ---------------------------------------------------------------------------------- */
+.fishing-hud .fh-scrim {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0.8em;
+  background: rgba(var(--shadow-tint), 0.3);
+  cursor: pointer;
+  z-index: 5;
+  animation: fh-fade 220ms ease-out both;
+  transition: opacity 200ms ease;
+}
+.fishing-hud .fh-scrim.is-leaving { opacity: 0; pointer-events: none; }
+.fishing-hud .fh-brief {
+  width: 25em; max-width: 100%; max-height: 100%; overflow: auto;
+  padding: 1em 1.2em 0.85em;
+  border-radius: 1.3em;
+  display: flex; flex-direction: column; gap: 0.5em;
+  animation: fh-rise 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.fishing-hud .fh-brief h2 {
+  margin: 0;
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.75em; line-height: 1.05;
+}
+.fishing-hud .fh-brief h3 { margin: 0.25em 0 0; font-size: 0.95em; font-weight: 700; color: var(--brass); }
+.fishing-hud .fh-brief p { margin: 0; }
+.fishing-hud .fh-brief__gear { font-size: 0.82em; color: var(--glass-text-soft); font-weight: 500; }
+.fishing-hud .fh-brief__sea {
+  display: flex; flex-direction: column; gap: 0.15em;
+  padding: 0.5em 0.75em;
+  border-radius: 0.8em;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(166, 238, 240, 0.18);
+  font-size: 0.85em;
+}
+.fishing-hud .fh-brief__sea b { display: inline-flex; align-items: center; gap: 0.5em; }
+.fishing-hud .fh-brief__sea span { color: var(--glass-text-soft); font-weight: 500; }
+.fishing-hud .fh-brief__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35em; }
+.fishing-hud .fh-brief__crave {
+  display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; align-items: center; gap: 0.65em;
+  padding: 0.35em 0.5em 0.35em 0.35em;
+  border-radius: 0.8em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(226, 182, 100, 0.25);
+}
+.fishing-hud .fh-brief__fishwell {
+  height: 2.2em; border-radius: 0.6em;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(180deg, rgba(111, 220, 210, 0.35), rgba(35, 104, 173, 0.35));
+}
+.fishing-hud .fh-brief__fishwell .fh-fish { height: 1.3em; }
+.fishing-hud .fh-brief__fishwell .fh-fish--t4, .fishing-hud .fh-brief__fishwell .fh-fish--t5 { height: 1.1em; max-width: 2.3em; object-fit: contain; }
+.fishing-hud .fh-brief__cravetext { display: flex; flex-direction: column; min-width: 0; font-size: 0.85em; }
+.fishing-hud .fh-brief__cravetext span { color: var(--glass-text-soft); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fishing-hud .fh-brief .fh-chip { font-size: 0.8em; padding: 0.2em 0.7em; }
+.fishing-hud .fh-brief__go { text-align: center; font-size: 0.85em; color: var(--glass-text-soft); margin-top: 0.15em; animation: fh-pulse 1.4s ease-in-out infinite; }
+.fishing-hud .fh-brief__go b { color: var(--seaglass); }
+
+/* ---------- End of day ------------------------------------------------------------------------------ */
+.fishing-hud .fh-endcard {
+  position: absolute; left: 50%; top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 0.8em 1.6em;
+  border-radius: 1.2em;
+  text-align: center;
+  animation: fh-rise-c 300ms ease-out both;
+}
+.fishing-hud .fh-endcard h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.6em; }
+.fishing-hud .fh-endcard p { margin: 0.2em 0 0; font-size: 0.88em; color: var(--glass-text-soft); }
+.fishing-hud.is-over .fh-bottom, .fishing-hud.is-over .fh-day1 { visibility: hidden; }
+
+@keyframes fh-pulse { 50% { opacity: 0.55; } }
+@keyframes fh-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fh-rise { from { opacity: 0; transform: translate(var(--tx, 0), 0.5em); } to { opacity: 1; transform: translate(var(--tx, 0), 0); } }
+@keyframes fh-rise-c { from { opacity: 0; transform: translate(-50%, -40%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+@keyframes fh-toast {
+  0% { opacity: 0; transform: translateY(0.3em) scale(0.85); }
+  12% { opacity: 1; transform: translateY(0) scale(1.04); }
+  22% { transform: translateY(0) scale(1); }
+  70% { opacity: 1; transform: translateY(-0.4em); }
+  100% { opacity: 0; transform: translateY(-1.3em); }
+}
+.fishing-hud .fh-day1 { --tx: -50%; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fishing-hud *:not(.fh-toast) { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
+}

@@ -1,0 +1,241 @@
+/* Beach Grill: Moonlit Ember Glass (theme-ember). Everything is scoped under .cook-ui.
+   Distances to the grill and guests are canvas-anchored (Npx * --k, N = canvas px, 1 world unit = 2 px);
+   type and controls are in em so they follow UI Scale. Groups that would run into the grill or the
+   guests at Extra Large are capped at 115% (min(1em, ...)). */
+
+/* PauseMenu's round HUD button moves into our top bar. */
+.pause-ui[data-scene='Cooking'] .pause-hud { display: none; }
+
+.cook-ui {
+  --ember: #ffb86a;
+  --ember-hot: #ff8a3c;
+  --edison: #ffe2b0;
+  --neon: #6af4ff;
+  --paper-ink: #fff4ea;
+  --cap: calc(16px * var(--k, 1) * 1.15);
+}
+
+/* ---------- top bar + ticket rail ---------------------------------------------------------------- */
+.cook-ui .cook-head {
+  position: absolute; left: 0; right: 0; top: 0;
+  padding: calc(6px * var(--k, 1)) calc(10px * var(--k, 1)) 0;
+  display: flex; flex-direction: column; gap: 0.4em;
+  font-size: min(1em, var(--cap));
+}
+.cook-ui .cook-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.5em;
+  min-width: 0;
+}
+.cook-ui .cook-top__group { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
+.cook-ui .cook-top__group--end { flex: none; }
+.cook-ui .cook-top .glass-pill { padding: 0.34em 0.8em; font-size: 0.9em; }
+.cook-ui .cook-night { display: inline-flex; align-items: baseline; gap: 0.45em; }
+.cook-ui .cook-night__n { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.08em; color: var(--edison); }
+.cook-ui .cook-night__place { color: var(--glass-text-soft); font-weight: 600; }
+.cook-ui .cook-night__place::before { content: '·'; margin-right: 0.45em; color: var(--glass-text-soft); }
+.cook-ui .cook-stat { display: inline-flex; align-items: baseline; gap: 0.32em; }
+.cook-ui .cook-num { font-weight: 700; color: var(--glass-text); }
+.cook-ui .cook-unit { color: var(--glass-text-soft); font-weight: 600; font-size: 0.92em; }
+.cook-ui .cook-star { color: #ffd46a; text-shadow: 0 0 0.5em rgba(255, 196, 90, 0.6); }
+.cook-ui .cook-stat--earned .cook-num { color: #ffd46a; }
+.cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
+.cook-ui .cook-streak.is-on { display: inline-flex; }
+.cook-ui .cook-close { font-size: 0.88em; padding: 0.5em 1.1em; }
+.cook-ui .cook-close:disabled { opacity: 0.5; cursor: default; }
+.cook-ui .cook-pause { width: 2.15em; height: 2.15em; }
+
+.cook-ui .cook-rail { position: relative; height: 0; }
+
+/* ---------- diner tickets -------------------------------------------------------------------------- */
+.cook-ui .cook-ticket {
+  position: absolute; top: 0;
+  width: 16em;
+  font-size: min(1em, calc(16px * var(--k, 1) * 1.1));
+  transform: translateX(-50%);
+  padding: 0.55em 0.75em 0.45em 0.95em;
+  border-radius: 0.35em 0.35em 0.8em 0.8em;
+  color: var(--paper-ink);
+  cursor: pointer;
+  /* Frosted ember glass with a warm wash from the string lights. */
+  background:
+    linear-gradient(180deg, rgba(255, 214, 160, 0.16) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(0, 0, 0, 0.08) 100%),
+    rgba(24, 22, 48, 0.66);
+  border: 1px solid rgba(255, 210, 160, 0.38);
+  border-top: 0;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 0.7em 1.6em -0.5em rgba(6, 4, 18, 0.7);
+  /* Perforated top edge, torn off the order pad. */
+  -webkit-mask: radial-gradient(circle at 50% 0, transparent 0.2em, #000 0.23em) 0 0 / 0.62em 100% repeat-x;
+  mask: radial-gradient(circle at 50% 0, transparent 0.2em, #000 0.23em) 0 0 / 0.62em 100% repeat-x;
+  transition: transform 140ms ease, box-shadow 160ms ease;
+  animation: cook-ticket-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+.cook-ui .cook-ticket[hidden] { display: none; }
+.cook-ui .cook-ticket.seat-0 { left: calc(168px * var(--k, 1)); --seat: #3fc6c0; }
+.cook-ui .cook-ticket.seat-1 { left: calc(480px * var(--k, 1)); --seat: #f39a2b; }
+.cook-ui .cook-ticket.seat-2 { left: calc(792px * var(--k, 1)); --seat: #e86a8a; }
+/* Seat color stripe, matching the marker on that guest's grate. */
+.cook-ui .cook-ticket::before {
+  content: ''; position: absolute; left: 0.32em; top: 0.55em; bottom: 0.5em; width: 0.22em;
+  border-radius: 1em; background: var(--seat);
+  box-shadow: 0 0 0.5em var(--seat);
+}
+.cook-ui .cook-ticket:hover { transform: translateX(-50%) translateY(-1px); }
+.cook-ui .cook-ticket.is-selected {
+  border-color: rgba(106, 244, 255, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(106, 244, 255, 0.45), 0 0 1.1em -0.1em rgba(106, 244, 255, 0.45), 0 0.7em 1.6em -0.5em rgba(6, 4, 18, 0.7);
+}
+.cook-ui .cook-ticket__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; font-size: 0.78em; }
+.cook-ui .cook-ticket__guest { color: var(--glass-text-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cook-ui .cook-ticket__tier { color: var(--glass-text-soft); font-weight: 700; }
+.cook-ui .cook-ticket__crave {
+  flex: none; font-weight: 700; color: var(--accent-ink);
+  padding: 0.08em 0.55em; border-radius: 999px;
+  background: linear-gradient(180deg, #ffe3a2, #f3bd5c);
+  box-shadow: 0 0 0.6em rgba(255, 196, 90, 0.45);
+}
+.cook-ui .cook-ticket__fish {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 600;
+  font-size: 1.08em; line-height: 1.15;
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cook-ui .cook-ticket__line { display: flex; align-items: center; justify-content: space-between; gap: 0.4em; margin-top: 0.08em; }
+.cook-ui .cook-ticket__line .cook-ticket__done { flex: none; font-size: 0.7em; }
+.cook-ui .cook-ticket__chips { display: flex; flex-wrap: wrap; gap: 0.25em; margin-top: 0.25em; font-size: 0.72em; }
+.cook-ui .cook-ticket__done, .cook-ui .cook-ticket__add {
+  display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap;
+  padding: 0.12em 0.6em; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 220, 180, 0.2);
+}
+.cook-ui .cook-ticket__add { padding-left: 0.35em; }
+.cook-ui .cook-ticket__done { font-weight: 700; border-color: currentColor; background: rgba(0, 0, 0, 0.18); }
+.cook-ui .done-lightsear { color: #ffd89a; }
+.cook-ui .done-medium { color: #f4a862; }
+.cook-ui .done-wellblackened { color: #e8957a; }
+.cook-ui .cook-ticket__status {
+  margin-top: 0.38em; padding-top: 0.3em;
+  border-top: 1px dashed rgba(255, 220, 180, 0.28);
+  font-size: 0.74em; font-weight: 600; color: var(--glass-text-soft);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cook-ui .cook-ticket__status.is-cooking { color: var(--ember); }
+.cook-ui .cook-ticket__status.is-ready { color: #9cf0b0; }
+
+.cook-ui .cook-swatch {
+  width: 0.72em; height: 0.72em; border-radius: 50%; flex: none;
+  background: var(--sw);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(10, 6, 20, 0.55);
+}
+
+/* ---------- bottom-left: grill temperature + lid --------------------------------------------------- */
+.cook-ui .cook-heat {
+  position: absolute; left: calc(8px * var(--k, 1)); bottom: calc(8px * var(--k, 1));
+  font-size: min(1em, var(--cap));
+  display: flex; gap: 0.6em; align-items: stretch;
+  padding: 0.6em 0.65em 0.6em 0.6em;
+  border-radius: 1.1em;
+}
+.cook-ui .cook-gauge {
+  --heat: 0.4;
+  position: relative; width: 1.05em; flex: none;
+  border-radius: 999px; overflow: hidden;
+  border: 1px solid rgba(255, 210, 160, 0.4);
+  box-shadow:
+    inset 0 0 0.3em rgba(0, 0, 0, 0.6),
+    0 0 calc(var(--heat) * 1.3em) calc(var(--heat) * 0.15em) rgba(255, 130, 50, calc(var(--heat) * 0.85));
+  transition: box-shadow 300ms linear;
+}
+.cook-ui .cook-gauge__track {
+  position: absolute; inset: 0;
+  background: linear-gradient(0deg, #2a1e24 0%, #5a2418 22%, #b8401a 48%, #f07a2a 70%, #ffb44c 86%, #ffe8b0 100%);
+}
+.cook-ui .cook-gauge__cover {
+  position: absolute; left: 0; right: 0; top: 0;
+  background: linear-gradient(180deg, rgba(14, 10, 24, 0.96), rgba(28, 20, 34, 0.94));
+  box-shadow: 0 0.15em 0.3em rgba(0, 0, 0, 0.5);
+  transition: height 200ms linear;
+}
+.cook-ui .cook-gauge__ticks { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: space-evenly; align-items: flex-end; }
+.cook-ui .cook-gauge__ticks i { display: block; width: 40%; height: 1px; background: rgba(255, 240, 220, 0.4); }
+
+.cook-ui .cook-heat__body { display: flex; flex-direction: column; gap: 0.42em; min-width: 7.6em; }
+.cook-ui .cook-temp { display: flex; flex-direction: column; line-height: 1.05; padding-left: 0.1em; }
+.cook-ui .cook-temp__label { font-size: 0.76em; color: var(--glass-text-soft); }
+.cook-ui .cook-temp__v {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700;
+  font-size: 1.75em; color: var(--edison);
+  text-shadow: 0 0 0.45em rgba(255, 150, 70, 0.55);
+}
+.cook-ui .cook-heat .g-btn { width: 100%; justify-content: flex-start; gap: 0.45em; padding: 0.5em 0.75em; font-size: 0.86em; }
+.cook-ui .cook-heat .g-btn svg { width: 1.25em; height: 1.25em; flex: none; }
+.cook-ui .cook-heat kbd {
+  margin-left: auto; font: inherit; font-size: 0.72em; font-weight: 700;
+  padding: 0.05em 0.45em; border-radius: 0.4em;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 230, 200, 0.25);
+  color: inherit; opacity: 0.8;
+}
+/* Tactile lid toggle: raised when open, pressed in and glowing when the lid is down. */
+.cook-ui .cook-lid {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0.18em 0 rgba(6, 4, 16, 0.55), 0 0.5em 1.2em -0.4em rgba(6, 4, 16, 0.6);
+}
+.cook-ui .cook-lid.is-closed {
+  color: #fff6ec;
+  border-color: rgba(255, 190, 130, 0.65);
+  background: linear-gradient(180deg, #a8461c 0%, #d86a2a 100%);
+  box-shadow: inset 0 0.16em 0.35em rgba(60, 14, 0, 0.55), 0 0 1em -0.2em rgba(255, 120, 40, 0.6);
+  transform: translateY(1px);
+}
+.cook-ui .cook-serve:disabled { filter: saturate(0.3) brightness(0.75); opacity: 0.6; cursor: default; transform: none; }
+
+/* ---------- bottom-right: seasoning + topping trays (below the grill legs) ------------------------- */
+.cook-ui .cook-tray {
+  position: absolute; right: calc(8px * var(--k, 1)); bottom: calc(8px * var(--k, 1));
+  max-width: calc(700px * var(--k, 1));
+  font-size: min(1em, var(--cap));
+  padding: 0.5em 0.6em 0.4em;
+  border-radius: 1.1em;
+  display: flex; flex-direction: column; gap: 0.3em;
+}
+.cook-ui .cook-tray__row { display: flex; align-items: center; gap: 0.3em; }
+.cook-ui .cook-tray__label { width: 5.6em; flex: none; font-size: 0.74em; color: var(--glass-text-soft); padding-left: 0.3em; }
+.cook-ui .cook-chip {
+  font-size: 0.8em; padding: 0.42em 0.75em 0.42em 0.5em; gap: 0.4em;
+  background: rgba(255, 255, 255, 0.07);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.cook-ui .cook-chip[aria-pressed='true'] {
+  color: var(--accent-ink);
+  border-color: rgba(255, 236, 200, 0.85);
+  background: linear-gradient(180deg, #ffd59a 0%, #f2a352 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0.9em -0.2em rgba(255, 160, 70, 0.7);
+}
+.cook-ui .cook-tray.is-idle .cook-chip { opacity: 0.55; }
+.cook-ui .cook-tray__hint { font-size: 0.72em; color: var(--glass-text-soft); text-align: right; padding: 0 0.4em; }
+.cook-ui .cook-tray__hint::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.45em; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0.45em var(--ember); vertical-align: 0.08em; }
+
+/* ---------- toast + empty night -------------------------------------------------------------------- */
+.cook-ui .cook-toast {
+  position: absolute; left: 50%; top: calc(178px * var(--k, 1));
+  transform: translate(-50%, 0.3em);
+  font-size: min(0.92em, var(--cap));
+  opacity: 0; pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.cook-ui .cook-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.cook-ui .cook-toast[data-tone='warn'] { color: #ffd2c4; border-color: rgba(255, 140, 110, 0.6); }
+.cook-ui .cook-toast[data-tone='good'] { color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55); }
+
+.cook-ui .cook-empty {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 21em; padding: 1.2em 1.4em 1.1em; border-radius: 1.3em; text-align: center;
+  animation: cook-ticket-in 300ms ease-out both;
+}
+.cook-ui .cook-empty h2 { margin: 0 0 0.3em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.7em; color: var(--edison); }
+.cook-ui .cook-empty p { margin: 0 0 0.9em; color: var(--glass-text-soft); font-weight: 500; line-height: 1.4; }
+
+@keyframes cook-ticket-in { from { opacity: 0; margin-top: -0.4em; } to { opacity: 1; margin-top: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .cook-ui *, .cook-ui *::before { animation: none !important; transition: none !important; }
+}
