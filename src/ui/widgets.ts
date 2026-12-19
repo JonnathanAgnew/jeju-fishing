@@ -2,6 +2,7 @@
 import Phaser from 'phaser';
 import { COLORS, PALETTE } from '../config/gameConfig';
 import { FONT_KEY } from './pixelFont';
+import { audio } from '../systems/AudioManager';
 
 export interface TextOpts {
   color?: number; scale?: number; origin?: [number, number]; maxWidth?: number;
@@ -93,7 +94,7 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   c.add(zone);
   zone.on('pointerover', () => { hover = true; draw(); });
   zone.on('pointerout', () => { hover = false; draw(); });
-  zone.on('pointerdown', () => { if (b.enabled) onClick(); });
+  zone.on('pointerdown', () => { if (b.enabled) { audio.click(); onClick(); } });
   draw();
   return b;
 }
@@ -102,9 +103,42 @@ export function money(n: number): string {
   return '$' + Math.round(n).toLocaleString('en-US');
 }
 
-export function stars(r: number): string {
-  const full = Math.round(r);
-  return '^'.repeat(full) + ' ' + r.toFixed(1);
+/**
+ * Pixel-art star rating: 5 drawn stars (full / half / empty, rounded to the nearest half)
+ * with an optional number after them. Returns a container placed at (x, y), top-left.
+ */
+export function stars(scene: Phaser.Scene, x: number, y: number, r: number,
+  o: { scale?: number; number?: boolean; color?: number; depth?: number } = {}): Phaser.GameObjects.Container {
+  const scale = o.scale ?? 1;
+  const c = scene.add.container(Math.round(x), Math.round(y));
+  const halves = Math.round(Math.max(0, Math.min(5, r)) * 2);
+  for (let i = 0; i < 5; i++) {
+    const key = halves >= (i + 1) * 2 ? 'star-full' : halves === i * 2 + 1 ? 'star-half' : 'star-empty';
+    c.add(scene.add.image(i * 10 * scale, 0, key).setOrigin(0).setScale(scale));
+  }
+  if (o.number !== false) c.add(text(scene, 50 * scale + 3, Math.round(1 * scale), r.toFixed(1), { color: o.color ?? PALETTE.canola, scale }));
+  if (o.depth !== undefined) c.setDepth(o.depth);
+  return c;
+}
+
+/** Key-up listener paired with onKey, removed when the scene shuts down. */
+export function onKeyUp(scene: Phaser.Scene, fn: (e: KeyboardEvent) => void): void {
+  const h = (e: KeyboardEvent) => { if (scene.sys.isActive()) fn(e); };
+  window.addEventListener('keyup', h);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('keyup', h));
+}
+
+/**
+ * Keep a container fixed on screen in a scrolling scene. Phaser's input hit test misplaces
+ * children of a scrollFactor-0 container once the camera scrolls, so instead the container stays
+ * at scrollFactor 1 and follows the camera every frame: it draws and clicks where it appears.
+ */
+export function pinToCamera(scene: Phaser.Scene, obj: Phaser.GameObjects.Container, x: number, y: number): void {
+  const cam = scene.cameras.main;
+  const follow = () => obj.setPosition(cam.scrollX + x, cam.scrollY + y);
+  follow();
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
+  obj.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
 }
 
 /** Fade to another scene. */

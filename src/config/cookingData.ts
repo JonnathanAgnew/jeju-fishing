@@ -9,8 +9,9 @@ export type Doneness = (typeof DONENESS)[number];
 export const ORDERABLE_DONENESS: Doneness[] = ['Light Sear', 'Medium', 'Well-Blackened'];
 
 // Cook progress 0-100. Stage begins at these thresholds.
+// Orderable windows shrink each step: Light Sear 28 wide, Medium 18, Well-Blackened 11.
 export const DONENESS_THRESHOLDS: Record<Doneness, number> = {
-  Raw: 0, 'Light Sear': 22, Medium: 46, 'Well-Blackened': 68, Burnt: 88,
+  Raw: 0, 'Light Sear': 22, Medium: 50, 'Well-Blackened': 68, Burnt: 79,
 };
 
 export const SEASONINGS = ['Plain', 'Salt & Pepper', 'Old Bay Spice', 'Garlic & Herb', 'Jeju Chili Rub'] as const;
@@ -28,8 +29,8 @@ export const GRILL = {
   tempMin: 35, // floor with the lid open (0-100 scale)
   tempMax: 100,
   tempStart: 60,
-  lidClosedRise: 20, // temp/s gained with the lid closed
-  lidOpenFall: 11, // temp/s lost with the lid open
+  lidClosedRise: 10, // temp/s gained with the lid closed (v0.2: halved from 20)
+  lidOpenFall: 5.5, // temp/s lost with the lid open (v0.2: halved from 11)
   cookRateAtMax: 9.5, // progress/s at temp 100
   cookExponent: 1.4, // cook rate = max * (temp/100)^exp
   lidClosedCookBonus: 1.3, // extra multiplier while the lid traps heat
@@ -40,6 +41,10 @@ export const GRILL = {
 // Accuracy = weighted sum. Doneness: exact = 1, one stage off (not raw/burnt) = partial, raw/burnt = 0.
 export const ACCURACY_WEIGHTS = { doneness: 0.5, seasoning: 0.25, topping: 0.25 };
 export const DONENESS_ADJACENT_CREDIT = 0.45;
+export const PERFECT_ACCURACY = 0.999; // at or above this a plate counts as 100% perfect
+// Perfect-plate streak: each consecutive perfect plate after the first adds this much payout (x2 = +10%, x3 = +20%...).
+export const STREAK_BONUS_PER_PLATE = 0.1;
+export const AUTO_END_NIGHT_DELAY = 1.8; // s after the last plate before the night summary opens
 export const MIN_PAYOUT_FRACTION = 0.1; // even a bad plate pays this fraction (tip jar mercy)
 
 // How customers pick orders: seasoning/topping weights (index aligned with arrays above).

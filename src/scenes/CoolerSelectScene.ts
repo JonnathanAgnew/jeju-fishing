@@ -23,7 +23,10 @@ function bestPack(fish: CaughtFish[], cap: number): Set<number> {
 
 export class CoolerSelectScene extends Phaser.Scene {
   private keep = new Set<number>();
-  private tiles: { f: CaughtFish; g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.BitmapText; icon: Phaser.GameObjects.Image; x: number; y: number; w: number; h: number }[] = [];
+  private tiles: {
+    f: CaughtFish; g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.BitmapText; icon: Phaser.GameObjects.Image;
+    badge: Phaser.GameObjects.BitmapText; name: string; twoLine: boolean; x: number; y: number; w: number; h: number;
+  }[] = [];
   private meter!: Phaser.GameObjects.Graphics;
   private meterText!: Phaser.GameObjects.BitmapText;
   private valueText!: Phaser.GameObjects.BitmapText;
@@ -47,24 +50,28 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.meterText = text(this, GAME_WIDTH - 18, 18, '', { origin: [1, 0] });
     this.valueText = text(this, GAME_WIDTH - 18, 28, '', { origin: [1, 0], color: PALETTE.canola });
 
-    const cols = 5;
-    const top = 62, bottom = 228;
-    const rows = Math.ceil(sorted.length / cols);
-    const h = Math.max(14, Math.min(28, Math.floor((bottom - top) / Math.max(1, rows)) - 2));
-    const w = 86;
+    // Roomy 3-column tiles with full names; denser grids with short names for very big hauls.
+    const n = sorted.length;
+    const cols = n <= 21 ? 3 : n <= 32 ? 4 : 5;
+    const top = 62, bottom = 228, gap = 3;
+    const w = Math.floor((GAME_WIDTH - 36 - gap * (cols - 1)) / cols);
+    const rows = Math.ceil(n / cols);
+    const h = Math.max(12, Math.min(28, Math.floor((bottom - top) / Math.max(1, rows)) - 2));
+    const twoLine = h >= 18;
     sorted.slice(0, cols * Math.floor((bottom - top) / (h + 2))).forEach((f, i) => {
-      const x = 18 + (i % cols) * (w + 2);
+      const x = 18 + (i % cols) * (w + gap);
       const y = top + Math.floor(i / cols) * (h + 2);
       const g = this.add.graphics();
-      const icon = this.add.image(x + 14, y + h / 2, `fish-${f.tier}`).setScale(f.tier >= 4 ? 0.55 : 0.8);
-      const label = text(this, x + 28, y + h / 2 - 4, '', { shadow: false });
+      const icon = this.add.image(x + 11, twoLine ? y + 8 : y + h / 2, `fish-${f.tier}`).setScale(f.tier >= 4 ? 0.55 : 0.8);
+      const label = text(this, x + 26, twoLine ? y + h / 2 - 8 : y + h / 2 - 4, '', { shadow: false });
+      const badge = text(this, x + 4, y + h - 9, '2x', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
       const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => { if (this.keep.has(f.id)) this.keep.delete(f.id); else this.keep.add(f.id); this.refresh(); });
-      this.tiles.push({ f, g, label, icon, x, y, w, h });
+      const name = cols === 3 ? FISH[f.tier].name : FISH[f.tier].shortName;
+      this.tiles.push({ f, g, label, icon, badge, name, twoLine, x, y, w, h });
     });
 
     button(this, 18, 236, 120, 18, 'Pack best value', () => { this.keep = bestPack(sorted, state.capacity); this.refresh(); });
-    button(this, 144, 236, 90, 18, 'Release all', () => { this.keep.clear(); this.refresh(); });
     this.startBtn = button(this, GAME_WIDTH - 148, 236, 130, 18, 'Head to the grill', () => {
       state.cooler = state.caught.filter((f) => this.keep.has(f.id));
       goTo(this, 'Cooking');
@@ -88,15 +95,16 @@ export class CoolerSelectScene extends Phaser.Scene {
       } else {
         t.g.lineStyle(1, PALETTE.basaltLight).strokeRect(t.x + 0.5, t.y + 0.5, t.w - 1, t.h - 1);
       }
-      if (crave) { t.g.fillStyle(PALETTE.canola).fillRect(t.x + t.w - 14, t.y + 1, 13, 7); }
-      t.label.setText(`${t.f.tier} slot${t.f.tier > 1 ? 's' : ''}\n${money(value(t.f))}`);
+      if (crave) {
+        // Craving: canola corner tab with a 2x badge under the fish icon.
+        t.g.fillStyle(PALETTE.canola).fillRect(t.x + 2, t.y + t.h - 10, 15, 9);
+        t.g.fillStyle(PALETTE.canola).fillRect(t.x, t.y, t.w, 1);
+      }
+      t.badge.setVisible(crave && t.twoLine);
+      const slots = `${t.f.tier} slot${t.f.tier > 1 ? 's' : ''}`;
+      t.label.setText(t.twoLine ? `${t.name}\n${slots}  ${money(value(t.f))}` : `${t.name} ${money(value(t.f))}`);
       t.label.setTint(k ? PALETTE.foam : COLORS.dim);
       t.icon.setAlpha(k ? 1 : 0.35);
-    }
-    // Craving badge text drawn on top
-    this.children.list.filter((o) => o.getData?.('badge')).forEach((o) => o.destroy());
-    for (const t of this.tiles) if (state.isCraving(t.f.tier)) {
-      text(this, t.x + t.w - 13, t.y + 1, 'x2', { color: PALETTE.basaltDark, shadow: false }).setData('badge', true);
     }
     // Slot meter
     const mx = 250, my = 18, mw = 100;

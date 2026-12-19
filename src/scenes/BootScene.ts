@@ -56,7 +56,30 @@ export class BootScene extends Phaser.Scene {
       '..gg..', '.gGg..', '.gG...', '..gG..', '...gg.', '..gGg.', '..Gg..', '.gG...',
       '.gGg..', '..gg..', '..gGg.', '...Gg.', '..gG..', '.gGg..', '.gG...', '..gg..',
     ], { g: 0x2f7a4e, G: 0x4fae5e });
+    this.makeStars();
+    fromRows(this, 'coin', ['.ooo.', 'oyyyo', 'oywyo', 'oyyyo', '.ooo.'], { o: PALETTE.tangerineDark, y: PALETTE.canola, w: 0xfff6c0 });
+    fromRows(this, 'sparkle', ['..w..', '..w..', 'wwyww', '..w..', '..w..'], { w: 0xffffff, y: PALETTE.canola });
+    fromRows(this, 'droplet', ['.w.', 'wcw', '.c.'], { w: 0xeaf4ef, c: 0x9fe6f0 });
     fromRows(this, 'flame', ['..y..', '.yoy.', 'yoroy', '.ooo.'], { y: PALETTE.canola, o: PALETTE.tangerine, r: 0xe0402a });
+  }
+
+  /** 9x9 pixel stars for ratings: full, half (left lit), empty. */
+  private makeStars() {
+    const mask = [
+      '....y....',
+      '...yyy...',
+      '...ywy...',
+      'yyyywyyyy',
+      '.yyyyyyy.',
+      '..yyyyy..',
+      '..yyyyy..',
+      '.yyy.yyy.',
+      '.yy...yy.',
+    ];
+    const pal = { o: PALETTE.basaltDark, y: PALETTE.canola, w: 0xfff6c0, e: PALETTE.basaltLight };
+    fromRows(this, 'star-full', mask, pal);
+    fromRows(this, 'star-empty', mask.map((r) => r.replace(/[yw]/g, 'e')), pal);
+    fromRows(this, 'star-half', mask.map((r) => r.split('').map((ch, i) => (i > 4 && (ch === 'y' || ch === 'w') ? 'e' : ch)).join('')), pal);
   }
 
   private makeFish() {

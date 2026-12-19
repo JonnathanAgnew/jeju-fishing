@@ -3,6 +3,7 @@ import { CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FISH, FISH_TIERS, type FishTier } fr
 import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
 import { BOATS, RODS } from '../config/upgradeData';
 import { RIVALS } from '../config/rivalData';
+import { SEA_CONDITIONS, seaById } from '../config/seaData';
 
 export interface CaughtFish { id: number; tier: FishTier; }
 
@@ -13,6 +14,7 @@ export interface ServedPlate {
   craving: boolean;
   doneness: string;
   targetDoneness: string;
+  streak: number; // consecutive perfect plates including this one (0 if imperfect)
 }
 
 export interface SaveData {
@@ -23,6 +25,7 @@ export interface SaveData {
   rating: number;
   totalEarned: number;
   cravings: FishTier[];
+  sea?: string;
   rivalRatings: number[];
 }
 
@@ -36,6 +39,7 @@ export class GameState {
   rating = STARTING_RATING;
   totalEarned = 0;
   cravings: FishTier[] = [];
+  seaId = SEA_CONDITIONS[0].id;
   rivalRatings: number[] = RIVALS.map((r) => r.rating);
 
   // Per-day, not saved.
@@ -48,10 +52,12 @@ export class GameState {
   get boat() { return BOATS[this.boatLevel - 1]; }
   get rod() { return RODS[this.rodLevel - 1]; }
   get capacity() { return this.boat.capacity; }
+  get sea() { return seaById(this.seaId); }
 
   newGame(): void {
     Object.assign(this, new GameState());
     this.rollCravings();
+    this.rollSea();
   }
 
   startDay(): void {
@@ -80,6 +86,13 @@ export class GameState {
     this.cravings = picks.sort((a, b) => a - b);
   }
 
+  rollSea(): void {
+    const total = SEA_CONDITIONS.reduce((s, c) => s + c.weight, 0);
+    let r = Math.random() * total;
+    for (const c of SEA_CONDITIONS) { r -= c.weight; if (r <= 0) { this.seaId = c.id; return; } }
+    this.seaId = SEA_CONDITIONS[SEA_CONDITIONS.length - 1].id;
+  }
+
   isCraving(tier: FishTier): boolean { return this.cravings.includes(tier); }
 
   addCatch(tier: FishTier): CaughtFish {
@@ -95,6 +108,7 @@ export class GameState {
   advanceDay(): void {
     this.day += 1;
     this.rollCravings();
+    this.rollSea();
     // Rivals drift a little each day.
     this.rivalRatings = this.rivalRatings.map((r, i) => {
       const d = (Math.random() * 2 - 1) * RIVALS[i].drift;
@@ -105,7 +119,7 @@ export class GameState {
   toSave(): SaveData {
     return {
       day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
-      rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, rivalRatings: this.rivalRatings,
+      rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
     };
   }
 
@@ -120,6 +134,8 @@ export class GameState {
     this.rivalRatings = Array.isArray(d.rivalRatings) && d.rivalRatings.length === RIVALS.length
       ? d.rivalRatings : RIVALS.map((r) => r.rating);
     if (this.cravings.length !== CRAVINGS_PER_DAY) this.rollCravings();
+    if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
+    else this.rollSea();
   }
 }
 

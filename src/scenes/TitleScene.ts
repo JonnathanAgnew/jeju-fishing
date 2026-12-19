@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, PALETTE, SAVE_KEY } from '../config/gameConfig';
 import { SaveSystem } from '../state/SaveSystem';
 import { GameState, state } from '../state/GameState';
+import { audio } from '../systems/AudioManager';
 import { button, goTo, money, stonePanel, text } from '../ui/widgets';
 
 // Menu sits left over Hallasan so the sunrise over Seongsan Ilchulbong stays clear.
@@ -13,6 +14,8 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     this.add.image(0, 0, 'title-bg').setOrigin(0);
+    audio.setAmbient(null);
+    audio.stopLoops();
 
     // The title is the one bold moment: big pixel type, rising with the sun once.
     const title = this.add.container(0, 0);
@@ -46,7 +49,7 @@ export class TitleScene extends Phaser.Scene {
       cont.setEnabled(false);
     }
 
-    text(this, GAME_WIDTH / 2, 258, 'A/D or mouse to steer. Space or click to cast.', { color: PALETTE.foam, origin: [0.5, 0.5] });
+    text(this, GAME_WIDTH / 2, 258, 'Hold Space or the mouse to drop, let go to reel. A/D steers.', { color: PALETTE.foam, origin: [0.5, 0.5] });
     this.input.keyboard?.once('keydown-ENTER', () => { if (hasSave && SaveSystem.load()) goTo(this, 'Fishing'); });
   }
 }

@@ -1,14 +1,16 @@
 // Night cycle, Location 1: Beach Grill. Three grill slots, up to three seated guests, no patience timers.
 import Phaser from 'phaser';
 import {
-  DONENESS, DONENESS_THRESHOLDS, GRILL, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS,
-  TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  AUTO_END_NIGHT_DELAY, DONENESS, DONENESS_THRESHOLDS, GRILL, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY,
+  SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { FISH } from '../config/fishData';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
+import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf } from '../systems/GrillMinigame';
 import { accuracy, payout, type Order } from '../systems/RatingSystem';
+import { PauseMenu } from '../ui/PauseMenu';
 import { button, goTo, money, onKey, stonePanel, text, type Button } from '../ui/widgets';
 
 interface Guest { order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
@@ -47,7 +49,16 @@ export class CookingScene extends Phaser.Scene {
   private puffs: Puff[] = [];
   private emitAcc = [0, 0, 0];
   private tempText!: Phaser.GameObjects.BitmapText;
-  private hud!: { earn: Phaser.GameObjects.BitmapText; served: Phaser.GameObjects.BitmapText; queue: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText };
+  private hud!: {
+    earn: Phaser.GameObjects.BitmapText; served: Phaser.GameObjects.BitmapText; queue: Phaser.GameObjects.BitmapText;
+    streak: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText;
+  };
+  private pause: PauseMenu | null = null;
+  private streak = 0;
+  private ending = false;
+  private finished = false;
+  private grillReady = false; // false on an empty night (no grill objects are built)
+  private coinFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private lidBtn!: Button;
   private serveBtn!: Button;
   private seasonBtns: Button[] = [];
@@ -74,6 +85,11 @@ export class CookingScene extends Phaser.Scene {
     this.toppingBtns = [];
     this.bulbs = [];
     this.elapsed = 0;
+    this.streak = 0;
+    this.ending = false;
+    this.finished = false;
+    this.grillReady = false;
+    this.pause = null;
     state.served = [];
     state.unserved = 0;
   }
@@ -82,6 +98,8 @@ export class CookingScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     this.add.image(0, 0, 'night').setOrigin(0);
     this.makeStringLights();
+    audio.setAmbient('night');
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
 
     if (!state.cooler.length) { this.emptyNight(); return; }
     this.makePanels();
@@ -105,6 +123,12 @@ export class CookingScene extends Phaser.Scene {
     this.makeSeats();
     this.makeGrill();
     this.makeControls();
+    this.coinFx = this.add.particles(0, 0, 'coin', {
+      speed: { min: 60, max: 150 }, angle: { min: 220, max: 320 }, gravityY: 360, lifespan: { min: 600, max: 900 },
+      rotate: { min: 0, max: 360 }, emitting: false,
+    }).setDepth(40);
+    this.pause = new PauseMenu(this, () => !this.ending);
+    this.grillReady = true;
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(300 + i * 450, () => this.seatNext(i));
   }
 
@@ -133,12 +157,13 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private makeHud() {
-    text(this, 10, 128, `Night ${state.day}`, { color: PALETTE.tangerine });
-    const earn = text(this, 10, 140, '', { color: PALETTE.canola });
-    const served = text(this, 10, 152, '', { color: PALETTE.foam });
-    const queue = text(this, 10, 164, '', { color: COLORS.dim });
+    text(this, 10, 126, `Night ${state.day}`, { color: PALETTE.tangerine });
+    const earn = text(this, 10, 136, '', { color: PALETTE.canola });
+    const served = text(this, 10, 146, '', { color: PALETTE.foam });
+    const queue = text(this, 10, 156, '', { color: COLORS.dim });
+    const streak = text(this, 10, 167, '', { color: COLORS.dim });
     const hint = text(this, GAME_WIDTH / 2, GAME_HEIGHT - 8, '', { color: PALETTE.foam, origin: [0.5, 0.5] });
-    this.hud = { earn, served, queue, hint };
+    this.hud = { earn, served, queue, streak, hint };
   }
 
   private makeSeats() {
@@ -172,13 +197,15 @@ export class CookingScene extends Phaser.Scene {
     this.tempText = text(this, 428, 128, '', { origin: [0.5, 0], color: PALETTE.foam });
     this.lidBtn = button(this, 406, 142, 64, 18, 'Close lid', () => this.toggleLid());
     this.serveBtn = button(this, 406, 164, 64, 18, 'Serve', () => { if (this.selected >= 0) this.serve(this.selected); });
-    this.closeBtn = button(this, 10, 180, 98, 16, 'Close up', () => this.finish());
+    this.closeBtn = button(this, 10, 182, 98, 16, 'Close up', () => this.finish());
 
     const bw = 92, gap = 2.5;
     SEASONINGS.forEach((s, i) => this.seasonBtns.push(button(this, 6 + i * (bw + gap), 208, bw, 16, s, () => this.applySeasoning(i), { color: PALETTE.foam, swatch: SEASONING_COLORS[s] })));
     TOPPINGS.forEach((t, i) => this.toppingBtns.push(button(this, 6 + i * (bw + gap), 228, bw, 16, t, () => this.applyTopping(i), { color: PALETTE.foam, swatch: TOPPING_COLORS[t] })));
 
     onKey(this, (e) => {
+      if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
+      if (this.pause?.paused) return;
       if (e.code === 'Space' || e.code === 'KeyL') this.toggleLid();
       else if (e.code === 'Digit1') this.select(0);
       else if (e.code === 'Digit2') this.select(1);
@@ -259,10 +286,19 @@ export class CookingScene extends Phaser.Scene {
     const seat = slot.seat;
     const guest = this.seats[seat]!;
     const done = donenessOf(slot.cook);
+    // Guard against accidental serves: a fish must reach at least Light Sear before it can leave the grill.
+    if (done === 'Raw') {
+      this.flash(this.grill.lidClosed ? 'Still raw under that lid. Keep cooking.' : 'Still raw! Cook it to at least Light Sear.', COLORS.red);
+      return;
+    }
     const acc = accuracy({ tier: slot.fish.tier, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, guest.order);
     const craving = state.isCraving(slot.fish.tier);
-    const pay = payout(slot.fish.tier, acc, craving);
-    state.served.push({ tier: slot.fish.tier, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness });
+    // Perfect-plate streak: plate 2 of a streak earns +10%, plate 3 +20%, and so on. Any miss resets it.
+    const perfect = acc >= PERFECT_ACCURACY;
+    this.streak = perfect ? this.streak + 1 : 0;
+    const streakBonus = perfect ? (this.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
+    const pay = Math.round(payout(slot.fish.tier, acc, craving) * (1 + streakBonus));
+    state.served.push({ tier: slot.fish.tier, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
     this.earnings += pay;
     this.grill.take(slotIdx);
     this.fishOnGrill[slotIdx]?.destroy();
@@ -271,10 +307,13 @@ export class CookingScene extends Phaser.Scene {
 
     guest.status = 'leaving';
     const v = this.seatViews[seat];
-    const mood = acc >= 0.85 ? 'Perfect!' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
+    const mood = perfect ? 'Perfect!' : acc >= 0.85 ? 'Great' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
     const moodColor = acc >= 0.6 ? COLORS.green : acc >= 0.35 ? PALETTE.canola : COLORS.red;
-    const pop = text(this, v.sprite.x, 72, `${mood} +${money(pay)}`, { origin: [0.5, 0.5], color: moodColor, depth: 30 });
+    const pop = text(this, v.sprite.x, 72, `${mood} +${money(pay)}${streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : ''}`,
+      { origin: [0.5, 0.5], color: moodColor, depth: 30, align: 1 });
     this.tweens.add({ targets: pop, y: 40, alpha: 0, duration: 1400, delay: 400, onComplete: () => pop.destroy() });
+    audio.coin();
+    if (perfect) this.perfectStamp(v.sprite.x, v.sprite.y - 30);
     this.seats[seat] = null;
     this.refreshSeat(seat);
     this.tweens.add({
@@ -283,11 +322,23 @@ export class CookingScene extends Phaser.Scene {
     });
   }
 
+  /** "PERFECT!" stamp slams onto the screen with a coin burst from the guest. */
+  private perfectStamp(x: number, y: number) {
+    audio.perfect();
+    this.coinFx.explode(16, x, y);
+    const stamp = text(this, 248, 86, 'PERFECT!', { scale: 3, color: PALETTE.canola, origin: [0.5, 0.5], depth: 45 });
+    stamp.setAngle(-8).setScale(6).setAlpha(0);
+    this.tweens.add({ targets: stamp, scale: 3, alpha: 1, duration: 160, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: stamp, alpha: 0, y: 70, duration: 400, delay: 750, onComplete: () => stamp.destroy() });
+    this.cameras.main.shake(90, 0.004);
+  }
+
   // ---------- grill controls ----------
   private toggleLid() {
     if (!this.lidBtn) return;
     this.grill.lidClosed = !this.grill.lidClosed;
     this.lidBtn.setLabel(this.grill.lidClosed ? 'Open lid' : 'Close lid');
+    audio.lid(!this.grill.lidClosed);
   }
 
   private select(i: number) {
@@ -310,6 +361,11 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private finish() {
+    if (this.finished) return;
+    this.finished = true;
+    this.ending = true;
+    if (this.grillReady) this.closeBtn.setEnabled(false);
+    audio.stopLoops();
     state.unserved = this.queue.length + this.seats.filter((s) => s).length;
     goTo(this, 'NightSummary');
   }
@@ -319,8 +375,11 @@ export class CookingScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, 0.05);
     this.elapsed += dt;
     this.bulbs.forEach((l, i) => l.setAlpha(0.7 + 0.3 * Math.sin(this.elapsed * 2 + i * 1.3)));
-    if (!this.grillG) return;
+    if (!this.grillReady || this.pause?.paused) return;
     this.grill.update(dt);
+    const onGrill = this.grill.slots.filter((sl) => sl.fish).length;
+    const heat01 = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
+    audio.setSizzle(this.ending ? 0 : (0.15 + heat01 * 0.85) * (onGrill ? 0.4 + onGrill * 0.2 : 0.25), this.grill.lidClosed);
     this.drawGrill();
     this.updateSmoke(dt);
 
@@ -340,11 +399,18 @@ export class CookingScene extends Phaser.Scene {
     this.hud.earn.setText(`${money(this.earnings)} tonight`);
     this.hud.served.setText(`Served ${servedCount}/${this.total}`);
     this.hud.queue.setText(this.queue.length ? `${this.queue.length} more in line` : 'Line is empty');
+    this.hud.streak.setText(this.streak >= 2 ? `Streak x${this.streak} +${Math.round((this.streak - 1) * STREAK_BONUS_PER_PLATE * 100)}%`
+      : this.streak === 1 ? 'Streak x1' : 'Streak: none').setTint(this.streak >= 1 ? PALETTE.canola : COLORS.dim);
     const allDone = servedCount === this.total;
     this.closeBtn.setLabel(allDone ? 'End the night' : 'Close up');
+    // Every fish in the cooler has been cooked and served: wrap up the night automatically.
+    if (allDone && !this.ending) {
+      this.ending = true;
+      this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
+    }
     if (this.time.now > this.flashUntil) {
       this.hud.hint.setTint(PALETTE.foam);
-      this.hud.hint.setText(allDone ? 'Everyone is fed. End the night when ready.'
+      this.hud.hint.setText(allDone ? 'Everyone is fed. Closing up the grill...'
         : sel ? 'Season, top, then Serve (or click the guest). Space toggles the lid.'
           : 'Click a guest to put their fish on the grill.');
     }
