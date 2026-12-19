@@ -2,7 +2,7 @@
 // Holds the settings too: sound, music, UI scale, plus the Fish Journal and Return to title.
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
-import { audio } from '../systems/AudioManager';
+import { audio, VOLUME_STEP } from '../systems/AudioManager';
 import { onUiScale, setUiScaleIndex, uiScale, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { button, goTo, pinToCamera, stonePanel, text, type Button } from './widgets';
 
@@ -66,19 +66,43 @@ export class PauseMenu {
     this.layer.push(panel);
 
     const bw = w - 40;
-    const rows: [string, () => void, number?][] = [
-      ['Resume', () => this.resume()],
-      ['Fish journal', () => this.openJournal(), PALETTE.foam],
-      [`Sound: ${audio.sfxMuted ? 'off' : 'on'}`, () => { audio.setSfxMuted(!audio.sfxMuted); this.build(); }, PALETTE.foam],
-      [`Music: ${audio.musicMuted ? 'off' : 'on'}`, () => { audio.setMusicMuted(!audio.musicMuted); this.build(); }, PALETTE.foam],
-      [`UI: ${uiScaleLabel()}`, () => { setUiScaleIndex(uiScaleIndex() + 1); this.build(); }, PALETTE.canola],
-      ['Return to title', () => { this.resume(); audio.stopLoops(); goTo(s, 'Title'); }, COLORS.red],
+    const pct = (v: number) => `${Math.round(v * 100)}%`;
+    // Sound and Music rows: the wide button mutes/unmutes, the small - / + buttons set the volume.
+    type Row = { label: string; fn: () => void; color?: number; vol?: { get: () => number; set: (v: number) => void } };
+    const rows: Row[] = [
+      { label: 'Resume', fn: () => this.resume() },
+      { label: 'Fish journal', fn: () => this.openJournal(), color: PALETTE.foam },
+      {
+        label: `Sound: ${audio.sfxMuted ? 'off' : pct(audio.sfxVolume)}`, color: PALETTE.foam,
+        fn: () => { audio.setSfxMuted(!audio.sfxMuted); this.build(); },
+        vol: { get: () => audio.sfxVolume, set: (v) => { audio.setSfxMuted(false); audio.setSfxVolume(v); } },
+      },
+      {
+        label: `Music: ${audio.musicMuted ? 'off' : pct(audio.musicVolume)}`, color: PALETTE.foam,
+        fn: () => { audio.setMusicMuted(!audio.musicMuted); this.build(); },
+        vol: { get: () => audio.musicVolume, set: (v) => { audio.setMusicMuted(false); audio.setMusicVolume(v); } },
+      },
+      { label: `UI: ${uiScaleLabel()}`, fn: () => { setUiScaleIndex(uiScaleIndex() + 1); this.build(); }, color: PALETTE.canola },
+      { label: 'Return to title', fn: () => { this.resume(); audio.stopLoops(); goTo(s, 'Title'); }, color: COLORS.red },
     ];
-    rows.forEach(([label, fn, color], i) => {
-      const b = button(s, 0, 0, bw, 16, label, fn, color !== undefined ? { color } : {});
+    const place = (b: Button, x: number, y: number) => {
       b.container.setDepth(203).setScale(k);
-      pinToCamera(s, b.container, ox + 20 * k, oy + (32 + i * 20) * k);
+      pinToCamera(s, b.container, ox + x * k, oy + y * k);
       this.layer.push(b.container);
+    };
+    rows.forEach((r, i) => {
+      const y = 32 + i * 20;
+      const opts = r.color !== undefined ? { color: r.color } : {};
+      if (!r.vol) { place(button(s, 0, 0, bw, 16, r.label, r.fn, opts), 20, y); return; }
+      const vol = r.vol;
+      const step = (d: number) => { vol.set(Math.max(0, Math.min(1, vol.get() + d))); this.build(); };
+      place(button(s, 0, 0, bw - 40, 16, r.label, r.fn, opts), 20, y);
+      const minus = button(s, 0, 0, 18, 16, '-', () => step(-VOLUME_STEP), opts);
+      const plus = button(s, 0, 0, 18, 16, '+', () => step(VOLUME_STEP), opts);
+      minus.setEnabled(vol.get() > 0);
+      plus.setEnabled(vol.get() < 1);
+      place(minus, 20 + bw - 38, y);
+      place(plus, 20 + bw - 18, y);
     });
   }
 

@@ -42,7 +42,7 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 | `journalData.ts` | Fish Journal medals, rival milestone bonuses |
 | `seaData.ts` | Daily Sea Conditions (Calm Seas, Strong Current, Tuna Run, Clear Waters) and their effects |
 
-All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio, no files).
+Sound effects and ambience are static `.mp3` files in `public/assets/audio/` (generated once with ElevenLabs; the game never calls ElevenLabs). `src/systems/AudioManager.ts` plays them through Web Audio and falls back to its synthesized version of any cue whose file is missing. Volume and mutes are in the Pause menu.
 
 ### Defaults I chose where the design notes were silent
 

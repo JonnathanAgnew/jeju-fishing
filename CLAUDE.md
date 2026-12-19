@@ -50,7 +50,8 @@
 - **Fish Journal (`FishJournalScene`, from the Harbor and Pause menu):** 5 species, total caught, best single-plate payout, perfect plates, and milestone medals with cash bonuses (`src/config/journalData.ts`, `src/systems/JournalSystem.ts`).
 - **Rival Milestones:** passing each of the 4 rivals' ratings gives a one-time popup + a cooler sticker shown on the boat and the night summary.
 - **UI Scale (Pause menu):** Compact 85% / Normal 100% / Large 115% / Extra Large 130%, applied live to the HUD, buttons, depth meter, cooler tiles and order tickets (`src/ui/uiScale.ts`). Groups that would leave the screen or cover the grill are capped at the largest size that fits.
-- **Save data:** `GameState` + `SaveSystem` persist avatar, boat cosmetics, journal and rival milestones in `localStorage` (avatar also under its own key; UI scale and audio mutes under theirs).
+- **Recorded audio:** 11 short `.mp3` cues and ambience loops in `public/assets/audio/` (cast-splash, fish-bite, reel-click, line-snap, catch-land, grill-lid-open/close, grill-sizzle, serve-perfect, ambience-day/night), generated once with ElevenLabs and shipped as static files. **Never call the ElevenLabs API at runtime.** `BootScene.preload()` loads them as binary; `AudioManager` decodes them, plays them on the Sound (SFX) and Music (ambience) buses, and falls back per cue to its Web Audio synth if a file is missing or fails to decode. Sizzle volume, speed and brightness follow grill heat; loops start after the first click or key. Pause menu: Sound and Music mute plus 10% volume steps.
+- **Save data:** `GameState` + `SaveSystem` persist avatar, boat cosmetics, journal and rival milestones in `localStorage` (avatar also under its own key; UI scale and audio mutes/volumes under theirs).
 
 ---
 

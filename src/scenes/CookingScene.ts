@@ -362,7 +362,7 @@ export class CookingScene extends Phaser.Scene {
     const pop = text(this, v.sprite.x, 72, `${mood} +${money(pay)}${streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : ''}`,
       { origin: [0.5, 0.5], color: moodColor, depth: 30, align: 1 });
     this.tweens.add({ targets: pop, y: 40, alpha: 0, duration: 1400, delay: 400, onComplete: () => pop.destroy() });
-    audio.coin();
+    if (!perfect) audio.coin(); // a perfect plate gets the clink + register chime instead
     if (perfect) this.perfectStamp(v.sprite.x, v.sprite.y - 30);
     this.seats[seat] = null;
     this.refreshSeat(seat);

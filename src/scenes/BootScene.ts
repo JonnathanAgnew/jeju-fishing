@@ -5,6 +5,7 @@ import { OCEAN } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
+import { audio, SAMPLE_FILES, type SampleKey } from '../systems/AudioManager';
 
 const W = GAME_WIDTH;
 
@@ -26,7 +27,23 @@ function hallasan(x: number, cx: number, halfW: number, h: number): number {
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
+  /**
+   * Preload the recorded sound effects and ambience as raw bytes (static files in
+   * public/assets/audio/). AudioManager decodes them itself and routes them through its
+   * Sound/Music buses. A file that is missing or fails just keeps that cue on the synth fallback.
+   */
+  preload(): void {
+    this.load.on(Phaser.Loader.Events.FILE_LOAD_ERROR, (file: Phaser.Loader.File) => {
+      console.warn(`[audio] ${file.key} did not load; using the synth version.`);
+    });
+    for (const [key, url] of Object.entries(SAMPLE_FILES)) this.load.binary(key, url);
+  }
+
   create(): void {
+    for (const key of Object.keys(SAMPLE_FILES) as SampleKey[]) {
+      const data = this.cache.binary.get(key) as ArrayBuffer | undefined;
+      if (data) void audio.registerSample(key, data);
+    }
     registerPixelFont(this);
     this.makeBasics();
     this.makeFish();
