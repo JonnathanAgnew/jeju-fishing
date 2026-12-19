@@ -1,10 +1,11 @@
 // End of day: catch exceeds the cooler, so choose which fish to keep and which to release.
 import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH, fishTexture, speciesById } from '../config/fishData';
-import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
 import { GameState, state, type CaughtFish } from '../state/GameState';
+import { INKS, meterBar } from '../ui/gearPreview';
 import { uiScale } from '../ui/uiScale';
-import { button, goTo, money, stonePanel, text, type Button } from '../ui/widgets';
+import { button, glassPanel, glassPill, goTo, money, text, type Button } from '../ui/widgets';
 
 const value = (f: CaughtFish) => speciesById(f.species).price * (state.isCraving(f.tier) ? CRAVING_MULTIPLIER : 1);
 
@@ -26,7 +27,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   private keep = new Set<number>();
   private tiles: {
     f: CaughtFish; g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image;
-    badge: Phaser.GameObjects.Text; name: string; twoLine: boolean; w: number; h: number;
+    badge: Phaser.GameObjects.Text; name: string; twoLine: boolean; w: number; h: number; hover: boolean;
   }[] = [];
   private meter!: Phaser.GameObjects.Graphics;
   private meterText!: Phaser.GameObjects.Text;
@@ -41,15 +42,17 @@ export class CoolerSelectScene extends Phaser.Scene {
     const sorted = [...state.caught].sort((a, b) => b.tier - a.tier || a.species.localeCompare(b.species) || a.id - b.id);
     this.keep = bestPack(sorted, state.capacity);
 
-    this.add.image(0, 0, 'ocean').setOrigin(0).setTint(0x9a7a8a);
+    // The sunlit shallows behind a sheet of sky glass.
+    this.add.image(0, 0, 'ocean').setOrigin(0);
     const bg = this.add.graphics();
-    stonePanel(bg, 8, 8, GAME_WIDTH - 16, 254);
-    text(this, 18, 16, 'Pack the cooler', { scale: 2, color: PALETTE.foam });
-    text(this, 18, 36, `Your catch is bigger than the ${state.capacity}-slot cooler. Click a fish to keep it (lit) or release it (dim).`, { color: COLORS.dim, maxWidth: 300 });
+    bg.fillStyle(GLASS.sky, 0.35).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    glassPanel(bg, 8, 8, GAME_WIDTH - 16, 254, { radius: 12 });
+    text(this, 18, 14, 'Pack the cooler', { scale: 2, color: GLASS.navy });
+    text(this, 18, 36, `Your catch is bigger than the ${state.capacity}-slot cooler. Click a fish to keep it or let it go.`, { color: GLASS.navySoft, maxWidth: 260 });
 
     this.meter = this.add.graphics();
-    this.meterText = text(this, GAME_WIDTH - 18, 18, '', { origin: [1, 0] });
-    this.valueText = text(this, GAME_WIDTH - 18, 28, '', { origin: [1, 0], color: PALETTE.canola });
+    this.meterText = text(this, GAME_WIDTH - 18, 15, '', { origin: [1, 0], bold: true });
+    this.valueText = text(this, GAME_WIDTH - 18, 38, '', { origin: [1, 0], color: GLASS.navySoft });
 
     // Roomy 3-column tiles with full names; denser grids with short names for very big hauls.
     const n = sorted.length;
@@ -76,15 +79,18 @@ export class CoolerSelectScene extends Phaser.Scene {
       const icon = this.add.image(11, twoLine ? 8 : h / 2, fishTexture(f.species));
       icon.setScale(Math.min(0.8, 20 / icon.width)); // long fish (swordfish, hairtail) shrink to fit the tile
       const label = text(this, 26, twoLine ? h / 2 - 8 : h / 2 - 4, '', { shadow: false });
-      const badge = text(this, 4, h - 9, '2x', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
+      const badge = text(this, 11, h - 5.5, `${CRAVING_MULTIPLIER}×`, { color: GLASS.navy, shadow: false, bold: true, origin: [0.5, 0.5], scale: 0.9 }).setVisible(false);
       const zone = this.add.zone(w / 2, h / 2, w, h).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => { if (this.keep.has(f.id)) this.keep.delete(f.id); else this.keep.add(f.id); this.refresh(); });
-      tile.add([g, icon, label, badge, zone]);
       const name = cols === 3 || w * k >= 130 ? speciesById(f.species).name : speciesById(f.species).shortName;
-      this.tiles.push({ f, g, label, icon, badge, name, twoLine, w, h });
+      const entry = { f, g, label, icon, badge, name, twoLine, w, h, hover: false };
+      zone.on('pointerdown', () => { if (this.keep.has(f.id)) this.keep.delete(f.id); else this.keep.add(f.id); this.refresh(); });
+      zone.on('pointerover', () => { entry.hover = true; this.refresh(); });
+      zone.on('pointerout', () => { entry.hover = false; this.refresh(); });
+      tile.add([g, icon, label, badge, zone]);
+      this.tiles.push(entry);
     });
 
-    button(this, 18, 236, 120, 18, 'Pack best value', () => { this.keep = bestPack(sorted, state.capacity); this.refresh(); });
+    button(this, 18, 236, 120, 18, 'Pack best value', () => { this.keep = bestPack(sorted, state.capacity); this.refresh(); }, { variant: 'secondary' });
     this.startBtn = button(this, GAME_WIDTH - 148, 236, 130, 18, 'Head to the grill', () => {
       state.cooler = state.caught.filter((f) => this.keep.has(f.id));
       goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' });
@@ -100,33 +106,41 @@ export class CoolerSelectScene extends Phaser.Scene {
     for (const t of this.tiles) {
       const k = this.keep.has(t.f.id);
       const crave = state.isCraving(t.f.tier);
-      t.g.clear();
+      const g = t.g;
+      g.clear();
+      const r = Math.min(6, t.h / 2);
       if (k) {
-        t.g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, t.w, t.h);
-        t.g.fillStyle(0x24506a).fillRect(1, 1, t.w - 2, t.h - 2);
-        t.g.fillStyle(PALETTE.turquoise).fillRect(1, 1, 2, t.h - 2);
+        // Kept: a bright raised glass card with a teal edge and a check bubble.
+        glassPanel(g, 0, 0, t.w, t.h, { radius: r, fill: crave ? 0xfff6dc : 0xffffff });
+        if (t.hover) g.lineStyle(1, GLASS.teal, 0.8).strokeRoundedRect(0, 0, t.w, t.h, r);
+        g.fillStyle(GLASS.teal).fillRoundedRect(0, 1, 2.5, t.h - 2, { tl: 1.25, bl: 1.25, tr: 0, br: 0 });
+        if (t.w >= 100) {
+          const cx = t.w - 8, cy = t.h / 2;
+          g.fillStyle(GLASS.teal).fillCircle(cx, cy, 4);
+          g.lineStyle(1, 0xffffff, 1).beginPath();
+          g.moveTo(cx - 2, cy); g.lineTo(cx - 0.5, cy + 1.5); g.lineTo(cx + 2, cy - 1.5); g.strokePath();
+        }
       } else {
-        t.g.lineStyle(1, PALETTE.basaltLight).strokeRect(0.5, 0.5, t.w - 1, t.h - 1);
+        // Released: just an etched outline in the glass, faded fish, an empty bubble.
+        g.fillStyle(GLASS.navy, t.hover ? 0.08 : 0.04).fillRoundedRect(0, 0, t.w, t.h, r);
+        g.lineStyle(0.5, GLASS.navySoft, 0.45).strokeRoundedRect(0.25, 0.25, t.w - 0.5, t.h - 0.5, r);
+        if (t.w >= 100) g.lineStyle(0.75, GLASS.navySoft, 0.5).strokeCircle(t.w - 8, t.h / 2, 3.5);
       }
-      if (crave) {
-        // Craving: canola corner tab with a 2x badge under the fish icon.
-        t.g.fillStyle(PALETTE.canola).fillRect(2, t.h - 10, 15, 9);
-        t.g.fillStyle(PALETTE.canola).fillRect(0, 0, t.w, 1);
-      }
-      t.badge.setVisible(crave && t.twoLine);
+      if (crave && t.twoLine) glassPill(g, 3, t.h - 10.5, 16, 9.5, { fill: GLASS.gold, shadow: false, alpha: k ? 1 : 0.6 });
+      else if (crave) g.fillStyle(GLASS.gold, k ? 1 : 0.6).fillRoundedRect(r, 0, t.w - 2 * r, 1.5, 0.75);
+      t.badge.setVisible(crave && t.twoLine).setAlpha(k ? 1 : 0.6);
       const slots = `${t.f.tier} slot${t.f.tier > 1 ? 's' : ''}`;
-      t.label.setText(t.twoLine ? `${t.name}\n${slots}  ${money(value(t.f))}` : `${t.name} ${money(value(t.f))}`);
-      t.label.setTint(k ? PALETTE.foam : COLORS.dim);
-      t.icon.setAlpha(k ? 1 : 0.35);
+      t.label.setText(t.twoLine ? `${t.name}\n${slots}, ${money(value(t.f))}` : `${t.name} ${money(value(t.f))}`);
+      t.label.setTint(k ? GLASS.navy : 0x6f8aa0);
+      t.icon.setAlpha(k ? 1 : 0.3);
     }
     // Slot meter
-    const mx = 250, my = 18, mw = 100;
+    const mw = 150, mx = GAME_WIDTH - 18 - mw, my = 28;
     this.meter.clear();
-    this.meter.fillStyle(PALETTE.basaltDark).fillRect(mx - 1, my - 1, mw + 2, 9);
-    const fill = Math.min(1, used / cap);
-    this.meter.fillStyle(over ? COLORS.red : PALETTE.turquoise).fillRect(mx, my, Math.round(mw * fill), 7);
-    this.meterText.setText(`${used}/${cap} slots`).setTint(over ? COLORS.red : PALETTE.foam);
+    meterBar(this.meter, mx, my, mw, 7, Math.min(1, used / cap), over ? GLASS.coral : GLASS.teal);
+    this.meterText.setText(`${used} of ${cap} slots${over ? ', too full' : ''}`).setTint(over ? GLASS.red : GLASS.navy);
     this.valueText.setText(`${kept.length} fish, worth ${money(kept.reduce((s, f) => s + value(f), 0))}`);
+    this.valueText.setTint(INKS.amber);
     this.startBtn.setEnabled(!over);
     this.startBtn.setLabel(over ? `Remove ${used - cap} slot${used - cap > 1 ? 's' : ''}` : 'Head to the grill');
   }

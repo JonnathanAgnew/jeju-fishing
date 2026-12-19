@@ -2,12 +2,12 @@
 // Safe in scrolling scenes (scrollFactor 0, no interactive parts) and across scene shutdown.
 import Phaser from 'phaser';
 import { badgeById, type BadgeIcon, type BadgeMetal } from '../config/journalData';
-import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { GAME_WIDTH, GLASS, PALETTE } from '../config/gameConfig';
 import type { Award } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { fromRows } from './art';
 import { stickerTexture } from './stickers';
-import { money, text } from './widgets';
+import { glassPanel, money, text } from './widgets';
 
 const DEPTH = 150;
 const W = 264;
@@ -38,7 +38,7 @@ const METALS: Record<BadgeMetal | 'locked', [number, number, number]> = {
   silver: [0xffffff, 0xc4ccd8, 0x6f7a8c],
   gold: [0xfff2a0, 0xf5d94a, 0xb88a1a],
   jade: [0xb8f4e8, 0x3fc6c0, 0x1f6a78],
-  locked: [0xc8b68c, 0xc8b68c, 0xbaa67c], // embossed into logbook paper
+  locked: [0xb4d4ea, 0xb4d4ea, 0x9cc2dc], // frosted into the glass page
 };
 
 /** Texture key for a medal of the given metal ('locked' = greyed-out empty slot). */
@@ -50,7 +50,7 @@ export function medalTexture(scene: Phaser.Scene, metal: BadgeMetal | 'locked'):
     // A locked medal is just the empty disc pressed into the page: no ribbon, no shine.
     const rows = locked ? MEDAL_ROWS.map((r, i) => (i < 5 ? '...........' : r)) : MEDAL_ROWS;
     fromRows(scene, key, rows, {
-      k: locked ? 0xa08c64 : 0x141020, H: hi, A: base, D: sh, S: locked ? base : hi,
+      k: locked ? 0x7ea8c6 : 0x141020, H: hi, A: base, D: sh, S: locked ? base : hi,
       R: locked ? 0x4a4352 : PALETTE.tangerine, r: locked ? 0x353040 : PALETTE.tangerineDark,
       B: locked ? 0x4a4352 : PALETTE.turquoise, b: locked ? 0x353040 : 0x1f8a86,
     });
@@ -137,25 +137,23 @@ function next(scene: Phaser.Scene, r: Runner): void {
 function build(scene: Phaser.Scene, a: Award, icon: BadgeIcon): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0).setDepth(DEPTH);
   const g = scene.add.graphics();
-  const accent = icon.kind === 'sticker' ? PALETTE.turquoise : PALETTE.tangerine;
-  // Slip: dark outline, basalt body, accent edge and a recessed icon well.
-  g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, W, H);
-  g.fillStyle(PALETTE.basalt).fillRect(1, 1, W - 2, H - 2);
-  g.fillStyle(PALETTE.basaltLight).fillRect(1, 1, W - 2, 1);
-  g.fillStyle(accent).fillRect(1, H - 3, W - 2, 2);
-  g.fillStyle(PALETTE.basaltDark).fillRect(4, 3, 28, 28);
-  g.fillStyle(PALETTE.indigo).fillRect(5, 4, 26, 26);
-  g.fillStyle(accent, 0.35).fillRect(5, 4, 26, 1);
+  const accent = icon.kind === 'sticker' ? GLASS.teal : GLASS.gold;
+  // Frosted ice glass toast: a denser frost under the glass, an accent bar at the left and a deep
+  // ocean glass well for the icon.
+  g.fillStyle(GLASS.ice, 0.55).fillRoundedRect(0, 0, W, H, 9);
+  glassPanel(g, 0, 0, W, H, { tone: 'ice', radius: 9 });
+  glassPanel(g, 4, 4, 28, 28, { tone: 'deep', radius: 7, shadow: false });
+  g.fillStyle(accent, 1).fillRoundedRect(W - 4, 8, 2, H - 16, 1);
   c.add(g);
 
   const { key, scale } = badgeIconTexture(scene, icon, 26);
   c.add(scene.add.image(18, 17, key).setScale(scale).setName('icon'));
 
   const label = icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
-  c.add(text(scene, 38, 4, label, { color: COLORS.dim }));
-  c.add(text(scene, 38, 13, a.title, { color: PALETTE.canola }));
-  c.add(text(scene, 38, 23, a.detail, { color: PALETTE.foam }));
-  if (a.cash > 0) c.add(text(scene, W - 6, 4, `+${money(a.cash)}`, { color: COLORS.green, origin: [1, 0] }));
+  c.add(text(scene, 38, 3, label, { color: GLASS.navySoft, scale: 0.8 }));
+  c.add(text(scene, 38, 12, a.title, { color: GLASS.navy, bold: true }));
+  c.add(text(scene, 38, 23, a.detail, { color: GLASS.navySoft, scale: 0.9 }));
+  if (a.cash > 0) c.add(text(scene, W - 9, 4, `+${money(a.cash)}`, { color: GLASS.green, origin: [1, 0], bold: true }));
   c.setScrollFactor(0, 0, true);
   return c;
 }

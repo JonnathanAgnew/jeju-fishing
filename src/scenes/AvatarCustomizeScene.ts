@@ -3,13 +3,14 @@
 // with picture cards and color swatches. Edits a copy; only "Set sail"/"Save look" commits it.
 import Phaser from 'phaser';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
-import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, GLASS, PALETTE } from '../config/gameConfig';
 import { state, type AvatarSettings } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, rgb } from '../ui/art';
 import { avatarId, ensureAvatar, makeAvatar, playAvatar } from '../ui/avatarArt';
-import { button, goTo, onKey, stonePanel, text, type Button } from '../ui/widgets';
+import { INKS, harborBackdrop, windowFrame } from '../ui/gearPreview';
+import { button, glassPanel, goTo, onKey, text, type Button } from '../ui/widgets';
 
 export interface AvatarCustomizeData { returnTo: string; returnData?: object; newGame?: boolean; }
 
@@ -48,34 +49,33 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     this.preexisting = new Set(this.textures.getTextureKeys().filter((k) => k.startsWith('avatar-')));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
 
+    harborBackdrop(this);
     const g = this.add.graphics();
-    g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, GAME_WIDTH, 270);
-    // Faint tide lines behind the UI so the backdrop isn't a dead flat color.
-    g.fillStyle(PALETTE.basalt, 0.55);
-    for (let y = 6; y < 270; y += 12) for (let x = (y * 7) % 18; x < GAME_WIDTH; x += 18) g.fillRect(x, y, 6, 1);
+    // A pale sky veil keeps the harbor quiet behind the glass.
+    g.fillStyle(GLASS.ice, 0.35).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
 
     const newGame = !!this.data0.newGame;
-    text(this, 12, 8, newGame ? 'Create your fisher' : 'Your fisher', { scale: 2, color: PALETTE.foam });
-    text(this, PANEL.x + PANEL.w, 13, newGame ? 'Change it later at the harbor.' : 'Your look follows you everywhere.',
-      { color: COLORS.dim, origin: [1, 0] });
+    text(this, 12, 6, newGame ? 'Create your fisher' : 'Your fisher', { scale: 2, color: GLASS.navy });
+    text(this, PANEL.x + PANEL.w, 12, newGame ? 'Change it later at the harbor.' : 'Your look follows you everywhere.',
+      { color: GLASS.navySoft, origin: [1, 0] });
 
     this.buildStage(g);
-    stonePanel(g, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
-    g.fillStyle(PALETTE.basaltDark).fillRect(PANEL.x + 6, PANEL.y + 25, PANEL.w - 12, 1);
-    g.fillStyle(PALETTE.basaltLight).fillRect(PANEL.x + 6, PANEL.y + 26, PANEL.w - 12, 1);
+    glassPanel(g, PANEL.x, PANEL.y, PANEL.w, PANEL.h, { radius: 12 });
+    g.fillStyle(GLASS.navy, 0.12).fillRect(PANEL.x + 8, PANEL.y + 25.5, PANEL.w - 16, 0.5);
+    g.fillStyle(0xffffff, 0.9).fillRect(PANEL.x + 8, PANEL.y + 26, PANEL.w - 16, 0.5);
 
     TABS.forEach((t, i) => {
-      const b = button(this, CX + i * 70, PANEL.y + 5, 64, 16, `${i + 1} ${t.label}`, () => this.setTab(t.id));
+      const b = button(this, CX + i * 70, PANEL.y + 5, 64, 16, `${i + 1} ${t.label}`, () => this.setTab(t.id), { variant: 'secondary' });
       this.tabButtons.push(b);
     });
 
     this.content = this.add.container(0, 0);
 
     // Bottom bar.
-    button(this, STAGE.x, 244, 72, 18, 'Randomize', () => this.randomize());
-    if (!newGame) button(this, STAGE.x + 80, 244, 72, 18, 'Back', () => this.cancel(), { color: PALETTE.foam });
-    text(this, PANEL.x + 4, 249, 'Arrows change, 1-3 switch tabs', { color: COLORS.dim });
-    button(this, PANEL.x + PANEL.w - 104, 244, 104, 18, newGame ? 'Set sail' : 'Save look', () => this.confirm(), { color: PALETTE.canola });
+    button(this, STAGE.x, 244, 72, 18, 'Randomize', () => this.randomize(), { variant: 'secondary' });
+    if (!newGame) button(this, STAGE.x + 80, 244, 72, 18, 'Back', () => this.cancel(), { variant: 'secondary' });
+    text(this, PANEL.x + 4, 248, 'Arrows change, 1-3 switch tabs', { color: GLASS.white });
+    button(this, PANEL.x + PANEL.w - 104, 244, 104, 18, newGame ? 'Set sail' : 'Save look', () => this.confirm(), { variant: 'primary' });
 
     onKey(this, (e) => this.key(e));
     this.refresh();
@@ -86,14 +86,14 @@ export class AvatarCustomizeScene extends Phaser.Scene {
   private buildStage(g: Phaser.GameObjects.Graphics): void {
     const { x, y, w, h } = STAGE;
     if (!this.textures.exists(STAGE_KEY)) this.paintStage(w - 2, h - 2);
-    g.fillStyle(PALETTE.basaltDark).fillRect(x - 1, y - 1, w + 2, h + 2);
-    g.fillStyle(PALETTE.basaltLight).fillRect(x, y, w, h);
+    glassPanel(g, x - 4, y - 4, w + 8, h + 8, { radius: 12 });
     this.add.image(x + 1, y + 1, STAGE_KEY).setOrigin(0);
+    windowFrame(this.add.graphics().setDepth(1), x + 1, y + 1, w - 2, h - 2, 8);
     const floor = y + h - 16;
     this.preview = makeAvatar(this, x + w / 2 - 6, floor, { settings: this.edit, scale: PREVIEW_SCALE });
     // The same look at true size, the way it appears in the boat and at the grill.
     this.mini = makeAvatar(this, x + w - 16, floor + 2, { settings: this.edit });
-    text(this, x + w - 16, floor + 5, '1x', { color: PALETTE.foam, origin: [0.5, 0] });
+    text(this, x + w - 16, floor + 5, '1×', { color: GLASS.white, origin: [0.5, 0] });
   }
 
   /** Dawn over the harbor: dithered sky, Seongsan on the horizon, glittering sea, a basalt dock. */
@@ -221,24 +221,26 @@ export class AvatarCustomizeScene extends Phaser.Scene {
   // ---------------- tab content ----------------
 
   private label(x: number, y: number, name: string, value: string): void {
-    const a = text(this, x, y, name, { color: COLORS.dim });
-    const b = text(this, x + a.width + 6, y, value, { color: PALETTE.foam });
+    const a = text(this, x, y, name, { color: GLASS.navySoft });
+    const b = text(this, x + a.width + 6, y, value, { color: GLASS.navy, bold: true });
     this.content.add([a, b]);
   }
 
-  /** A clickable stone card holding a picture; turquoise frame when selected. */
+  /** A clickable glass card holding a picture: bright with a teal ring when selected, sky on hover. */
   private card(x: number, y: number, w: number, h: number, selected: boolean, onClick: () => void,
     fill: (c: Phaser.GameObjects.Container) => void): void {
     const c = this.add.container(x, y);
     const g = this.add.graphics();
     const draw = (hover: boolean) => {
       g.clear();
-      g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, w, h);
-      g.fillStyle(selected ? 0x24414a : hover ? 0x3a3442 : 0x221e28).fillRect(1, 1, w - 2, h - 2);
       if (selected) {
-        g.fillStyle(PALETTE.turquoise).fillRect(0, 0, w, 1).fillRect(0, h - 1, w, 1).fillRect(0, 0, 1, h).fillRect(w - 1, 0, 1, h);
+        glassPanel(g, 0, 0, w, h, { radius: 7, fill: 0xffffff });
+        g.lineStyle(1.5, GLASS.teal, 1).strokeRoundedRect(0, 0, w, h, 7);
       } else if (hover) {
-        g.fillStyle(PALETTE.tangerine).fillRect(0, 0, w, 1).fillRect(0, h - 1, w, 1).fillRect(0, 0, 1, h).fillRect(w - 1, 0, 1, h);
+        glassPanel(g, 0, 0, w, h, { radius: 7, tone: 'sky', shadow: false });
+      } else {
+        g.fillStyle(GLASS.navy, 0.05).fillRoundedRect(0, 0, w, h, 7);
+        g.lineStyle(0.5, GLASS.edge, 0.9).strokeRoundedRect(0, 0, w, h, 7);
       }
     };
     draw(false);
@@ -252,19 +254,20 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     this.content.add(c);
   }
 
-  /** Color chip: a 3-tone bevel of the color itself, ringed in tangerine when selected. */
+  /** Color chip: a rounded bevel of the color itself, ringed in teal when selected. */
   private swatch(x: number, y: number, w: number, h: number, color: number, selected: boolean, onClick: () => void): void {
     const c = this.add.container(x, y);
     const g = this.add.graphics();
     const draw = (hover: boolean) => {
       g.clear();
-      if (selected) g.fillStyle(PALETTE.tangerine).fillRect(-2, -2, w + 4, h + 4);
-      else if (hover) g.fillStyle(PALETTE.foam).fillRect(-2, -2, w + 4, h + 4);
-      g.fillStyle(PALETTE.basaltDark).fillRect(-1, -1, w + 2, h + 2);
-      g.fillStyle(color).fillRect(0, 0, w, h);
-      g.fillStyle(0xffffff, 0.28).fillRect(0, 0, w, 1).fillRect(0, 0, 1, h);
-      g.fillStyle(0x1a1830, 0.3).fillRect(0, h - 2, w, 2).fillRect(w - 1, 0, 1, h);
-      if (selected) g.fillStyle(PALETTE.basaltDark).fillRect(w / 2 - 1, h / 2 - 1, 2, 2);
+      const r = Math.min(4, h / 2);
+      if (selected) g.lineStyle(1.5, GLASS.teal, 1).strokeRoundedRect(-2.5, -2.5, w + 5, h + 5, r + 2);
+      else if (hover) g.lineStyle(1, GLASS.edge, 1).strokeRoundedRect(-2, -2, w + 4, h + 4, r + 2);
+      g.fillStyle(GLASS.shadow, 0.2).fillRoundedRect(0, 1, w, h, r);
+      g.fillStyle(color).fillRoundedRect(0, 0, w, h, r);
+      g.fillStyle(0xffffff, 0.3).fillRoundedRect(0.5, 0.5, w - 1, h * 0.45, { tl: r, tr: r, bl: 0, br: 0 });
+      g.lineStyle(0.5, GLASS.navy, 0.45).strokeRoundedRect(0, 0, w, h, r);
+      if (selected) g.fillStyle(0xffffff).fillCircle(w / 2, h / 2, 2).lineStyle(0.5, GLASS.navy, 0.8).strokeCircle(w / 2, h / 2, 2);
     };
     draw(false);
     const zone = this.add.zone(w / 2, h / 2, w + 2, h + 2).setInteractive({ useHandCursor: true });
@@ -289,16 +292,16 @@ export class AvatarCustomizeScene extends Phaser.Scene {
       const x = CX + i * 86;
       this.card(x, top + 14, 80, 128, a.body === body, () => this.set({ body }), (c) => {
         this.figure(c, 40, 110, { ...a, body }, 3);
-        c.add(text(this, 40, 115, body === 'male' ? 'Male' : 'Female', { origin: [0.5, 0], color: a.body === body ? PALETTE.turquoise : PALETTE.foam }));
+        c.add(text(this, 40, 114, body === 'male' ? 'Male' : 'Female', { origin: [0.5, 0], color: a.body === body ? INKS.teal : GLASS.navy, bold: a.body === body }));
       });
     });
     const sx = CX + 180;
-    this.content.add(text(this, sx, top, 'Avatar color', { color: COLORS.dim }));
+    this.content.add(text(this, sx, top, 'Avatar color', { color: GLASS.navySoft }));
     SKIN_TONES.forEach((s, i) => {
       this.swatch(sx + (i % 2) * 52, top + 18 + Math.floor(i / 2) * 26, 46, 18, s.color, a.skin === i, () => this.set({ skin: i }));
     });
-    this.content.add(text(this, sx, top + 124, SKIN_TONES[a.skin].name, { color: PALETTE.foam }));
-    this.content.add(text(this, CX, top + 152, 'Hairstyle and outfit carry over.', { color: COLORS.dim }));
+    this.content.add(text(this, sx, top + 124, SKIN_TONES[a.skin].name, { color: GLASS.navy, bold: true }));
+    this.content.add(text(this, CX, top + 152, 'Hairstyle and outfit carry over.', { color: GLASS.navySoft }));
   }
 
   private buildHair(): void {
