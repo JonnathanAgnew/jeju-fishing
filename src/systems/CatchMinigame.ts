@@ -33,7 +33,7 @@ export class CatchMinigame {
 
   private readonly root: Phaser.GameObjects.Container;
   private readonly g: Phaser.GameObjects.Graphics;
-  private readonly status: Phaser.GameObjects.BitmapText;
+  private readonly status: Phaser.GameObjects.Text;
   private readonly barX: number;
   private readonly barY = 18;
 

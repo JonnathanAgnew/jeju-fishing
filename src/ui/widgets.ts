@@ -1,51 +1,122 @@
-// Shared UI: pixel text, basalt-stone panels, and stone buttons.
+// Shared UI kit (v0.3 "Liquid Glass" ocean theme): crisp hi-res text, frosted glass panels and pills,
+// and glass buttons (primary ocean-teal, secondary frosted ice, danger coral).
+//
+// Rendering: the world is 480x270 units drawn on a 960x540 canvas (camera zoom 2, see main.ts).
+// Text is vector type rasterized at TEXT_RESOLUTION and smoothed, so it stays sharp at 1x and at
+// every UI Scale (85-130%). The `scale` option sets the FONT SIZE (font px = TEXT_SIZE * scale); the
+// object's own scale starts at 1, so UI Scale can setScale() it later without stacking.
 import Phaser from 'phaser';
-import { COLORS, PALETTE } from '../config/gameConfig';
-import { FONT_KEY } from './pixelFont';
+import { COLORS, GLASS, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
 import { audio } from '../systems/AudioManager';
+
+/** Text object type used across the UI. */
+export type UIText = Phaser.GameObjects.Text;
+
+export const FONT_FAMILY = '"Segoe UI Variable Text", "Segoe UI", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, "Helvetica Neue", Arial, sans-serif';
+export const TEXT_SIZE = 8; // base font px in world units (16 canvas px at 2x)
+export const TEXT_RESOLUTION = RENDER_ZOOM * 2; // raster density; smoothed down so 85-130% stays clean
+
+// Text textures are smoothed (LINEAR) even though pixel art uses NEAREST. Phaser re-uploads a text's
+// canvas with the global (nearest) filter on every change, so re-apply after each update.
+const TextProto = Phaser.GameObjects.Text.prototype as unknown as { updateText: () => unknown };
+const origUpdateText = TextProto.updateText;
+TextProto.updateText = function (this: Phaser.GameObjects.Text) {
+  const r = origUpdateText.call(this);
+  this.texture?.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  return r;
+};
 
 export interface TextOpts {
   color?: number; scale?: number; origin?: [number, number]; maxWidth?: number;
-  align?: 0 | 1 | 2; shadow?: boolean; depth?: number;
+  align?: 0 | 1 | 2; shadow?: boolean; depth?: number; bold?: boolean;
 }
 
-/** Crisp bitmap text. A 1px drop shadow keeps it legible over busy pixel art. */
-export function text(scene: Phaser.Scene, x: number, y: number, str: string, o: TextOpts = {}): Phaser.GameObjects.BitmapText {
-  const t = scene.add.bitmapText(Math.round(x), Math.round(y), FONT_KEY, str);
-  t.setScale(o.scale ?? 1);
-  t.setTint(o.color ?? COLORS.text);
-  if (o.maxWidth) t.setMaxWidth(o.maxWidth / (o.scale ?? 1));
-  if (o.align !== undefined) t.align = o.align;
+const luminance = (c: number) => (0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255)) / 255;
+
+/**
+ * Crisp UI text. White glyphs tinted to `color` (so setTint() recolors it later). Light text gets a
+ * soft navy shadow for legibility over scenery; dark text on glass gets none unless shadow: true.
+ */
+export function text(scene: Phaser.Scene, x: number, y: number, str: string, o: TextOpts = {}): UIText {
+  const size = TEXT_SIZE * (o.scale ?? 1);
+  const t = scene.add.text(Math.round(x), Math.round(y), str, {
+    fontFamily: FONT_FAMILY,
+    fontSize: `${size}px`,
+    fontStyle: o.bold || (o.scale ?? 1) >= 2 ? 'bold' : '600',
+    color: '#ffffff',
+    resolution: TEXT_RESOLUTION,
+    lineSpacing: -1,
+  });
+  const color = o.color ?? COLORS.text;
+  t.setTint(color);
+  if (o.maxWidth) t.setWordWrapWidth(o.maxWidth, true);
+  if (o.align !== undefined) t.setAlign(['left', 'center', 'right'][o.align]);
   if (o.origin) t.setOrigin(o.origin[0], o.origin[1]);
-  if (o.shadow !== false) t.setDropShadow(1, 1, PALETTE.basaltDark, 1);
+  const shadow = o.shadow ?? luminance(color) > 0.6;
+  if (shadow) t.setShadow(0, 0.5, 'rgba(12,42,68,0.75)', 1.5, false, true);
   if (o.depth !== undefined) t.setDepth(o.depth);
   return t;
 }
 
-/** Cheap deterministic hash so the stone speckle pattern is stable per panel. */
-function hash(n: number): number {
-  const s = Math.sin(n * 127.1) * 43758.5453;
-  return s - Math.floor(s);
+// ---------- glass surfaces ----------
+
+export type GlassTone = 'ice' | 'sky' | 'deep' | 'navy';
+const TONE: Record<GlassTone, { fill: number; alpha: number; sheen: number; rim: number }> = {
+  ice: { fill: GLASS.ice, alpha: 0.82, sheen: 0.35, rim: GLASS.edge },
+  sky: { fill: GLASS.sky, alpha: 0.78, sheen: 0.3, rim: 0x5aa8d4 },
+  deep: { fill: GLASS.deep, alpha: 0.8, sheen: 0.16, rim: 0x0f3d5e },
+  navy: { fill: GLASS.navy, alpha: 0.82, sheen: 0.1, rim: 0x06182a },
+};
+
+export interface GlassOpts {
+  tone?: GlassTone;
+  radius?: number; // corner radius in world px (default 6; pills use h / 2)
+  alpha?: number; // overall opacity multiplier (1 = default glass)
+  shadow?: boolean; // soft ocean-blue drop shadow (default true)
+  fill?: number; // override the surface color
 }
 
 /**
- * Basalt panel: porous volcanic stone, the signature surface of the UI.
- * A lighter top edge, a dark outline, and scattered pores.
+ * Frosted "liquid glass" card: soft ocean-blue drop shadow, translucent tinted body, a bright sheen
+ * across the top half, a hairline specular top edge and a cooler lower rim. Hairlines are 0.5 world
+ * px, which is exactly one canvas pixel at 2x.
+ */
+export function glassPanel(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, o: GlassOpts = {}): void {
+  const t = TONE[o.tone ?? 'ice'];
+  const k = o.alpha ?? 1;
+  const r = Math.max(0, Math.min(o.radius ?? 6, h / 2, w / 2));
+  if (o.shadow !== false) {
+    g.fillStyle(GLASS.shadow, 0.1 * k).fillRoundedRect(x - 1, y + 1.5, w + 2, h + 2, r + 1);
+    g.fillStyle(GLASS.shadow, 0.16 * k).fillRoundedRect(x, y + 1, w, h + 0.5, r);
+  }
+  g.fillStyle(o.fill ?? t.fill, t.alpha * k).fillRoundedRect(x, y, w, h, r);
+  // Sheen: brighter top half, like light caught in the glass.
+  const sh = Math.max(r, Math.round(h * 0.46));
+  if (r > 0) g.fillStyle(0xffffff, t.sheen * k).fillRoundedRect(x + 0.5, y + 0.5, w - 1, sh, { tl: r, tr: r, bl: 0, br: 0 });
+  else g.fillStyle(0xffffff, t.sheen * k).fillRect(x + 0.5, y + 0.5, w - 1, sh);
+  // Rim: cool outline, then a bright specular line along the top edge.
+  g.lineStyle(0.5, t.rim, 0.55 * k).strokeRoundedRect(x, y, w, h, r);
+  g.fillStyle(0xffffff, 0.95 * k).fillRect(x + r * 0.8, y + 0.5, Math.max(0, w - r * 1.6), 0.5);
+}
+
+/** A glass pill (fully rounded ends), e.g. a badge, chip or tag. */
+export function glassPill(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, o: GlassOpts = {}): void {
+  glassPanel(g, x, y, w, h, { ...o, radius: h / 2 });
+}
+
+/**
+ * Legacy name kept for v0.2 call sites: now draws a frosted ice glass card. `fill` is ignored unless
+ * it is a dark basalt shade, which maps to the deep-ocean glass tone. Prefer glassPanel in new code.
  */
 export function stonePanel(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number,
   fill: number = PALETTE.basalt, alpha = 1): void {
-  x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
-  g.fillStyle(PALETTE.basaltDark, alpha).fillRect(x, y, w, h);
-  g.fillStyle(fill, alpha).fillRect(x + 1, y + 1, w - 2, h - 2);
-  g.fillStyle(PALETTE.basaltLight, alpha).fillRect(x + 1, y + 1, w - 2, 1).fillRect(x + 1, y + 1, 1, h - 2);
-  const pores = Math.floor((w * h) / 90);
-  g.fillStyle(PALETTE.basaltDark, alpha * 0.8);
-  for (let i = 0; i < pores; i++) {
-    const px = x + 3 + Math.floor(hash(i + x * 13 + y * 7) * (w - 6));
-    const py = y + 3 + Math.floor(hash(i * 3.7 + w + h) * (h - 6));
-    g.fillRect(px, py, hash(i * 9.1) > 0.7 ? 2 : 1, 1);
-  }
+  const dark = fill === PALETTE.basaltDark;
+  glassPanel(g, x, y, w, h, { tone: dark ? 'deep' : 'ice', alpha });
 }
+
+// ---------- buttons ----------
+
+export type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 export interface Button {
   container: Phaser.GameObjects.Container;
@@ -55,14 +126,32 @@ export interface Button {
   enabled: boolean;
 }
 
+export interface ButtonOpts {
+  variant?: ButtonVariant;
+  /** Legacy v0.2 text color: COLORS.red maps to danger, any other color to secondary. Omit both for primary. */
+  color?: number;
+  swatch?: number; // small color chip at the left (seasonings, toppings)
+  radius?: number; // default: pill (h / 2)
+}
+
+const BTN: Record<ButtonVariant, { fill: number; hi: number; text: number; alpha: number }> = {
+  primary: { fill: GLASS.teal, hi: GLASS.tealHi, text: GLASS.white, alpha: 0.95 },
+  secondary: { fill: GLASS.ice, hi: 0xffffff, text: GLASS.navy, alpha: 0.85 },
+  danger: { fill: GLASS.coral, hi: GLASS.coralHi, text: GLASS.white, alpha: 0.95 },
+};
+
+/** Glass button: a pill with sheen and specular edge. Hover brightens, selected gets a navy ring. */
 export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: number, label: string,
-  onClick: () => void, opts: { color?: number; swatch?: number } = {}): Button {
+  onClick: () => void, opts: ButtonOpts = {}): Button {
+  const variant: ButtonVariant = opts.variant ?? (opts.color === undefined ? 'primary' : opts.color === COLORS.red ? 'danger' : 'secondary');
+  const st = BTN[variant];
   const c = scene.add.container(Math.round(x), Math.round(y));
   const g = scene.add.graphics();
   const labelX = opts.swatch !== undefined ? 10 + (w - 10) / 2 : w / 2;
-  const t = text(scene, labelX, h / 2, label, { origin: [0.5, 0.5], shadow: false });
-  const sw = opts.swatch !== undefined ? scene.add.rectangle(6, h / 2, 5, 5, opts.swatch).setStrokeStyle(1, PALETTE.basaltDark) : null;
+  const t = text(scene, labelX, h / 2, label, { origin: [0.5, 0.5], shadow: false, color: st.text });
+  const sw = opts.swatch !== undefined ? scene.add.circle(7, h / 2, 2.5, opts.swatch).setStrokeStyle(0.5, GLASS.navy) : null;
   c.add([g, t, ...(sw ? [sw] : [])]);
+  const r = opts.radius ?? h / 2;
   let hover = false;
   let selected = false;
   const b: Button = {
@@ -74,21 +163,20 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   function draw() {
     g.clear();
     if (!b.enabled) {
-      stonePanel(g, 0, 0, w, h, PALETTE.basaltDark);
-      t.setTint(COLORS.dim);
-    } else if (selected) {
-      g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, w, h);
-      g.fillStyle(PALETTE.turquoise).fillRect(1, 1, w - 2, h - 2);
-      t.setTint(PALETTE.basaltDark);
-    } else if (hover) {
-      g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, w, h);
-      g.fillStyle(PALETTE.tangerine).fillRect(1, 1, w - 2, h - 2);
-      g.fillStyle(0xffc070).fillRect(1, 1, w - 2, 1);
-      t.setTint(PALETTE.basaltDark);
-    } else {
-      stonePanel(g, 0, 0, w, h);
-      t.setTint(opts.color ?? PALETTE.tangerine);
+      g.fillStyle(0xc8dcea, 0.55).fillRoundedRect(0, 0, w, h, r);
+      g.lineStyle(0.5, 0x9ab8cc, 0.6).strokeRoundedRect(0, 0, w, h, r);
+      t.setTint(0x7a93a8);
+      return;
     }
+    const fill = selected ? GLASS.teal : hover ? st.hi : st.fill;
+    // Shadow, body, sheen, rim, specular line.
+    g.fillStyle(GLASS.shadow, hover ? 0.28 : 0.18).fillRoundedRect(0, 1, w, h, r);
+    g.fillStyle(fill, selected ? 1 : st.alpha).fillRoundedRect(0, 0, w, h, r);
+    g.fillStyle(0xffffff, variant === 'secondary' && !selected ? 0.45 : 0.22).fillRoundedRect(0.5, 0.5, w - 1, h * 0.48, { tl: r, tr: r, bl: 0, br: 0 });
+    g.lineStyle(0.5, variant === 'secondary' && !selected ? GLASS.edge : 0xffffff, 0.7).strokeRoundedRect(0, 0, w, h, r);
+    g.fillStyle(0xffffff, 0.95).fillRect(r * 0.8, 0.5, Math.max(0, w - r * 1.6), 0.5);
+    if (selected) g.lineStyle(1, GLASS.navy, 0.9).strokeRoundedRect(-1, -1, w + 2, h + 2, r + 1);
+    t.setTint(selected ? GLASS.white : st.text);
   }
   const zone = scene.add.zone(w / 2, h / 2, w, h).setInteractive({ useHandCursor: true });
   c.add(zone);

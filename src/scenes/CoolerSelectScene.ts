@@ -25,12 +25,12 @@ function bestPack(fish: CaughtFish[], cap: number): Set<number> {
 export class CoolerSelectScene extends Phaser.Scene {
   private keep = new Set<number>();
   private tiles: {
-    f: CaughtFish; g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.BitmapText; icon: Phaser.GameObjects.Image;
-    badge: Phaser.GameObjects.BitmapText; name: string; twoLine: boolean; w: number; h: number;
+    f: CaughtFish; g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image;
+    badge: Phaser.GameObjects.Text; name: string; twoLine: boolean; w: number; h: number;
   }[] = [];
   private meter!: Phaser.GameObjects.Graphics;
-  private meterText!: Phaser.GameObjects.BitmapText;
-  private valueText!: Phaser.GameObjects.BitmapText;
+  private meterText!: Phaser.GameObjects.Text;
+  private valueText!: Phaser.GameObjects.Text;
   private startBtn!: Button;
 
   constructor() { super('CoolerSelect'); }

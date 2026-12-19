@@ -34,9 +34,9 @@ function hash(n: number): number { const s = Math.sin(n * 91.7) * 43758.5453; re
 
 export class FishJournalScene extends Phaser.Scene {
   private data0: FishJournalData = {} as FishJournalData;
-  private captionTitle!: Phaser.GameObjects.BitmapText;
-  private captionDetail!: Phaser.GameObjects.BitmapText;
-  private captionCash!: Phaser.GameObjects.BitmapText;
+  private captionTitle!: Phaser.GameObjects.Text;
+  private captionDetail!: Phaser.GameObjects.Text;
+  private captionCash!: Phaser.GameObjects.Text;
   private closing = false;
   private tab: FishTier = 1;
   private leftLayer: Phaser.GameObjects.GameObject[] = [];

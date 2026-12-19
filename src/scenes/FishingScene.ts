@@ -1,7 +1,7 @@
 // Day cycle: morning briefing, then 90 seconds of dropping, steering and reeling.
 import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, MINIGAME, OCEAN, fishTexture, rollSpecies, speciesById, speciesOfTier, type FishTier } from '../config/fishData';
-import { COLORS, DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { COLORS, DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
@@ -49,8 +49,8 @@ export class FishingScene extends Phaser.Scene {
   private day1Hint: Phaser.GameObjects.Container | null = null;
   private day1HintLeft = 0;
   private hud!: {
-    timer: Phaser.GameObjects.BitmapText; caught: Phaser.GameObjects.BitmapText; depth: Phaser.GameObjects.BitmapText;
-    tier: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText; depthG: Phaser.GameObjects.Graphics;
+    timer: Phaser.GameObjects.Text; caught: Phaser.GameObjects.Text; depth: Phaser.GameObjects.Text;
+    tier: Phaser.GameObjects.Text; hint: Phaser.GameObjects.Text; depthG: Phaser.GameObjects.Graphics;
   };
   private endBtn!: Button;
   private moveEndBtn!: (x: number, y: number) => void;
@@ -92,7 +92,6 @@ export class FishingScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(300, 23, 20, 28);
-    this.cameras.main.setBounds(0, 0, GAME_WIDTH, OCEAN.worldHeight);
     this.cameras.main.scrollY = 0;
 
     this.add.image(0, 0, 'ocean').setOrigin(0).setDepth(0);
@@ -315,7 +314,7 @@ export class FishingScene extends Phaser.Scene {
   /** Bottom hint: centered at the bottom, raised above the buttons when it would touch them. */
   private placeHint() {
     const s = this.hintScale;
-    const half = this.hud.hint.width / 2; // BitmapText width already includes its scale
+    const half = this.hud.hint.displayWidth / 2;
     const clear = GAME_WIDTH / 2 + half < GAME_WIDTH - 4 - 84 * s - 4 && GAME_WIDTH / 2 - half > 4 + 18 * s + 4;
     const endVisible = this.endBtn.container.visible;
     this.hud.hint.setY(clear || !endVisible ? GAME_HEIGHT - 4 - 8 * s : GAME_HEIGHT - 4 - 16 * s - 4 - 5 * s);
@@ -500,9 +499,7 @@ export class FishingScene extends Phaser.Scene {
           audio.land();
           this.splashFx.explode(16, this.boat.x + this.boat.anchors.landing.x, OCEAN.surfaceY);
           this.sparkleFx.explode(10, this.boat.x + this.boat.anchors.landing.x, this.boat.y + this.boat.anchors.landing.y);
-          const cam = this.cameras.main;
-          this.tweens.add({ targets: cam, zoom: 1.04, duration: 60, yoyo: true, ease: 'Quad.easeOut', onComplete: () => cam.setZoom(1) });
-          cam.shake(70, 0.003);
+          this.cameras.main.shake(90, 0.004);
           f.sprite.destroy();
           this.fish = this.fish.filter((o) => o !== f);
           this.time.delayedCall(OCEAN.respawnDelay * 1000, () => { if (this.scene.isActive()) this.spawnFish(f.tier, false); });
@@ -558,10 +555,11 @@ export class FishingScene extends Phaser.Scene {
     const right = this.keys.D.isDown || this.keys.RIGHT.isDown;
     if (left || right) this.steerSource = 'keys';
     const pointer = this.input.activePointer;
+    const pointerX = pointer.x / RENDER_ZOOM; // screen X in world units (the camera never scrolls sideways)
     const steerInput = () => {
       let steer = (right ? 1 : 0) - (left ? 1 : 0);
       if (!steer && this.time.now < this.pointerActiveUntil) {
-        const dx = pointer.x - this.hookX;
+        const dx = pointerX - this.hookX;
         if (Math.abs(dx) > 3) steer = Math.sign(dx) * Math.min(1, Math.abs(dx) / 30);
       }
       return steer;
@@ -599,7 +597,7 @@ export class FishingScene extends Phaser.Scene {
       case 'fighting': {
         const mg = this.minigame!;
         // The needle follows the mouse automatically (no click needed) unless A/D or arrows took over.
-        mg.update(dt, { left, right, pointerX: this.steerSource === 'mouse' ? pointer.x : null });
+        mg.update(dt, { left, right, pointerX: this.steerSource === 'mouse' ? pointerX : null });
         audio.setTension(1 - mg.tension / mg.tensionMax + (mg.inZone ? 0 : 0.25));
         if (mg.inZone) audio.ratchet(0.3);
         this.hookY = Phaser.Math.Linear(this.hookedFromY, OCEAN.surfaceY + 6, mg.progress);
@@ -620,7 +618,8 @@ export class FishingScene extends Phaser.Scene {
 
     const targetScroll = this.mode === 'ready' || this.mode === 'briefing' || this.mode === 'landing' ? 0 : this.hookY - 110;
     const cam = this.cameras.main;
-    cam.scrollY = Phaser.Math.Linear(cam.scrollY, targetScroll, Math.min(1, dt * 5));
+    // Manual bounds (camera bounds assume a centered zoom origin; ours is top-left).
+    cam.scrollY = Phaser.Math.Clamp(Phaser.Math.Linear(cam.scrollY, targetScroll, Math.min(1, dt * 5)), 0, OCEAN.worldHeight - GAME_HEIGHT);
     this.updateHud();
   }
 

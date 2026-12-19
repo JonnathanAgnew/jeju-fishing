@@ -4,7 +4,7 @@
 // The world is a 240x135 stage drawn at camera zoom 2 (chunky pixels, a big readable avatar);
 // captions live on a second, unzoomed UI camera. All motion runs off one delta-driven clock.
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
 import { state } from '../state/GameState';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims } from '../ui/boatArt';
@@ -75,8 +75,8 @@ export class TransitionScene extends Phaser.Scene {
     ensureVignetteArt(this, kind);
 
     const cam = this.cameras.main;
-    cam.setOrigin(0, 0).setZoom(GAME_WIDTH / VW).setScroll(0, 0).setBackgroundColor(PALETTE.basaltDark);
-    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT).setScroll(0, UI_Y);
+    cam.setOrigin(0, 0).setZoom((GAME_WIDTH / VW) * RENDER_ZOOM).setScroll(0, 0).setBackgroundColor(PALETTE.basaltDark);
+    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH * RENDER_ZOOM, GAME_HEIGHT * RENDER_ZOOM).setOrigin(0, 0).setZoom(RENDER_ZOOM).setScroll(0, UI_Y);
     cam.fadeIn(240, FADE.r, FADE.g, FADE.b);
     this.uiCam.fadeIn(240, FADE.r, FADE.g, FADE.b);
 

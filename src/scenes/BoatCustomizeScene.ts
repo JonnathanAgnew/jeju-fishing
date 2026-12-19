@@ -31,11 +31,11 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private selected = -1; // paint or decal index under consideration (-1 = factory finish / no decal)
   private rows: Row[] = [];
   private rowGfx!: Phaser.GameObjects.Graphics;
-  private rowTexts: { name: Phaser.GameObjects.BitmapText; status: Phaser.GameObjects.BitmapText }[] = [];
+  private rowTexts: { name: Phaser.GameObjects.Text; status: Phaser.GameObjects.Text }[] = [];
   private hover = -2;
   private action!: Button;
-  private moneyText!: Phaser.GameObjects.BitmapText;
-  private toast!: Phaser.GameObjects.BitmapText;
+  private moneyText!: Phaser.GameObjects.Text;
+  private toast!: Phaser.GameObjects.Text;
   private toastT = 0;
   private colorGfx: Phaser.GameObjects.Graphics | null = null;
   private glints!: Phaser.GameObjects.Graphics;

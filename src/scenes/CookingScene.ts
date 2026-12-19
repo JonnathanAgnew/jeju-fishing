@@ -19,8 +19,8 @@ import { button, goTo, money, onKey, stonePanel, text, type Button } from '../ui
 
 interface Guest { order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
 interface SeatView {
-  ticketG: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.BitmapText[]; sprite: Phaser.GameObjects.Image;
-  status: Phaser.GameObjects.BitmapText; ticket: Phaser.GameObjects.Container; badge: Phaser.GameObjects.BitmapText;
+  ticketG: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.Text[]; sprite: Phaser.GameObjects.Image;
+  status: Phaser.GameObjects.Text; ticket: Phaser.GameObjects.Container; badge: Phaser.GameObjects.Text;
 }
 interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
 
@@ -51,18 +51,18 @@ export class CookingScene extends Phaser.Scene {
   private total = 0;
   private grillG!: Phaser.GameObjects.Graphics;
   private fishOnGrill: (Phaser.GameObjects.Image | null)[] = [];
-  private slotLabels: Phaser.GameObjects.BitmapText[] = [];
+  private slotLabels: Phaser.GameObjects.Text[] = [];
   private flames: Phaser.GameObjects.Image[] = [];
   private puffs: Puff[] = [];
   private emitAcc = [0, 0, 0];
-  private tempText!: Phaser.GameObjects.BitmapText;
+  private tempText!: Phaser.GameObjects.Text;
   private leftG!: Phaser.GameObjects.Container;
   private rightG!: Phaser.GameObjects.Container;
   private rowsG!: Phaser.GameObjects.Container;
   private thermoG!: Phaser.GameObjects.Graphics;
   private hud!: {
-    earn: Phaser.GameObjects.BitmapText; served: Phaser.GameObjects.BitmapText; queue: Phaser.GameObjects.BitmapText;
-    streak: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText;
+    earn: Phaser.GameObjects.Text; served: Phaser.GameObjects.Text; queue: Phaser.GameObjects.Text;
+    streak: Phaser.GameObjects.Text; hint: Phaser.GameObjects.Text;
   };
   private pause: PauseMenu | null = null;
   private streak = 0;
@@ -505,7 +505,7 @@ export class CookingScene extends Phaser.Scene {
       f.setScale(1, 0.6 + heat * 1.2 + 0.25 * Math.sin(this.elapsed * 12 + i * 2)).setAlpha(0.5 + heat * 0.5);
       f.setVisible(!this.grill.lidClosed);
     });
-    this.tempText.setText(`${this.grill.tempC}\`C`);
+    this.tempText.setText(`${this.grill.tempC}°C`);
 
     const sel = this.selected >= 0 ? this.grill.slots[this.selected] : null;
     this.seasonBtns.forEach((b, i) => { b.setSelected(!!sel && sel.seasoning === SEASONINGS[i]); b.setEnabled(!!sel); });
@@ -526,7 +526,7 @@ export class CookingScene extends Phaser.Scene {
       this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
     }
     // Bottom hint: scaled with the UI but never wider than the gap between the corner buttons.
-    const hw = this.hud.hint.width / (this.hud.hint.scaleX || 1) || 1;
+    const hw = this.hud.hint.width || 1;
     this.hud.hint.setScale(Math.min(this.hintScale, (GAME_WIDTH - 2 * (8 + 18 * this.hintScale)) / hw));
     this.hud.hint.setY(GAME_HEIGHT - 4 - 5 * this.hud.hint.scaleY);
     if (this.time.now > this.flashUntil) {
