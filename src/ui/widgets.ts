@@ -133,12 +133,15 @@ export function onKeyUp(scene: Phaser.Scene, fn: (e: KeyboardEvent) => void): vo
  * children of a scrollFactor-0 container once the camera scrolls, so instead the container stays
  * at scrollFactor 1 and follows the camera every frame: it draws and clicks where it appears.
  */
-export function pinToCamera(scene: Phaser.Scene, obj: Phaser.GameObjects.Container, x: number, y: number): void {
+export function pinToCamera(scene: Phaser.Scene, obj: Phaser.GameObjects.Container, x: number, y: number): (x: number, y: number) => void {
   const cam = scene.cameras.main;
-  const follow = () => obj.setPosition(cam.scrollX + x, cam.scrollY + y);
+  let px = x, py = y;
+  const follow = () => obj.setPosition(cam.scrollX + px, cam.scrollY + py);
   follow();
   scene.events.on(Phaser.Scenes.Events.POST_UPDATE, follow);
   obj.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, follow));
+  // Returns a setter to move the pinned screen position (e.g. when the UI scale changes).
+  return (nx, ny) => { px = nx; py = ny; follow(); };
 }
 
 /** Fade to another scene. */

@@ -21,7 +21,9 @@ npm run typecheck
 | Catch fight | Hold A/D (or hold the mouse button and drag) to keep the yellow needle in the green zone |
 | Cooler | Click fish to keep or release. "Pack best value" picks the most valuable set that fits |
 | Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve once it reaches at least Light Sear. Space or L toggles the lid, 1-3 select a grill slot, the bottom rows season and top the selected fish. The night ends by itself once every fish is served |
-| Day and night | Esc, P or the II button pauses (resume, sound and music toggles, return to title) |
+| Day and night | Esc, P or the II button pauses: resume, Fish Journal, sound, music, UI scale (85/100/115/130%), return to title |
+| Harbor | Upgrades, plus Your fisher (avatar), Boat look (paints and decals) and Journal |
+| Vignettes | Click, Space or Enter skips the morning and evening transitions |
 
 Progress saves to `localStorage` each night and after each purchase. In the browser console,
 `__state` is the live game state (try `__state.money = 5000` before visiting the shop).
@@ -35,6 +37,9 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 | `upgradeData.ts` | Boats/coolers, rods Lv.1-5, locked locations |
 | `cookingData.ts` | Grill heat rates, doneness thresholds, seasonings/toppings, accuracy weights |
 | `rivalData.ts` | Rival restaurants, star-rating blend, review text |
+| `avatarData.ts` | Hairstyles, hair colors, skin tones, outfits, clothing colors |
+| `boatCosmeticsData.ts` | Kayak paints ($100), decals per boat ($150), decal colors |
+| `journalData.ts` | Fish Journal medals, rival milestone bonuses |
 | `seaData.ts` | Daily Sea Conditions (Calm Seas, Strong Current, Tuna Run, Clear Waters) and their effects |
 
 All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio, no files).

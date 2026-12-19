@@ -9,12 +9,19 @@ import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf } from '../systems/GrillMinigame';
+import { recordPlate } from '../systems/JournalSystem';
+import { makeAvatar } from '../ui/avatarArt';
+import { showAwards } from '../ui/milestonePopup';
 import { accuracy, payout, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
+import { fitScale, onUiScale } from '../ui/uiScale';
 import { button, goTo, money, onKey, stonePanel, text, type Button } from '../ui/widgets';
 
 interface Guest { order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
-interface SeatView { ticketG: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.BitmapText[]; sprite: Phaser.GameObjects.Image; status: Phaser.GameObjects.BitmapText; }
+interface SeatView {
+  ticketG: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.BitmapText[]; sprite: Phaser.GameObjects.Image;
+  status: Phaser.GameObjects.BitmapText; ticket: Phaser.GameObjects.Container; badge: Phaser.GameObjects.BitmapText;
+}
 interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
@@ -49,6 +56,10 @@ export class CookingScene extends Phaser.Scene {
   private puffs: Puff[] = [];
   private emitAcc = [0, 0, 0];
   private tempText!: Phaser.GameObjects.BitmapText;
+  private leftG!: Phaser.GameObjects.Container;
+  private rightG!: Phaser.GameObjects.Container;
+  private rowsG!: Phaser.GameObjects.Container;
+  private thermoG!: Phaser.GameObjects.Graphics;
   private hud!: {
     earn: Phaser.GameObjects.BitmapText; served: Phaser.GameObjects.BitmapText; queue: Phaser.GameObjects.BitmapText;
     streak: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText;
@@ -67,6 +78,7 @@ export class CookingScene extends Phaser.Scene {
   private bulbs: Phaser.GameObjects.Rectangle[] = [];
   private elapsed = 0;
   private flashUntil = 0;
+  private hintScale = 1;
 
   constructor() { super('Cooking'); }
 
@@ -102,6 +114,8 @@ export class CookingScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
 
     if (!state.cooler.length) { this.emptyNight(); return; }
+    // The player's avatar runs the grill from behind the counter, between the first two guests.
+    makeAvatar(this, 162, 116, { anim: 'idle' });
     this.makePanels();
 
     // Every fish in the cooler becomes one guest's order.
@@ -128,6 +142,7 @@ export class CookingScene extends Phaser.Scene {
       rotate: { min: 0, max: 360 }, emitting: false,
     }).setDepth(40);
     this.pause = new PauseMenu(this, () => !this.ending);
+    onUiScale(this, (sc) => this.layoutUi(sc));
     this.grillReady = true;
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(300 + i * 450, () => this.seatNext(i));
   }
@@ -148,8 +163,6 @@ export class CookingScene extends Phaser.Scene {
   /** Static stone panels go in first so everything else draws on top of them. */
   private makePanels() {
     const g = this.add.graphics();
-    stonePanel(g, 4, 122, 110, 80, PALETTE.basalt, 0.92);
-    stonePanel(g, 380, 122, 96, 80, PALETTE.basalt, 0.92);
     // Counter plank in front of the guests.
     g.fillStyle(0x5a3a24).fillRect(0, 110, GAME_WIDTH, 8);
     g.fillStyle(0x8a5a34).fillRect(0, 110, GAME_WIDTH, 2);
@@ -157,11 +170,16 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private makeHud() {
-    text(this, 10, 126, `Night ${state.day}`, { color: PALETTE.tangerine });
-    const earn = text(this, 10, 136, '', { color: PALETTE.canola });
-    const served = text(this, 10, 146, '', { color: PALETTE.foam });
-    const queue = text(this, 10, 156, '', { color: COLORS.dim });
-    const streak = text(this, 10, 167, '', { color: COLORS.dim });
+    // Left HUD panel, built in local coordinates and anchored top-left at (4, 122) for UI Scale.
+    this.leftG = this.add.container(4, 122);
+    const pg = this.add.graphics();
+    stonePanel(pg, 0, 0, 110, 80, PALETTE.basalt, 0.92);
+    const night = text(this, 6, 4, `Night ${state.day}`, { color: PALETTE.tangerine });
+    const earn = text(this, 6, 14, '', { color: PALETTE.canola });
+    const served = text(this, 6, 24, '', { color: PALETTE.foam });
+    const queue = text(this, 6, 34, '', { color: COLORS.dim });
+    const streak = text(this, 6, 45, '', { color: COLORS.dim });
+    this.leftG.add([pg, night, earn, served, queue, streak]);
     const hint = text(this, GAME_WIDTH / 2, GAME_HEIGHT - 8, '', { color: PALETTE.foam, origin: [0.5, 0.5] });
     this.hud = { earn, served, queue, streak, hint };
   }
@@ -170,12 +188,16 @@ export class CookingScene extends Phaser.Scene {
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       const x = this.seatX(i);
       const ticketG = this.add.graphics();
-      const lines = [0, 1, 2, 3].map(() => text(this, x, 0, '', { shadow: false }));
+      // Order ticket: its own container (local 120x50) so UI Scale can resize it over the guest.
+      const ticket = this.add.container(x, 14);
+      const lines = [0, 1, 2, 3].map(() => text(this, 0, 0, '', { shadow: false }));
+      const badge = text(this, 105, 2, 'x2', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
+      ticket.add([ticketG, ...lines, badge]);
       const sprite = this.add.image(x + 75, 112, 'cust-0').setOrigin(0.5, 1).setScale(2).setVisible(false);
       const status = text(this, x + 75, 67, '', { origin: [0.5, 0], color: PALETTE.foam });
       const zone = this.add.zone(x + 75, 62, 150, 96).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.clickSeat(i));
-      this.seatViews.push({ ticketG, lines, sprite, status });
+      this.seatViews.push({ ticketG, lines, sprite, status, ticket, badge });
     }
   }
 
@@ -193,15 +215,23 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private makeControls() {
-    // Thermometer + lid on the right.
-    this.tempText = text(this, 428, 128, '', { origin: [0.5, 0], color: PALETTE.foam });
-    this.lidBtn = button(this, 406, 142, 64, 18, 'Close lid', () => this.toggleLid());
-    this.serveBtn = button(this, 406, 164, 64, 18, 'Serve', () => { if (this.selected >= 0) this.serve(this.selected); });
-    this.closeBtn = button(this, 10, 182, 98, 16, 'Close up', () => this.finish());
+    // Thermometer + lid on the right: a group anchored top-right at (476, 122) for UI Scale.
+    this.rightG = this.add.container(GAME_WIDTH - 4, 122);
+    const pg = this.add.graphics();
+    stonePanel(pg, -96, 0, 96, 80, PALETTE.basalt, 0.92);
+    this.thermoG = this.add.graphics();
+    this.tempText = text(this, -48, 6, '', { origin: [0.5, 0], color: PALETTE.foam });
+    this.lidBtn = button(this, -70, 20, 64, 18, 'Close lid', () => this.toggleLid());
+    this.serveBtn = button(this, -70, 42, 64, 18, 'Serve', () => { if (this.selected >= 0) this.serve(this.selected); });
+    this.rightG.add([pg, this.thermoG, this.tempText, this.lidBtn.container, this.serveBtn.container]);
+    this.closeBtn = button(this, 6, 60, 98, 16, 'Close up', () => this.finish());
+    this.leftG.add(this.closeBtn.container);
 
     const bw = 92, gap = 2.5;
-    SEASONINGS.forEach((s, i) => this.seasonBtns.push(button(this, 6 + i * (bw + gap), 208, bw, 16, s, () => this.applySeasoning(i), { color: PALETTE.foam, swatch: SEASONING_COLORS[s] })));
-    TOPPINGS.forEach((t, i) => this.toppingBtns.push(button(this, 6 + i * (bw + gap), 228, bw, 16, t, () => this.applyTopping(i), { color: PALETTE.foam, swatch: TOPPING_COLORS[t] })));
+    this.rowsG = this.add.container(6, 208);
+    SEASONINGS.forEach((s, i) => this.seasonBtns.push(button(this, i * (bw + gap), 0, bw, 16, s, () => this.applySeasoning(i), { color: PALETTE.foam, swatch: SEASONING_COLORS[s] })));
+    TOPPINGS.forEach((t, i) => this.toppingBtns.push(button(this, i * (bw + gap), 20, bw, 16, t, () => this.applyTopping(i), { color: PALETTE.foam, swatch: TOPPING_COLORS[t] })));
+    this.rowsG.add([...this.seasonBtns, ...this.toppingBtns].map((b) => b.container));
 
     onKey(this, (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
@@ -222,6 +252,26 @@ export class CookingScene extends Phaser.Scene {
     button(this, GAME_WIDTH / 2 - 60, 142, 120, 18, 'See the reviews', () => this.finish());
   }
 
+  /**
+   * UI Scale. Side panels grow toward the grill only as far as it leaves room, the season/topping
+   * rows already span the full width so they only shrink, and tickets grow over their guests.
+   */
+  private layoutUi(s: number) {
+    const side = fitScale(s, 110, 80, 124 - 4 - 2, 208 - 122);
+    this.leftG.setScale(side);
+    this.rightG.setScale(fitScale(s, 96, 80, GAME_WIDTH - 4 - 374, 208 - 122));
+    const rows = Math.min(s, 1);
+    this.rowsG.setScale(rows).setPosition(GAME_WIDTH / 2 - 234 * rows, 244 - 36 * rows);
+    const t = fitScale(s, 120, 50, 154);
+    const top = Math.round(14 - (t - 1) * 30);
+    this.seatViews.forEach((v, i) => {
+      const cx = this.seatX(i) + 75;
+      v.ticket.setScale(t).setPosition(Math.round(cx - 60 * t), top);
+      v.status.setScale(t).setY(Math.round(top + 50 * t + 3));
+    });
+    this.hintScale = s;
+  }
+
   // ---------- guests ----------
   private seatNext(i: number) {
     if (this.seats[i] || !this.queue.length) { this.refreshSeat(i); return; }
@@ -236,31 +286,30 @@ export class CookingScene extends Phaser.Scene {
   private refreshSeat(i: number) {
     const v = this.seatViews[i];
     const guest = this.seats[i];
-    const x = this.seatX(i);
     v.ticketG.clear();
     if (!guest) {
+      v.badge.setVisible(false);
       v.lines.forEach((l) => l.setText(''));
       v.status.setText('');
       return;
     }
     const o = guest.order;
     const craving = state.isCraving(o.tier);
-    // Paper ticket with a seat-colored tab.
-    const top = 14;
-    v.ticketG.fillStyle(PALETTE.basaltDark).fillRect(x, top, 150, 50);
-    v.ticketG.fillStyle(0xf4ecd8).fillRect(x + 1, top + 1, 148, 48);
-    v.ticketG.fillStyle(SEAT_COLORS[i]).fillRect(x + 1, top + 1, 3, 48);
-    v.ticketG.fillStyle(PALETTE.basaltDark).fillRect(x + 8, top + 26, 7, 7).fillRect(x + 8, top + 37, 7, 7);
-    v.ticketG.fillStyle(SEASONING_COLORS[o.seasoning]).fillRect(x + 9, top + 27, 5, 5);
-    v.ticketG.fillStyle(TOPPING_COLORS[o.topping]).fillRect(x + 9, top + 38, 5, 5);
-    if (craving) v.ticketG.fillStyle(PALETTE.canola).fillRect(x + 133, top + 1, 16, 10);
+    // Paper ticket with a seat-colored tab (local coordinates inside the ticket container).
+    const g = v.ticketG;
+    g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, 120, 50);
+    g.fillStyle(0xf4ecd8).fillRect(1, 1, 118, 48);
+    g.fillStyle(SEAT_COLORS[i]).fillRect(1, 1, 3, 48);
+    g.fillStyle(PALETTE.basaltDark).fillRect(8, 26, 7, 7).fillRect(8, 37, 7, 7);
+    g.fillStyle(SEASONING_COLORS[o.seasoning]).fillRect(9, 27, 5, 5);
+    g.fillStyle(TOPPING_COLORS[o.topping]).fillRect(9, 38, 5, 5);
+    if (craving) g.fillStyle(PALETTE.canola).fillRect(103, 1, 16, 10);
     const ink = 0x2a2630;
-    v.lines[0].setText(FISH[o.tier].name).setTint(ink).setPosition(x + 8, top + 4);
-    v.lines[1].setText(o.doneness).setTint(0xb8461a).setPosition(x + 8, top + 15);
-    v.lines[2].setText(o.seasoning).setTint(ink).setPosition(x + 19, top + 26);
-    v.lines[3].setText(o.topping).setTint(ink).setPosition(x + 19, top + 37);
-    this.children.list.filter((c) => c.getData?.(`crave-${i}`)).forEach((c) => c.destroy());
-    if (craving) text(this, x + 135, top + 2, 'x2', { color: PALETTE.basaltDark, shadow: false }).setData(`crave-${i}`, true);
+    v.lines[0].setText(FISH[o.tier].shortName).setTint(ink).setPosition(8, 4);
+    v.lines[1].setText(o.doneness).setTint(0xb8461a).setPosition(8, 15);
+    v.lines[2].setText(o.seasoning).setTint(ink).setPosition(19, 26);
+    v.lines[3].setText(o.topping).setTint(ink).setPosition(19, 37);
+    v.badge.setVisible(craving);
     v.status.setText(guest.status === 'cooking' ? 'Click to serve' : guest.status === 'waiting' ? 'Click to cook' : '');
     v.status.setTint(guest.status === 'cooking' ? PALETTE.canola : PALETTE.foam);
   }
@@ -300,6 +349,7 @@ export class CookingScene extends Phaser.Scene {
     const pay = Math.round(payout(slot.fish.tier, acc, craving) * (1 + streakBonus));
     state.served.push({ tier: slot.fish.tier, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
     this.earnings += pay;
+    showAwards(this, recordPlate(pay, perfect));
     this.grill.take(slotIdx);
     this.fishOnGrill[slotIdx]?.destroy();
     this.fishOnGrill[slotIdx] = null;
@@ -408,6 +458,10 @@ export class CookingScene extends Phaser.Scene {
       this.ending = true;
       this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
     }
+    // Bottom hint: scaled with the UI but never wider than the gap between the corner buttons.
+    const hw = this.hud.hint.width / (this.hud.hint.scaleX || 1) || 1;
+    this.hud.hint.setScale(Math.min(this.hintScale, (GAME_WIDTH - 2 * (8 + 18 * this.hintScale)) / hw));
+    this.hud.hint.setY(GAME_HEIGHT - 4 - 5 * this.hud.hint.scaleY);
     if (this.time.now > this.flashUntil) {
       this.hud.hint.setTint(PALETTE.foam);
       this.hud.hint.setText(allDone ? 'Everyone is fed. Closing up the grill...'
@@ -479,15 +533,17 @@ export class CookingScene extends Phaser.Scene {
       g.fillStyle(PALETTE.tangerineDark).fillRect(left, GRATE_Y - 29, right - left, 3);
     }
 
-    // Thermometer
-    const tx = 392, ty = 140, th = 44;
+    // Thermometer (drawn in the right panel's local coordinates)
+    const g2 = this.thermoG;
+    g2.clear();
+    const tx = -84, ty = 18, th = 44;
     const frac = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
-    g.fillStyle(PALETTE.basaltDark).fillRect(tx - 4, ty - 2, 9, th + 4);
-    g.fillStyle(0xeaf4ef).fillRect(tx - 3, ty - 1, 7, th + 2);
+    g2.fillStyle(PALETTE.basaltDark).fillRect(tx - 4, ty - 2, 9, th + 4);
+    g2.fillStyle(0xeaf4ef).fillRect(tx - 3, ty - 1, 7, th + 2);
     const fh = Math.round(th * Phaser.Math.Clamp(frac, 0, 1));
-    g.fillStyle(frac > 0.75 ? 0xe0402a : frac > 0.45 ? PALETTE.tangerine : PALETTE.canola).fillRect(tx - 2, ty + th - fh, 5, fh);
-    g.fillStyle(0xe0402a).fillCircle(tx + 0.5, ty + th + 5, 5);
-    for (let k = 0; k <= 4; k++) g.fillStyle(PALETTE.basaltLight).fillRect(tx + 6, ty + Math.round((th * k) / 4), 3, 1);
+    g2.fillStyle(frac > 0.75 ? 0xe0402a : frac > 0.45 ? PALETTE.tangerine : PALETTE.canola).fillRect(tx - 2, ty + th - fh, 5, fh);
+    g2.fillStyle(0xe0402a).fillCircle(tx + 0.5, ty + th + 5, 5);
+    for (let k = 0; k <= 4; k++) g2.fillStyle(PALETTE.basaltLight).fillRect(tx + 6, ty + Math.round((th * k) / 4), 3, 1);
   }
 
   private updateSmoke(dt: number) {

@@ -5,6 +5,9 @@ import { COLORS, PALETTE } from '../config/gameConfig';
 import { audio } from '../systems/AudioManager';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+import { checkRivalMilestones } from '../systems/JournalSystem';
+import { showAwards } from '../ui/milestonePopup';
+import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
 import { button, goTo, money, stonePanel, stars, text } from '../ui/widgets';
 
@@ -26,6 +29,8 @@ export class NightSummaryScene extends Phaser.Scene {
     state.totalEarned += res.earnings;
     state.rating = res.newRating;
     state.lastNight = { earnings: res.earnings, stars: res.stars, prevRating: prev };
+    // Rival milestones: check against tonight's rivals before they drift for tomorrow.
+    const rivalAwards = checkRivalMilestones();
     state.advanceDay();
     SaveSystem.save();
 
@@ -79,6 +84,13 @@ export class NightSummaryScene extends Phaser.Scene {
       text(this, 234, ry, row.name, { color: c });
       stars(this, 399, ry - 1, row.rating);
     });
+
+    // Cooler stickers earned by passing rivals.
+    if (state.rivalsPassed.length) {
+      text(this, 220, 134, 'Cooler stickers', { color: COLORS.dim });
+      state.rivalsPassed.forEach((r, i) => this.add.image(320 + i * 12, 138, stickerTexture(this, r)));
+    }
+    showAwards(this, rivalAwards);
 
     button(this, 104, 240, 94, 16, 'Visit the shop', () => goTo(this, 'UpgradeShop'));
   }

@@ -1,4 +1,4 @@
-// LOCKED API (owner: Avatar agent). Player avatar art: 24x32 px frames generated at runtime from
+// Player avatar art: 24x32 px frames generated at runtime from
 // AvatarSettings, with idle (breathing bob + occasional blink), walk and sit animations.
 import Phaser from 'phaser';
 import { AVATAR_SIZE } from '../config/avatarData';

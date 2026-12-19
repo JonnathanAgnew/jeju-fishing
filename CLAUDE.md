@@ -1,5 +1,7 @@
 # Jeju Fishing — CLAUDE.md
 
+**Current version: `v0.2 Alpha`** (Option A demo + the v0.2 feel, customization and progression passes below).
+
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
 
@@ -34,6 +36,21 @@
      - **Fishing Rod (Lv. 1–5)** (faster drop & reel speed, slightly calmer tempo/shake, stronger line-tension buffer).
    - Display **Location 2 (Food Truck — Fish Po'Boys)** and **Location 3 (Pier Sunset Restaurant — Sushi)** in the shop as locked "Coming Soon" previews for the Option A demo.
    - Persist progress in `localStorage`.
+
+---
+
+## v0.2 Alpha (built)
+**Pass 1, gameplay feel:** hold-to-drop / release-to-reel hook that also snags fish on the way up; Tier 1 spawns kept clear of the boat; rod level scales drop and empty-reel speed; high-tier bar shake is real needle/zone turbulence; depth-band labels plus a live tier badge; End Day Early; daily **Sea Conditions** (Calm Seas, Strong Current, Tuna Run, Clear Waters; `src/config/seaData.ts`). Grill heat changes at half speed, the doneness windows narrow (Light Sear 28 → Medium 18 → Well-Blackened 11), Raw fish can't be served, the night auto-ends when every fish is served, and consecutive perfect plates earn a +10%-per-plate streak bonus. Harbor stat comparison (yellow now / green upgrade), pixel-art stars, Pause menu, procedural Web Audio (`src/systems/AudioManager.ts`), and bite/landing/PERFECT juice.
+
+**Pass 2, customization and progression:**
+- **Title:** `v0.2 Alpha` badge. New Game opens the Avatar Customization screen first.
+- **Avatar (`24×32` px):** 3-tone hue-shifted shading with dark navy outlines; idle breathing + blink, walk and sit animations (`src/ui/avatarArt.ts`, `src/ui/avatar/`). `AvatarCustomizeScene`: Male/Female, 10 hairstyles each, 8 hair colors, 8 skin tones, 5 fisher outfits (Beach Tee & Board Shorts, Fisherman's Vest & Cargo Shorts, Striped Sailor Shirt & Overalls, Harbor Rain Slicker & Waders, Jeju Diver Wetsuit) with top/bottom colors. Shown on the boat, in the vignettes and at the grill. Reachable from the Harbor anytime.
+- **Boats:** redrawn with 3-tone shading, outlines, wave bob and animated foam (`src/ui/boatArt.ts`, `src/ui/boat/`): Old Kayak `56×22` (paddle + strapped Yeti-style cooler) up to Island Cruiser `96×36`. `BoatCustomizeScene` (Harbor > Boat look): 10 kayak paints at $100 each; 3 themed decals per upgraded boat ($150) with free decal colors. Everything owned stays owned.
+- **Transition vignettes (`TransitionScene`, ~2.5 s, click/Space to skip):** morning (avatar boards the boat at the dock and heads out) and evening (returns at sunset and opens the Beach Grill).
+- **Fish Journal (`FishJournalScene`, from the Harbor and Pause menu):** 5 species, total caught, best single-plate payout, perfect plates, and milestone medals with cash bonuses (`src/config/journalData.ts`, `src/systems/JournalSystem.ts`).
+- **Rival Milestones:** passing each of the 4 rivals' ratings gives a one-time popup + a cooler sticker shown on the boat and the night summary.
+- **UI Scale (Pause menu):** Compact 85% / Normal 100% / Large 115% / Extra Large 130%, applied live to the HUD, buttons, depth meter, cooler tiles and order tickets (`src/ui/uiScale.ts`). Groups that would leave the screen or cover the grill are capped at the largest size that fits.
+- **Save data:** `GameState` + `SaveSystem` persist avatar, boat cosmetics, journal and rival milestones in `localStorage` (avatar also under its own key; UI scale and audio mutes under theirs).
 
 ---
 
@@ -81,10 +98,13 @@ jeju-fishing/
 └── src/
     ├── main.ts
     ├── state/       # GameState + SaveSystem (localStorage)
-    ├── config/      # fishData.ts, upgradeData.ts, cookingData.ts, rivalData.ts
+    ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
+    │                # avatarData, boatCosmeticsData, journalData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
-    │                # CookingScene, NightSummaryScene, UpgradeShopScene
-    └── systems/     # CatchMinigame, GrillMinigame, RatingSystem
+    │                # CookingScene, NightSummaryScene, UpgradeShopScene,
+    │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem
+    └── ui/          # widgets, PauseMenu, uiScale, avatarArt, boatArt, milestonePopup, stickers
 
 
 Use delta for all timers, movement, heat, and minigame physics.

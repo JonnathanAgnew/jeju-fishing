@@ -1,4 +1,4 @@
-// LOCKED API (owner: Boat agent). Detailed boats with paint, decals, rival stickers, wave bob and
+// Detailed boats with paint, decals, rival stickers, wave bob and
 // animated foam waterline. Pixel painting lives in ./boat/ (models, decals, shading).
 import Phaser from 'phaser';
 import { DECAL_COLORS, FACTORY_KAYAK_HULL, PAINTS } from '../config/boatCosmeticsData';

@@ -30,7 +30,6 @@ export class BootScene extends Phaser.Scene {
     registerPixelFont(this);
     this.makeBasics();
     this.makeFish();
-    this.makeKayak();
     this.makeCustomers();
     this.makeOcean();
     this.makeFarCliffs();
@@ -88,23 +87,6 @@ export class BootScene extends Phaser.Scene {
     makeFish(this, 'fish-3', { length: 16, height: 8, body: 0x4a4e5c, belly: 0x7a7e8c, accent: 0x2a2630, tail: 'fan', stripes: 'none', dorsal: 'spiny' });
     makeFish(this, 'fish-4', { length: 28, height: 4, body: 0xd8e0ea, belly: 0xf4f8fc, accent: 0x9aa8bc, tail: 'ribbon', stripes: 'none', dorsal: 'low' });
     makeFish(this, 'fish-5', { length: 24, height: 10, body: 0x24407a, belly: 0xc8d4e4, accent: PALETTE.canola, tail: 'fork', stripes: 'none', dorsal: 'finlets' });
-  }
-
-  private makeKayak() {
-    fromRows(this, 'kayak', [
-      '..............hhhh......................',
-      '.............hhhhhh.....................',
-      '..............ssss......................',
-      '..............sese......................',
-      '.............bbbbbb....kkkkkkkk.........',
-      '.............bbbbbbs...kCCCCCCk.........',
-      '.............bbbbbb....kcccccck.........',
-      'kk...........bbbbbb....kcccccck......kk.',
-      'kykkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkyk.',
-      '.kyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyk..',
-      '..kYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYYk...',
-      '...kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk....',
-    ], { k: 0x141020, y: PALETTE.tangerine, Y: PALETTE.tangerineDark, s: 0xe8b48a, e: 0x141020, h: 0xe8d28a, b: PALETTE.turquoise, c: PALETTE.foam, C: 0x3a8ad0 });
   }
 
   private makeCustomers() {

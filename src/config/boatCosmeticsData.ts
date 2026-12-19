@@ -1,4 +1,4 @@
-// Boat paints (starter kayak) and decals (upgraded boats). LOCKED SHAPE: exported names, PAINTS
+// Boat paints (starter kayak) and decals (upgraded boats). Save-format note: exported names, PAINTS
 // length (10), and 3 decals per upgraded boat are part of the save format. Values may be retuned.
 
 export const PAINT_COST = 100;

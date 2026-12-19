@@ -26,6 +26,14 @@ export class TitleScene extends Phaser.Scene {
     title.y = 20; title.alpha = 0;
     this.tweens.add({ targets: title, y: 0, alpha: 1, duration: 900, ease: 'Cubic.easeOut' });
 
+    // Version badge: a small tangerine tag in the top-right corner.
+    const vg = this.add.graphics();
+    const vw = 62;
+    vg.fillStyle(PALETTE.basaltDark).fillRect(GAME_WIDTH - vw - 6, 6, vw, 13);
+    vg.fillStyle(PALETTE.tangerine).fillRect(GAME_WIDTH - vw - 5, 7, vw - 2, 11);
+    vg.fillStyle(0xffc070).fillRect(GAME_WIDTH - vw - 5, 7, vw - 2, 1);
+    text(this, GAME_WIDTH - 6 - vw / 2, 13, 'v0.2 Alpha', { color: PALETTE.basaltDark, origin: [0.5, 0.5], shadow: false });
+
     const hasSave = SaveSystem.hasSave();
     const g = this.add.graphics();
     stonePanel(g, MENU_X - 70, 96, 140, hasSave ? 70 : 52, PALETTE.basalt, 0.92);
@@ -33,10 +41,11 @@ export class TitleScene extends Phaser.Scene {
     button(this, MENU_X - 60, 104, 120, 16, 'New game', () => {
       state.newGame();
       SaveSystem.save();
-      goTo(this, 'Fishing');
+      // New fishers start at the avatar screen, then the morning vignette.
+      goTo(this, 'AvatarCustomize', { returnTo: 'Transition', returnData: { kind: 'morning', next: 'Fishing' }, newGame: true });
     });
     const cont = button(this, MENU_X - 60, 126, 120, 16, 'Continue', () => {
-      if (SaveSystem.load()) goTo(this, 'Fishing');
+      if (SaveSystem.load()) goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
     });
     if (hasSave) {
       const probe = new GameState();
@@ -50,6 +59,6 @@ export class TitleScene extends Phaser.Scene {
     }
 
     text(this, GAME_WIDTH / 2, 258, 'Hold Space or the mouse to drop, let go to reel. A/D steers.', { color: PALETTE.foam, origin: [0.5, 0.5] });
-    this.input.keyboard?.once('keydown-ENTER', () => { if (hasSave && SaveSystem.load()) goTo(this, 'Fishing'); });
+    this.input.keyboard?.once('keydown-ENTER', () => { if (hasSave && SaveSystem.load()) goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' }); });
   }
 }

@@ -1,4 +1,4 @@
-// LOCKED (owner: Avatar agent). Avatar customization: body, hairstyle, hair color, skin, outfit, top/bottom colors.
+// Avatar customization: body, hairstyle, hair color, skin, outfit, top/bottom colors.
 // Left: a big live preview standing on a basalt dock at dawn. Right: three tabs (Body, Hair, Outfit)
 // with picture cards and color swatches. Edits a copy; only "Set sail"/"Save look" commits it.
 import Phaser from 'phaser';

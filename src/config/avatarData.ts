@@ -1,4 +1,4 @@
-// Avatar customization tables. LOCKED SHAPE: the exported names and array lengths are part of the
+// Avatar customization tables. Save-format note: the exported names and array lengths are part of the
 // save format (GameState stores indices into these arrays). Colors and labels may be retuned.
 
 export type BodyType = 'male' | 'female';

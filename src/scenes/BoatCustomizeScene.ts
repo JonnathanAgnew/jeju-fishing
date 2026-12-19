@@ -1,4 +1,4 @@
-// LOCKED (owner: Boat agent). Harbor > Boat Customization: kayak paints and upgraded-boat decals.
+// Harbor > Boat Customization: kayak paints and upgraded-boat decals.
 // Pick a row to try it on in the live preview; buy or equip it with the action button.
 import Phaser from 'phaser';
 import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
