@@ -84,7 +84,7 @@ function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string
   return keys;
 }
 
-const ROD_COLORS = [0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd4a83a];
+export const ROD_COLORS = [0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd4a83a];
 
 /**
  * A boat sitting on the water. Origin = hull center at the waterline. It bobs on its own (call

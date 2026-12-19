@@ -1,5 +1,6 @@
 // Procedural pixel-art helpers used by BootScene to make placeholder textures.
 import Phaser from 'phaser';
+import type { FishArt } from '../config/fishData';
 
 export type RGB = [number, number, number];
 export const rgb = (hex: number): RGB => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -63,35 +64,57 @@ export function fromRows(scene: Phaser.Scene, key: string, rows: string[], pal: 
   tex.refresh();
 }
 
-export interface FishShape {
-  length: number; height: number; body: number; belly: number; accent: number;
-  tail: 'fork' | 'fan' | 'ribbon'; stripes?: 'wavy' | 'band' | 'none'; dorsal?: 'spiny' | 'low' | 'finlets';
-}
+export type FishShape = FishArt;
 
-/** Procedural side-view fish with outline, belly shade, eye, fins and tail. */
+const lighten = (hex: number, t: number): number => {
+  const c = lerpRGB(rgb(hex), [255, 255, 255], t);
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+};
+const darken = (hex: number, t: number): number => {
+  const c = lerpRGB(rgb(hex), [16, 12, 28], t);
+  return (c[0] << 16) | (c[1] << 8) | c[2];
+};
+
+/**
+ * Procedural side-view fish (head at the right) with a dark navy outline, 3-tone body shading
+ * (highlight / body / shadow), belly, eye, fins and tail. Extra parts cover the v0.3 species:
+ * spots and bars, a swordfish bill, a hammerhead's head, a shark tail and flying-fish wings.
+ */
 export function makeFish(scene: Phaser.Scene, key: string, s: FishShape): void {
-  const tailLen = s.tail === 'ribbon' ? 0 : Math.max(4, Math.round(s.height * 0.8));
-  const W = s.length + tailLen + 2;
-  const H = s.height + 6;
+  const tailLen = s.tail === 'ribbon' ? 0 : Math.max(4, Math.round(s.height * (s.tail === 'shark' ? 1.0 : 0.8)));
+  const billLen = s.head === 'bill' ? Math.round(s.length * 0.4) : 0;
+  const finRoom = s.dorsal === 'tall' || s.dorsal === 'shark' ? 4 : 2;
+  const hammer = s.head === 'hammer' ? 3 : 0;
+  const W = s.length + tailLen + billLen + 2;
+  const H = s.height + 4 + finRoom + hammer * 2;
   const grid: (number | null)[][] = Array.from({ length: H }, () => Array(W).fill(null));
-  const cy = Math.floor(H / 2);
+  const cy = Math.floor((H + finRoom - 2) / 2);
   const bodyStart = tailLen + 1;
+  const hi = lighten(s.body, 0.35);
+  const lo = darken(s.body, 0.25);
   const set = (x: number, y: number, c: number) => { if (x >= 0 && y >= 0 && x < W && y < H) grid[y][x] = c; };
-  // Body: head at right. Ribbon fish taper to a point at the tail.
+  const hump = s.hump ?? 0;
+  const halves: number[] = [];
+  // Body: ribbon fish taper to a point; others are a lens, optionally humped (deeper back).
   for (let i = 0; i < s.length; i++) {
     const t = i / (s.length - 1); // 0 = tail end, 1 = nose
     let half: number;
     if (s.tail === 'ribbon') half = (s.height / 2) * Math.min(1, t * 2.2) * (t > 0.92 ? (1 - t) / 0.08 * 0.6 + 0.4 : 1);
     else half = (s.height / 2) * Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.55) / 0.55, 2)));
     half = Math.max(0.6, half);
-    const top = Math.round(cy - half);
+    halves.push(half);
+    const top = Math.round(cy - half * (1 + hump * 0.35 * Math.sin(Math.PI * Math.min(1, t * 1.15))));
     const bot = Math.round(cy + half);
+    const x = bodyStart + i;
     for (let y = top; y <= bot; y++) {
-      const x = bodyStart + i;
       const belly = y > cy + half * 0.25;
-      let c = belly ? s.belly : s.body;
-      if (s.stripes === 'wavy' && !belly && y < cy && ((x + Math.round(Math.sin(x * 0.9) * 1.5)) % 3 === 0)) c = s.accent;
-      if (s.stripes === 'band' && y === Math.round(cy - half * 0.2)) c = s.accent;
+      let c = belly ? s.belly : y <= top ? hi : y >= cy && !belly ? lo : s.body;
+      if (!belly) {
+        if (s.stripes === 'wavy' && y < cy && ((x + Math.round(Math.sin(x * 0.9) * 1.5)) % 3 === 0)) c = s.accent;
+        if (s.stripes === 'bars' && x % 4 === 0 && y > top) c = s.accent;
+        if (s.stripes === 'spots' && (x * 7 + y * 13) % 9 === 0 && y > top) c = s.accent;
+      }
+      if (s.stripes === 'band' && y === Math.round(cy - half * 0.1)) c = s.accent;
       set(x, y, c);
     }
   }
@@ -101,29 +124,70 @@ export function makeFish(scene: Phaser.Scene, key: string, s: FishShape): void {
     for (let k = 0; k < tailLen; k++) {
       const spread = Math.round((k / tailLen) * (s.height * 0.75));
       set(tx - 1 - k, cy - spread, s.body); set(tx - 1 - k, cy - spread + 1, s.body);
-      set(tx - 1 - k, cy + spread, s.body); set(tx - 1 - k, cy + spread - 1, s.body);
+      set(tx - 1 - k, cy + spread, lo); set(tx - 1 - k, cy + spread - 1, s.body);
     }
   } else if (s.tail === 'fan') {
     for (let k = 0; k < tailLen; k++) {
       const spread = Math.round(1 + (k / tailLen) * (s.height * 0.55));
-      for (let y = cy - spread; y <= cy + spread; y++) set(tx - 1 - k, y, s.body);
+      for (let y = cy - spread; y <= cy + spread; y++) set(tx - 1 - k, y, k === tailLen - 1 ? lo : s.body);
+    }
+  } else if (s.tail === 'shark') {
+    // Heterocercal: long upper lobe sweeping up and back, short lower lobe.
+    for (let k = 0; k < tailLen; k++) {
+      const up = Math.round((k / tailLen) * (s.height * 0.95));
+      set(tx - 1 - k, cy - up, s.body); set(tx - 1 - k, cy - up + 1, s.body);
+      if (k < tailLen / 2) set(tx - 1 - k, cy + Math.round(k * 0.8), lo);
     }
   }
   // Dorsal fin
   const mid = bodyStart + Math.floor(s.length * 0.45);
   const topAt = (x: number) => { for (let y = 0; y < H; y++) if (grid[y][x] !== null) return y; return cy; };
+  const botAt = (x: number) => { for (let y = H - 1; y >= 0; y--) if (grid[y][x] !== null) return y; return cy; };
   if (s.dorsal === 'spiny') {
     for (let k = -3; k <= 3; k++) if (k % 2 === 0) { const t = topAt(mid + k); set(mid + k, t - 1, s.accent); set(mid + k, t - 2, s.accent); }
   } else if (s.dorsal === 'low') {
     for (let k = -2; k <= 2; k++) set(mid + k, topAt(mid + k) - 1, s.body);
   } else if (s.dorsal === 'finlets') {
     const t0 = topAt(mid); set(mid, t0 - 1, s.body); set(mid + 1, t0 - 1, s.body); set(mid + 1, t0 - 2, s.body);
-    for (let k = 2; k < 8; k += 2) { set(bodyStart + k, topAt(bodyStart + k) - 1, s.accent); set(bodyStart + k, cy + Math.round(s.height / 2) + 1, s.accent); }
+    for (let k = 2; k < 8; k += 2) { set(bodyStart + k, topAt(bodyStart + k) - 1, s.accent); set(bodyStart + k, botAt(bodyStart + k) + 1, s.accent); }
+  } else if (s.dorsal === 'tall' || s.dorsal === 'shark') {
+    // Tall sail (swordfish) or a triangular shark fin, peaked toward the tail (raked back).
+    const baseW = s.dorsal === 'tall' ? 7 : 6;
+    const hgt = s.dorsal === 'tall' ? 5 : 4;
+    const x0 = mid - Math.floor(baseW / 2) + (s.dorsal === 'tall' ? 2 : 0);
+    const tops = Array.from({ length: baseW }, (_, c) => topAt(x0 + c));
+    for (let c = 0; c < baseW; c++) {
+      const t = c / (baseW - 1); // 0 = tail side, 1 = head side
+      const hc = Math.max(1, Math.round(t < 0.35 ? hgt * (0.4 + 0.6 * (t / 0.35)) : hgt * (1 - (t - 0.35) / 0.65)));
+      for (let r = 1; r <= hc; r++) set(x0 + c, tops[c] - r, r === hc ? hi : s.body);
+    }
+  }
+  // Pectoral fin, or flying-fish wings swept back along the body.
+  const pec = bodyStart + Math.floor(s.length * 0.62);
+  if (s.wings) {
+    for (let k = 0; k < Math.round(s.length * 0.55); k++) {
+      const y = cy - 1 - Math.round(k * 0.35);
+      set(pec - k, y, s.accent); set(pec - k, y - 1, lighten(s.accent, 0.3));
+    }
+  } else if (s.height >= 6 && s.tail !== 'ribbon') {
+    set(pec, cy + 1, lo); set(pec - 1, cy + 2, lo);
+  }
+  // Head extras.
+  const nose = bodyStart + s.length - 1;
+  if (s.head === 'bill') {
+    for (let k = 1; k <= billLen; k++) set(nose + k, cy - 1 + (k > billLen * 0.6 ? 0 : 0), k === billLen ? hi : darken(s.body, 0.1));
+  } else if (s.head === 'hammer') {
+    // A wide flat head: a vertical bar at the front with an eye at each tip.
+    const hx = nose - 2;
+    const reach = Math.round(s.height / 2) + hammer;
+    for (let y = cy - reach; y <= cy + reach - 1; y++) { set(hx, y, s.body); set(hx + 1, y, y < cy ? hi : lo); }
+    set(hx + 1, cy - reach, 0x101018); set(hx + 1, cy + reach - 1, 0x101018);
   }
   // Eye + gill
-  const ex = bodyStart + s.length - Math.max(3, Math.round(s.length * 0.14));
-  set(ex, cy - 1, 0xffffff); set(ex + 1, cy - 1, 0x101018);
-  if (s.height >= 6) for (let y = cy - 1; y <= cy + 1; y++) set(ex - 2, y, s.belly === s.body ? s.accent : s.belly);
+  const ex = nose - Math.max(2, Math.round(s.length * 0.14)) + 1;
+  if (s.head !== 'hammer') { set(ex, cy - 1, 0xffffff); set(ex + 1, cy - 1, 0x101018); }
+  if (s.height >= 6) for (let y = cy - 1; y <= cy + 1; y++) set(ex - 2, y, s.belly === s.body ? s.accent : lo);
+  if (s.tail === 'shark') for (let k = 0; k < 3; k++) set(ex - 3 - k, cy, lo); // gill slits
   // Outline
   const out = grid.map((r) => r.slice());
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -131,8 +195,12 @@ export function makeFish(scene: Phaser.Scene, key: string, s: FishShape): void {
     const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy]?.[x + dx] != null);
     if (n) out[y][x] = 0x141020;
   }
-  const tex = scene.textures.createCanvas(key, W, H)!;
+  // Trim empty rows so sprites sit centered on their swim line.
+  let y0 = 0, y1 = H - 1;
+  while (y0 < y1 && out[y0].every((c) => c === null)) y0++;
+  while (y1 > y0 && out[y1].every((c) => c === null)) y1--;
+  const tex = scene.textures.createCanvas(key, W, y1 - y0 + 1)!;
   const ctx = tex.getContext();
-  out.forEach((row, y) => row.forEach((c, x) => { if (c !== null) { ctx.fillStyle = css(rgb(c)); ctx.fillRect(x, y, 1, 1); } }));
+  for (let y = y0; y <= y1; y++) out[y].forEach((c, x) => { if (c !== null) { ctx.fillStyle = css(rgb(c)); ctx.fillRect(x, y - y0, 1, 1); } });
   tex.refresh();
 }

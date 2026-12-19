@@ -22,8 +22,25 @@ export class GrillMinigame {
   lidClosed = false;
   slots: GrillSlot[] = Array.from({ length: GRILL_SLOTS }, () => ({ fish: null, seat: -1, cook: 0, seasoning: 'Plain', topping: 'None' }));
 
+  /** 0-100 grill temperature that shows as `c` degrees on the thermometer. */
+  static tempForC(c: number): number {
+    const [lo, hi] = GRILL.displayTempC;
+    return GRILL.tempMin + ((c - lo) / (hi - lo)) * (GRILL.tempMax - GRILL.tempMin);
+  }
+
+  /** Closed-lid heating rate at a temperature: fast warm-up, then an asymptotic taper toward max. */
+  static riseRate(temp: number): number {
+    const start = GrillMinigame.tempForC(GRILL.taperStartC);
+    const blendEnd = GrillMinigame.tempForC(GRILL.taperStartC + GRILL.taperBlendC);
+    if (temp <= start) return GRILL.lidClosedRise;
+    const taper = Math.pow(Math.max(0, (GRILL.tempMax - temp) / (GRILL.tempMax - start)), GRILL.taperExponent);
+    const blend = Phaser.Math.Clamp((temp - start) / (blendEnd - start), 0, 1);
+    const k = blend * blend * (3 - 2 * blend); // smoothstep
+    return GRILL.lidClosedRise * Phaser.Math.Linear(1, taper, k);
+  }
+
   update(dt: number): void {
-    if (this.lidClosed) this.temp = Math.min(GRILL.tempMax, this.temp + GRILL.lidClosedRise * dt);
+    if (this.lidClosed) this.temp = Math.min(GRILL.tempMax, this.temp + GrillMinigame.riseRate(this.temp) * dt);
     else this.temp = Math.max(GRILL.tempMin, this.temp - GRILL.lidOpenFall * dt);
     const base = GRILL.cookRateAtMax * Math.pow(this.temp / 100, GRILL.cookExponent) * (this.lidClosed ? GRILL.lidClosedCookBonus : 1);
     for (const s of this.slots) {

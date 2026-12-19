@@ -1,8 +1,8 @@
 // Fish Journal bookkeeping: lifetime catch/plate stats, one-time milestone badges, rival milestones.
 // Side effects are limited to `state` (journal, rivalsPassed, money). Saving is left to the caller.
-import { FISH_TIERS, type FishTier } from '../config/fishData';
+import { FISH_TIERS, SPECIES, speciesById } from '../config/fishData';
 import {
-  BEST_PLATE_GOALS, PERFECT_GOALS, RIVAL_BADGES, SPECIES_THRESHOLDS, TOTAL_CATCH_GOAL,
+  ALL_SPECIES_ID, BEST_PLATE_GOALS, PERFECT_GOALS, RIVAL_BADGES, SPECIES_THRESHOLDS, TOTAL_CATCH_GOAL,
   badgeById, discoverId, speciesId,
 } from '../config/journalData';
 import { RIVALS } from '../config/rivalData';
@@ -29,22 +29,27 @@ function grant(id: string, out: Award[]): void {
 
 export const totalCaught = (): number => FISH_TIERS.reduce((s, t) => s + state.journal.caught[t], 0);
 
-/** Next species threshold not yet reached for a tier (null when gold is done). */
-export function nextSpeciesGoal(tier: FishTier): { goal: number; rank: number } | null {
-  const n = state.journal.caught[tier];
+/** Lifetime catches of one species. */
+export const caughtOf = (species: string): number => state.journal.species[species] ?? 0;
+
+/** Next medal threshold not yet reached for a species (null when gold is done). */
+export function nextSpeciesGoal(species: string): { goal: number; rank: number } | null {
+  const n = caughtOf(species);
   const rank = SPECIES_THRESHOLDS.findIndex((g) => n < g);
   return rank < 0 ? null : { goal: SPECIES_THRESHOLDS[rank], rank };
 }
 
 /** Call once per fish landed (before cooler selection, so released fish still count). */
-export function recordCatch(tier: FishTier): Award[] {
+export function recordCatch(species: string): Award[] {
   const out: Award[] = [];
   const j = state.journal;
-  j.caught[tier] = (j.caught[tier] ?? 0) + 1;
-  const n = j.caught[tier];
-  if (n >= 1) grant(discoverId(tier), out);
-  SPECIES_THRESHOLDS.forEach((g, r) => { if (n >= g) grant(speciesId(tier, r), out); });
-  if (FISH_TIERS.every((t) => j.caught[t] > 0)) grant('all-species', out);
+  const sp = speciesById(species);
+  j.caught[sp.tier] = (j.caught[sp.tier] ?? 0) + 1;
+  j.species[sp.id] = (j.species[sp.id] ?? 0) + 1;
+  const n = j.species[sp.id];
+  if (n >= 1) grant(discoverId(sp.id), out);
+  SPECIES_THRESHOLDS.forEach((g, r) => { if (n >= g) grant(speciesId(sp.id, r), out); });
+  if (SPECIES.every((s) => (j.species[s.id] ?? 0) > 0)) grant(ALL_SPECIES_ID, out);
   if (totalCaught() >= TOTAL_CATCH_GOAL) grant(`total-${TOTAL_CATCH_GOAL}`, out);
   return out;
 }

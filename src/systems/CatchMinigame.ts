@@ -1,11 +1,12 @@
 // Skill-based catch: keep the needle in the green zone while reeling the fish up.
 // Higher tiers ramp speed, erratic darts and bar shake as progress nears the surface.
 import Phaser from 'phaser';
-import { FISH, MINIGAME, type FishTier } from '../config/fishData';
+import { MINIGAME, fightStats, speciesById, type FightStats, type FishTier } from '../config/fishData';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import type { RodDef } from '../config/upgradeData';
 import { stonePanel, text } from '../ui/widgets';
 
+/** pointerX: screen X of the mouse when it is steering (null while the keyboard has control). */
 export interface CatchInput { left: boolean; right: boolean; pointerX: number | null; }
 
 export class CatchMinigame {
@@ -14,7 +15,8 @@ export class CatchMinigame {
   readonly tensionMax: number;
   result: 'playing' | 'caught' | 'snapped' = 'playing';
 
-  private readonly def;
+  private readonly def: FightStats;
+  readonly tier: FishTier;
   private readonly zoneW: number;
   private needleX: number;
   private needleV = 0;
@@ -35,8 +37,10 @@ export class CatchMinigame {
   private readonly barX: number;
   private readonly barY = 18;
 
-  constructor(scene: Phaser.Scene, readonly tier: FishTier, private rod: RodDef, private seaChaos = 1) {
-    this.def = FISH[tier].minigame;
+  constructor(scene: Phaser.Scene, readonly species: string, private rod: RodDef, private seaChaos = 1) {
+    const sp = speciesById(species);
+    this.tier = sp.tier;
+    this.def = fightStats(species);
     const bw = MINIGAME.barWidth;
     this.zoneW = (this.def.zoneWidth + rod.zoneBonus) * bw;
     this.needleX = bw / 2;
@@ -51,9 +55,9 @@ export class CatchMinigame {
     const bg = scene.add.graphics();
     stonePanel(bg, 0, 0, panelW, 68);
     this.g = scene.add.graphics();
-    const name = text(scene, 8, 5, `${FISH[tier].name}  (tier ${tier})`, { color: PALETTE.canola });
+    const name = text(scene, 8, 5, `${sp.name}  (tier ${sp.tier})`, { color: PALETTE.canola });
     this.status = text(scene, panelW - 8, 5, '', { color: COLORS.dim, origin: [1, 0] });
-    const hint = text(scene, panelW / 2, 60, 'Hold A/D or drag the mouse to stay in the green', { color: COLORS.dim, origin: [0.5, 0.5] });
+    const hint = text(scene, panelW / 2, 60, 'Move the mouse or hold A/D to stay in the green', { color: COLORS.dim, origin: [0.5, 0.5] });
     const lineLbl = text(scene, this.barX, 42, 'line strength', { color: COLORS.dim });
     const reelLbl = text(scene, this.barX + bw, 42, 'reeled to surface', { color: COLORS.dim, origin: [1, 0] });
     this.root.add([bg, this.g, name, this.status, hint, lineLbl, reelLbl]);
@@ -96,14 +100,20 @@ export class CatchMinigame {
 
     // Needle physics.
     let accel = this.turbDir * shake * MINIGAME.shakeNeedleKick;
+    const keys = input.left !== input.right;
     if (input.left) accel -= MINIGAME.needleAccel;
     if (input.right) accel += MINIGAME.needleAccel;
-    if (input.pointerX !== null) {
+    if (!keys && input.pointerX !== null) {
+      // Mouse steering: aim for a velocity that brings the needle to the cursor, then accelerate toward
+      // that velocity with a capped force. Smooth inertia, no teleporting, and the same top speed as keys.
       const local = (input.pointerX - this.root.x) / this.root.scaleX - this.barX;
-      accel += Phaser.Math.Clamp((local - this.needleX) * MINIGAME.pointerGain * 10, -MINIGAME.needleAccel * 1.2, MINIGAME.needleAccel * 1.2);
+      const want = Phaser.Math.Clamp((local - this.needleX) * MINIGAME.pointerGain, -MINIGAME.pointerMaxSpeed, MINIGAME.pointerMaxSpeed);
+      accel += Phaser.Math.Clamp((want - this.needleV) / Math.max(dt, 1e-3), -MINIGAME.pointerAccel, MINIGAME.pointerAccel);
+      this.needleV += accel * dt;
+    } else {
+      this.needleV += accel * dt;
+      this.needleV -= this.needleV * Math.min(1, MINIGAME.needleDamping * dt);
     }
-    this.needleV += accel * dt;
-    this.needleV -= this.needleV * Math.min(1, MINIGAME.needleDamping * dt);
     this.needleV = Phaser.Math.Clamp(this.needleV, -MINIGAME.needleMaxSpeed, MINIGAME.needleMaxSpeed);
     this.needleX += this.needleV * dt;
     if (this.needleX < 0 || this.needleX > bw) { this.needleX = Phaser.Math.Clamp(this.needleX, 0, bw); this.needleV = 0; }
