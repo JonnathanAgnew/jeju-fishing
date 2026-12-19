@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from './config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, PALETTE, RENDER_ZOOM } from './config/gameConfig';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { FishingScene } from './scenes/FishingScene';
@@ -15,14 +15,23 @@ import { state } from './state/GameState';
 import { SaveSystem } from './state/SaveSystem';
 import { audio } from './systems/AudioManager';
 
+// Every scene's main camera shows the 480x270 world at RENDER_ZOOM (2x) from the top-left corner on a
+// 960x540 canvas. Origin (0,0) keeps scrollFactor-0 HUD objects and input in world units.
+const CamMgr = Phaser.Cameras.Scene2D.CameraManager.prototype as unknown as { start: () => void; main: Phaser.Cameras.Scene2D.Camera };
+const camStart = CamMgr.start;
+CamMgr.start = function (this: typeof CamMgr) {
+  camStart.call(this);
+  this.main?.setOrigin(0, 0).setZoom(RENDER_ZOOM);
+};
+
 audio.init();
 SaveSystem.loadAvatar();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  width: GAME_WIDTH,
-  height: GAME_HEIGHT,
+  width: GAME_WIDTH * RENDER_ZOOM,
+  height: GAME_HEIGHT * RENDER_ZOOM,
   backgroundColor: PALETTE.basaltDark,
   pixelArt: true,
   antialias: false,

@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.3 Alpha`** (Option A demo + the v0.2 passes and v0.3 Pass 1 below; v0.3 Pass 2 still to come).
+**Current version: `v0.3 Alpha`** (Option A demo + the v0.2 passes and both v0.3 passes below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -61,6 +61,13 @@
 - **Harbor gear previews:** Boat and Rod cards show pixel-art Now → Next windows (your boat's real paint, decals and stickers) via `src/ui/gearPreview.ts`.
 - **16 species** (`SPECIES` in `fishData.ts`): each tier's base fight is scaled by species traits (darters speed up the green zone, heavy fish drain line strength). Cravings stay per tier. Journal tracks species with tier tabs; v0.2 saves migrate to the classic species of each tier.
 
+## v0.3 Alpha, Pass 2 (built): crisp high-res UI + Liquid Glass ocean theme
+- **Resolution:** the world is still laid out in `480×270` units, but the canvas is `960×540`. Every scene's main camera is zoomed `RENDER_ZOOM = 2` from the top-left (patched once in `main.ts`), so pixel art renders at a crisp 2× integer scale. Rules: never set camera zoom to 1 or use camera `setBounds` (Fishing clamps scroll by hand); `pointer.x/y` are canvas px, so divide by `RENDER_ZOOM` (or use `worldX/worldY`); 0.5 world px = 1 canvas px hairline.
+- **Text:** `text()` in `widgets.ts` returns a vector `Phaser.GameObjects.Text` (system UI font, rasterized at 4× and smoothed), sharp at every UI Scale (85/100/115/130%). The `scale` option sets font size; object scale stays free for UI Scale. The old 5×7 pixel font is no longer used for UI.
+- **Glass UI kit (`widgets.ts`, colors in `GLASS` in `gameConfig.ts`):** `glassPanel` (ice/sky/deep/navy tones, rounded, sheen, specular top edge, ocean-blue shadow), `glassPill`, and `button` variants primary ocean-teal / secondary frosted ice / danger coral. Navy `#0c2a44` text on light glass, white on deep glass or scenery. `stonePanel` remains as a legacy alias that draws ice glass.
+- **Title:** pixel-art Florida Lake at golden hour (`src/ui/lake/lakeArt.ts`): dithered sky, cypress and palm treeline, reflections, four boats with anglers casting on staggered timers, egret, birds, dragonflies, lily pads. Glass title card, `v0.3 Alpha` badge and a "Vibe Coded by Jay Jay" credit pill.
+- **All screens** (Fishing HUD and briefing, catch bar, cooler, Harbor and customization, grill tickets and HUD, night summary, Fish Journal, Pause menu, transitions, award toasts) use the glass theme.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 20× Lv.1), 16 species:**
@@ -87,7 +94,7 @@
 - **Engine:** Phaser 3 (Arcade Physics), **TypeScript**, **Vite**.
 - **Art Pipeline:** Aseprite (`.aseprite` → `.png` + `.json` loaded via `this.load.aseprite`) and LDtk (`.ldtk` → `.png`/`.json`).
 - **Visual Style:** 16/32-bit pixel art, layered parallax ocean depth (turquoise shallows → deep indigo abyss), sunlit god rays by day, warm beach-grill glow at night.
-- **Resolution & Crisp Pixels:** `480x270` internal canvas, `16x16` tile grid, `pixelArt: true`, `antialias: false`, `roundPixels: true`, `image-rendering: pixelated`.
+- **Resolution & Crisp Pixels:** `480x270` world units on a `960x540` canvas (2× camera zoom), `16x16` tile grid, `pixelArt: true`, `antialias: false`, `roundPixels: true`, `image-rendering: pixelated`.
 - **Placeholders:** Generate clean pixel-art placeholder textures in `BootScene` whenever art files are missing so the entire game runs out of the box.
 
 ---
@@ -111,7 +118,7 @@ jeju-fishing/
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene
     ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem
-    └── ui/          # widgets, PauseMenu, uiScale, avatarArt, boatArt, gearPreview, milestonePopup, stickers
+    └── ui/          # widgets (glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 
 Use delta for all timers, movement, heat, and minigame physics.

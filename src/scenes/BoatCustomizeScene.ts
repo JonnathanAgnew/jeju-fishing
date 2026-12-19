@@ -1,7 +1,7 @@
 // Harbor > Boat Customization: kayak paints and upgraded-boat decals.
 // Pick a row to try it on in the live preview; buy or equip it with the action button.
 import Phaser from 'phaser';
-import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { GAME_WIDTH, GLASS } from '../config/gameConfig';
 import { DECALS, DECAL_COLORS, DECAL_COST, FACTORY_KAYAK_HULL, PAINTS, PAINT_COST } from '../config/boatCosmeticsData';
 import { RIVALS } from '../config/rivalData';
 import { BOATS } from '../config/upgradeData';
@@ -11,9 +11,10 @@ import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, type BoatLook } from '../ui/boatArt';
+import { INKS, harborBackdrop, windowFrame } from '../ui/gearPreview';
 import { shade } from '../ui/boat/shade';
 import { stickerTexture } from '../ui/stickers';
-import { button, goTo, money, onKey, stonePanel, text, type Button } from '../ui/widgets';
+import { button, glassPanel, glassPill, goTo, money, onKey, text, type Button } from '../ui/widgets';
 
 export interface BoatCustomizeData { returnTo?: string; }
 
@@ -31,11 +32,12 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private selected = -1; // paint or decal index under consideration (-1 = factory finish / no decal)
   private rows: Row[] = [];
   private rowGfx!: Phaser.GameObjects.Graphics;
-  private rowTexts: { name: Phaser.GameObjects.BitmapText; status: Phaser.GameObjects.BitmapText }[] = [];
+  private rowTexts: { name: Phaser.GameObjects.Text; status: Phaser.GameObjects.Text }[] = [];
   private hover = -2;
   private action!: Button;
-  private moneyText!: Phaser.GameObjects.BitmapText;
-  private toast!: Phaser.GameObjects.BitmapText;
+  private moneyText!: Phaser.GameObjects.Text;
+  private moneyPill!: Phaser.GameObjects.Graphics;
+  private toast!: Phaser.GameObjects.Text;
   private toastT = 0;
   private colorGfx: Phaser.GameObjects.Graphics | null = null;
   private glints!: Phaser.GameObjects.Graphics;
@@ -55,19 +57,19 @@ export class BoatCustomizeScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
-    this.add.image(0, 0, 'title-bg').setOrigin(0).setTint(0x8a8aa0);
+    harborBackdrop(this);
     const g = this.add.graphics();
 
     // Header
-    stonePanel(g, 8, 8, GAME_WIDTH - 16, 30, PALETTE.basalt, 0.95);
-    text(this, 18, 15, 'Boat customization', { scale: 2, color: PALETTE.foam });
-    this.moneyText = text(this, GAME_WIDTH - 18, 18, '', { color: PALETTE.canola, origin: [1, 0] });
+    glassPanel(g, 8, 8, GAME_WIDTH - 16, 30, { radius: 12 });
+    text(this, 18, 12, 'Boat customization', { scale: 2, color: GLASS.navy });
+    this.moneyPill = this.add.graphics();
+    this.moneyText = text(this, GAME_WIDTH - 24, 23, '', { color: GLASS.navy, origin: [1, 0.5], bold: true, shadow: false });
 
     // Preview
-    stonePanel(g, 8, 44, 236, 188, PALETTE.basalt, 0.95);
+    glassPanel(g, 8, 44, 236, 188, { radius: 12 });
     this.ensureBackdrop();
     this.add.image(WIN.x, WIN.y, 'boatcust-bg').setOrigin(0);
-    g.lineStyle(1, INK).strokeRect(WIN.x - 0.5, WIN.y - 0.5, WIN.w + 1, WIN.h + 1);
     this.glints = this.add.graphics();
     const scale = this.kayak ? 3 : 2;
     this.boat = new BoatView(this, WIN.x + WIN.w / 2 - (this.kayak ? 6 : 10), WIN.y + WATER_Y, this.previewLook());
@@ -76,20 +78,21 @@ export class BoatCustomizeScene extends Phaser.Scene {
     const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(WIN.x, WIN.y, WIN.w, WIN.h).createGeometryMask();
     this.boat.setMask(mask);
     this.glints.setMask(mask);
+    windowFrame(this.add.graphics(), WIN.x, WIN.y, WIN.w, WIN.h, 6);
 
     const boat = BOATS[this.level - 1];
-    text(this, 16, 188, boat.name, { color: PALETTE.tangerine });
-    this.stickerShelf(16, 200);
-    this.toast = text(this, 16, 220, '', { color: COLORS.green });
+    text(this, 16, 186, boat.name, { color: GLASS.navy, bold: true });
+    this.stickerShelf(16, 199);
+    this.toast = text(this, 16, 218, '', { color: GLASS.green, bold: true });
 
     // Options list
-    stonePanel(g, LIST.x, LIST.y, LIST.w, LIST.h, PALETTE.basalt, 0.95);
+    glassPanel(g, LIST.x, LIST.y, LIST.w, LIST.h, { radius: 12 });
     this.rowGfx = this.add.graphics();
     if (this.kayak) this.buildPaintList(); else this.buildDecalList();
-    text(this, LIST.x + 8, LIST.y + LIST.h - 22, 'Owned kayak paints and other boats\'\ndecals stay yours after upgrades.', { color: COLORS.dim });
+    text(this, LIST.x + 8, LIST.y + LIST.h - 23, 'Owned kayak paints and other boats\'\ndecals stay yours after upgrades.', { color: GLASS.navySoft });
 
     // Buttons
-    button(this, 8, 240, 110, 18, 'Back to harbor', () => this.leave());
+    button(this, 8, 240, 110, 18, 'Back to harbor', () => this.leave(), { variant: 'secondary' });
     this.action = button(this, GAME_WIDTH - 168, 240, 160, 18, '', () => this.act());
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
 
@@ -115,8 +118,8 @@ export class BoatCustomizeScene extends Phaser.Scene {
   // ------------------------------------------------------------------ lists
 
   private buildPaintList(): void {
-    text(this, LIST.x + 8, LIST.y + 7, 'Kayak paint', { color: PALETTE.tangerine });
-    text(this, LIST.x + LIST.w - 8, LIST.y + 7, `${money(PAINT_COST)} each`, { color: COLORS.dim, origin: [1, 0] });
+    text(this, LIST.x + 8, LIST.y + 6, 'Kayak paint', { color: GLASS.navy, bold: true });
+    text(this, LIST.x + LIST.w - 8, LIST.y + 6, `${money(PAINT_COST)} each`, { color: GLASS.navySoft, origin: [1, 0] });
     this.rowH = 12; this.rowsY = LIST.y + 19;
     this.rows = [{ label: 'Factory finish', swatch: FACTORY_KAYAK_HULL, index: -1 },
       ...PAINTS.map((p, i) => ({ label: p.name, swatch: p.hull, index: i }))];
@@ -125,8 +128,8 @@ export class BoatCustomizeScene extends Phaser.Scene {
 
   private buildDecalList(): void {
     const name = BOATS[this.level - 1].name;
-    text(this, LIST.x + 8, LIST.y + 7, `${name} decals`, { color: PALETTE.tangerine });
-    text(this, LIST.x + LIST.w - 8, LIST.y + 7, `${money(DECAL_COST)} each`, { color: COLORS.dim, origin: [1, 0] });
+    text(this, LIST.x + 8, LIST.y + 6, `${name} decals`, { color: GLASS.navy, bold: true });
+    text(this, LIST.x + LIST.w - 8, LIST.y + 6, `${money(DECAL_COST)} each`, { color: GLASS.navySoft, origin: [1, 0] });
     this.rowH = 16; this.rowsY = LIST.y + 21;
     this.rows = [{ label: 'No decal', swatch: null, index: -1 },
       ...(DECALS[this.level] ?? []).map((d, i) => ({ label: d.name, swatch: null, index: i }))];
@@ -134,8 +137,8 @@ export class BoatCustomizeScene extends Phaser.Scene {
 
     // Decal color swatches (free).
     const y = this.rowsY + this.rows.length * this.rowH + 8;
-    text(this, LIST.x + 8, y, 'Decal color', { color: PALETTE.foam });
-    text(this, LIST.x + LIST.w - 8, y, 'Free', { color: COLORS.dim, origin: [1, 0] });
+    text(this, LIST.x + 8, y, 'Decal color', { color: GLASS.navy, bold: true });
+    text(this, LIST.x + LIST.w - 8, y, 'Free', { color: GLASS.navySoft, origin: [1, 0] });
     this.colorGfx = this.add.graphics();
     DECAL_COLORS.forEach((_c, i) => {
       const sx = LIST.x + 10 + i * 25, sy = y + 12;
@@ -148,8 +151,8 @@ export class BoatCustomizeScene extends Phaser.Scene {
     this.rows.forEach((r, i) => {
       const y = this.rowsY + i * this.rowH;
       const nx = LIST.x + (r.swatch !== null ? 24 : 10);
-      const name = text(this, nx, y + Math.floor((this.rowH - 8) / 2), r.label, { shadow: false });
-      const status = text(this, LIST.x + LIST.w - 12, y + Math.floor((this.rowH - 8) / 2), '', { origin: [1, 0], shadow: false });
+      const name = text(this, nx, y + (this.rowH - 1) / 2, r.label, { shadow: false, origin: [0, 0.5] });
+      const status = text(this, LIST.x + LIST.w - 12, y + (this.rowH - 1) / 2, '', { origin: [1, 0.5], shadow: false, bold: true });
       this.rowTexts.push({ name, status });
       this.add.zone(LIST.x + LIST.w / 2, y + this.rowH / 2, LIST.w - 12, this.rowH).setInteractive({ useHandCursor: true })
         .on('pointerover', () => { this.hover = i; this.drawRows(); })
@@ -165,19 +168,21 @@ export class BoatCustomizeScene extends Phaser.Scene {
       const y = this.rowsY + i * this.rowH;
       const sel = r.index === this.selected;
       const x0 = LIST.x + 5, w = LIST.w - 10;
+      const rh = this.rowH - 1, rr = rh / 2;
       if (sel) {
-        g.fillStyle(INK).fillRect(x0, y, w, this.rowH - 1);
-        g.fillStyle(PALETTE.turquoise).fillRect(x0 + 1, y + 1, w - 2, this.rowH - 3);
+        g.fillStyle(GLASS.shadow, 0.18).fillRoundedRect(x0, y + 1, w, rh, rr);
+        g.fillStyle(GLASS.teal).fillRoundedRect(x0, y, w, rh, rr);
+        g.fillStyle(0xffffff, 0.25).fillRoundedRect(x0 + 0.5, y + 0.5, w - 1, rh * 0.45, { tl: rr, tr: rr, bl: 0, br: 0 });
       } else if (this.hover === i) {
-        g.fillStyle(PALETTE.basaltLight).fillRect(x0, y, w, this.rowH - 1);
+        g.fillStyle(GLASS.sky, 0.9).fillRoundedRect(x0, y, w, rh, rr);
       } else if (i % 2 === 1) {
-        g.fillStyle(PALETTE.basaltDark, 0.35).fillRect(x0, y, w, this.rowH - 1);
+        g.fillStyle(GLASS.navy, 0.05).fillRoundedRect(x0, y, w, rh, rr);
       }
       if (r.swatch !== null) this.swatch(g, LIST.x + 9, y + 2, 10, this.rowH - 5, r.swatch);
       const status = this.statusOf(r.index);
       const t = this.rowTexts[i];
-      t.name.setTint(sel ? INK : PALETTE.foam);
-      t.status.setText(status.label).setTint(sel ? INK : status.color);
+      t.name.setTint(sel ? GLASS.white : GLASS.navy);
+      t.status.setText(status.label).setTint(sel ? GLASS.white : status.color);
     });
     // Decal color row
     if (this.colorGfx) {
@@ -187,7 +192,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
       const y = this.rowsY + this.rows.length * this.rowH + 20;
       DECAL_COLORS.forEach((c, i) => {
         const sx = LIST.x + 10 + i * 25;
-        if (i === cur) { cg.fillStyle(PALETTE.foam).fillRect(sx - 2, y - 2, 22, 22); cg.fillStyle(INK).fillRect(sx - 1, y - 1, 20, 20); }
+        if (i === cur) cg.lineStyle(1.5, GLASS.teal, 1).strokeRoundedRect(sx - 2.5, y - 2.5, 23, 23, 4);
         this.swatch(cg, sx, y, 18, 18, c.color);
       });
     }
@@ -216,9 +221,9 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private get cost(): number { return this.kayak ? PAINT_COST : DECAL_COST; }
 
   private statusOf(index: number): { label: string; color: number } {
-    if (index === this.equipped()) return { label: 'On', color: COLORS.green };
-    if (this.owned(index)) return { label: index < 0 ? 'Free' : 'Owned', color: PALETTE.turquoise };
-    return { label: money(this.cost), color: state.money >= this.cost ? PALETTE.canola : COLORS.dim };
+    if (index === this.equipped()) return { label: 'On', color: GLASS.green };
+    if (this.owned(index)) return { label: index < 0 ? 'Free' : 'Owned', color: INKS.teal };
+    return { label: money(this.cost), color: state.money >= this.cost ? INKS.amber : 0x7a93a8 };
   }
 
   private previewLook(): BoatLook {
@@ -234,6 +239,8 @@ export class BoatCustomizeScene extends Phaser.Scene {
 
   private refresh(): void {
     this.moneyText.setText(`${money(state.money)} to spend`);
+    this.moneyPill.clear();
+    glassPill(this.moneyPill, GAME_WIDTH - 32 - this.moneyText.width, 15, this.moneyText.width + 16, 16, { fill: GLASS.gold, shadow: false });
     this.boat.setLook(this.previewLook());
     this.drawRows();
     const i = this.selected;
@@ -289,11 +296,11 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private stickerShelf(x: number, y: number): void {
     const got = [...new Set(state.rivalsPassed)].sort((a, b) => a - b);
     if (!got.length) {
-      text(this, x, y + 1, 'Beat a rival to earn a cooler sticker.', { color: COLORS.dim });
+      text(this, x, y + 1, 'Beat a rival to earn a cooler sticker.', { color: GLASS.navySoft });
       return;
     }
     got.forEach((r, i) => this.add.image(x + i * 12, y, stickerTexture(this, r)).setOrigin(0));
-    text(this, x + got.length * 12 + 4, y + 1, `${got.length} of ${RIVALS.length} rival stickers`, { color: COLORS.dim });
+    text(this, x + got.length * 12 + 4, y + 1, `${got.length} of ${RIVALS.length} rival stickers`, { color: GLASS.navySoft });
   }
 
   /** Harbor at golden hour: Seongsan Ilchulbong on the horizon, a red lighthouse on the breakwater. */

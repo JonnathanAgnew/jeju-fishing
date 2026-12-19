@@ -2,13 +2,13 @@
 //   morning: sunrise harbor. The avatar walks the dock, hops into the boat, and heads out to sea.
 //   evening: sunset beach. The boat runs ashore, the avatar walks to the Beach Grill, lights come on.
 // The world is a 240x135 stage drawn at camera zoom 2 (chunky pixels, a big readable avatar);
-// captions live on a second, unzoomed UI camera. All motion runs off one delta-driven clock.
+// the glass caption card lives on a second UI camera (zoom RENDER_ZOOM, like every other scene). All motion runs off one delta-driven clock.
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, GLASS, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
 import { state } from '../state/GameState';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims } from '../ui/boatArt';
-import { goTo, onKey, text } from '../ui/widgets';
+import { glassPanel, glassPill, goTo, onKey, text } from '../ui/widgets';
 import {
   DECK_Y, DOCK_END, DOCK_X, HZ, PAN, STALL, VH, VW, WATER, ensureVignetteArt, shoreX,
 } from '../ui/vignette/vignetteArt';
@@ -18,8 +18,8 @@ export interface TransitionData { kind: 'morning' | 'evening'; next: string; nex
 const SUNRISE_X = 150; // sun comes up in the gap west of Seongsan Ilchulbong
 const LENGTH = { morning: 2.55, evening: 2.6 }; // seconds before the scene hands over
 const UI_Y = 4000; // UI objects live far below the stage, where only the UI camera looks
-const BAR_TOP = 14;
-const BAR_BOTTOM = 28;
+const SCRIM = 46; // height of the soft navy fade behind the caption
+const CARD_H = 30;
 const FADE = { r: 23, g: 20, b: 28 }; // matches goTo()
 
 interface Particle { obj: Phaser.GameObjects.Image; vx: number; vy: number; age: number; life: number; a0: number; grow: number; }
@@ -36,6 +36,7 @@ export class TransitionScene extends Phaser.Scene {
   private leaving = false;
   private uiCam!: Phaser.Cameras.Scene2D.Camera;
   private progress!: Phaser.GameObjects.Rectangle;
+  private trackW = 100;
   private particles: Particle[] = [];
   private wakeClock = 0;
   private boat!: BoatView;
@@ -75,8 +76,8 @@ export class TransitionScene extends Phaser.Scene {
     ensureVignetteArt(this, kind);
 
     const cam = this.cameras.main;
-    cam.setOrigin(0, 0).setZoom(GAME_WIDTH / VW).setScroll(0, 0).setBackgroundColor(PALETTE.basaltDark);
-    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH, GAME_HEIGHT).setScroll(0, UI_Y);
+    cam.setOrigin(0, 0).setZoom((GAME_WIDTH / VW) * RENDER_ZOOM).setScroll(0, 0).setBackgroundColor(PALETTE.basaltDark);
+    this.uiCam = this.cameras.add(0, 0, GAME_WIDTH * RENDER_ZOOM, GAME_HEIGHT * RENDER_ZOOM).setOrigin(0, 0).setZoom(RENDER_ZOOM).setScroll(0, UI_Y);
     cam.fadeIn(240, FADE.r, FADE.g, FADE.b);
     this.uiCam.fadeIn(240, FADE.r, FADE.g, FADE.b);
 
@@ -93,19 +94,34 @@ export class TransitionScene extends Phaser.Scene {
   private buildUi(): void {
     const kind = this.data0.kind;
     const y0 = UI_Y;
-    const bar = (y: number, h: number) => this.add.rectangle(0, y0 + y, GAME_WIDTH, h, PALETTE.basaltDark).setOrigin(0);
-    bar(0, BAR_TOP);
-    bar(GAME_HEIGHT - BAR_BOTTOM, BAR_BOTTOM);
-    // A hairline that fills while the vignette plays, so the wait reads as finite.
-    this.add.rectangle(0, y0 + GAME_HEIGHT - BAR_BOTTOM, GAME_WIDTH, 1, PALETTE.basalt).setOrigin(0);
-    this.progress = this.add.rectangle(0, y0 + GAME_HEIGHT - BAR_BOTTOM, 0, 1, kind === 'morning' ? PALETTE.canola : PALETTE.tangerine).setOrigin(0);
+    // Soft navy scrim at the foot of the frame so the glass caption reads over bright water.
+    const scrim = this.add.graphics();
+    for (let i = 0; i < SCRIM; i++) {
+      scrim.fillStyle(GLASS.navy, 0.42 * ((i + 1) / SCRIM) ** 1.6).fillRect(0, y0 + GAME_HEIGHT - SCRIM + i, GAME_WIDTH, 1);
+    }
 
+    // Caption: a frosted ice glass card, the day or night number large, with a progress track that
+    // fills while the vignette plays so the wait reads as finite.
     const title = kind === 'morning' ? `Day ${state.day}` : `Night ${state.day}`;
     const sub = kind === 'morning' ? 'Heading out at sunrise' : 'The Beach Grill opens';
-    const cy = y0 + GAME_HEIGHT - BAR_BOTTOM / 2;
-    const t = text(this, 12, cy, title, { scale: 2, origin: [0, 0.5], color: kind === 'morning' ? PALETTE.canola : PALETTE.tangerine });
-    text(this, 12 + t.width + 10, cy + 2, sub, { origin: [0, 0.5], color: PALETTE.foam });
-    text(this, GAME_WIDTH - 10, cy + 2, 'Click or Space to skip', { origin: [1, 0.5], color: 0x9d97a8 });
+    const cardY = y0 + GAME_HEIGHT - 8 - CARD_H;
+    const t = text(this, 18, cardY + 12, title, { scale: 1.9, origin: [0, 0.5], color: GLASS.navy, shadow: false });
+    const st = text(this, 18 + t.width + 8, cardY + 13.5, sub, { origin: [0, 0.5], color: GLASS.navySoft, shadow: false });
+    const cardW = Math.round(18 + t.width + 8 + st.width + 12 - 8);
+    const g = this.add.graphics();
+    g.fillStyle(GLASS.ice, 0.35).fillRoundedRect(8, cardY, cardW, CARD_H, 9);
+    glassPanel(g, 8, cardY, cardW, CARD_H, { tone: 'ice', radius: 9 });
+    this.trackW = cardW - 20;
+    g.fillStyle(GLASS.navy, 0.15).fillRoundedRect(18, cardY + CARD_H - 6, this.trackW, 2, 1);
+    g.setDepth(-1);
+    this.progress = this.add.rectangle(18, cardY + CARD_H - 6, 0, 2, kind === 'morning' ? GLASS.teal : PALETTE.tangerine).setOrigin(0);
+
+    // Skip hint: a small navy glass pill, bottom right.
+    const skip = text(this, 0, 0, 'Click or Space to skip', { origin: [1, 0.5], color: 0xcfeeff, scale: 0.9 });
+    const pw = skip.width + 16, ph = 14, px = GAME_WIDTH - 8 - pw, py = y0 + GAME_HEIGHT - 8 - ph;
+    const pg = this.add.graphics().setDepth(-1);
+    glassPill(pg, px, py, pw, ph, { tone: 'navy', alpha: 0.85 });
+    skip.setPosition(px + pw - 8, py + ph / 2);
   }
 
   private skip(): void {
@@ -124,7 +140,7 @@ export class TransitionScene extends Phaser.Scene {
     const dt = Math.min(deltaMs, 50) / 1000; // clamp so a background-tab hitch doesn't teleport things
     this.t += dt;
     const len = LENGTH[this.data0.kind];
-    this.progress.width = Math.round(GAME_WIDTH * clamp01(this.t / len));
+    this.progress.width = this.trackW * clamp01(this.t / len);
 
     for (const g of this.glints) {
       g.phase += dt * g.speed;

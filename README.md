@@ -66,8 +66,8 @@ All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio,
 
 Made with the frontend-design skill (`.claude/skills/frontend-design/`). The palette comes from Jeju itself:
 basalt `#2a2630`, Hallabong tangerine `#f39a2b`, Seongsan turquoise `#3fc6c0`, canola `#f5d94a`, abyss indigo `#1d1b4a`, sea foam `#eaf4ef`.
-UI panels are porous volcanic stone, not generic cards. Text uses a hand-drawn 5x7 pixel font with lowercase (`src/ui/pixelFont.ts`), so copy is in sentence case.
-The one bold moment is the title: sunrise over Seongsan Ilchulbong behind a batdam stone wall and canola field.
+The scenery keeps that Jeju palette in pixel art. Since v0.3 the UI is an iOS-style "Liquid Glass" ocean theme: frosted ice and sky-blue glass cards and pills, navy `#0c2a44` type, teal / ice / coral buttons (`src/ui/widgets.ts`, colors in `GLASS`). The canvas is 960x540 with the 480x270 world drawn at 2x, and UI text is crisp vector type, so it stays sharp at every UI Scale. Copy is in sentence case.
+The one bold moment is the title: a golden-hour Florida lake with cypress and palms and boats casting (`src/ui/lake/lakeArt.ts`).
 Gradients are banded with Bayer dithering for the 16-bit look.
 
 ## Swapping in real art

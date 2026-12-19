@@ -1,6 +1,10 @@
 // Global tuning: resolution, day length, save key, colors.
+// The game world is laid out in 480x270 units. It renders on a 960x540 canvas: every scene's main
+// camera is zoomed RENDER_ZOOM (2x, integer) from the top-left, so pixel art stays crisp and text,
+// drawn as hi-res vector type, stays sharp at every UI Scale. See src/main.ts.
 export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 270;
+export const RENDER_ZOOM = 2;
 
 export const DAY_LENGTH_SECONDS = 90;
 export const SAVE_KEY = 'jeju-fishing-save-v1';
@@ -22,11 +26,30 @@ export const PALETTE = {
 };
 
 export const COLORS = {
-  text: PALETTE.foam,
-  dim: 0x9d97a8,
+  text: 0x0c2a44, // v0.3: navy type on frosted glass (GLASS.navy)
+  dim: 0x3c5d78, // v0.3: soft navy (GLASS.navySoft)
   gold: PALETTE.canola,
   accent: PALETTE.tangerine,
   green: 0x7fdc6a,
   red: 0xff6b57,
   cyan: PALETTE.turquoise,
+};
+
+// v0.3 "Liquid Glass" ocean UI theme: frosted sky-blue / ice glass, navy type, teal/ice/coral buttons.
+export const GLASS = {
+  navy: 0x0c2a44, // primary text on glass
+  navySoft: 0x3c5d78, // secondary text on glass
+  white: 0xffffff,
+  ice: 0xeef8ff, // frosted ice surface
+  sky: 0xbfe6fb, // sky-blue surface
+  deep: 0x1d5f8a, // deep ocean surface (white text on it)
+  shadow: 0x0a3a66, // soft ocean-blue drop shadow
+  edge: 0x7cc0e4, // lower rim of a glass card
+  teal: 0x14a3b8, // primary button
+  tealHi: 0x3cc8d8,
+  coral: 0xff6f61, // danger button
+  coralHi: 0xff8f84,
+  gold: 0xf2b632, // money / highlight that still reads on light glass
+  green: 0x1f9d6b, // success on light glass
+  red: 0xd8463a, // error on light glass
 };

@@ -5,7 +5,7 @@ import {
   SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
-import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, GLASS, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf } from '../systems/GrillMinigame';
@@ -15,16 +15,21 @@ import { showAwards } from '../ui/milestonePopup';
 import { accuracy, payout, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
 import { fitScale, onUiScale } from '../ui/uiScale';
-import { button, goTo, money, onKey, stonePanel, text, type Button } from '../ui/widgets';
+import { button, glassPanel, glassPill, goTo, money, onKey, text, type Button } from '../ui/widgets';
 
 interface Guest { order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
 interface SeatView {
-  ticketG: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.BitmapText[]; sprite: Phaser.GameObjects.Image;
-  status: Phaser.GameObjects.BitmapText; ticket: Phaser.GameObjects.Container; badge: Phaser.GameObjects.BitmapText;
+  ticketG: Phaser.GameObjects.Graphics; lines: Phaser.GameObjects.Text[]; sprite: Phaser.GameObjects.Image;
+  status: Phaser.GameObjects.Text; statusG: Phaser.GameObjects.Graphics; statusBox: Phaser.GameObjects.Container;
+  ticket: Phaser.GameObjects.Container; badge: Phaser.GameObjects.Text;
 }
 interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
+// Night-glass type: white on deep ocean glass, with an icy blue for secondary lines.
+const DIM_ON_DEEP = 0x9cc8e4;
+// Doneness ink on the ice tickets (darker than the bar colors so it reads on light glass).
+const DONENESS_INK: Record<string, number> = { 'Light Sear': 0xa8661a, Medium: 0x8a4a1c, 'Well-Blackened': 0x4a2a18 };
 const SLOT_X = [166, 248, 330];
 const GRATE_Y = 146;
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
@@ -51,18 +56,19 @@ export class CookingScene extends Phaser.Scene {
   private total = 0;
   private grillG!: Phaser.GameObjects.Graphics;
   private fishOnGrill: (Phaser.GameObjects.Image | null)[] = [];
-  private slotLabels: Phaser.GameObjects.BitmapText[] = [];
+  private slotLabels: Phaser.GameObjects.Text[] = [];
   private flames: Phaser.GameObjects.Image[] = [];
   private puffs: Puff[] = [];
   private emitAcc = [0, 0, 0];
-  private tempText!: Phaser.GameObjects.BitmapText;
+  private tempText!: Phaser.GameObjects.Text;
+  private lidState!: Phaser.GameObjects.Text;
   private leftG!: Phaser.GameObjects.Container;
   private rightG!: Phaser.GameObjects.Container;
   private rowsG!: Phaser.GameObjects.Container;
   private thermoG!: Phaser.GameObjects.Graphics;
   private hud!: {
-    earn: Phaser.GameObjects.BitmapText; served: Phaser.GameObjects.BitmapText; queue: Phaser.GameObjects.BitmapText;
-    streak: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText;
+    earn: Phaser.GameObjects.Text; served: Phaser.GameObjects.Text; queue: Phaser.GameObjects.Text;
+    streak: Phaser.GameObjects.Text; hint: Phaser.GameObjects.Text;
   };
   private pause: PauseMenu | null = null;
   private streak = 0;
@@ -79,6 +85,8 @@ export class CookingScene extends Phaser.Scene {
   private elapsed = 0;
   private flashUntil = 0;
   private hintScale = 1;
+  private hintG!: Phaser.GameObjects.Graphics;
+  private hintKey = '';
   // Double-click tracking: what was last clicked, when, and whether its fish was already cooking then.
   private lastTap: { key: string; at: number } = { key: '', at: -1e9 };
 
@@ -177,14 +185,17 @@ export class CookingScene extends Phaser.Scene {
     // Left HUD panel, built in local coordinates and anchored top-left at (4, 122) for UI Scale.
     this.leftG = this.add.container(4, 122);
     const pg = this.add.graphics();
-    stonePanel(pg, 0, 0, 110, 80, PALETTE.basalt, 0.92);
-    const night = text(this, 6, 4, `Night ${state.day}`, { color: PALETTE.tangerine });
-    const earn = text(this, 6, 14, '', { color: PALETTE.canola });
-    const served = text(this, 6, 24, '', { color: PALETTE.foam });
-    const queue = text(this, 6, 34, '', { color: COLORS.dim });
-    const streak = text(this, 6, 45, '', { color: COLORS.dim });
+    glassPanel(pg, 0, 0, 110, 80, { tone: 'deep', radius: 7 });
+    // Night number as a small ice pill; tonight's money is the big line.
+    glassPill(pg, 5, 4, 40, 11, { tone: 'ice', shadow: false });
+    const night = text(this, 25, 9.5, `Night ${state.day}`, { color: GLASS.navy, origin: [0.5, 0.5], shadow: false, bold: true, scale: 0.85 });
+    const earn = text(this, 6, 17, '', { color: GLASS.gold, bold: true, scale: 1.25 });
+    const served = text(this, 6, 30, '', { color: GLASS.white });
+    const queue = text(this, 6, 39.5, '', { color: DIM_ON_DEEP });
+    const streak = text(this, 6, 49, '', { color: DIM_ON_DEEP });
     this.leftG.add([pg, night, earn, served, queue, streak]);
-    const hint = text(this, GAME_WIDTH / 2, GAME_HEIGHT - 8, '', { color: PALETTE.foam, origin: [0.5, 0.5] });
+    this.hintG = this.add.graphics().setDepth(20);
+    const hint = text(this, GAME_WIDTH / 2, GAME_HEIGHT - 8, '', { color: GLASS.white, origin: [0.5, 0.5], depth: 21 });
     this.hud = { earn, served, queue, streak, hint };
   }
 
@@ -194,14 +205,18 @@ export class CookingScene extends Phaser.Scene {
       const ticketG = this.add.graphics();
       // Order ticket: its own container (local 120x50) so UI Scale can resize it over the guest.
       const ticket = this.add.container(x, 14);
-      const lines = [0, 1, 2, 3].map(() => text(this, 0, 0, '', { shadow: false }));
-      const badge = text(this, 105, 2, 'x2', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
+      const lines = [0, 1, 2, 3].map((k) => text(this, 0, 0, '', { shadow: false, bold: k < 2, scale: k === 0 ? 1.1 : 0.95 }));
+      const badge = text(this, 107, 7, '×2', { color: GLASS.navy, shadow: false, bold: true, origin: [0.5, 0.5] }).setVisible(false);
       ticket.add([ticketG, ...lines, badge]);
       const sprite = this.add.image(x + 75, 112, 'cust-0').setOrigin(0.5, 1).setScale(2).setVisible(false);
-      const status = text(this, x + 75, 67, '', { origin: [0.5, 0], color: PALETTE.foam });
+      // Status line under the ticket: a small deep-glass pill (local origin = its top center).
+      const statusBox = this.add.container(x + 75, 67);
+      const statusG = this.add.graphics();
+      const status = text(this, 0, 5.5, '', { origin: [0.5, 0.5], color: GLASS.white, scale: 0.9 });
+      statusBox.add([statusG, status]);
       const zone = this.add.zone(x + 75, 62, 150, 96).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.clickSeat(i));
-      this.seatViews.push({ ticketG, lines, sprite, status, ticket, badge });
+      this.seatViews.push({ ticketG, lines, sprite, status, statusG, statusBox, ticket, badge });
     }
   }
 
@@ -214,7 +229,7 @@ export class CookingScene extends Phaser.Scene {
     for (let i = 0; i < 3; i++) {
       const zone = this.add.zone(SLOT_X[i], GRATE_Y, 78, 52).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.clickSlot(i));
-      this.slotLabels.push(text(this, SLOT_X[i], 176, '', { origin: [0.5, 0], color: PALETTE.foam }));
+      this.slotLabels.push(text(this, SLOT_X[i], 176, '', { origin: [0.5, 0], color: GLASS.white, align: 1, scale: 0.95 }).setDepth(3));
     }
   }
 
@@ -222,19 +237,27 @@ export class CookingScene extends Phaser.Scene {
     // Thermometer + lid on the right: a group anchored top-right at (476, 122) for UI Scale.
     this.rightG = this.add.container(GAME_WIDTH - 4, 122);
     const pg = this.add.graphics();
-    stonePanel(pg, -96, 0, 96, 80, PALETTE.basalt, 0.92);
+    glassPanel(pg, -96, 0, 96, 80, { tone: 'deep', radius: 7 });
     this.thermoG = this.add.graphics();
-    this.tempText = text(this, -48, 6, '', { origin: [0.5, 0], color: PALETTE.foam });
-    this.lidBtn = button(this, -70, 20, 64, 18, 'Close lid', () => this.toggleLid());
-    this.serveBtn = button(this, -70, 42, 64, 18, 'Serve', () => { if (this.selected >= 0) this.serve(this.selected); });
-    this.rightG.add([pg, this.thermoG, this.tempText, this.lidBtn.container, this.serveBtn.container]);
-    this.closeBtn = button(this, 6, 60, 98, 16, 'Close up', () => this.finish());
+    this.tempText = text(this, -38, 5, '', { origin: [0.5, 0], color: GLASS.white, bold: true, scale: 1.25 });
+    this.lidBtn = button(this, -70, 22, 64, 18, 'Close lid', () => this.toggleLid(), { variant: 'secondary' });
+    this.serveBtn = button(this, -70, 44, 64, 18, 'Serve', () => { if (this.selected >= 0) this.serve(this.selected); }, { variant: 'primary' });
+    const lidState = text(this, -38, 69, '', { origin: [0.5, 0.5], color: DIM_ON_DEEP, scale: 0.8 });
+    this.lidState = lidState;
+    this.rightG.add([pg, this.thermoG, this.tempText, this.lidBtn.container, this.serveBtn.container, lidState]);
+    this.closeBtn = button(this, 6, 60, 98, 16, 'Close up', () => this.finish(), { variant: 'secondary' });
     this.leftG.add(this.closeBtn.container);
 
-    const bw = 92, gap = 2.5;
+    // Seasoning and topping rows: frosted ice chips with a color swatch. The row's label sits in
+    // the tray; with no fish selected the chips stay clickable (they explain what to do) but dim.
+    const bw = 88, gap = 2.5, lw = 16;
     this.rowsG = this.add.container(6, 208);
-    SEASONINGS.forEach((s, i) => this.seasonBtns.push(button(this, i * (bw + gap), 0, bw, 16, s, () => this.applySeasoning(i), { color: PALETTE.foam, swatch: SEASONING_COLORS[s] })));
-    TOPPINGS.forEach((t, i) => this.toppingBtns.push(button(this, i * (bw + gap), 20, bw, 16, t, () => this.applyTopping(i), { color: PALETTE.foam, swatch: TOPPING_COLORS[t] })));
+    const tray = this.add.graphics();
+    glassPanel(tray, -3, -3, lw + 5 * bw + 4 * gap + 6, 42, { tone: 'deep', radius: 8, alpha: 0.9 });
+    const lab = (y: number, s: string) => text(this, lw / 2 - 1, y, s, { origin: [0.5, 0.5], color: DIM_ON_DEEP, scale: 0.7, bold: true });
+    this.rowsG.add([tray, lab(8, 'Rub'), lab(28, 'Top')]);
+    SEASONINGS.forEach((s, i) => this.seasonBtns.push(button(this, lw + i * (bw + gap), 0, bw, 16, s, () => this.applySeasoning(i), { variant: 'secondary', swatch: SEASONING_COLORS[s] })));
+    TOPPINGS.forEach((t, i) => this.toppingBtns.push(button(this, lw + i * (bw + gap), 20, bw, 16, t, () => this.applyTopping(i), { variant: 'secondary', swatch: TOPPING_COLORS[t] })));
     this.rowsG.add([...this.seasonBtns, ...this.toppingBtns].map((b) => b.container));
 
     onKey(this, (e) => {
@@ -250,10 +273,11 @@ export class CookingScene extends Phaser.Scene {
 
   private emptyNight() {
     const g = this.add.graphics();
-    stonePanel(g, GAME_WIDTH / 2 - 130, 90, 260, 80);
-    text(this, GAME_WIDTH / 2, 104, 'The cooler is empty', { scale: 2, origin: [0.5, 0.5], color: PALETTE.tangerine });
-    text(this, GAME_WIDTH / 2, 124, 'No fish, no grill tonight. Catch more tomorrow.', { origin: [0.5, 0.5], color: PALETTE.foam });
-    button(this, GAME_WIDTH / 2 - 60, 142, 120, 18, 'See the reviews', () => this.finish());
+    g.fillStyle(GLASS.ice, 0.5).fillRoundedRect(GAME_WIDTH / 2 - 130, 88, 260, 84, 10);
+    glassPanel(g, GAME_WIDTH / 2 - 130, 88, 260, 84, { tone: 'ice', radius: 10 });
+    text(this, GAME_WIDTH / 2, 106, 'The cooler is empty', { scale: 2, origin: [0.5, 0.5], color: GLASS.navy });
+    text(this, GAME_WIDTH / 2, 126, 'No fish, no grill tonight. Catch more tomorrow.', { origin: [0.5, 0.5], color: GLASS.navySoft });
+    button(this, GAME_WIDTH / 2 - 60, 142, 120, 18, 'See the reviews', () => this.finish(), { variant: 'primary' });
   }
 
   /**
@@ -265,13 +289,14 @@ export class CookingScene extends Phaser.Scene {
     this.leftG.setScale(side);
     this.rightG.setScale(fitScale(s, 96, 80, GAME_WIDTH - 4 - 374, 208 - 122));
     const rows = Math.min(s, 1);
-    this.rowsG.setScale(rows).setPosition(GAME_WIDTH / 2 - 234 * rows, 244 - 36 * rows);
+    this.rowsG.setScale(rows).setPosition(GAME_WIDTH / 2 - 233 * rows, 244 - 36 * rows);
     const t = fitScale(s, 120, 50, 154);
     const top = Math.round(14 - (t - 1) * 30);
     this.seatViews.forEach((v, i) => {
       const cx = this.seatX(i) + 75;
       v.ticket.setScale(t).setPosition(Math.round(cx - 60 * t), top);
-      v.status.setScale(t).setY(Math.round(top + 50 * t + 3));
+      // The status pill hangs off the ticket's bottom edge like a tab, clear of the guest's head.
+      v.statusBox.setScale(Math.min(t, 1.15)).setY(Math.round(top + 48 * t));
     });
     this.hintScale = s;
   }
@@ -291,6 +316,7 @@ export class CookingScene extends Phaser.Scene {
     const v = this.seatViews[i];
     const guest = this.seats[i];
     v.ticketG.clear();
+    v.statusG.clear();
     if (!guest) {
       v.badge.setVisible(false);
       v.lines.forEach((l) => l.setText(''));
@@ -299,23 +325,36 @@ export class CookingScene extends Phaser.Scene {
     }
     const o = guest.order;
     const craving = state.isCraving(o.tier);
-    // Paper ticket with a seat-colored tab (local coordinates inside the ticket container).
+    // Ice-glass order ticket (local 120x50): seat-colored accent bar, fish + doneness, then two
+    // chips for the seasoning and topping with their swatches.
     const g = v.ticketG;
-    g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, 120, 50);
-    g.fillStyle(0xf4ecd8).fillRect(1, 1, 118, 48);
-    g.fillStyle(SEAT_COLORS[i]).fillRect(1, 1, 3, 48);
-    g.fillStyle(PALETTE.basaltDark).fillRect(8, 26, 7, 7).fillRect(8, 37, 7, 7);
-    g.fillStyle(SEASONING_COLORS[o.seasoning]).fillRect(9, 27, 5, 5);
-    g.fillStyle(TOPPING_COLORS[o.topping]).fillRect(9, 38, 5, 5);
-    if (craving) g.fillStyle(PALETTE.canola).fillRect(103, 1, 16, 10);
-    const ink = 0x2a2630;
-    v.lines[0].setText(speciesById(o.species).shortName).setTint(ink).setPosition(8, 4);
-    v.lines[1].setText(o.doneness).setTint(0xb8461a).setPosition(8, 15);
-    v.lines[2].setText(o.seasoning).setTint(ink).setPosition(19, 26);
-    v.lines[3].setText(o.topping).setTint(ink).setPosition(19, 37);
+    glassPanel(g, 0, 0, 120, 50, { tone: 'ice', radius: 6 });
+    g.fillStyle(SEAT_COLORS[i], 1).fillRoundedRect(3, 4, 3, 42, 1.5);
+    const chip = (y: number, sw: number) => {
+      g.fillStyle(GLASS.sky, 0.7).fillRoundedRect(9, y, 106, 10, 5);
+      g.lineStyle(0.5, GLASS.edge, 0.8).strokeRoundedRect(9, y, 106, 10, 5);
+      g.fillStyle(sw, 1).fillCircle(15, y + 5, 2.6);
+      g.lineStyle(0.5, GLASS.navy, 0.8).strokeCircle(15, y + 5, 2.6);
+    };
+    chip(26, SEASONING_COLORS[o.seasoning]);
+    chip(37.5, TOPPING_COLORS[o.topping]);
+    if (craving) {
+      // Craving badge: a gold pill in the corner (pays 2x tonight).
+      g.fillStyle(GLASS.gold, 1).fillRoundedRect(98, 2.5, 18, 9, 4.5);
+      g.fillStyle(0xffffff, 0.45).fillRoundedRect(99, 3, 16, 3.5, { tl: 3, tr: 3, bl: 0, br: 0 });
+    }
+    v.lines[0].setText(speciesById(o.species).shortName).setTint(GLASS.navy).setPosition(9, 2.5);
+    v.lines[1].setText(o.doneness).setTint(DONENESS_INK[o.doneness] ?? GLASS.navy).setPosition(9, 13.5);
+    v.lines[2].setText(o.seasoning).setTint(GLASS.navy).setPosition(20, 26.2);
+    v.lines[3].setText(o.topping).setTint(GLASS.navy).setPosition(20, 37.7);
     v.badge.setVisible(craving);
-    v.status.setText(guest.status === 'cooking' ? 'Double-click to serve' : guest.status === 'waiting' ? 'Click to cook' : '');
-    v.status.setTint(guest.status === 'cooking' ? PALETTE.canola : PALETTE.foam);
+    const cooking = guest.status === 'cooking';
+    const msg = cooking ? 'Double-click to serve' : guest.status === 'waiting' ? 'Click to cook' : '';
+    v.status.setText(msg).setTint(cooking ? GLASS.gold : GLASS.white);
+    if (msg) {
+      const w = v.status.width + 12;
+      glassPill(v.statusG, -w / 2, 0, w, 11, { tone: cooking ? 'navy' : 'deep', shadow: false, alpha: 0.95 });
+    }
   }
 
   /**
@@ -421,9 +460,15 @@ export class CookingScene extends Phaser.Scene {
     const v = this.seatViews[seat];
     const { acc, pay, perfect, burnt, streakBonus } = r;
     const mood = burnt ? 'Burnt!' : perfect ? 'Perfect!' : acc >= 0.85 ? 'Great' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
-    const moodColor = burnt ? COLORS.red : acc >= 0.6 ? COLORS.green : acc >= 0.35 ? PALETTE.canola : COLORS.red;
+    const moodColor = burnt ? GLASS.coralHi : acc >= 0.6 ? COLORS.green : acc >= 0.35 ? GLASS.gold : GLASS.coralHi;
     const line2 = burnt ? '\nno pay, rating down' : streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : '';
-    const pop = text(this, v.sprite.x, 72, `${mood} +${money(pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, depth: 30, align: 1 });
+    // Mood + payout on a small navy glass card that floats up and fades.
+    const pop = this.add.container(v.sprite.x, 72).setDepth(30);
+    const pt = text(this, 0, 0, `${mood} +${money(pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, align: 1, bold: true });
+    const pw = pt.width + 12, ph = pt.height + 5;
+    const pbg = this.add.graphics();
+    glassPanel(pbg, -pw / 2, -ph / 2, pw, ph, { tone: 'navy', radius: Math.min(ph / 2, 6) });
+    pop.add([pbg, pt]);
     this.tweens.add({ targets: pop, y: 40, alpha: 0, duration: 1400, delay: burnt ? 900 : 400, onComplete: () => pop.destroy() });
     if (burnt) {
       audio.snap();
@@ -443,9 +488,18 @@ export class CookingScene extends Phaser.Scene {
   private perfectStamp(x: number, y: number) {
     audio.perfect();
     this.coinFx.explode(16, x, y);
-    const stamp = text(this, 248, 86, 'PERFECT!', { scale: 3, color: PALETTE.canola, origin: [0.5, 0.5], depth: 45 });
-    stamp.setAngle(-8).setScale(6).setAlpha(0);
-    this.tweens.add({ targets: stamp, scale: 3, alpha: 1, duration: 160, ease: 'Back.easeOut' });
+    // Gold glass pill stamp. `scale: 3` is the font size, so the slam tweens object scale 2 -> 1.
+    const stamp = this.add.container(248, 86).setDepth(45);
+    const st = text(this, 0, 0, 'Perfect!', { scale: 3, color: GLASS.navy, origin: [0.5, 0.5], shadow: false, bold: true });
+    const sw = st.width + 22, sh = 30;
+    const sg = this.add.graphics();
+    sg.fillStyle(GLASS.shadow, 0.3).fillRoundedRect(-sw / 2, -sh / 2 + 2, sw, sh, sh / 2);
+    sg.fillStyle(GLASS.gold, 0.96).fillRoundedRect(-sw / 2, -sh / 2, sw, sh, sh / 2);
+    sg.fillStyle(0xffffff, 0.4).fillRoundedRect(-sw / 2 + 1, -sh / 2 + 1, sw - 2, sh * 0.45, { tl: sh / 2 - 1, tr: sh / 2 - 1, bl: 0, br: 0 });
+    sg.lineStyle(1, 0xffffff, 0.85).strokeRoundedRect(-sw / 2, -sh / 2, sw, sh, sh / 2);
+    stamp.add([sg, st]);
+    stamp.setAngle(-6).setScale(2).setAlpha(0);
+    this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 160, ease: 'Back.easeOut' });
     this.tweens.add({ targets: stamp, alpha: 0, y: 70, duration: 400, delay: 750, onComplete: () => stamp.destroy() });
     this.cameras.main.shake(90, 0.004);
   }
@@ -455,6 +509,7 @@ export class CookingScene extends Phaser.Scene {
     if (!this.lidBtn) return;
     this.grill.lidClosed = !this.grill.lidClosed;
     this.lidBtn.setLabel(this.grill.lidClosed ? 'Open lid' : 'Close lid');
+    this.lidBtn.setSelected(this.grill.lidClosed);
     audio.lid(!this.grill.lidClosed);
   }
 
@@ -463,12 +518,12 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private applySeasoning(i: number) {
-    if (this.selected < 0) { this.flash('Select a fish on the grill first.', PALETTE.canola); return; }
+    if (this.selected < 0) { this.flash('Select a fish on the grill first.', GLASS.gold); return; }
     this.grill.slots[this.selected].seasoning = SEASONINGS[i];
   }
 
   private applyTopping(i: number) {
-    if (this.selected < 0) { this.flash('Select a fish on the grill first.', PALETTE.canola); return; }
+    if (this.selected < 0) { this.flash('Select a fish on the grill first.', GLASS.gold); return; }
     this.grill.slots[this.selected].topping = TOPPINGS[i];
   }
 
@@ -505,11 +560,13 @@ export class CookingScene extends Phaser.Scene {
       f.setScale(1, 0.6 + heat * 1.2 + 0.25 * Math.sin(this.elapsed * 12 + i * 2)).setAlpha(0.5 + heat * 0.5);
       f.setVisible(!this.grill.lidClosed);
     });
-    this.tempText.setText(`${this.grill.tempC}\`C`);
+    this.tempText.setText(`${this.grill.tempC}°C`);
+    this.lidState.setText(this.grill.lidClosed ? 'Lid closed: hot' : 'Lid open: cooling');
 
     const sel = this.selected >= 0 ? this.grill.slots[this.selected] : null;
-    this.seasonBtns.forEach((b, i) => { b.setSelected(!!sel && sel.seasoning === SEASONINGS[i]); b.setEnabled(!!sel); });
-    this.toppingBtns.forEach((b, i) => { b.setSelected(!!sel && sel.topping === TOPPINGS[i]); b.setEnabled(!!sel); });
+    // Chips stay clickable without a selection (the click explains what to do) but sit back at 55%.
+    this.seasonBtns.forEach((b, i) => { b.setSelected(!!sel && sel.seasoning === SEASONINGS[i]); b.container.setAlpha(sel ? 1 : 0.55); });
+    this.toppingBtns.forEach((b, i) => { b.setSelected(!!sel && sel.topping === TOPPINGS[i]); b.container.setAlpha(sel ? 1 : 0.55); });
     this.serveBtn.setEnabled(!!sel);
 
     const servedCount = state.served.length;
@@ -517,7 +574,7 @@ export class CookingScene extends Phaser.Scene {
     this.hud.served.setText(`Served ${servedCount}/${this.total}`);
     this.hud.queue.setText(this.queue.length ? `${this.queue.length} more in line` : 'Line is empty');
     this.hud.streak.setText(this.streak >= 2 ? `Streak x${this.streak} +${Math.round((this.streak - 1) * STREAK_BONUS_PER_PLATE * 100)}%`
-      : this.streak === 1 ? 'Streak x1' : 'Streak: none').setTint(this.streak >= 1 ? PALETTE.canola : COLORS.dim);
+      : this.streak === 1 ? 'Streak x1' : 'Streak: none').setTint(this.streak >= 1 ? GLASS.gold : DIM_ON_DEEP);
     const allDone = servedCount === this.total;
     this.closeBtn.setLabel(allDone ? 'End the night' : 'Close up');
     // Every fish in the cooler has been cooked and served: wrap up the night automatically.
@@ -526,15 +583,27 @@ export class CookingScene extends Phaser.Scene {
       this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
     }
     // Bottom hint: scaled with the UI but never wider than the gap between the corner buttons.
-    const hw = this.hud.hint.width / (this.hud.hint.scaleX || 1) || 1;
-    this.hud.hint.setScale(Math.min(this.hintScale, (GAME_WIDTH - 2 * (8 + 18 * this.hintScale)) / hw));
-    this.hud.hint.setY(GAME_HEIGHT - 4 - 5 * this.hud.hint.scaleY);
     if (this.time.now > this.flashUntil) {
-      this.hud.hint.setTint(PALETTE.foam);
+      this.hud.hint.setTint(GLASS.white);
       this.hud.hint.setText(allDone ? 'Everyone is fed. Closing up the grill...'
         : sel ? 'Season, top, then Serve. Double-click a fish or its guest to serve fast.'
           : 'Click a guest to put their fish on the grill.');
     }
+    this.layoutHint();
+  }
+
+  /** Bottom hint on a deep glass pill, scaled with the UI but never wider than the gap between the corner buttons. */
+  private layoutHint() {
+    const h = this.hud.hint;
+    const hw = h.width || 1;
+    const k = Math.min(this.hintScale, (GAME_WIDTH - 2 * (10 + 18 * this.hintScale)) / (hw + 14));
+    h.setScale(k).setY(GAME_HEIGHT - 3 - 6.5 * k);
+    const key = `${h.text}|${k}`;
+    if (key === this.hintKey) return;
+    this.hintKey = key;
+    this.hintG.clear();
+    const w = (hw + 14) * k, ph = 12 * k;
+    glassPill(this.hintG, GAME_WIDTH / 2 - w / 2, h.y - ph / 2, w, ph, { tone: 'navy', alpha: 0.85, shadow: false });
   }
 
   private drawGrill() {
@@ -562,24 +631,27 @@ export class CookingScene extends Phaser.Scene {
         if (!this.grill.lidClosed) {
           // Exact cook bar, segmented by doneness thresholds.
           const bw = 64, bx = cx - bw / 2, by = GRATE_Y + 18;
-          g.fillStyle(PALETTE.basaltDark).fillRect(bx - 1, by - 1, bw + 2, 6);
+          g.fillStyle(GLASS.navy, 0.85).fillRoundedRect(bx - 2, by - 1.5, bw + 4, 7, 3.5);
           DONENESS.forEach((stage, k) => {
             const a = DONENESS_THRESHOLDS[stage] / 100;
             const b = k + 1 < DONENESS.length ? DONENESS_THRESHOLDS[DONENESS[k + 1]] / 100 : 1;
             g.fillStyle(DONENESS_BAR_COLORS[stage]).fillRect(Math.round(bx + a * bw), by, Math.ceil((b - a) * bw), 4);
           });
           const mx = Math.round(bx + (s.cook / 100) * bw);
-          g.fillStyle(0xffffff).fillRect(mx - 1, by - 3, 2, 10);
-          label.setText(`${d}\n${s.seasoning === 'Plain' ? '' : s.seasoning}`).setY(GRATE_Y + 26).setTint(d === 'Burnt' || d === 'Raw' ? COLORS.red : PALETTE.foam);
+          g.fillStyle(0xffffff, 0.35).fillRect(bx, by, bw, 1);
+          g.fillStyle(GLASS.navy).fillRoundedRect(mx - 2, by - 3.5, 4, 11, 2);
+          g.fillStyle(0xffffff).fillRoundedRect(mx - 1, by - 2.5, 2, 9, 1);
+          label.setText(`${d}\n${s.seasoning === 'Plain' ? '' : s.seasoning}`).setY(GRATE_Y + 26).setTint(d === 'Burnt' || d === 'Raw' ? GLASS.coralHi : GLASS.white);
         } else {
           label.setText('').setY(GRATE_Y + 26);
         }
         if (this.selected === i) {
-          g.lineStyle(1, PALETTE.turquoise);
-          g.strokeRect(cx - 38.5, GRATE_Y - 20.5, 77, 34);
+          g.lineStyle(1, GLASS.tealHi, 1);
+          g.strokeRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
+          g.fillStyle(GLASS.tealHi, 0.12).fillRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
         }
       } else {
-        label.setText(this.grill.lidClosed ? '' : 'empty').setY(GRATE_Y - 4).setTint(COLORS.dim);
+        label.setText(this.grill.lidClosed ? '' : 'empty').setY(GRATE_Y - 4).setTint(DIM_ON_DEEP);
       }
     }
 
@@ -603,14 +675,19 @@ export class CookingScene extends Phaser.Scene {
     // Thermometer (drawn in the right panel's local coordinates)
     const g2 = this.thermoG;
     g2.clear();
-    const tx = -84, ty = 18, th = 44;
+    // Glass tube with a colored column, tick marks and a bulb.
+    const tx = -84, ty = 8, th = 54;
     const frac = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
-    g2.fillStyle(PALETTE.basaltDark).fillRect(tx - 4, ty - 2, 9, th + 4);
-    g2.fillStyle(0xeaf4ef).fillRect(tx - 3, ty - 1, 7, th + 2);
+    g2.fillStyle(GLASS.navy, 0.7).fillRoundedRect(tx - 4.5, ty - 2, 10, th + 4, 5);
+    g2.fillStyle(GLASS.ice, 0.9).fillRoundedRect(tx - 3, ty - 1, 7, th + 2, 3.5);
     const fh = Math.round(th * Phaser.Math.Clamp(frac, 0, 1));
-    g2.fillStyle(frac > 0.75 ? 0xe0402a : frac > 0.45 ? PALETTE.tangerine : PALETTE.canola).fillRect(tx - 2, ty + th - fh, 5, fh);
-    g2.fillStyle(0xe0402a).fillCircle(tx + 0.5, ty + th + 5, 5);
-    for (let k = 0; k <= 4; k++) g2.fillStyle(PALETTE.basaltLight).fillRect(tx + 6, ty + Math.round((th * k) / 4), 3, 1);
+    const hot = frac > 0.75 ? GLASS.coral : frac > 0.45 ? PALETTE.tangerine : GLASS.gold;
+    if (fh > 0) g2.fillStyle(hot).fillRoundedRect(tx - 1.5, ty + th - fh, 4, fh + 2, 2);
+    g2.fillStyle(GLASS.navy, 0.7).fillCircle(tx + 0.5, ty + th + 5, 6.5);
+    g2.fillStyle(hot).fillCircle(tx + 0.5, ty + th + 5, 5);
+    g2.fillStyle(0xffffff, 0.6).fillCircle(tx - 1, ty + th + 3.5, 1.5);
+    g2.fillStyle(0xffffff, 0.5).fillRect(tx - 2, ty, 1, th);
+    for (let k = 0; k <= 4; k++) g2.fillStyle(0xffffff, 0.7).fillRect(tx + 6.5, ty + Math.round((th * k) / 4), 3, 0.5);
   }
 
   private updateSmoke(dt: number) {
