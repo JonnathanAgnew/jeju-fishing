@@ -1,21 +1,30 @@
 // Pause overlay for Day and Night: Esc / P / HUD button. Freezes the scene clock and tweens.
+// Holds the settings too: sound, music, UI scale, plus the Fish Journal and Return to title.
 import Phaser from 'phaser';
 import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { audio } from '../systems/AudioManager';
+import { onUiScale, setUiScaleIndex, uiScale, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { button, goTo, pinToCamera, stonePanel, text, type Button } from './widgets';
 
 export class PauseMenu {
   paused = false;
   private layer: Phaser.GameObjects.GameObject[] = [];
-  private sfxBtn: Button | null = null;
-  private musicBtn: Button | null = null;
+  private hudBtn: Button;
+  private moveHudBtn: (x: number, y: number) => void;
 
   /** canPause: return false to ignore the toggle (e.g. during the briefing or a scene transition). */
   constructor(private scene: Phaser.Scene, private canPause: () => boolean = () => true) {
     // Small HUD button, bottom-left corner.
-    const b = button(scene, 4, GAME_HEIGHT - 20, 18, 16, 'II', () => this.toggle(), { color: PALETTE.foam });
-    b.container.setDepth(45);
-    pinToCamera(scene, b.container, 4, GAME_HEIGHT - 20);
+    this.hudBtn = button(scene, 4, GAME_HEIGHT - 20, 18, 16, 'II', () => this.toggle(), { color: PALETTE.foam });
+    this.hudBtn.container.setDepth(45);
+    this.moveHudBtn = pinToCamera(scene, this.hudBtn.container, 4, GAME_HEIGHT - 20);
+    onUiScale(scene, (s) => this.layoutButton(s));
+  }
+
+  /** UI Scale for the HUD pause button (anchored bottom-left). */
+  layoutButton(s: number): void {
+    this.hudBtn.container.setScale(s);
+    this.moveHudBtn(4, GAME_HEIGHT - 4 - 16 * s);
   }
 
   toggle(): void {
@@ -29,36 +38,60 @@ export class PauseMenu {
     s.time.paused = true;
     s.tweens.pauseAll();
     audio.stopLoops();
-
-    const blocker = s.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT)
-      .setScrollFactor(0).setDepth(200).setInteractive();
-    const g = s.add.graphics().setScrollFactor(0).setDepth(201);
-    g.fillStyle(PALETTE.basaltDark, 0.65).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    const w = 180, h = 126, x = (GAME_WIDTH - w) / 2, y = (GAME_HEIGHT - h) / 2;
-    stonePanel(g, x, y, w, h);
-    g.fillStyle(PALETTE.tangerine).fillRect(x + 1, y + 1, w - 2, 2);
-    const title = text(s, GAME_WIDTH / 2, y + 16, 'Paused', { scale: 2, origin: [0.5, 0.5], depth: 202 }).setScrollFactor(0);
-    const hint = text(s, GAME_WIDTH / 2, y + h - 9, 'Esc or P to resume', { color: COLORS.dim, origin: [0.5, 0.5], depth: 202 }).setScrollFactor(0);
-    const bx = x + 20, bw = w - 40;
-    const resume = button(s, bx, y + 32, bw, 16, 'Resume', () => this.resume());
-    this.sfxBtn = button(s, bx, y + 52, bw, 16, '', () => { audio.setSfxMuted(!audio.sfxMuted); this.labels(); }, { color: PALETTE.foam });
-    this.musicBtn = button(s, bx, y + 72, bw, 16, '', () => { audio.setMusicMuted(!audio.musicMuted); this.labels(); }, { color: PALETTE.foam });
-    const quit = button(s, bx, y + 92, bw, 16, 'Return to title', () => {
-      this.resume();
-      audio.stopLoops();
-      goTo(s, 'Title');
-    }, { color: COLORS.red });
-    for (const b of [resume, this.sfxBtn, this.musicBtn, quit]) {
-      b.container.setDepth(203);
-      pinToCamera(s, b.container, b.container.x, b.container.y);
-    }
-    this.labels();
-    this.layer = [blocker, g, title, hint, resume.container, this.sfxBtn.container, this.musicBtn.container, quit.container];
+    this.build();
   }
 
-  private labels(): void {
-    this.sfxBtn?.setLabel(`Sound: ${audio.sfxMuted ? 'off' : 'on'}`);
-    this.musicBtn?.setLabel(`Music: ${audio.musicMuted ? 'off' : 'on'}`);
+  /** Draw the menu at the current UI scale (rebuilt live when the scale changes). */
+  private build(): void {
+    const s = this.scene;
+    this.clear();
+    const k = Math.min(uiScale(), (GAME_HEIGHT - 8) / 170);
+    const blocker = s.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT)
+      .setScrollFactor(0).setDepth(200).setInteractive();
+    const dim = s.add.graphics().setScrollFactor(0).setDepth(201);
+    dim.fillStyle(PALETTE.basaltDark, 0.65).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    this.layer.push(blocker, dim);
+
+    // Panel content in local coordinates, scaled as one group around the screen center.
+    const w = 180, h = 170;
+    const ox = GAME_WIDTH / 2 - (w * k) / 2, oy = GAME_HEIGHT / 2 - (h * k) / 2;
+    const panel = s.add.container(0, 0).setScrollFactor(0, 0, true).setDepth(202);
+    const g = s.add.graphics();
+    stonePanel(g, 0, 0, w, h);
+    g.fillStyle(PALETTE.tangerine).fillRect(1, 1, w - 2, 2);
+    panel.add([g, text(s, w / 2, 16, 'Paused', { scale: 2, origin: [0.5, 0.5] }),
+      text(s, w / 2, h - 9, 'Esc or P to resume', { color: COLORS.dim, origin: [0.5, 0.5] })]);
+    panel.setScale(k);
+    pinToCamera(s, panel, ox, oy);
+    this.layer.push(panel);
+
+    const bw = w - 40;
+    const rows: [string, () => void, number?][] = [
+      ['Resume', () => this.resume()],
+      ['Fish journal', () => this.openJournal(), PALETTE.foam],
+      [`Sound: ${audio.sfxMuted ? 'off' : 'on'}`, () => { audio.setSfxMuted(!audio.sfxMuted); this.build(); }, PALETTE.foam],
+      [`Music: ${audio.musicMuted ? 'off' : 'on'}`, () => { audio.setMusicMuted(!audio.musicMuted); this.build(); }, PALETTE.foam],
+      [`UI: ${uiScaleLabel()}`, () => { setUiScaleIndex(uiScaleIndex() + 1); this.build(); }, PALETTE.canola],
+      ['Return to title', () => { this.resume(); audio.stopLoops(); goTo(s, 'Title'); }, COLORS.red],
+    ];
+    rows.forEach(([label, fn, color], i) => {
+      const b = button(s, 0, 0, bw, 16, label, fn, color !== undefined ? { color } : {});
+      b.container.setDepth(203).setScale(k);
+      pinToCamera(s, b.container, ox + 20 * k, oy + (32 + i * 20) * k);
+      this.layer.push(b.container);
+    });
+  }
+
+  /** Open the Fish Journal on top; this scene is paused for real until it closes. */
+  private openJournal(): void {
+    const s = this.scene;
+    s.scene.pause();
+    s.scene.launch('FishJournal', { returnTo: s.scene.key, overlay: true });
+  }
+
+  private clear(): void {
+    this.layer.forEach((o) => o.destroy());
+    this.layer = [];
   }
 
   resume(): void {
@@ -66,8 +99,6 @@ export class PauseMenu {
     this.paused = false;
     this.scene.time.paused = false;
     this.scene.tweens.resumeAll();
-    this.layer.forEach((o) => o.destroy());
-    this.layer = [];
-    this.sfxBtn = this.musicBtn = null;
+    this.clear();
   }
 }

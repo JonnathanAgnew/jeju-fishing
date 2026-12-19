@@ -73,7 +73,11 @@ export class UpgradeShopScene extends Phaser.Scene {
       }
     });
 
-    button(this, GAME_WIDTH - 158, 240, 150, 18, `Head out for day ${state.day}`, () => { SaveSystem.save(); goTo(this, 'Fishing'); });
+    button(this, GAME_WIDTH - 158, 240, 150, 18, `Head out for day ${state.day}`, () => { SaveSystem.save(); goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' }); });
+    // Harbor extras: avatar, boat customization and the fish journal.
+    button(this, 102, 240, 70, 18, 'Your fisher', () => { SaveSystem.save(); goTo(this, 'AvatarCustomize', { returnTo: 'UpgradeShop' }); }, { color: PALETTE.foam });
+    button(this, 176, 240, 70, 18, 'Boat look', () => { SaveSystem.save(); goTo(this, 'BoatCustomize', { returnTo: 'UpgradeShop' }); }, { color: PALETTE.foam });
+    button(this, 250, 240, 68, 18, 'Journal', () => { SaveSystem.save(); goTo(this, 'FishJournal', { returnTo: 'UpgradeShop' }); }, { color: PALETTE.foam });
     button(this, 8, 240, 90, 18, 'Title screen', () => { SaveSystem.save(); goTo(this, 'Title'); });
   }
 

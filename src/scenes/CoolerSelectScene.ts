@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH } from '../config/fishData';
 import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { GameState, state, type CaughtFish } from '../state/GameState';
+import { uiScale } from '../ui/uiScale';
 import { button, goTo, money, stonePanel, text, type Button } from '../ui/widgets';
 
 const value = (f: CaughtFish) => FISH[f.tier].price * (state.isCraving(f.tier) ? CRAVING_MULTIPLIER : 1);
@@ -25,7 +26,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   private keep = new Set<number>();
   private tiles: {
     f: CaughtFish; g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.BitmapText; icon: Phaser.GameObjects.Image;
-    badge: Phaser.GameObjects.BitmapText; name: string; twoLine: boolean; x: number; y: number; w: number; h: number;
+    badge: Phaser.GameObjects.BitmapText; name: string; twoLine: boolean; w: number; h: number;
   }[] = [];
   private meter!: Phaser.GameObjects.Graphics;
   private meterText!: Phaser.GameObjects.BitmapText;
@@ -58,23 +59,34 @@ export class CoolerSelectScene extends Phaser.Scene {
     const rows = Math.ceil(n / cols);
     const h = Math.max(12, Math.min(28, Math.floor((bottom - top) / Math.max(1, rows)) - 2));
     const twoLine = h >= 18;
-    sorted.slice(0, cols * Math.floor((bottom - top) / (h + 2))).forEach((f, i) => {
-      const x = 18 + (i % cols) * (w + gap);
-      const y = top + Math.floor(i / cols) * (h + 2);
+    // UI Scale: each tile is a container scaled by k. Bigger tiles use fewer columns; if the haul
+    // no longer fits the panel, k steps down until it does (never below the Normal layout).
+    const fits = (k: number) => {
+      const c = Math.max(1, Math.floor((GAME_WIDTH - 36 + gap) / (w * k + gap)));
+      return { c, ok: k <= 1 || Math.ceil(n / c) * (h * k + 2) <= bottom - top };
+    };
+    let k = uiScale();
+    while (k > 1 && !fits(k).ok) k = Math.max(1, k - 0.05);
+    const c2 = k === 1 ? cols : fits(k).c;
+    const cellW = w * k + gap, cellH = h * k + 2;
+    const maxRows = Math.max(1, Math.floor((bottom - top) / cellH));
+    sorted.slice(0, c2 * maxRows).forEach((f, i) => {
+      const tile = this.add.container(Math.round(18 + (i % c2) * cellW), Math.round(top + Math.floor(i / c2) * cellH)).setScale(k);
       const g = this.add.graphics();
-      const icon = this.add.image(x + 11, twoLine ? y + 8 : y + h / 2, `fish-${f.tier}`).setScale(f.tier >= 4 ? 0.55 : 0.8);
-      const label = text(this, x + 26, twoLine ? y + h / 2 - 8 : y + h / 2 - 4, '', { shadow: false });
-      const badge = text(this, x + 4, y + h - 9, '2x', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
-      const zone = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true });
+      const icon = this.add.image(11, twoLine ? 8 : h / 2, `fish-${f.tier}`).setScale(f.tier >= 4 ? 0.55 : 0.8);
+      const label = text(this, 26, twoLine ? h / 2 - 8 : h / 2 - 4, '', { shadow: false });
+      const badge = text(this, 4, h - 9, '2x', { color: PALETTE.basaltDark, shadow: false }).setVisible(false);
+      const zone = this.add.zone(w / 2, h / 2, w, h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => { if (this.keep.has(f.id)) this.keep.delete(f.id); else this.keep.add(f.id); this.refresh(); });
-      const name = cols === 3 ? FISH[f.tier].name : FISH[f.tier].shortName;
-      this.tiles.push({ f, g, label, icon, badge, name, twoLine, x, y, w, h });
+      tile.add([g, icon, label, badge, zone]);
+      const name = cols === 3 || w * k >= 130 ? FISH[f.tier].name : FISH[f.tier].shortName;
+      this.tiles.push({ f, g, label, icon, badge, name, twoLine, w, h });
     });
 
     button(this, 18, 236, 120, 18, 'Pack best value', () => { this.keep = bestPack(sorted, state.capacity); this.refresh(); });
     this.startBtn = button(this, GAME_WIDTH - 148, 236, 130, 18, 'Head to the grill', () => {
       state.cooler = state.caught.filter((f) => this.keep.has(f.id));
-      goTo(this, 'Cooking');
+      goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' });
     });
     this.refresh();
   }
@@ -89,16 +101,16 @@ export class CoolerSelectScene extends Phaser.Scene {
       const crave = state.isCraving(t.f.tier);
       t.g.clear();
       if (k) {
-        t.g.fillStyle(PALETTE.basaltDark).fillRect(t.x, t.y, t.w, t.h);
-        t.g.fillStyle(0x24506a).fillRect(t.x + 1, t.y + 1, t.w - 2, t.h - 2);
-        t.g.fillStyle(PALETTE.turquoise).fillRect(t.x + 1, t.y + 1, 2, t.h - 2);
+        t.g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, t.w, t.h);
+        t.g.fillStyle(0x24506a).fillRect(1, 1, t.w - 2, t.h - 2);
+        t.g.fillStyle(PALETTE.turquoise).fillRect(1, 1, 2, t.h - 2);
       } else {
-        t.g.lineStyle(1, PALETTE.basaltLight).strokeRect(t.x + 0.5, t.y + 0.5, t.w - 1, t.h - 1);
+        t.g.lineStyle(1, PALETTE.basaltLight).strokeRect(0.5, 0.5, t.w - 1, t.h - 1);
       }
       if (crave) {
         // Craving: canola corner tab with a 2x badge under the fish icon.
-        t.g.fillStyle(PALETTE.canola).fillRect(t.x + 2, t.y + t.h - 10, 15, 9);
-        t.g.fillStyle(PALETTE.canola).fillRect(t.x, t.y, t.w, 1);
+        t.g.fillStyle(PALETTE.canola).fillRect(2, t.h - 10, 15, 9);
+        t.g.fillStyle(PALETTE.canola).fillRect(0, 0, t.w, 1);
       }
       t.badge.setVisible(crave && t.twoLine);
       const slots = `${t.f.tier} slot${t.f.tier > 1 ? 's' : ''}`;

@@ -1,0 +1,225 @@
+// Detailed boats with paint, decals, rival stickers, wave bob and
+// animated foam waterline. Pixel painting lives in ./boat/ (models, decals, shading).
+import Phaser from 'phaser';
+import { DECAL_COLORS, FACTORY_KAYAK_HULL, PAINTS } from '../config/boatCosmeticsData';
+import { state, type BoatCosmetics } from '../state/GameState';
+import { stickerTexture } from './stickers';
+import { BOAT_MODELS, paintBoat, waterlineSpan } from './boat/boatModels';
+
+export interface BoatLook {
+  level: number; // 1-5 (BOATS index + 1)
+  cosmetics: BoatCosmetics;
+  stickers: number[]; // RIVALS indices to show on the cooler
+}
+
+export interface Point { x: number; y: number; }
+
+/** Anchors are relative to the BoatView origin: horizontal center of the hull at the waterline (y = 0, up is negative). */
+export interface BoatAnchors {
+  seat: Point; // where the avatar's feet go (use makeAvatar(..., { anim: 'sit' }))
+  rodBase: Point; // where the rod leaves the boat
+  rodTip: Point; // end of the rod; the fishing line hangs from here
+  cooler: Point; // center of the cooler (stickers go here)
+  landing: Point; // where a landed fish flies to
+}
+
+const clampLevel = (level: number) => Phaser.Math.Clamp(Math.round(level) || 1, 1, BOAT_MODELS.length);
+
+/** The look of the player's current boat, from state. */
+export function currentBoatLook(): BoatLook {
+  return { level: state.boatLevel, cosmetics: state.boatCosmetics, stickers: [...state.rivalsPassed] };
+}
+
+/** Hull size in px for a boat level: 56x22 (kayak) growing to 96x36 (level 5). */
+export function boatDims(level: number): { w: number; h: number } {
+  const m = BOAT_MODELS[clampLevel(level) - 1];
+  return { w: m.w, h: m.h };
+}
+
+export function boatAnchors(level: number): BoatAnchors {
+  const m = BOAT_MODELS[clampLevel(level) - 1];
+  const cp = (p: Point) => ({ x: p.x, y: p.y });
+  return { seat: cp(m.seat), rodBase: cp(m.rodBase), rodTip: cp(m.rodTip), cooler: cp(m.cooler), landing: cp(m.landing) };
+}
+
+/** Hull color for a look: kayak paint (or factory finish), else the boat's own color. */
+function hullColorOf(look: BoatLook): number {
+  const level = clampLevel(look.level);
+  if (level === 1) {
+    const p = look.cosmetics.paint;
+    return p >= 0 && p < PAINTS.length ? PAINTS[p].hull : FACTORY_KAYAK_HULL;
+  }
+  return BOAT_MODELS[level - 1].factoryHull;
+}
+
+function decalOf(look: BoatLook): [number, number] | null {
+  const level = clampLevel(look.level);
+  const d = look.cosmetics.decals?.[level];
+  if (level === 1 || !d || d.active < 0) return null;
+  return [d.active, DECAL_COLORS[d.color]?.color ?? DECAL_COLORS[0].color];
+}
+
+function stickerColors(scene: Phaser.Scene, rival: number): [number, number] {
+  const key = stickerTexture(scene, rival);
+  const rim = scene.textures.getPixel(1, 4, key);
+  const mid = scene.textures.getPixel(4, 4, key);
+  return [rim ? rim.color : 0xf5d94a, mid ? mid.color : 0xe0402a];
+}
+
+/** Build (or reuse) the back/front textures for a look. */
+function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string; front: string } {
+  const level = clampLevel(look.level);
+  const hull = hullColorOf(look);
+  const decal = decalOf(look);
+  const stickers = [...new Set(look.stickers)].filter((r) => r >= 0).sort((a, b) => a - b).slice(0, 4);
+  const id = `boat2-${level}-${hull.toString(16)}-${decal ? decal.join('.') : 'x'}-${stickers.join('') || 'x'}`;
+  const keys = { back: `${id}-back`, front: `${id}-front` };
+  if (scene.textures.exists(keys.front)) return keys;
+  const layers = paintBoat(level, hull, decal, stickers.map((r) => stickerColors(scene, r)));
+  for (const [key, grid] of [[keys.back, layers.back], [keys.front, layers.front]] as const) {
+    const tex = scene.textures.createCanvas(key, grid.w, grid.h)!;
+    grid.paint(tex.getContext(), 2);
+    tex.refresh();
+  }
+  return keys;
+}
+
+const ROD_COLORS = [0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd4a83a];
+
+/**
+ * A boat sitting on the water. Origin = hull center at the waterline. It bobs on its own (call
+ * setBobbing(false) to freeze it), draws an animated foam line, and can carry the avatar.
+ *
+ * Layers inside the bobbing rig: back (cabin, coolers, motor) -> rider -> front (hull side, decal)
+ * -> deck lights -> rod. The foam line sits outside the rig so it stays on the water.
+ */
+export class BoatView extends Phaser.GameObjects.Container {
+  look: BoatLook;
+  /** Bobbing sub-container; children of the boat that should ride the waves go in here. */
+  readonly rig: Phaser.GameObjects.Container;
+  private backImg: Phaser.GameObjects.Image;
+  private frontImg: Phaser.GameObjects.Image;
+  private lightsGfx: Phaser.GameObjects.Graphics;
+  private rodGfx: Phaser.GameObjects.Graphics;
+  private foam: Phaser.GameObjects.Graphics;
+  private rider: Phaser.GameObjects.Sprite | null = null;
+  private bobbing = true;
+  private rodVisible = true;
+  private t = Math.random() * 10;
+  private foamStep = -1;
+  private span: [number, number] = [0, 0];
+
+  constructor(scene: Phaser.Scene, x: number, y: number, look: BoatLook = currentBoatLook()) {
+    super(scene, x, y);
+    this.look = look;
+    this.rig = scene.add.container(0, 0);
+    this.backImg = scene.add.image(0, 0, '__DEFAULT').setOrigin(0);
+    this.frontImg = scene.add.image(0, 0, '__DEFAULT').setOrigin(0);
+    this.lightsGfx = scene.add.graphics();
+    this.rodGfx = scene.add.graphics();
+    this.foam = scene.add.graphics();
+    this.rig.add([this.backImg, this.frontImg, this.lightsGfx, this.rodGfx]);
+    this.add([this.rig, this.foam]);
+    scene.add.existing(this);
+    this.redraw();
+    const tick = (_t: number, dms: number) => this.tick(Math.min(dms, 100) / 1000);
+    scene.events.on(Phaser.Scenes.Events.UPDATE, tick);
+    this.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.UPDATE, tick));
+  }
+
+  get anchors(): BoatAnchors { return boatAnchors(this.look.level); }
+
+  /** Current wave-bob offset in px (the rig's y). Add it to anchors for exact world positions. */
+  get bobY(): number { return this.rig.y; }
+
+  setLook(look: BoatLook): this { this.look = look; this.redraw(); return this; }
+
+  setBobbing(on: boolean): this { this.bobbing = on; if (!on) this.rig.y = 0; return this; }
+
+  /** Show or hide the fishing rod (shown by default). */
+  setRodVisible(on: boolean): this { this.rodVisible = on; this.rodGfx.setVisible(on); return this; }
+
+  /** Seat an avatar sprite (origin bottom-center) on the boat so it bobs with it. */
+  attachRider(sprite: Phaser.GameObjects.Sprite): this {
+    if (this.rider && this.rider !== sprite) this.rig.remove(this.rider);
+    const a = this.anchors.seat;
+    sprite.setPosition(a.x, a.y);
+    if (sprite.parentContainer && sprite.parentContainer !== this.rig) sprite.parentContainer.remove(sprite);
+    if (sprite.parentContainer !== this.rig) this.rig.addAt(sprite, 1);
+    else this.rig.moveTo(sprite, 1);
+    this.rider = sprite;
+    return this;
+  }
+
+  private tick(dt: number): void {
+    this.t += dt;
+    if (this.bobbing) this.rig.y = Math.round(Math.sin(this.t * 1.9) * 1.1 + Math.sin(this.t * 0.7) * 0.4);
+    const step = Math.floor(this.t * 10);
+    if (step !== this.foamStep) { this.foamStep = step; this.drawFoam(); this.drawLights(); }
+  }
+
+  private drawFoam(): void {
+    const g = this.foam;
+    const [a, b] = this.span;
+    const ph = this.foamStep;
+    g.clear();
+    for (let x = a; x <= b; x++) {
+      const k = (((x + ph) % 7) + 7) % 7;
+      if (k === 1 || k === 2 || k === 4) g.fillStyle(0xffffff, 1).fillRect(x, 0, 1, 1);
+      else if (k === 5) g.fillStyle(0xbfeee8, 0.8).fillRect(x, 0, 1, 1);
+      if (k === 3) g.fillStyle(0xbfeee8, 0.7).fillRect(x, 1, 1, 1);
+    }
+    // Bow spray flickers; a short wake trails off the stern.
+    const flick = ph % 4;
+    g.fillStyle(0xffffff, 1).fillRect(b + 1, flick < 2 ? -1 : 0, 1, 1);
+    if (flick === 1 || flick === 2) g.fillRect(b + 2, 0, 1, 1);
+    for (let i = 0; i < 4; i++) {
+      const x = a - 2 - ((i * 4 + ph) % 14);
+      g.fillStyle(0xeaf4ef, 0.9 - ((a - x) / 16) * 0.8).fillRect(x, (i % 2), i % 2 ? 1 : 2, 1);
+    }
+  }
+
+  private drawLights(): void {
+    const g = this.lightsGfx;
+    g.clear();
+    BOAT_MODELS[clampLevel(this.look.level) - 1].lights.forEach((l, i) => {
+      const pulse = 0.5 + 0.5 * Math.sin(this.t * 2.2 + i * 1.7);
+      g.fillStyle(l.color, 0.18 + 0.22 * pulse).fillRect(l.x - 1, l.y - 1, 3, 3);
+      g.fillStyle(l.color, 1).fillRect(l.x, l.y, 1, 1);
+    });
+  }
+
+  private drawRod(): void {
+    const g = this.rodGfx;
+    const { rodBase: b, rodTip: tip } = this.anchors;
+    const col = ROD_COLORS[Phaser.Math.Clamp(state.rodLevel, 1, ROD_COLORS.length) - 1];
+    g.clear();
+    const n = Math.max(Math.abs(tip.x - b.x), Math.abs(tip.y - b.y));
+    for (let i = 0; i <= n; i++) {
+      const s = i / n;
+      const x = Math.round(b.x + (tip.x - b.x) * s);
+      const y = Math.round(b.y + (tip.y - b.y) * s + Math.sin(s * Math.PI) * 2 * s); // a little flex near the tip
+      g.fillStyle(i < 4 ? 0xb07a4a : i === n ? 0xeaf4ef : col, 1).fillRect(x, y, 1, 1);
+      if (i < 3) g.fillStyle(0x141020, 1).fillRect(x - 1, y + 1, 1, 1); // butt cap shadow
+    }
+    // Reel
+    g.fillStyle(0x141020, 1).fillRect(b.x + 2, b.y + 1, 3, 2);
+    g.fillStyle(0xd8dce0, 1).fillRect(b.x + 3, b.y + 1, 1, 1);
+    g.setVisible(this.rodVisible);
+  }
+
+  private redraw(): void {
+    const level = clampLevel(this.look.level);
+    const m = BOAT_MODELS[level - 1];
+    const keys = ensureBoatTextures(this.scene, this.look);
+    const ox = -m.w / 2, oy = -(m.h - m.below);
+    this.backImg.setTexture(keys.back).setPosition(ox, oy);
+    this.frontImg.setTexture(keys.front).setPosition(ox, oy);
+    this.span = waterlineSpan(level);
+    if (this.rider) this.rider.setPosition(m.seat.x, m.seat.y);
+    this.drawRod();
+    this.foamStep = -1;
+    this.drawFoam();
+    this.drawLights();
+  }
+}

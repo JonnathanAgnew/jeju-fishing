@@ -5,7 +5,12 @@ import { COLORS, DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '..
 import { GameState, state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { CatchMinigame } from '../systems/CatchMinigame';
+import { recordCatch } from '../systems/JournalSystem';
+import { makeAvatar } from '../ui/avatarArt';
+import { BoatView, currentBoatLook } from '../ui/boatArt';
+import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
+import { onUiScale, uiScale } from '../ui/uiScale';
 import { button, goTo, onKey, onKeyUp, pinToCamera, stonePanel, text, type Button } from '../ui/widgets';
 
 type HookState = 'briefing' | 'ready' | 'sinking' | 'reeling' | 'fighting' | 'landing' | 'over';
@@ -30,7 +35,7 @@ export class FishingScene extends Phaser.Scene {
   private hook!: Phaser.GameObjects.Image;
   private hookX = GAME_WIDTH / 2;
   private hookY = OCEAN.surfaceY;
-  private kayak!: Phaser.GameObjects.Image;
+  private boat!: BoatView;
   private line!: Phaser.GameObjects.Graphics;
   private fish: SwimFish[] = [];
   private hooked: SwimFish | null = null;
@@ -43,6 +48,9 @@ export class FishingScene extends Phaser.Scene {
     tier: Phaser.GameObjects.BitmapText; hint: Phaser.GameObjects.BitmapText; depthG: Phaser.GameObjects.Graphics;
   };
   private endBtn!: Button;
+  private moveEndBtn!: (x: number, y: number) => void;
+  private hudGroups!: Record<'tl' | 'tc' | 'tr' | 'dm', Phaser.GameObjects.Container>;
+  private hintScale = 1;
   private pause!: PauseMenu;
   private holdSpace = false;
   private holdMouse = false;
@@ -87,7 +95,9 @@ export class FishingScene extends Phaser.Scene {
     this.makeDepthLabels();
     this.spawnAllFish();
 
-    this.kayak = this.add.image(GAME_WIDTH / 2 - 16, OCEAN.surfaceY + 3, 'kayak').setOrigin(0.5, 1).setDepth(20);
+    // The player's customized boat with their avatar seated in it (BoatView bobs and draws the rod).
+    this.boat = new BoatView(this, GAME_WIDTH / 2 - 20, OCEAN.surfaceY, currentBoatLook()).setDepth(20);
+    this.boat.attachRider(makeAvatar(this, 0, 0, { anim: 'sit' }));
     this.line = this.add.graphics().setDepth(19);
     this.hook = this.add.image(this.hookX, this.hookY, 'hook').setOrigin(0.5, 0).setDepth(21);
 
@@ -124,9 +134,14 @@ export class FishingScene extends Phaser.Scene {
 
     this.makeHud();
     this.pause = new PauseMenu(this, () => this.mode !== 'briefing' && this.mode !== 'over');
+    onUiScale(this, (sc) => this.layoutHud(sc));
     audio.setAmbient('day');
     this.showBriefing();
   }
+
+  /** World position of the rod tip (the fishing line hangs from here). */
+  private get tipX(): number { return this.boat.x + this.boat.anchors.rodTip.x; }
+  private get tipY(): number { return this.boat.y + this.boat.anchors.rodTip.y + this.boat.bobY; }
 
   private get holding(): boolean { return this.holdSpace || this.holdMouse; }
 
@@ -225,30 +240,74 @@ export class FishingScene extends Phaser.Scene {
 
   // ---------- HUD + briefing ----------
   private makeHud() {
-    const g = this.add.graphics().setScrollFactor(0).setDepth(40);
-    stonePanel(g, 4, 4, 92, 20);
-    stonePanel(g, 100, 4, 170, 20);
-    stonePanel(g, GAME_WIDTH - 140, 4, 136, 20);
-    stonePanel(g, 4, 26, 92, 14);
-    const timer = text(this, 12, 10, '', { color: PALETTE.canola, depth: 41 }).setScrollFactor(0);
-    text(this, 10, 29, state.sea.name, { color: state.sea.color, depth: 41 }).setScrollFactor(0);
-    text(this, 108, 10, 'Cravings', { color: COLORS.dim, depth: 41 }).setScrollFactor(0);
+    // HUD groups are built in local coordinates around their screen anchor so UI Scale can resize
+    // each one in place (see layoutHud).
+    const group = () => this.add.container(0, 0).setScrollFactor(0, 0, true).setDepth(40);
+    const tl = group(); // timer + sea condition, anchored top-left
+    const tlG = this.add.graphics();
+    stonePanel(tlG, 0, 0, 92, 20);
+    stonePanel(tlG, 0, 22, 92, 14);
+    const timer = text(this, 8, 6, '', { color: PALETTE.canola });
+    tl.add([tlG, timer, text(this, 6, 25, state.sea.name, { color: state.sea.color })]);
+
+    const tc = group(); // cravings, anchored top-center
+    const tcG = this.add.graphics();
+    stonePanel(tcG, -85, 0, 170, 20);
+    tc.add([tcG, text(this, -77, 6, 'Cravings', { color: COLORS.dim })]);
     state.cravings.forEach((tier, i) => {
-      const x = 170 + i * 50;
-      this.add.image(x + 8, 14, `fish-${tier}`).setScrollFactor(0).setDepth(41).setScale(tier >= 4 ? 0.6 : 1);
-      text(this, x + 24, 10, `T${tier}`, { color: PALETTE.tangerine, depth: 41 }).setScrollFactor(0);
+      const x = -15 + i * 50;
+      tc.add(this.add.image(x + 8, 10, `fish-${tier}`).setScale(tier >= 4 ? 0.6 : 1));
+      tc.add(text(this, x + 24, 6, `T${tier}`, { color: PALETTE.tangerine }));
     });
-    const caught = text(this, GAME_WIDTH - 132, 10, '', { depth: 41 }).setScrollFactor(0);
-    // Depth meter: a 5-band gauge down the right edge plus a live tier badge.
-    const depthG = this.add.graphics().setScrollFactor(0).setDepth(40);
-    const tier = text(this, GAME_WIDTH - 24, 30, '', { origin: [1, 0], depth: 41 }).setScrollFactor(0);
-    const depth = text(this, GAME_WIDTH - 24, 40, '', { color: COLORS.dim, origin: [1, 0], depth: 41 }).setScrollFactor(0);
+
+    const tr = group(); // catch count, anchored top-right
+    const trG = this.add.graphics();
+    stonePanel(trG, -136, 0, 136, 20);
+    const caught = text(this, -128, 6, '');
+    tr.add([trG, caught]);
+
+    // Depth meter: a 5-band gauge down the right edge plus a live tier badge, anchored top-right.
+    const dm = group();
+    const depthG = this.add.graphics();
+    const tier = text(this, -20, 0, '', { origin: [1, 0] });
+    const depth = text(this, -20, 10, '', { color: COLORS.dim, origin: [1, 0] });
+    dm.add([depthG, tier, depth]);
+
     const hint = text(this, GAME_WIDTH / 2, GAME_HEIGHT - 10, '', { color: PALETTE.foam, origin: [0.5, 0.5], depth: 41 }).setScrollFactor(0);
     this.hud = { timer, caught, depth, tier, hint, depthG };
+    this.hudGroups = { tl, tc, tr, dm };
     this.endBtn = button(this, GAME_WIDTH - 88, GAME_HEIGHT - 20, 84, 16, 'End day early', () => this.endDay(), { color: PALETTE.foam });
     this.endBtn.container.setDepth(45);
-    pinToCamera(this, this.endBtn.container, GAME_WIDTH - 88, GAME_HEIGHT - 20);
+    this.moveEndBtn = pinToCamera(this, this.endBtn.container, GAME_WIDTH - 88, GAME_HEIGHT - 20);
     this.updateHud();
+  }
+
+  /** Apply UI Scale to every HUD group, keeping them on screen and clear of each other. */
+  private layoutHud(s: number) {
+    const { tl, tc, tr, dm } = this.hudGroups;
+    const m = 4;
+    tl.setScale(s).setPosition(m, m);
+    tr.setScale(s).setPosition(GAME_WIDTH - m, m);
+    // Cravings sit centered between the side panels; if there's no room they drop under the timer.
+    const left = m + 92 * s + 4, right = GAME_WIDTH - m - 136 * s - 4;
+    if (right - left >= 170 * s) tc.setScale(s).setPosition((left + right) / 2, m);
+    else tc.setScale(s).setPosition(m + 85 * s, m + 36 * s + 3);
+    dm.setScale(s).setPosition(GAME_WIDTH - m, m + 20 * s + 4);
+    this.endBtn.container.setScale(s);
+    this.moveEndBtn(GAME_WIDTH - m - 84 * s, GAME_HEIGHT - m - 16 * s);
+    this.pause.layoutButton(s);
+    this.hud.hint.setScale(s);
+    this.hintScale = s;
+    this.minigame?.layout(s);
+  }
+
+  /** Bottom hint: centered at the bottom, raised above the buttons when it would touch them. */
+  private placeHint() {
+    const s = this.hintScale;
+    const half = this.hud.hint.width / 2; // BitmapText width already includes its scale
+    const clear = GAME_WIDTH / 2 + half < GAME_WIDTH - 4 - 84 * s - 4 && GAME_WIDTH / 2 - half > 4 + 18 * s + 4;
+    const endVisible = this.endBtn.container.visible;
+    this.hud.hint.setY(clear || !endVisible ? GAME_HEIGHT - 4 - 8 * s : GAME_HEIGHT - 4 - 16 * s - 4 - 5 * s);
   }
 
   private updateHud() {
@@ -262,7 +321,7 @@ export class FishingScene extends Phaser.Scene {
     const underwater = this.mode !== 'ready' && this.mode !== 'briefing' && this.mode !== 'over' && this.mode !== 'landing';
     const g = this.hud.depthG;
     g.clear();
-    const mx = GAME_WIDTH - 14, my = 30, segH = 18;
+    const mx = -10, my = 0, segH = 18;
     for (const tier of FISH_TIERS) {
       const y = my + (tier - 1) * segH;
       const shade = Phaser.Display.Color.Interpolate.ColorWithColor(
@@ -291,6 +350,9 @@ export class FishingScene extends Phaser.Scene {
     };
     this.hud.hint.setText(hints[this.mode] ?? '');
     this.endBtn.setEnabled(this.mode === 'ready' || this.mode === 'sinking' || this.mode === 'reeling');
+    // Hidden during a fight so the catch bar never shares the bottom of the screen with it.
+    this.endBtn.container.setVisible(this.mode !== 'fighting' && this.mode !== 'over');
+    this.placeHint();
   }
 
   private showBriefing() {
@@ -331,7 +393,7 @@ export class FishingScene extends Phaser.Scene {
 
   private startDrop() {
     this.mode = 'sinking';
-    this.hookX = this.kayak.x + 22;
+    this.hookX = this.tipX;
     this.hookY = OCEAN.surfaceY + 4;
     audio.cast();
     this.splashFx.explode(6, this.hookX, OCEAN.surfaceY);
@@ -366,6 +428,7 @@ export class FishingScene extends Phaser.Scene {
     this.cameras.main.shake(120, 0.004);
     audio.bite();
     this.minigame = new CatchMinigame(this, f.tier, state.rod, state.sea.chaosMult);
+    this.minigame.layout(uiScale());
   }
 
   private endFight(success: boolean) {
@@ -378,17 +441,18 @@ export class FishingScene extends Phaser.Scene {
     audio.setTension(0);
     if (success) {
       state.addCatch(f.tier);
+      showAwards(this, recordCatch(f.tier));
       this.mode = 'landing';
       const craving = state.isCraving(f.tier);
       this.popup(`${FISH[f.tier].name}!${craving ? '  Craving x2' : ''}`, craving ? PALETTE.canola : PALETTE.foam);
       f.sprite.clearTint();
       this.tweens.add({
-        targets: f.sprite, x: this.kayak.x + 4, y: OCEAN.surfaceY - 6, angle: 360, scale: 0.5, duration: 450, ease: 'Quad.easeOut',
+        targets: f.sprite, x: this.boat.x + this.boat.anchors.landing.x, y: this.boat.y + this.boat.anchors.landing.y, angle: 360, scale: 0.5, duration: 450, ease: 'Quad.easeOut',
         onComplete: () => {
           // Landing juice: splash + sparkles at the kayak and a tiny camera punch.
           audio.land();
-          this.splashFx.explode(16, this.kayak.x + 4, OCEAN.surfaceY);
-          this.sparkleFx.explode(10, this.kayak.x + 4, OCEAN.surfaceY - 8);
+          this.splashFx.explode(16, this.boat.x + this.boat.anchors.landing.x, OCEAN.surfaceY);
+          this.sparkleFx.explode(10, this.boat.x + this.boat.anchors.landing.x, this.boat.y + this.boat.anchors.landing.y);
           const cam = this.cameras.main;
           this.tweens.add({ targets: cam, zoom: 1.04, duration: 60, yoyo: true, ease: 'Quad.easeOut', onComplete: () => cam.setZoom(1) });
           cam.shake(70, 0.003);
@@ -396,7 +460,7 @@ export class FishingScene extends Phaser.Scene {
           this.fish = this.fish.filter((o) => o !== f);
           this.time.delayedCall(OCEAN.respawnDelay * 1000, () => { if (this.scene.isActive()) this.spawnFish(f.tier, false); });
           this.mode = 'ready';
-          this.hookX = this.kayak.x + 22;
+          this.hookX = this.tipX;
           this.hookY = OCEAN.surfaceY;
         },
       });
@@ -432,7 +496,6 @@ export class FishingScene extends Phaser.Scene {
       if (p.s.x < 0) p.s.x = GAME_WIDTH; else if (p.s.x > GAME_WIDTH) p.s.x = 0;
     }
     this.updateFish(dt);
-    this.kayak.y = OCEAN.surfaceY + 3 + Math.round(Math.sin(this.elapsed * 2) * 1);
 
     if (this.mode !== 'briefing' && this.mode !== 'over') {
       this.timeLeft -= dt;
@@ -456,7 +519,7 @@ export class FishingScene extends Phaser.Scene {
 
     switch (this.mode) {
       case 'ready':
-        this.hookX = this.kayak.x + 22;
+        this.hookX = this.tipX;
         this.hookY = OCEAN.surfaceY;
         if (this.holding && this.timeLeft > 0) this.startDrop();
         break;
@@ -473,7 +536,7 @@ export class FishingScene extends Phaser.Scene {
         const prevY = this.hookY;
         const steer = steerInput();
         if (steer) this.hookX += steer * OCEAN.hookSteerSpeed * dt;
-        else this.hookX = Phaser.Math.Linear(this.hookX, this.kayak.x + 22, Math.min(1, dt * 0.8));
+        else this.hookX = Phaser.Math.Linear(this.hookX, this.tipX, Math.min(1, dt * 0.8));
         this.hookX = Phaser.Math.Clamp(this.hookX + drift, 8, GAME_WIDTH - 8);
         this.hookY -= state.rod.reelSpeed * dt;
         audio.ratchet(Math.min(1, state.rod.reelSpeed / 340));
@@ -500,8 +563,7 @@ export class FishingScene extends Phaser.Scene {
     this.hook.setPosition(Math.round(this.hookX), Math.round(this.hookY));
     this.line.clear();
     this.line.lineStyle(1, 0xeaf4ef, 0.7);
-    this.line.lineBetween(this.kayak.x + 22, OCEAN.surfaceY - 18, this.hook.x + 1, this.hook.y);
-    this.line.lineBetween(this.kayak.x + 6, OCEAN.surfaceY - 6, this.kayak.x + 22, OCEAN.surfaceY - 18); // rod
+    this.line.lineBetween(this.tipX, this.tipY, this.hook.x + 1, this.hook.y);
 
     const targetScroll = this.mode === 'ready' || this.mode === 'briefing' || this.mode === 'landing' ? 0 : this.hookY - 110;
     const cam = this.cameras.main;
@@ -525,7 +587,7 @@ export class FishingScene extends Phaser.Scene {
     text(this, GAME_WIDTH / 2, 136, `${state.caught.length} fish, ${GameState.slotsOf(state.caught)} slots caught`, { origin: [0.5, 0.5], depth: 61 }).setScrollFactor(0);
     this.time.delayedCall(1600, () => {
       if (GameState.slotsOf(state.caught) > state.capacity) goTo(this, 'CoolerSelect');
-      else { state.cooler = [...state.caught]; goTo(this, 'Cooking'); }
+      else { state.cooler = [...state.caught]; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
     });
   }
 }

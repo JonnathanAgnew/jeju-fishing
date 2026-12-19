@@ -2,7 +2,7 @@
 // Higher tiers ramp speed, erratic darts and bar shake as progress nears the surface.
 import Phaser from 'phaser';
 import { FISH, MINIGAME, type FishTier } from '../config/fishData';
-import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { COLORS, GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import type { RodDef } from '../config/upgradeData';
 import { stonePanel, text } from '../ui/widgets';
 
@@ -99,7 +99,7 @@ export class CatchMinigame {
     if (input.left) accel -= MINIGAME.needleAccel;
     if (input.right) accel += MINIGAME.needleAccel;
     if (input.pointerX !== null) {
-      const local = input.pointerX - this.root.x - this.barX;
+      const local = (input.pointerX - this.root.x) / this.root.scaleX - this.barX;
       accel += Phaser.Math.Clamp((local - this.needleX) * MINIGAME.pointerGain * 10, -MINIGAME.needleAccel * 1.2, MINIGAME.needleAccel * 1.2);
     }
     this.needleV += accel * dt;
@@ -164,6 +164,12 @@ export class CatchMinigame {
     g.fillStyle(PALETTE.turquoise).fillRect(px, 35, Math.round(pw * this.progress), 4);
     this.status.setText(this.inZone ? 'Reeling' : 'Slipping!');
     this.status.setTint(this.inZone ? COLORS.green : COLORS.red);
+  }
+
+  /** UI Scale: resize the panel around its bottom-center anchor. */
+  layout(s: number): void {
+    const panelW = MINIGAME.barWidth + 40;
+    this.root.setScale(s).setPosition(Math.round(GAME_WIDTH / 2 - (panelW * s) / 2), Math.round(GAME_HEIGHT - 8 - 68 * s));
   }
 
   destroy(): void { this.root.destroy(); }

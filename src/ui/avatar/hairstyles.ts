@@ -1,0 +1,291 @@
+// Hairstyle stencils, drawn over (and behind) the 10x10 head. Each row is 14 px wide starting at
+// x = 5 of the 24 px frame; row 0 is the top of the frame (before the breathing bob).
+// The head's skin covers columns 2-11 on rows 3-12 (ears at columns 1 and 12, rows 7-9) and the
+// eyes sit at columns 4 and 9 on rows 8-9, so fringes stop at row 6 or 7.
+//
+// Legend:  o light   # base   x shadow   X deep        (hair color, in front of the head)
+//          b shadow  v deep                            (hair color, behind head and body)
+//          C curls: light/base/shadow picked from a brick pattern so curls read as clumps
+//          q light   w base   W shadow                 (cotton wrap, haenyeo style)
+
+export const HAIR_X = 5;
+
+export const MALE_HAIR: string[][] = [
+  // 0 Buzz Cut: tight fuzz that follows the skull.
+  [
+    '..............',
+    '..............',
+    '....oo###x....',
+    '...oo#####x...',
+    '..o########x..',
+    '..#x......xx..',
+    '..x........x..',
+  ],
+  // 1 Side Part: a clean part on the left, the fringe swept right.
+  [
+    '..............',
+    '....oooo#x....',
+    '...ooo######..',
+    '..oo#########.',
+    '..#X########x.',
+    '..#...x#####x.',
+    '..x......xxx..',
+    '..x........x..',
+  ],
+  // 2 Spiky: gelled points.
+  [
+    '...o..#..#....',
+    '...o#.##.##...',
+    '..oo#######x..',
+    '.o##########x.',
+    '..o#########x.',
+    '..##.#.##.##..',
+    '..x........x..',
+  ],
+  // 3 Undercut: long top swept over, shaved sides.
+  [
+    '..............',
+    '....oo####....',
+    '...o######x...',
+    '..Xo#######xx.',
+    '..X########x..',
+    '..X.x####x.X..',
+    '..X........X..',
+    '..X........X..',
+  ],
+  // 4 Curly Top: tight curls on top, faded sides.
+  [
+    '...CC.CC.CC...',
+    '..CCCCCCCCCC..',
+    '.CCCCCCCCCCCx.',
+    '.CCCCCCCCCCCx.',
+    '..CCCCCCCCCx..',
+    '..X.CC.CC.xX..',
+    '..X........X..',
+  ],
+  // 5 Mohawk: a tall center strip over shaved sides.
+  [
+    '......o#......',
+    '.....o##x.....',
+    '.....o##x.....',
+    '...X.o##x.X...',
+    '..X..o##x..X..',
+    '..X...ox...X..',
+    '..X........X..',
+    '..X........X..',
+  ],
+  // 6 Long Surfer: center-parted, shoulder length, tucked behind the ears.
+  [
+    '..............',
+    '....oo####....',
+    '...oo#####x...',
+    '..oo######xx..',
+    '.o####X#####x.',
+    '.o#x......x#x.',
+    '.##x......x##.',
+    '.o#........#x.',
+    '.##........##.',
+    '.#x........x#.',
+    'b#x........x#b',
+    'bx..........xb',
+    'bb..........bb',
+    'bv..........vb',
+    'vv..........vv',
+  ],
+  // 7 Man Bun: slicked back into a top knot.
+  [
+    '.....o##x.....',
+    '....o####x....',
+    '.....XXXX.....',
+    '...o######x...',
+    '..o########x..',
+    '..#x......x#..',
+    '..x........x..',
+  ],
+  // 8 Afro: a big round halo.
+  [
+    '...CCCCCCCx...',
+    '..CCCCCCCCCx..',
+    '.CCCCCCCCCCCx.',
+    'CCCCCCCCCCCCCx',
+    'CCCCCCCCCCCCCx',
+    'CCCx......CCCx',
+    'CCC........CCx',
+    'xCC........CCx',
+    'xx#........#xx',
+    '.xx........xx.',
+  ],
+  // 9 Bald Cap: shaved head under a ribbed fisherman's beanie (colored by the hair color).
+  [
+    '..............',
+    '....oo###x....',
+    '...o######x...',
+    '..o########x..',
+    '.o#x#x#x#x#xx.',
+    '.x#x#x#x#x#xX.',
+    '..X........X..',
+  ],
+];
+
+export const FEMALE_HAIR: string[][] = [
+  // 0 Pixie: short crop with a side-swept fringe.
+  [
+    '..............',
+    '....oo###x....',
+    '...oo#####x...',
+    '..oo#######x..',
+    '..o####x###x..',
+    '..#x###x..#x..',
+    '..#.xx.....#..',
+    '..x........x..',
+    '..x........x..',
+  ],
+  // 1 Bob: chin length with blunt bangs.
+  [
+    '..............',
+    '....oo###x....',
+    '...oo#####x...',
+    '..oo#######x..',
+    '.o##########x.',
+    '.o##########x.',
+    '.##xxxxxxxx##.',
+    '.##........##.',
+    '.#x........x#.',
+    '.#x........x#.',
+    'o#x........x#x',
+    '.xx........xx.',
+  ],
+  // 2 Ponytail: pulled back and tied high, the tail swinging past the right ear.
+  [
+    '..............',
+    '....oo###x....',
+    '...o######x...',
+    '..o########xX.',
+    '..o##x##x###o#',
+    '..##x....x###x',
+    '..x........x#x',
+    '............#x',
+    '............bx',
+    '............b#',
+    '............#x',
+    '............#x',
+    '............xx',
+    '.............x',
+  ],
+  // 3 Twin Buns: two knots on top, center-parted fringe.
+  [
+    '..o#x....o#x..',
+    '..##X....##X..',
+    '...oo#####x...',
+    '..oo#######x..',
+    '..o#########..',
+    '..##xx..xx##..',
+    '..#........#..',
+    '..x........x..',
+  ],
+  // 4 Long Straight: center part, falling over the shoulders.
+  [
+    '..............',
+    '....oo###x....',
+    '...oo#####x...',
+    '..oo###X###x..',
+    '.o####X#####x.',
+    '.o##x....x##x.',
+    '.o#x......x##.',
+    '.##........##.',
+    '.##........##.',
+    '.#x........x#.',
+    'b#x........x#b',
+    'b#x........x#b',
+    'b#x........x#b',
+    'b#x........x#b',
+    'v#x........x#v',
+    '.x..........x.',
+  ],
+  // 5 Braid: side part, one braid over the left shoulder.
+  [
+    '..............',
+    '....oo###x....',
+    '...oo#####x...',
+    '..oo#######x..',
+    '.o#####x###x..',
+    '.o##x#x...#x..',
+    '.##x.......x..',
+    '.#x........x..',
+    '.#x...........',
+    '.o#...........',
+    '.#x...........',
+    '.o#...........',
+    '.#x...........',
+    '.o#...........',
+    '.#x...........',
+    '..X...........',
+    '.ox...........',
+    '..x...........',
+  ],
+  // 6 Curly: a full cloud of curls past the shoulders.
+  [
+    '....CCCCCC....',
+    '..CCCCCCCCCC..',
+    '.CCCCCCCCCCCx.',
+    'CCCCCCCCCCCCCx',
+    'CCCCCCCCCCCCCx',
+    'CCCCC....CCCCx',
+    'CCCC......CCCx',
+    'CCC........CCx',
+    'CCC........CCx',
+    'CCC........CCx',
+    'CCC........CCx',
+    'xCx........xCx',
+    'b#x........x#b',
+    'bx..........xb',
+    'v............v',
+  ],
+  // 7 Side Swept: long, swept across to fall over the right shoulder.
+  [
+    '..............',
+    '....oo###x....',
+    '...oo######x..',
+    '..o#########x.',
+    '..ox########x.',
+    '..x...x#####x.',
+    '..x.....x###x.',
+    '..x........##x',
+    '...........##x',
+    '...........#xb',
+    '...........#xb',
+    '...........x#b',
+    '...........#xb',
+    '...........#x.',
+    '...........x#.',
+    '............x.',
+  ],
+  // 8 Haenyeo Wrap: the white cotton head cloth of Jeju's sea women, bangs peeking out.
+  [
+    '..........qW..',
+    '....qqwwwqwW..',
+    '...qwwwwwwwW..',
+    '..qwwwwwwwwwW.',
+    '..qwwwwwwwwwW.',
+    '..WW#xx#x#WW..',
+    '..W........W..',
+    '.qW........WW.',
+    '.wW........WW.',
+    '..W........W..',
+  ],
+  // 9 Space Buns: two high buns with loose strands.
+  [
+    '.o#x......o#x.',
+    '.##X......##X.',
+    '.xx.oo###x.xx.',
+    '..oo#######x..',
+    '..o#########..',
+    '..#x#x..x#x#..',
+    '..#........#..',
+    '..x........x..',
+    '..x........x..',
+    '..o........x..',
+    '..x........x..',
+    '...........x..',
+  ],
+];

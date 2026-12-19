@@ -1,0 +1,355 @@
+// Avatar customization: body, hairstyle, hair color, skin, outfit, top/bottom colors.
+// Left: a big live preview standing on a basalt dock at dawn. Right: three tabs (Body, Hair, Outfit)
+// with picture cards and color swatches. Edits a copy; only "Set sail"/"Save look" commits it.
+import Phaser from 'phaser';
+import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
+import { COLORS, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { state, type AvatarSettings } from '../state/GameState';
+import { SaveSystem } from '../state/SaveSystem';
+import { audio } from '../systems/AudioManager';
+import { bayer, css, ditherGradient, rgb } from '../ui/art';
+import { avatarId, ensureAvatar, makeAvatar, playAvatar } from '../ui/avatarArt';
+import { button, goTo, onKey, stonePanel, text, type Button } from '../ui/widgets';
+
+export interface AvatarCustomizeData { returnTo: string; returnData?: object; newGame?: boolean; }
+
+type Tab = 'body' | 'hair' | 'outfit';
+const TABS: { id: Tab; label: string }[] = [{ id: 'body', label: 'Body' }, { id: 'hair', label: 'Hair' }, { id: 'outfit', label: 'Outfit' }];
+
+// Layout (480x270).
+const STAGE = { x: 12, y: 30, w: 152, h: 206 };
+const PANEL = { x: 172, y: 30, w: 296, h: 206 };
+const CX = PANEL.x + 8; // content left edge
+const PREVIEW_SCALE = 5;
+
+const STAGE_KEY = 'customize-stage';
+
+export class AvatarCustomizeScene extends Phaser.Scene {
+  private data0: AvatarCustomizeData = {} as AvatarCustomizeData;
+  private edit: AvatarSettings = { ...state.avatar };
+  private tab: Tab = 'body';
+  private preview!: Phaser.GameObjects.Sprite;
+  private mini!: Phaser.GameObjects.Sprite;
+  private content!: Phaser.GameObjects.Container;
+  private tabButtons: Button[] = [];
+  private preexisting = new Set<string>();
+
+  constructor() { super('AvatarCustomize'); }
+
+  init(data: AvatarCustomizeData): void {
+    this.data0 = data ?? ({} as AvatarCustomizeData);
+    this.edit = { ...state.avatar };
+    this.tab = 'body';
+    this.tabButtons = [];
+  }
+
+  create(): void {
+    this.cameras.main.fadeIn(260, 23, 20, 28);
+    this.preexisting = new Set(this.textures.getTextureKeys().filter((k) => k.startsWith('avatar-')));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
+
+    const g = this.add.graphics();
+    g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, GAME_WIDTH, 270);
+    // Faint tide lines behind the UI so the backdrop isn't a dead flat color.
+    g.fillStyle(PALETTE.basalt, 0.55);
+    for (let y = 6; y < 270; y += 12) for (let x = (y * 7) % 18; x < GAME_WIDTH; x += 18) g.fillRect(x, y, 6, 1);
+
+    const newGame = !!this.data0.newGame;
+    text(this, 12, 8, newGame ? 'Create your fisher' : 'Your fisher', { scale: 2, color: PALETTE.foam });
+    text(this, PANEL.x + PANEL.w, 13, newGame ? 'Change it later at the harbor.' : 'Your look follows you everywhere.',
+      { color: COLORS.dim, origin: [1, 0] });
+
+    this.buildStage(g);
+    stonePanel(g, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+    g.fillStyle(PALETTE.basaltDark).fillRect(PANEL.x + 6, PANEL.y + 25, PANEL.w - 12, 1);
+    g.fillStyle(PALETTE.basaltLight).fillRect(PANEL.x + 6, PANEL.y + 26, PANEL.w - 12, 1);
+
+    TABS.forEach((t, i) => {
+      const b = button(this, CX + i * 70, PANEL.y + 5, 64, 16, `${i + 1} ${t.label}`, () => this.setTab(t.id));
+      this.tabButtons.push(b);
+    });
+
+    this.content = this.add.container(0, 0);
+
+    // Bottom bar.
+    button(this, STAGE.x, 244, 72, 18, 'Randomize', () => this.randomize());
+    if (!newGame) button(this, STAGE.x + 80, 244, 72, 18, 'Back', () => this.cancel(), { color: PALETTE.foam });
+    text(this, PANEL.x + 4, 249, 'Arrows change, 1-3 switch tabs', { color: COLORS.dim });
+    button(this, PANEL.x + PANEL.w - 104, 244, 104, 18, newGame ? 'Set sail' : 'Save look', () => this.confirm(), { color: PALETTE.canola });
+
+    onKey(this, (e) => this.key(e));
+    this.refresh();
+  }
+
+  // ---------------- stage ----------------
+
+  private buildStage(g: Phaser.GameObjects.Graphics): void {
+    const { x, y, w, h } = STAGE;
+    if (!this.textures.exists(STAGE_KEY)) this.paintStage(w - 2, h - 2);
+    g.fillStyle(PALETTE.basaltDark).fillRect(x - 1, y - 1, w + 2, h + 2);
+    g.fillStyle(PALETTE.basaltLight).fillRect(x, y, w, h);
+    this.add.image(x + 1, y + 1, STAGE_KEY).setOrigin(0);
+    const floor = y + h - 16;
+    this.preview = makeAvatar(this, x + w / 2 - 6, floor, { settings: this.edit, scale: PREVIEW_SCALE });
+    // The same look at true size, the way it appears in the boat and at the grill.
+    this.mini = makeAvatar(this, x + w - 16, floor + 2, { settings: this.edit });
+    text(this, x + w - 16, floor + 5, '1x', { color: PALETTE.foam, origin: [0.5, 0] });
+  }
+
+  /** Dawn over the harbor: dithered sky, Seongsan on the horizon, glittering sea, a basalt dock. */
+  private paintStage(w: number, h: number): void {
+    const tex = this.textures.createCanvas(STAGE_KEY, w, h)!;
+    const ctx = tex.getContext();
+    const horizon = 104;
+    ditherGradient(ctx, 0, 0, w, horizon, [0x24346e, 0x3f6fa8, 0x8cc4d0, 0xf4dca0, 0xf6b86a], 12);
+    // Low sun and Seongsan Ilchulbong's flat crater rim.
+    for (let yy = -11; yy <= 11; yy++) for (let xx = -11; xx <= 11; xx++) {
+      const d = xx * xx + yy * yy;
+      if (d <= 121 && horizon - 10 + yy < horizon) { ctx.fillStyle = d < 70 ? '#fff6d8' : '#ffe08a'; ctx.fillRect(112 + xx, horizon - 10 + yy, 1, 1); }
+    }
+    ctx.fillStyle = css(rgb(0x4a3a5a));
+    for (let xx = 4; xx < 70; xx++) {
+      const d = Math.abs(xx - 36) / 32;
+      const hh = Math.round(d < 0.45 ? 15 : 15 * Math.pow(1 - (d - 0.45) / 0.55, 0.7));
+      if (hh > 0) ctx.fillRect(xx, horizon - hh, 1, hh);
+    }
+    const seaH = h - horizon;
+    ditherGradient(ctx, 0, horizon, w, seaH, [0x6ad0c8, 0x3fc6c0, 0x2a8aa0, 0x1d4a7a], 7);
+    ctx.fillStyle = '#fff2c0';
+    for (let yy = horizon + 2; yy < horizon + 40; yy += 3) {
+      const span = 3 + (yy - horizon) * 0.6;
+      for (let xx = Math.floor(112 - span); xx < 112 + span; xx++) if (bayer(xx * 5, yy) < 0.18) ctx.fillRect(xx, yy, 2, 1);
+    }
+    ctx.fillStyle = 'rgba(234,244,239,0.55)';
+    for (let yy = horizon + 8; yy < h - 30; yy += 9) for (let xx = (yy * 13) % 23; xx < w; xx += 23) ctx.fillRect(xx, yy, 5, 1);
+    // Basalt dock: dark porous stone with a lit lip.
+    const dockY = h - 28;
+    ctx.fillStyle = css(rgb(PALETTE.basaltDark)); ctx.fillRect(0, dockY - 1, w, h - dockY + 1);
+    ctx.fillStyle = css(rgb(PALETTE.basalt)); ctx.fillRect(0, dockY + 1, w, h - dockY - 1);
+    ctx.fillStyle = css(rgb(0x6a6070)); ctx.fillRect(0, dockY, w, 1);
+    ctx.fillStyle = css(rgb(PALETTE.basaltLight));
+    for (let xx = 0; xx < w; xx += 19) ctx.fillRect(xx, dockY + 1, 1, h - dockY);
+    ctx.fillStyle = css(rgb(PALETTE.basaltDark));
+    for (let i = 0; i < 70; i++) {
+      const px = Math.floor(bayer(i * 7, i * 3) * w + i * 37) % w;
+      const py = dockY + 3 + ((i * 11) % (h - dockY - 4));
+      ctx.fillRect(px, py, i % 3 ? 1 : 2, 1);
+    }
+    // A coiled mooring rope and a bollard give the dock a sense of scale.
+    ctx.fillStyle = '#17141c'; ctx.fillRect(16, dockY - 9, 8, 9);
+    ctx.fillStyle = '#4a4352'; ctx.fillRect(17, dockY - 8, 6, 8);
+    ctx.fillStyle = '#6a6070'; ctx.fillRect(17, dockY - 8, 6, 1); ctx.fillRect(15, dockY - 10, 10, 2);
+    ctx.fillStyle = '#17141c'; ctx.fillRect(15, dockY - 10, 10, 1);
+    ctx.fillStyle = '#c8a070';
+    for (const [rx, ry] of [[26, 0], [30, -1], [34, 0], [28, -2], [32, -2]]) ctx.fillRect(rx, dockY + ry - 1, 4, 1);
+    tex.refresh();
+  }
+
+  // ---------------- state changes ----------------
+
+  private set(patch: Partial<AvatarSettings>): void {
+    this.edit = { ...this.edit, ...patch };
+    this.refresh();
+  }
+
+  private setTab(t: Tab): void {
+    if (this.tab === t) return;
+    this.tab = t;
+    this.refresh();
+  }
+
+  private refresh(): void {
+    playAvatar(this.preview, 'idle', this.edit);
+    playAvatar(this.mini, 'idle', this.edit);
+    this.tabButtons.forEach((b, i) => b.setSelected(TABS[i].id === this.tab));
+    this.content.removeAll(true);
+    if (this.tab === 'body') this.buildBody();
+    else if (this.tab === 'hair') this.buildHair();
+    else this.buildOutfit();
+  }
+
+  private randomize(): void {
+    const r = (n: number) => Math.floor(Math.random() * n);
+    const top = r(CLOTH_COLORS.length);
+    let bottom = r(CLOTH_COLORS.length - 1);
+    if (bottom >= top) bottom++;
+    this.set({ body: Math.random() < 0.5 ? 'male' : 'female', hair: r(10), hairColor: r(HAIR_COLORS.length), skin: r(SKIN_TONES.length), outfit: r(OUTFITS.length), top, bottom });
+  }
+
+  private confirm(): void {
+    state.avatar = { ...this.edit };
+    SaveSystem.save();
+    goTo(this, this.data0.returnTo ?? 'Title', this.data0.returnData);
+  }
+
+  private cancel(): void {
+    goTo(this, this.data0.returnTo ?? 'Title', this.data0.returnData);
+  }
+
+  private key(e: KeyboardEvent): void {
+    const cycle = (v: number, n: number, d: number) => (v + d + n) % n;
+    const k = e.key;
+    if (k === '1' || k === '2' || k === '3') { audio.click(); this.setTab(TABS[Number(k) - 1].id); return; }
+    if (k === 'Tab') {
+      e.preventDefault();
+      audio.click();
+      const i = TABS.findIndex((t) => t.id === this.tab);
+      this.setTab(TABS[cycle(i, TABS.length, e.shiftKey ? -1 : 1)].id);
+      return;
+    }
+    if (k === 'Enter') { this.confirm(); return; }
+    if (k === 'Escape' && !this.data0.newGame) { this.cancel(); return; }
+    if (k === 'r' || k === 'R') { audio.click(); this.randomize(); return; }
+    const dx = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
+    const dy = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    audio.click();
+    const a = this.edit;
+    if (this.tab === 'body') {
+      if (dx) this.set({ body: a.body === 'male' ? 'female' : 'male' });
+      else this.set({ skin: cycle(a.skin, SKIN_TONES.length, dy) });
+    } else if (this.tab === 'hair') {
+      if (dx) this.set({ hair: cycle(a.hair, 10, dx) });
+      else this.set({ hairColor: cycle(a.hairColor, HAIR_COLORS.length, dy) });
+    } else {
+      if (dx) this.set({ outfit: cycle(a.outfit, OUTFITS.length, dx) });
+      else this.set({ top: cycle(a.top, CLOTH_COLORS.length, dy) });
+    }
+  }
+
+  // ---------------- tab content ----------------
+
+  private label(x: number, y: number, name: string, value: string): void {
+    const a = text(this, x, y, name, { color: COLORS.dim });
+    const b = text(this, x + a.width + 6, y, value, { color: PALETTE.foam });
+    this.content.add([a, b]);
+  }
+
+  /** A clickable stone card holding a picture; turquoise frame when selected. */
+  private card(x: number, y: number, w: number, h: number, selected: boolean, onClick: () => void,
+    fill: (c: Phaser.GameObjects.Container) => void): void {
+    const c = this.add.container(x, y);
+    const g = this.add.graphics();
+    const draw = (hover: boolean) => {
+      g.clear();
+      g.fillStyle(PALETTE.basaltDark).fillRect(0, 0, w, h);
+      g.fillStyle(selected ? 0x24414a : hover ? 0x3a3442 : 0x221e28).fillRect(1, 1, w - 2, h - 2);
+      if (selected) {
+        g.fillStyle(PALETTE.turquoise).fillRect(0, 0, w, 1).fillRect(0, h - 1, w, 1).fillRect(0, 0, 1, h).fillRect(w - 1, 0, 1, h);
+      } else if (hover) {
+        g.fillStyle(PALETTE.tangerine).fillRect(0, 0, w, 1).fillRect(0, h - 1, w, 1).fillRect(0, 0, 1, h).fillRect(w - 1, 0, 1, h);
+      }
+    };
+    draw(false);
+    c.add(g);
+    fill(c);
+    const zone = this.add.zone(w / 2, h / 2, w, h).setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => draw(true));
+    zone.on('pointerout', () => draw(false));
+    zone.on('pointerdown', () => { audio.click(); onClick(); });
+    c.add(zone);
+    this.content.add(c);
+  }
+
+  /** Color chip: a 3-tone bevel of the color itself, ringed in tangerine when selected. */
+  private swatch(x: number, y: number, w: number, h: number, color: number, selected: boolean, onClick: () => void): void {
+    const c = this.add.container(x, y);
+    const g = this.add.graphics();
+    const draw = (hover: boolean) => {
+      g.clear();
+      if (selected) g.fillStyle(PALETTE.tangerine).fillRect(-2, -2, w + 4, h + 4);
+      else if (hover) g.fillStyle(PALETTE.foam).fillRect(-2, -2, w + 4, h + 4);
+      g.fillStyle(PALETTE.basaltDark).fillRect(-1, -1, w + 2, h + 2);
+      g.fillStyle(color).fillRect(0, 0, w, h);
+      g.fillStyle(0xffffff, 0.28).fillRect(0, 0, w, 1).fillRect(0, 0, 1, h);
+      g.fillStyle(0x1a1830, 0.3).fillRect(0, h - 2, w, 2).fillRect(w - 1, 0, 1, h);
+      if (selected) g.fillStyle(PALETTE.basaltDark).fillRect(w / 2 - 1, h / 2 - 1, 2, 2);
+    };
+    draw(false);
+    const zone = this.add.zone(w / 2, h / 2, w + 2, h + 2).setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => draw(true));
+    zone.on('pointerout', () => draw(false));
+    zone.on('pointerdown', () => { audio.click(); onClick(); });
+    c.add([g, zone]);
+    this.content.add(c);
+  }
+
+  /** Full-body thumbnail of a look (first idle frame, no animation). */
+  private figure(c: Phaser.GameObjects.Container, x: number, y: number, look: AvatarSettings, scale: number): void {
+    const keys = ensureAvatar(this, look);
+    c.add(this.add.image(x, y, keys.texture, 0).setOrigin(0.5, 1).setScale(scale));
+  }
+
+  private buildBody(): void {
+    const a = this.edit;
+    const top = PANEL.y + 34;
+    this.label(CX, top, 'Body', a.body === 'male' ? 'Male' : 'Female');
+    (['male', 'female'] as BodyType[]).forEach((body, i) => {
+      const x = CX + i * 86;
+      this.card(x, top + 14, 80, 128, a.body === body, () => this.set({ body }), (c) => {
+        this.figure(c, 40, 110, { ...a, body }, 3);
+        c.add(text(this, 40, 115, body === 'male' ? 'Male' : 'Female', { origin: [0.5, 0], color: a.body === body ? PALETTE.turquoise : PALETTE.foam }));
+      });
+    });
+    const sx = CX + 180;
+    this.content.add(text(this, sx, top, 'Avatar color', { color: COLORS.dim }));
+    SKIN_TONES.forEach((s, i) => {
+      this.swatch(sx + (i % 2) * 52, top + 18 + Math.floor(i / 2) * 26, 46, 18, s.color, a.skin === i, () => this.set({ skin: i }));
+    });
+    this.content.add(text(this, sx, top + 124, SKIN_TONES[a.skin].name, { color: PALETTE.foam }));
+    this.content.add(text(this, CX, top + 152, 'Hairstyle and outfit carry over.', { color: COLORS.dim }));
+  }
+
+  private buildHair(): void {
+    const a = this.edit;
+    const top = PANEL.y + 34;
+    const cap = a.body === 'male' && a.hair === 9;
+    this.label(CX, top, 'Hairstyle', HAIRSTYLES[a.body][a.hair]);
+    for (let i = 0; i < 10; i++) {
+      const x = CX + (i % 5) * 56, y = top + 13 + Math.floor(i / 5) * 56;
+      this.card(x, y, 52, 52, a.hair === i, () => this.set({ hair: i }), (c) => {
+        const keys = ensureAvatar(this, { ...a, hair: i });
+        // Head crop: frame columns 4-19, rows 0-15, shown at 3x.
+        const img = this.add.image(2 - 4 * 3, 2, keys.texture, 0).setOrigin(0).setScale(3).setCrop(4, 0, 16, 16);
+        c.add(img);
+      });
+    }
+    const cy = top + 128;
+    this.label(CX, cy, cap ? 'Cap color' : 'Hair color', HAIR_COLORS[a.hairColor].name);
+    HAIR_COLORS.forEach((hc, i) => this.swatch(CX + 1 + i * 35, cy + 14, 30, 14, hc.color, a.hairColor === i, () => this.set({ hairColor: i })));
+  }
+
+  private buildOutfit(): void {
+    const a = this.edit;
+    const top = PANEL.y + 34;
+    const o = OUTFITS[a.outfit];
+    this.label(CX, top, 'Outfit', o.name);
+    OUTFITS.forEach((_, i) => {
+      this.card(CX + i * 56, top + 13, 52, 74, a.outfit === i, () => this.set({ outfit: i }), (c) => this.figure(c, 26, 70, { ...a, outfit: i }, 2));
+    });
+    const row = (y: number, name: string, key: 'top' | 'bottom') => {
+      this.label(CX, y, name, CLOTH_COLORS[a[key]].name);
+      CLOTH_COLORS.forEach((cc, i) => this.swatch(CX + 1 + i * 28, y + 13, 24, 12, cc.color, a[key] === i, () => this.set({ [key]: i })));
+    };
+    row(top + 94, o.top, 'top');
+    row(top + 128, o.bottom, 'bottom');
+  }
+
+  // ---------------- cleanup ----------------
+
+  /** Drop the textures/animations of looks that were only tried on here. */
+  private cleanup(): void {
+    const keep = `avatar-${avatarId(state.avatar)}`;
+    const textures = this.textures;
+    const anims = this.anims;
+    const stale = textures.getTextureKeys().filter((k) => k.startsWith('avatar-') && k !== keep && !this.preexisting.has(k));
+    // Defer until this scene's display list has been torn down.
+    window.setTimeout(() => {
+      for (const k of stale) {
+        for (const suffix of ['idle', 'walk', 'sit']) if (anims.exists(`${k}-${suffix}`)) anims.remove(`${k}-${suffix}`);
+        if (textures.exists(k)) textures.remove(k);
+      }
+    }, 0);
+  }
+}

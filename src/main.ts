@@ -7,10 +7,16 @@ import { CoolerSelectScene } from './scenes/CoolerSelectScene';
 import { CookingScene } from './scenes/CookingScene';
 import { NightSummaryScene } from './scenes/NightSummaryScene';
 import { UpgradeShopScene } from './scenes/UpgradeShopScene';
+import { AvatarCustomizeScene } from './scenes/AvatarCustomizeScene';
+import { BoatCustomizeScene } from './scenes/BoatCustomizeScene';
+import { TransitionScene } from './scenes/TransitionScene';
+import { FishJournalScene } from './scenes/FishJournalScene';
 import { state } from './state/GameState';
+import { SaveSystem } from './state/SaveSystem';
 import { audio } from './systems/AudioManager';
 
 audio.init();
+SaveSystem.loadAvatar();
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -24,7 +30,8 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: { activePointers: 1 },
-  scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, NightSummaryScene, UpgradeShopScene],
+  scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, NightSummaryScene, UpgradeShopScene,
+    AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene],
 });
 
 // Debug handles for the browser console (e.g. __state.money = 9999).
