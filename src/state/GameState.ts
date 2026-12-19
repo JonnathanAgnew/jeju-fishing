@@ -4,6 +4,49 @@ import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
 import { BOATS, RODS } from '../config/upgradeData';
 import { RIVALS } from '../config/rivalData';
 import { SEA_CONDITIONS, seaById } from '../config/seaData';
+import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
+import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
+
+// ---------- v0.2 shared types (locked: other modules build on these) ----------
+
+/** Player avatar. Every number is an index into the matching table in config/avatarData.ts. */
+export interface AvatarSettings {
+  body: BodyType;
+  hair: number; // index into HAIRSTYLES[body] (0-9)
+  hairColor: number; // HAIR_COLORS
+  skin: number; // SKIN_TONES
+  outfit: number; // OUTFITS (0-4)
+  top: number; // CLOTH_COLORS
+  bottom: number; // CLOTH_COLORS
+}
+
+export const DEFAULT_AVATAR: AvatarSettings = { body: 'male', hair: 1, hairColor: 0, skin: 3, outfit: 0, top: 0, bottom: 4 };
+
+/** Per-boat decal state for upgraded boats (levels 2-5). */
+export interface DecalState {
+  owned: number[]; // indices into DECALS[level] that have been bought
+  active: number; // index into DECALS[level], or -1 for none
+  color: number; // index into DECAL_COLORS
+}
+
+/** Boat cosmetics. Paints apply to the starter kayak; decals to boats 2-5. */
+export interface BoatCosmetics {
+  ownedPaints: number[]; // indices into PAINTS
+  paint: number; // active PAINTS index, or -1 for the free factory finish
+  decals: Record<number, DecalState>; // keyed by boat level 2-5
+}
+
+/** Fish Journal collection stats. */
+export interface JournalData {
+  caught: Record<FishTier, number>; // lifetime catches per tier
+  bestPlate: number; // best single-plate payout ($)
+  perfectPlates: number; // lifetime 100% plates
+  badges: string[]; // ids of journal milestones already awarded (see JournalSystem)
+}
+
+export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, bestPlate: 0, perfectPlates: 0, badges: [] });
+export const defaultCosmetics = (): BoatCosmetics => ({ ownedPaints: [], paint: -1, decals: {} });
+
 
 export interface CaughtFish { id: number; tier: FishTier; }
 
@@ -27,6 +70,10 @@ export interface SaveData {
   cravings: FishTier[];
   sea?: string;
   rivalRatings: number[];
+  avatar?: AvatarSettings;
+  boatCosmetics?: BoatCosmetics;
+  journal?: JournalData;
+  rivalsPassed?: number[];
 }
 
 let nextFishId = 1;
@@ -41,6 +88,10 @@ export class GameState {
   cravings: FishTier[] = [];
   seaId = SEA_CONDITIONS[0].id;
   rivalRatings: number[] = RIVALS.map((r) => r.rating);
+  avatar: AvatarSettings = { ...DEFAULT_AVATAR };
+  boatCosmetics: BoatCosmetics = defaultCosmetics();
+  journal: JournalData = emptyJournal();
+  rivalsPassed: number[] = []; // RIVALS indices whose rating you've passed (one-time milestone + cooler sticker)
 
   // Per-day, not saved.
   caught: CaughtFish[] = [];
@@ -54,8 +105,11 @@ export class GameState {
   get capacity() { return this.boat.capacity; }
   get sea() { return seaById(this.seaId); }
 
+  /** Starts a fresh run. The avatar is kept so the customize screen can start from the last look. */
   newGame(): void {
+    const avatar = { ...this.avatar };
     Object.assign(this, new GameState());
+    this.avatar = avatar;
     this.rollCravings();
     this.rollSea();
   }
@@ -93,6 +147,12 @@ export class GameState {
     this.seaId = SEA_CONDITIONS[SEA_CONDITIONS.length - 1].id;
   }
 
+  /** Decal state for a boat level, created on first use. */
+  decalsFor(level: number): DecalState {
+    if (!this.boatCosmetics.decals[level]) this.boatCosmetics.decals[level] = { owned: [], active: -1, color: 0 };
+    return this.boatCosmetics.decals[level];
+  }
+
   isCraving(tier: FishTier): boolean { return this.cravings.includes(tier); }
 
   addCatch(tier: FishTier): CaughtFish {
@@ -120,6 +180,7 @@ export class GameState {
     return {
       day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
+      avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
     };
   }
 
@@ -134,9 +195,55 @@ export class GameState {
     this.rivalRatings = Array.isArray(d.rivalRatings) && d.rivalRatings.length === RIVALS.length
       ? d.rivalRatings : RIVALS.map((r) => r.rating);
     if (this.cravings.length !== CRAVINGS_PER_DAY) this.rollCravings();
+    this.avatar = sanitizeAvatar(d.avatar);
+    this.boatCosmetics = sanitizeCosmetics(d.boatCosmetics);
+    this.journal = sanitizeJournal(d.journal);
+    this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }
+}
+
+const idx = (v: unknown, len: number, fallback: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < len ? (v as number) : fallback);
+
+function sanitizeAvatar(a: Partial<AvatarSettings> | undefined): AvatarSettings {
+  const d = DEFAULT_AVATAR;
+  if (!a || typeof a !== 'object') return { ...d };
+  const body: BodyType = a.body === 'female' ? 'female' : 'male';
+  return {
+    body,
+    hair: idx(a.hair, HAIRSTYLES[body].length, 0),
+    hairColor: idx(a.hairColor, HAIR_COLORS.length, d.hairColor),
+    skin: idx(a.skin, SKIN_TONES.length, d.skin),
+    outfit: idx(a.outfit, OUTFITS.length, d.outfit),
+    top: idx(a.top, CLOTH_COLORS.length, d.top),
+    bottom: idx(a.bottom, CLOTH_COLORS.length, d.bottom),
+  };
+}
+
+function sanitizeCosmetics(c: Partial<BoatCosmetics> | undefined): BoatCosmetics {
+  const out = defaultCosmetics();
+  if (!c || typeof c !== 'object') return out;
+  out.ownedPaints = Array.isArray(c.ownedPaints) ? c.ownedPaints.filter((i) => idx(i, PAINTS.length, -1) >= 0) : [];
+  out.paint = out.ownedPaints.includes(c.paint as number) ? (c.paint as number) : -1;
+  for (const lvl of Object.keys(DECALS).map(Number)) {
+    const ds = c.decals?.[lvl];
+    if (!ds) continue;
+    const n = DECALS[lvl].length;
+    const owned = Array.isArray(ds.owned) ? ds.owned.filter((i) => idx(i, n, -1) >= 0) : [];
+    out.decals[lvl] = { owned, active: owned.includes(ds.active) ? ds.active : -1, color: idx(ds.color, DECAL_COLORS.length, 0) };
+  }
+  return out;
+}
+
+function sanitizeJournal(j: Partial<JournalData> | undefined): JournalData {
+  const out = emptyJournal();
+  if (!j || typeof j !== 'object') return out;
+  for (const t of FISH_TIERS) out.caught[t] = Math.max(0, Math.floor(Number(j.caught?.[t]) || 0));
+  out.bestPlate = Math.max(0, Number(j.bestPlate) || 0);
+  out.perfectPlates = Math.max(0, Math.floor(Number(j.perfectPlates) || 0));
+  out.badges = Array.isArray(j.badges) ? j.badges.filter((b) => typeof b === 'string') : [];
+  return out;
 }
 
 export const state = new GameState();
