@@ -4,7 +4,8 @@
 // it is capped at the largest size that still fits (see fitScale).
 import Phaser from 'phaser';
 
-const KEY = 'jeju-fishing-ui-scale-v1';
+// v2: Compact 85% became the default, so the key was bumped to give every browser the new default once.
+const KEY = 'jeju-fishing-ui-scale-v2';
 
 export const UI_SCALES = [
   { label: 'Compact', value: 0.85 },
@@ -14,7 +15,7 @@ export const UI_SCALES = [
 ] as const;
 
 const events = new Phaser.Events.EventEmitter();
-let index = 1;
+let index = 0;
 try {
   const raw = localStorage.getItem(KEY);
   const v = raw === null ? NaN : Number(raw);
@@ -41,4 +42,10 @@ export function onUiScale(scene: Phaser.Scene, fn: (s: number) => void): void {
 /** The chosen scale, capped so a group of base size (w, h) fits in (maxW, maxH). */
 export function fitScale(s: number, w: number, h: number, maxW: number, maxH = Infinity): number {
   return Math.min(s, maxW / w, maxH / h);
+}
+
+/** Global listener (not tied to a scene), e.g. the HTML overlay's --ui-scale. Returns an unsubscribe. */
+export function onUiScaleChange(fn: (s: number) => void): () => void {
+  events.on('change', fn);
+  return () => { events.off('change', fn); };
 }

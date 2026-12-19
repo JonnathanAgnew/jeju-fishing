@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.3 Alpha`** (Option A demo + the v0.2 passes and both v0.3 passes below).
+**Current version: `v0.3 Alpha`** (Option A demo + the v0.2 passes and the v0.3 passes below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -68,6 +68,13 @@
 - **Title:** pixel-art Florida Lake at golden hour (`src/ui/lake/lakeArt.ts`): dithered sky, cypress and palm treeline, reflections, four boats with anglers casting on staggered timers, egret, birds, dragonflies, lily pads. Glass title card, `v0.3 Alpha` badge and a "Vibe Coded by Jay Jay" credit pill.
 - **All screens** (Fishing HUD and briefing, catch bar, cooler, Harbor and customization, grill tickets and HUD, night summary, Fish Journal, Pause menu, transitions, award toasts) use the glass theme.
 
+## v0.3 Alpha, Pass 3 (built): native-DPI HTML Liquid Glass overlay
+- **Overlay (`src/ui/dom/UiOverlay.ts`, `src/ui/dom/glass.css`):** `#ui-root` (in `index.html`) is kept on the canvas's exact CSS rect (ResizeObserver + window/visualViewport resize + Phaser scale resize). It sets `--k` (canvas width / 960) and `--ui-scale`; root font-size is `16px × --k × --ui-scale`, so DOM UI sized in `em` scales with the canvas and UI Scale. The root is `pointer-events: none`; only buttons, `.ui-interactive` and dialogs take clicks, so canvas play passes through. `mountSceneUi(scene, theme)` mounts a per-scene layer that is removed on shutdown/destroy, hidden on pause/sleep (e.g. under the Fish Journal overlay) and fades with the camera fade. Glass buttons drop focus after mouse clicks so game keys (Space/Enter) never re-press them.
+- **Fonts:** Google Fonts `Fredoka` 600/700 (display titles) and `Plus Jakarta Sans` 500/600/700 with tabular numbers (HUD, buttons).
+- **Themes:** `.theme-lake-dusk` (Title), `.theme-nautical` (Fishing), `.theme-boathouse` (Harbor Shop, ready for migration), `.theme-ember` (Beach Grill). Real `backdrop-filter: blur(16px) saturate(145%)`, soft top-to-bottom reflection, 1px themed rim.
+- **UI Scale default is now Compact 85%** (key `jeju-fishing-ui-scale-v2`).
+- **Title screen** and **Pause menu** are HTML glass. The Phaser canvas keeps only the pixel-art lake. Title settings gear opens Sound / Music / UI Scale. Other scenes still use the Phaser glass kit in `widgets.ts`.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 20× Lv.1), 16 species:**
@@ -118,7 +125,7 @@ jeju-fishing/
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene
     ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem
-    └── ui/          # widgets (glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
+    └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 
 Use delta for all timers, movement, heat, and minigame physics.

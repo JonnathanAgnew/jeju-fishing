@@ -318,7 +318,6 @@ export class FishingScene extends Phaser.Scene {
     dm.setScale(s).setPosition(GAME_WIDTH - m, m + 20 * s + 4);
     this.endBtn.container.setScale(s);
     this.moveEndBtn(GAME_WIDTH - m - 84 * s, GAME_HEIGHT - m - 16 * s);
-    this.pause.layoutButton(s);
     this.hud.hint.setScale(s);
     this.hintScale = s;
     this.layoutDay1Hint(s);
