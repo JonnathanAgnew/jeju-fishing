@@ -331,3 +331,42 @@
 @media (prefers-reduced-motion: reduce) {
   .fishing-hud *:not(.fh-toast) { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
 }
+
+/* ---------- v0.5 Day 1 How to Fish card ------------------------------------------------------------ */
+.fishing-hud .fh-scrim--tut { cursor: default; }
+.fishing-hud .fh-tut { width: 27em; gap: 0.55em; }
+.fishing-hud .fh-tut__eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5em;
+  font-size: 0.78em; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--glass-text-soft);
+}
+.fishing-hud .fh-tut__steps { list-style: none; margin: 0.1em 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.45em; }
+.fishing-hud .fh-tut__step {
+  display: grid; grid-template-columns: 1.9em minmax(0, 1fr); gap: 0.7em; align-items: start;
+  padding: 0.55em 0.7em 0.55em 0.55em;
+  border-radius: 0.85em;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(166, 238, 240, 0.18);
+}
+.fishing-hud .fh-tut__num {
+  width: 1.9em; height: 1.9em; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1em; color: var(--gold-ink);
+  background: linear-gradient(180deg, var(--gold-top), var(--gold-bot));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0.2em 0.6em -0.2em rgba(150, 90, 10, 0.7);
+}
+.fishing-hud .fh-tut__text { display: flex; flex-direction: column; gap: 0.15em; min-width: 0; }
+.fishing-hud .fh-tut__text > b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.02em; }
+.fishing-hud .fh-tut__text p { margin: 0; font-size: 0.84em; font-weight: 500; line-height: 1.45; color: var(--glass-text-soft); }
+.fishing-hud .fh-key {
+  display: inline-block; padding: 0.05em 0.45em; margin: 0 0.05em;
+  border-radius: 0.4em;
+  font: inherit; font-weight: 800; font-size: 0.92em; color: var(--glass-text);
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: inset 0 -0.12em 0 rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+.fishing-hud .fh-tut__bubble { color: var(--seaglass); text-shadow: 0 0 0.6em rgba(166, 236, 216, 0.7); }
+.fishing-hud .fh-tut__mult { color: var(--brass-hi); font-weight: 800; }
+.fishing-hud .fh-tut__go { align-self: center; margin-top: 0.2em; font-size: 1.02em; padding-inline: 1.6em; }
+.fishing-hud .fh-tut__gear { text-align: center; font-size: 0.74em; }

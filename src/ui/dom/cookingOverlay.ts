@@ -178,7 +178,7 @@ export class CookingOverlay {
     const tray = h('div', { class: 'glass cook-tray' },
       row('Seasoning', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
       row('Topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
-      h('div', { class: 'cook-tray__hint' }, 'Double-click a plated fish to instant-serve'));
+      h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'));
 
     this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
 
@@ -196,6 +196,9 @@ export class CookingOverlay {
   }
 
   setCloseLabel(s: string): void { this.setClose(s); }
+
+  /** v0.5: while the trophy cutting board is up, the HUD dims and stops taking clicks. */
+  setPrepping(on: boolean): void { this.layer.classList.toggle('is-prepping', on); }
   setCloseEnabled(on: boolean): void { this.closeBtn.disabled = !on; }
 
   setTicket(i: number, t: TicketView | null): void {

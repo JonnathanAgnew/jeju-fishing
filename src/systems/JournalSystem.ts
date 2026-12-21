@@ -24,6 +24,7 @@ function grant(id: string, out: Award[]): void {
   if (!def) return;
   j.badges.push(id);
   state.money += def.cash;
+  if (def.cash) state.ledger.milestoneBounties.push({ title: def.title, cash: def.cash });
   out.push({ id, title: def.title, detail: def.detail, cash: def.cash });
 }
 
@@ -75,6 +76,7 @@ export function checkRivalMilestones(): Award[] {
     const def = RIVAL_BADGES[i];
     state.rivalsPassed.push(i);
     state.money += def.cash;
+    if (def.cash) state.ledger.milestoneBounties.push({ title: def.title, cash: def.cash });
     out.push({ id: def.id, title: def.title, detail: def.detail, cash: def.cash, sticker: i });
   });
   return out;

@@ -67,6 +67,32 @@ export interface ServedPlate {
   streak: number; // consecutive perfect plates including this one (0 if imperfect)
 }
 
+/** v0.5 itemized receipt: where every dollar of tonight's take came from. Not saved. */
+export interface LedgerFish { speciesId: string; name: string; count: number; baseEarned: number; }
+export interface LedgerTip { speciesId: string; name: string; count: number; tipEarned: number; }
+export interface NightLedger {
+  /** Plates served, by species: list price × count (Burnt plates are listed with $0). */
+  fishSold: LedgerFish[];
+  /** Change from missed order details (doneness / seasoning / topping) and Burnt plates. Zero or negative. */
+  accuracyAdjust: number;
+  /** Plates that were not 100% (or were Burnt), for the accuracy line. */
+  missedPlates: number;
+  /** Taste of the Day 2× bonus cash. */
+  cravingBonus: number;
+  /** Perfect plates by species, with the perfect-streak bonus earned on them. */
+  perfectTips: LedgerTip[];
+  /** Crispy Flip sear tips (v0.5). */
+  flipTips: { count: number; tipEarned: number };
+  /** Fresh-Packed (+10%) tight-pack tips. */
+  tightPackBonus: number;
+  /** Journal / rival bounties paid since this morning. */
+  milestoneBounties: { title: string; cash: number }[];
+}
+export const emptyLedger = (): NightLedger => ({
+  fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
+  tightPackBonus: 0, milestoneBounties: [],
+});
+
 export interface SaveData {
   version?: number; // SAVE_VERSION; missing on v0.3 and older saves
   day: number;
@@ -114,6 +140,8 @@ export class GameState {
   /** v0.4 setting: run Auto-Pack as soon as the cooler opens (offered from Boat Lv.3). Saved. */
   autoPackOnArrival = false;
   lastNight = { earnings: 0, stars: 0, prevRating: STARTING_RATING };
+  /** v0.5 itemized receipt. Bounties collect from the morning (catch discoveries count), plates from the night. */
+  ledger: NightLedger = emptyLedger();
 
   get boat() { return BOATS[this.boatLevel - 1]; }
   get rod() { return RODS[this.rodLevel - 1]; }
@@ -135,6 +163,7 @@ export class GameState {
     this.served = [];
     this.unserved = 0;
     this.tightPack = false;
+    this.ledger = emptyLedger();
     if (this.cravings.length !== this.cravingsWanted) this.rollCravings();
   }
 
@@ -187,6 +216,32 @@ export class GameState {
     const f = { id: nextFishId++, tier: sp.tier, species: sp.id };
     this.caught.push(f);
     return f;
+  }
+
+  /** Start the night's plate lines (bounties already earned today stay on the receipt). */
+  resetNightLedger(): void {
+    this.ledger = { ...emptyLedger(), milestoneBounties: this.ledger.milestoneBounties };
+  }
+
+  /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
+  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; perfect: boolean; missed: boolean }): void {
+    const L = this.ledger;
+    const name = speciesById(p.species).name;
+    let sold = L.fishSold.find((f) => f.speciesId === p.species);
+    if (!sold) L.fishSold.push(sold = { speciesId: p.species, name, count: 0, baseEarned: 0 });
+    sold.count += 1;
+    sold.baseEarned += p.listPrice;
+    L.accuracyAdjust += p.accuracyAdjust;
+    if (p.missed) L.missedPlates += 1;
+    L.cravingBonus += p.craving;
+    if (p.perfect) {
+      let tip = L.perfectTips.find((t) => t.speciesId === p.species);
+      if (!tip) L.perfectTips.push(tip = { speciesId: p.species, name, count: 0, tipEarned: 0 });
+      tip.count += 1;
+      tip.tipEarned += p.streak;
+    }
+    if (p.flip > 0) { L.flipTips.count += 1; L.flipTips.tipEarned += p.flip; }
+    L.tightPackBonus += p.tight;
   }
 
   static slotsOf(list: CaughtFish[]): number {

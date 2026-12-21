@@ -223,13 +223,19 @@ export const MINIGAME = {
     gap: [3.6, 6.2] as [number, number], // s between bubbles
     inZoneFor: 0.5, // s you must have held the green zone before one spawns
     shrinkTime: 1.25, // s for the ring to shrink from startR to nothing
-    startR: 12, // px, shrinking ring's starting radius
-    outerR: 7.5, // px: ring inside this = Good
-    middleR: 4.8, // px: Great
-    coreR: 2.4, // px: Perfect
+    // v0.5: the bubble is 1.8x bigger (was 12 / 7.5 / 4.8 / 2.4) so it reads mid-fight.
+    startR: 21.6, // px, shrinking ring's starting radius
+    outerR: 13.5, // px: ring inside this = Good
+    middleR: 8.6, // px: Great
+    coreR: 4.3, // px: Perfect
     mult: { good: 2.0, great: 2.5, perfect: 3.0 }, // reel-rate multiplier during the burst
     burstTime: 0.9, // s the burst lasts (no slip while it runs)
     popJolt: 0.015, // instant progress on a pop, times the multiplier
+    // v0.5 game feel, scaled by grade (FishingScene + CatchMinigame).
+    hitStopMs: { good: 0, great: 40, perfect: 65 }, // micro impact pause
+    yank: { good: 7, great: 12, perfect: 20 }, // px the hooked fish jerks upward
+    camKick: { good: 0, great: 5, perfect: 7 }, // px upward camera kick
+    zoomKick: { good: 0, great: 0, perfect: 0.035 }, // brief zoom punch (fraction of the 2x zoom)
   },
   eventTimeAfterDayEnds: true, // "Last Cast": nightfall waits for a hooked fish's fight to finish
 };

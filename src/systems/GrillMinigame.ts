@@ -1,6 +1,6 @@
 // Beach grill simulation: lid-driven temperature, per-slot cook progress, seasonings and toppings.
 import Phaser from 'phaser';
-import { DONENESS, DONENESS_THRESHOLDS, GRILL, GRILL_SLOTS, type Doneness, type Seasoning, type Topping } from '../config/cookingData';
+import { DONENESS, DONENESS_THRESHOLDS, FAN, FLIP, GRILL, GRILL_SLOTS, type Doneness, type Seasoning, type Topping } from '../config/cookingData';
 import type { CaughtFish } from '../state/GameState';
 
 export interface GrillSlot {
@@ -9,7 +9,12 @@ export interface GrillSlot {
   cook: number; // 0-100
   seasoning: Seasoning;
   topping: Topping;
+  /** v0.5 spatula flip: null until flipped, then how well it landed. */
+  flip: FlipGrade | null;
 }
+
+export type FlipGrade = 'crispy' | 'nice';
+const emptySlot = (): GrillSlot => ({ fish: null, seat: -1, cook: 0, seasoning: 'Plain', topping: 'None', flip: null });
 
 export function donenessOf(cook: number): Doneness {
   let d: Doneness = 'Raw';
@@ -20,7 +25,7 @@ export function donenessOf(cook: number): Doneness {
 export class GrillMinigame {
   temp = GRILL.tempStart;
   lidClosed = false;
-  slots: GrillSlot[] = Array.from({ length: GRILL_SLOTS }, () => ({ fish: null, seat: -1, cook: 0, seasoning: 'Plain', topping: 'None' }));
+  slots: GrillSlot[] = Array.from({ length: GRILL_SLOTS }, emptySlot);
 
   /** 0-100 grill temperature that shows as `c` degrees on the thermometer. */
   static tempForC(c: number): number {
@@ -58,13 +63,35 @@ export class GrillMinigame {
   place(fish: CaughtFish, seat: number): number {
     const i = this.slots.findIndex((s) => !s.fish);
     if (i < 0) return -1;
-    this.slots[i] = { fish, seat, cook: 0, seasoning: 'Plain', topping: 'None' };
+    this.slots[i] = { ...emptySlot(), fish, seat };
     return i;
   }
 
   take(i: number): GrillSlot {
     const s = this.slots[i];
-    this.slots[i] = { fish: null, seat: -1, cook: 0, seasoning: 'Plain', topping: 'None' };
+    this.slots[i] = emptySlot();
     return s;
+  }
+
+  /** Flip ring state for a slot: 0..1 ring closing toward the sweet spot (1 = closed), or null when no ring shows. */
+  flipRing(i: number): number | null {
+    const s = this.slots[i];
+    if (!s.fish || s.flip || this.lidClosed) return null;
+    if (s.cook < FLIP.ringFrom || s.cook > FLIP.ringUntil) return null;
+    return Phaser.Math.Clamp((s.cook - FLIP.ringFrom) / (FLIP.sweet - FLIP.ringFrom), 0, 1);
+  }
+
+  /** Flip slot i if its ring is showing. Returns the grade, or null when there is nothing to flip. */
+  flip(i: number): FlipGrade | null {
+    if (this.flipRing(i) === null) return null;
+    const s = this.slots[i];
+    s.flip = Math.abs(s.cook - FLIP.sweet) <= FLIP.sweetWindow ? 'crispy' : 'nice';
+    return s.flip;
+  }
+
+  /** One wave of the bamboo fan: a heat burst of FAN.heatC degrees on the thermometer. */
+  fan(): void {
+    const [lo, hi] = GRILL.displayTempC;
+    this.temp = Math.min(GRILL.tempMax, this.temp + (FAN.heatC / (hi - lo)) * (GRILL.tempMax - GRILL.tempMin));
   }
 }

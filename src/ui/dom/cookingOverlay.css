@@ -239,3 +239,8 @@
 @media (prefers-reduced-motion: reduce) {
   .cook-ui *, .cook-ui *::before { animation: none !important; transition: none !important; }
 }
+
+/* v0.5: the trophy cutting board is up on the canvas, so the HUD steps back. */
+.cook-ui.is-prepping > * { opacity: 0.3; transition: opacity 140ms ease; }
+.cook-ui.is-prepping button, .cook-ui.is-prepping .ui-interactive { pointer-events: none !important; }
+.cook-ui .cook-tray__hint b { color: #ffd27a; font-weight: 800; }

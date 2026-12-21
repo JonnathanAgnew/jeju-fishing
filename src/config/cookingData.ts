@@ -61,3 +61,33 @@ export const BURNT_PAYS_ZERO = true; // v0.3: a Burnt plate pays $0 and scores 0
 // How customers pick orders: seasoning/topping weights (index aligned with arrays above).
 export const SEASONING_WEIGHTS = [15, 25, 20, 20, 20];
 export const TOPPING_WEIGHTS = [15, 25, 15, 20, 25];
+
+// ---------- v0.5 hands-on grill ----------
+
+/**
+ * Mid-cook spatula flip. Side 1 cooks to `sweet`; a golden ring tightens over the slot from `ringFrom`
+ * and closes at `sweet`. Flip inside the sweet window = CRISPY FLIP (tip below), anywhere else in the
+ * ring = NICE FLIP. Never flipping, or flipping late, costs nothing and never burns the fish.
+ * The ring only shows with the lid open, so it can't leak cook progress under the lid.
+ */
+export const FLIP = {
+  ringFrom: 36, // cook % where the ring appears
+  sweet: 50, // cook % where the ring closes (side 1 done)
+  sweetWindow: 3.5, // ± cook % that counts as the sweet spot
+  ringUntil: 64, // cook % after which the ring fades (too late, no penalty)
+  arcMs: 360, // flip animation
+};
+/** Crisp-sear tip for a sweet-spot flip, on top of the plate (never on a Burnt plate). Shown on the receipt. */
+export const CRISPY_FLIP_TIP = 0.05;
+
+/** Bamboo charcoal fan: each wave adds a heat burst. */
+export const FAN = {
+  heatC: 25, // °C added per wave (on the thermometer's scale)
+  cooldownMs: 450, // the fan's own swing time; clicks during a swing are ignored
+};
+
+/** Trophy prep on the cutting board before a big fish hits the grill. */
+export const PREP = {
+  minTier: 4 as FishTier, // Tier 4-5 trophies get filleted first; Tier 1-3 go straight on the grill
+  cuts: 3, // dotted knife lines to slice
+};

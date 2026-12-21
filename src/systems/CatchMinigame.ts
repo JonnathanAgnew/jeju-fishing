@@ -13,8 +13,8 @@ import { audio } from './AudioManager';
 export type TugGrade = 'good' | 'great' | 'perfect';
 
 interface TugBubble { offset: number; age: number; done: null | 'popped' | 'missed'; fade: number; grade: TugGrade | null; }
-interface Ripple { x: number; age: number; color: number; max: number; }
-interface Drop { x: number; y: number; vx: number; vy: number; age: number; }
+interface Ripple { x: number; age: number; color: number; max: number; width?: number; life?: number; }
+interface Drop { x: number; y: number; vx: number; vy: number; age: number; color?: number; size?: number; }
 
 /** pointerX: screen X of the mouse when it is steering (null while the keyboard has control). */
 export interface CatchInput { left: boolean; right: boolean; pointerX: number | null; }
@@ -51,6 +51,8 @@ export class CatchMinigame {
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly callout: Phaser.GameObjects.Text;
   private calloutT = 0;
+  private lastBanner: Phaser.GameObjects.Text | null = null;
+  private flashT = 0; // s left on the Perfect flash over the panel
   /** Popped bubbles this fight, by grade (read by the scene for juice / stats). */
   readonly pops: Record<TugGrade, number> = { good: 0, great: 0, perfect: 0 };
 
@@ -192,9 +194,10 @@ export class CatchMinigame {
       }
     }
     for (const r of this.ripples) r.age += dt;
-    this.ripples = this.ripples.filter((r) => r.age < 0.6);
-    for (const d of this.drops) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 220 * dt; }
-    this.drops = this.drops.filter((d) => d.age < 0.55);
+    this.ripples = this.ripples.filter((r) => r.age < (r.life ?? 0.6));
+    for (const d of this.drops) { d.age += dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 260 * dt; }
+    this.drops = this.drops.filter((d) => d.age < 0.6);
+    if (this.flashT > 0) this.flashT = Math.max(0, this.flashT - dt);
     if (this.calloutT > 0) {
       this.calloutT -= dt;
       this.callout.setAlpha(Math.min(1, this.calloutT / 0.25)).setY(4 - (0.9 - Math.max(0, this.calloutT)) * 4);
@@ -231,21 +234,72 @@ export class CatchMinigame {
     this.burst = B.burstTime;
     this.progress = Math.min(0.999, this.progress + B.popJolt * this.burstMult);
     const y = this.barY + 5;
+    const spray = (n: number, color: number, speed: number, size = 1.5) => {
+      for (let i = 0; i < n; i++) {
+        const a = Phaser.Math.FloatBetween(-Math.PI * 0.95, -Math.PI * 0.05);
+        const v = Phaser.Math.FloatBetween(speed * 0.4, speed);
+        this.drops.push({ x: bx, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color, size });
+      }
+    };
     if (grade === 'good') {
-      for (let i = 0; i < 10; i++) this.drops.push({ x: bx, y, vx: Phaser.Math.FloatBetween(-50, 50), vy: Phaser.Math.FloatBetween(-110, -40), age: 0 });
-      this.ripples.push({ x: bx, age: 0, color: 0x9fe6ff, max: 14 });
-      this.say(`Good! ${B.mult.good}× tug`, 0x9fe6ff);
+      // Crisp water splash + a clean ripple.
+      spray(14, 0x9fe6ff, 120);
+      this.ripples.push({ x: bx, age: 0, color: 0x9fe6ff, max: 22, width: 1.5 });
+      this.banner(`GOOD! ${B.mult.good}×`, 0x9fe6ff, grade);
     } else if (grade === 'great') {
-      this.ripples.push({ x: bx, age: 0, color: 0xffcd5a, max: 18 }, { x: bx, age: -0.12, color: 0xffe3a2, max: 22 });
-      for (let i = 0; i < 6; i++) this.drops.push({ x: bx, y, vx: Phaser.Math.FloatBetween(-40, 40), vy: Phaser.Math.FloatBetween(-90, -30), age: 0 });
-      this.say(`Great! ${B.mult.great}× tug`, GLASS.amber);
+      // Golden radial shockwave, foam + spark burst.
+      spray(12, 0xeaf8ff, 130);
+      spray(12, 0xffcd5a, 170, 1.5);
+      this.ripples.push({ x: bx, age: 0, color: 0xffcd5a, max: 46, width: 2.5, life: 0.5 }, { x: bx, age: -0.08, color: 0xffe3a2, max: 30, width: 1.5 });
+      this.banner(`GREAT! ${B.mult.great}×`, GLASS.amber, grade);
     } else {
-      this.ripples.push({ x: bx, age: 0, color: 0xffffff, max: 16 }, { x: bx, age: -0.08, color: 0xffcd5a, max: 24 }, { x: bx, age: -0.16, color: 0x5ee8a6, max: 30 });
-      this.say(`Perfect! ${B.mult.perfect}× tug`, GLASS.mint);
-      this.scene.cameras.main.shake(110, 0.0035);
+      // Bright flash ring, large golden shockwave, dramatic water + spark spray.
+      spray(18, 0xeaf8ff, 170, 2);
+      spray(20, 0xffd66a, 220, 2);
+      spray(8, 0xffffff, 260, 1.5);
+      this.ripples.push(
+        { x: bx, age: 0, color: 0xffffff, max: 26, width: 4, life: 0.3 },
+        { x: bx, age: 0, color: 0xffcd5a, max: 78, width: 3, life: 0.6 },
+        { x: bx, age: -0.07, color: 0xffe3a2, max: 54, width: 2, life: 0.55 },
+        { x: bx, age: -0.14, color: 0x5ee8a6, max: 36, width: 1.5 });
+      this.flashT = 0.18;
+      this.banner(`PERFECT!! ${B.mult.perfect}×`, 0xffd66a, grade);
     }
     audio.tugPop(grade);
     return grade;
+  }
+
+  /**
+   * Grade banner over the bar (v0.5): GOOD floats up, GREAT pops with a bounce, PERFECT slams in big
+   * with a wobble and a gold glow. Tweens run on the scene clock, so they keep moving through hitstop.
+   */
+  private banner(msg: string, color: number, grade: TugGrade): void {
+    const panelW = MINIGAME.barWidth + 40;
+    const big = grade === 'perfect';
+    const t = text(this.scene, panelW / 2, -6, msg, { origin: [0.5, 0.5], bold: true, shadow: false, scale: big ? 2.4 : grade === 'great' ? 1.7 : 1.35 });
+    t.setTint(color).setStroke('#2a1606', big ? 3 : 2);
+    if (big) t.setShadow(0, 0, '#ffcd5a', 6, true, true);
+    this.root.add(t);
+    this.scene.tweens.killTweensOf(this.lastBanner ?? []);
+    this.lastBanner?.destroy();
+    this.lastBanner = t;
+    if (grade === 'good') {
+      t.setAlpha(0).setScale(0.8 * t.scaleX);
+      const s0 = t.scaleX / 0.8;
+      this.scene.tweens.add({ targets: t, alpha: 1, scale: s0, duration: 90, ease: 'Quad.easeOut' });
+      this.scene.tweens.add({ targets: t, y: -20, alpha: 0, duration: 650, delay: 260, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+    } else if (grade === 'great') {
+      const s0 = t.scaleX;
+      t.setScale(s0 * 0.4);
+      this.scene.tweens.add({ targets: t, scale: s0, duration: 220, ease: 'Back.easeOut' });
+      this.scene.tweens.add({ targets: t, y: -22, alpha: 0, duration: 600, delay: 520, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+    } else {
+      const s0 = t.scaleX;
+      t.setScale(s0 * 2.4).setAlpha(0).setAngle(-8);
+      this.scene.tweens.add({ targets: t, scale: s0, alpha: 1, angle: -3, duration: 180, ease: 'Back.easeOut' });
+      this.scene.tweens.add({ targets: t, angle: 3, duration: 90, yoyo: true, repeat: 3, delay: 180, ease: 'Sine.easeInOut' });
+      this.scene.tweens.add({ targets: t, y: -26, alpha: 0, scale: s0 * 1.15, duration: 500, delay: 900, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+    }
   }
 
   private say(msg: string, color: number, secs = 0.9): void {
@@ -263,30 +317,46 @@ export class CatchMinigame {
       const bx = x + this.zoneCenter() + b.offset;
       const a = b.done ? Math.max(0, b.fade / 0.35) : Math.min(1, b.age / 0.15);
       const pulse = 1 + Math.sin(this.time * 18) * 0.08;
+      const glow = 0.5 + 0.5 * Math.sin(this.time * 9); // slow glow pulse so it's noticed mid-fight
       if (!b.done || b.done === 'missed') {
+        // Soft luminous halo behind the target.
+        g.fillStyle(0x9fe6ff, (0.08 + 0.08 * glow) * a).fillCircle(bx, cy, B.outerR + 5 + glow * 2);
+        g.fillStyle(0x0e1c2e, 0.5 * a).fillCircle(bx, cy, B.outerR + 1);
         // Target: outer ring (Good), middle ring (Great), golden core (Perfect).
-        g.fillStyle(0x0e1c2e, 0.35 * a).fillCircle(bx, cy, B.outerR + 1);
-        g.lineStyle(1, 0x9fe6ff, 0.9 * a).strokeCircle(bx, cy, B.outerR);
-        g.lineStyle(1, 0xffcd5a, 0.95 * a).strokeCircle(bx, cy, B.middleR);
+        g.lineStyle(1.5, 0x9fe6ff, 0.95 * a).strokeCircle(bx, cy, B.outerR);
+        g.lineStyle(1.5, 0xffcd5a, 0.95 * a).strokeCircle(bx, cy, B.middleR);
+        g.fillStyle(0xffcd5a, (0.25 + 0.2 * glow) * a).fillCircle(bx, cy, B.coreR * 1.7);
         g.fillStyle(0xfff3c4, a).fillCircle(bx, cy, B.coreR * pulse);
-        g.fillStyle(0xffffff, 0.8 * a).fillCircle(bx - 0.6, cy - 0.6, 0.7);
+        g.fillStyle(0xffffff, 0.85 * a).fillCircle(bx - 1.2, cy - 1.2, 1.2);
         const r = this.ringR();
         if (r > 0) {
+          // High-contrast contracting ring: dark outline, glowing color band, white hot inner edge.
           const near = r <= B.coreR ? 0x5ee8a6 : r <= B.middleR ? 0xffcd5a : r <= B.outerR ? 0x9fe6ff : 0xffffff;
-          g.lineStyle(1.5, near, a).strokeCircle(bx, cy, r);
+          g.lineStyle(5, near, 0.22 * a).strokeCircle(bx, cy, r);
+          g.lineStyle(3.5, 0x04101c, 0.75 * a).strokeCircle(bx, cy, r);
+          g.lineStyle(2.5, near, a).strokeCircle(bx, cy, r);
+          g.lineStyle(1, 0xffffff, 0.9 * a).strokeCircle(bx, cy, Math.max(0.5, r - 1));
         }
       } else {
         // Popped: the bubble bursts outward.
         const k = 1 - b.fade / 0.3;
-        g.lineStyle(1, 0xffffff, 1 - k).strokeCircle(bx, cy, B.outerR * (1 + k * 0.6));
+        g.lineStyle(2, 0xffffff, 1 - k).strokeCircle(bx, cy, B.outerR * (1 + k * 0.8));
       }
-    } else g.clear();
+    }
     for (const r of this.ripples) {
       if (r.age < 0) continue;
-      const k = r.age / 0.6;
-      g.lineStyle(1.2, r.color, 1 - k).strokeCircle(r.x + (x - this.barX), cy, 3 + k * r.max);
+      const k = r.age / (r.life ?? 0.6);
+      const e = 1 - Math.pow(1 - k, 3); // ease-out so shockwaves snap outward
+      g.lineStyle(r.width ?? 1.2, r.color, 1 - k).strokeCircle(r.x + (x - this.barX), cy, 3 + e * r.max);
     }
-    for (const d of this.drops) g.fillStyle(0x9fe6ff, 1 - d.age / 0.55).fillRect(d.x + (x - this.barX) - 0.5, d.y - 0.5, 1.5, 1.5);
+    for (const d of this.drops) {
+      const sz = d.size ?? 1.5;
+      g.fillStyle(d.color ?? 0x9fe6ff, 1 - d.age / 0.6).fillRect(d.x + (x - this.barX) - sz / 2, d.y - sz / 2, sz, sz);
+    }
+    if (this.flashT > 0) {
+      const panelW = MINIGAME.barWidth + 40;
+      g.fillStyle(0xfff6d8, (this.flashT / 0.18) * 0.55).fillRoundedRect(0, 0, panelW, 68, 12);
+    }
   }
 
   /** Shake in px: grows with tier, progress toward the surface, and sea conditions; the rod calms it. */
