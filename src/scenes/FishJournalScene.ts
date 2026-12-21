@@ -17,12 +17,13 @@ export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
 // Glass-page inks: navy type on ice glass, deep teal for money and progress, a darker gold that
 // still reads on light glass, and a frosted blue for things not found yet.
-const INK = GLASS.navy;
-const INK_DIM = GLASS.navySoft;
-const INK_TEAL = 0x0b6f80;
-const INK_GOLD = 0x9a6a00;
-const FROST = 0xa9cbe2; // silhouettes, locked stickers
-const FROST_LINE = 0x8fbad6;
+// v0.4: inks for the dark Liquid Glass journal.
+const INK = GLASS.ink;
+const INK_DIM = GLASS.inkSoft;
+const INK_TEAL = 0x6fe0e8;
+const INK_GOLD = GLASS.amber;
+const FROST = 0x4f6f8a; // silhouettes, locked stickers
+const FROST_LINE = 0x4f7fa0;
 
 const LEFT = { x: 17, y: 12, w: 220, h: 232 };
 const RIGHT = { x: 243, y: 12, w: 220, h: 232 };
@@ -108,11 +109,11 @@ export class FishJournalScene extends Phaser.Scene {
   }
 
   private drawBook(g: Phaser.GameObjects.Graphics): void {
-    // Two frosted ice pages side by side, with a denser frost under the glass so text stays crisp
-    // over whatever is behind (the deep sea, or the paused scene in overlay mode).
+    // Two dark Liquid Glass pages side by side (v0.4), with a denser tint under the glass so text stays
+    // crisp over whatever is behind (the deep sea, or the paused scene in overlay mode).
     for (const p of [LEFT, RIGHT]) {
-      g.fillStyle(GLASS.ice, this.data0.overlay ? 0.8 : 0.55).fillRoundedRect(p.x - 3, p.y - 3, p.w + 6, p.h + 6, 10);
-      glassPanel(g, p.x - 3, p.y - 3, p.w + 6, p.h + 6, { tone: 'ice', radius: 10 });
+      g.fillStyle(0x06101e, this.data0.overlay ? 0.55 : 0.3).fillRoundedRect(p.x - 3, p.y - 3, p.w + 6, p.h + 6, 10);
+      glassPanel(g, p.x - 3, p.y - 3, p.w + 6, p.h + 6, { tone: 'night', radius: 10 });
     }
   }
 
@@ -154,7 +155,7 @@ export class FishJournalScene extends Phaser.Scene {
         g.fillStyle(GLASS.teal, 1).fillRoundedRect(tx, ty, tabW - 3, th, 8);
         g.fillStyle(0xffffff, 0.22).fillRoundedRect(tx + 0.5, ty + 0.5, tabW - 4, 8, { tl: 8, tr: 8, bl: 0, br: 0 });
       } else {
-        glassPanel(g, tx, ty, tabW - 3, th, { tone: 'sky', radius: 8, shadow: false });
+        glassPanel(g, tx, ty, tabW - 3, th, { tone: 'slate', radius: 8, shadow: false });
       }
       this.L(this.ink(cx, ty + 6.5, `Tier ${t}`, open ? GLASS.white : INK, { origin: [0.5, 0.5], bold: true, scale: 0.85 }));
       // One pip per species in the tier, under the label: filled once you've caught it.
@@ -180,10 +181,10 @@ export class FishJournalScene extends Phaser.Scene {
     const n = caughtOf(f.id);
     const known = n > 0;
 
-    // Row card in sky glass; the specimen sits in a porthole well (deep water once you've caught it).
-    glassPanel(g, x, y, w, h, { tone: 'sky', radius: 6, shadow: false, alpha: known ? 1 : 0.7 });
+    // Row card in slate glass; the specimen sits in a porthole well (deep water once you've caught it).
+    glassPanel(g, x, y, w, h, { tone: 'slate', radius: 6, shadow: false, alpha: known ? 1 : 0.7 });
     const wy = y + (h - 30) / 2;
-    glassPanel(g, x + 3, wy, 44, 30, { tone: known ? 'deep' : 'ice', radius: 5, shadow: false });
+    glassPanel(g, x + 3, wy, 44, 30, { tone: known ? 'deep' : 'night', radius: 5, shadow: false });
     const img = this.L(this.add.image(x + 25, wy + 15, fishTexture(f.id)));
     const fr = img.frame;
     img.setScale(Math.min(1, 40 / fr.width, 26 / fr.height));
@@ -201,7 +202,7 @@ export class FishJournalScene extends Phaser.Scene {
     const barX = tx, barY = ty + 25, barW = 66;
     const prevGoal = goal ? (goal.rank > 0 ? SPECIES_THRESHOLDS[goal.rank - 1] : 0) : 0;
     const frac = goal ? (n - prevGoal) / (goal.goal - prevGoal) : 1;
-    g.fillStyle(GLASS.navy, 0.18).fillRoundedRect(barX, barY, barW, 5, 2.5);
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(barX, barY, barW, 5, 2.5);
     const fill = Math.round(barW * Phaser.Math.Clamp(frac, 0, 1));
     if (fill > 0) {
       g.fillStyle(goal ? GLASS.teal : GLASS.gold, 1).fillRoundedRect(barX, barY, Math.max(5, fill), 5, 2.5);
@@ -232,7 +233,7 @@ export class FishJournalScene extends Phaser.Scene {
     const bw = Math.floor((inner - 8) / 3);
     stats.forEach(([label, val, col], i) => {
       const bx = x0 + i * (bw + 4), by = R.y + 16;
-      glassPanel(g, bx, by, bw, 31, { tone: 'sky', radius: 6, shadow: false });
+      glassPanel(g, bx, by, bw, 31, { tone: 'slate', radius: 6, shadow: false });
       this.ink(bx + bw / 2, by + 3, val, col, { scale: 1.8, origin: [0.5, 0] });
       this.ink(bx + bw / 2, by + 20, label === 'Perfect plates' ? 'Perfect' : label, INK_DIM, { origin: [0.5, 0], scale: 0.85 });
     });
@@ -244,7 +245,7 @@ export class FishJournalScene extends Phaser.Scene {
     this.ink(x0 + inner, sy + 1, `${earned}/${JOURNAL_BADGES.length} earned`, INK_TEAL, { origin: [1, 0], bold: true });
     // Shelf: a frosted glass ledge the badges stand on.
     const plankY = sy + 40;
-    g.fillStyle(GLASS.sky, 0.35).fillRoundedRect(x0, sy + 13, inner, 30, 6);
+    g.fillStyle(0xffffff, 0.05).fillRoundedRect(x0, sy + 13, inner, 30, 6);
     glassPill(g, x0 - 1, plankY - 1, inner + 2, 6, { tone: 'deep', shadow: true });
     const step = inner / EXTRA_BADGES.length;
     EXTRA_BADGES.forEach((b, i) => {

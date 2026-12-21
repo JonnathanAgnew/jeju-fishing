@@ -65,7 +65,7 @@ export class TitleScene extends Phaser.Scene {
       settings.hidden = !open;
       gear.setAttribute('aria-expanded', String(open));
     };
-    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.3 Alpha')), settings);
+    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.4 Alpha')), settings);
     // Click anywhere else closes the popover.
     const outside = (e: PointerEvent) => {
       if (!settings.hidden && !settings.contains(e.target as Node) && !gear.contains(e.target as Node)) toggleSettings(false);

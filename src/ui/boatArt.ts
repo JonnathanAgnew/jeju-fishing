@@ -1,13 +1,13 @@
 // Detailed boats with paint, decals, rival stickers, wave bob and
 // animated foam waterline. Pixel painting lives in ./boat/ (models, decals, shading).
 import Phaser from 'phaser';
-import { DECAL_COLORS, FACTORY_KAYAK_HULL, PAINTS } from '../config/boatCosmeticsData';
+import { DECAL_COLORS, FIRST_DECAL_LEVEL, PAINTS } from '../config/boatCosmeticsData';
 import { state, type BoatCosmetics } from '../state/GameState';
 import { stickerTexture } from './stickers';
 import { BOAT_MODELS, paintBoat, waterlineSpan } from './boat/boatModels';
 
 export interface BoatLook {
-  level: number; // 1-5 (BOATS index + 1)
+  level: number; // 1-6 (BOATS index + 1)
   cosmetics: BoatCosmetics;
   stickers: number[]; // RIVALS indices to show on the cooler
 }
@@ -30,7 +30,7 @@ export function currentBoatLook(): BoatLook {
   return { level: state.boatLevel, cosmetics: state.boatCosmetics, stickers: [...state.rivalsPassed] };
 }
 
-/** Hull size in px for a boat level: 56x22 (kayak) growing to 96x36 (level 5). */
+/** Hull size in px for a boat level: 50x20 (raft) growing to 96x36 (level 6). */
 export function boatDims(level: number): { w: number; h: number } {
   const m = BOAT_MODELS[clampLevel(level) - 1];
   return { w: m.w, h: m.h };
@@ -42,20 +42,20 @@ export function boatAnchors(level: number): BoatAnchors {
   return { seat: cp(m.seat), rodBase: cp(m.rodBase), rodTip: cp(m.rodTip), cooler: cp(m.cooler), landing: cp(m.landing) };
 }
 
-/** Hull color for a look: kayak paint (or factory finish), else the boat's own color. */
-function hullColorOf(look: BoatLook): number {
+/** Hull color for a look: that boat's paint if one is set, else its factory finish (v0.4: every boat). */
+export function hullColorOf(look: BoatLook): number {
   const level = clampLevel(look.level);
-  if (level === 1) {
-    const p = look.cosmetics.paint;
-    return p >= 0 && p < PAINTS.length ? PAINTS[p].hull : FACTORY_KAYAK_HULL;
-  }
-  return BOAT_MODELS[level - 1].factoryHull;
+  const p = look.cosmetics.paints?.[level] ?? -1;
+  return p >= 0 && p < PAINTS.length ? PAINTS[p].hull : BOAT_MODELS[level - 1].factoryHull;
 }
+
+/** A boat level's free factory hull color. */
+export const factoryHullOf = (level: number): number => BOAT_MODELS[clampLevel(level) - 1].factoryHull;
 
 function decalOf(look: BoatLook): [number, number] | null {
   const level = clampLevel(look.level);
   const d = look.cosmetics.decals?.[level];
-  if (level === 1 || !d || d.active < 0) return null;
+  if (level < FIRST_DECAL_LEVEL || !d || d.active < 0) return null;
   return [d.active, DECAL_COLORS[d.color]?.color ?? DECAL_COLORS[0].color];
 }
 
@@ -84,7 +84,8 @@ function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string
   return keys;
 }
 
-export const ROD_COLORS = [0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd4a83a];
+/** Blank color per rod level (1 = Stick & String's driftwood brown). */
+export const ROD_COLORS = [0x8a6a3a, 0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd4a83a];
 
 /**
  * A boat sitting on the water. Origin = hull center at the waterline. It bobs on its own (call
@@ -195,6 +196,7 @@ export class BoatView extends Phaser.GameObjects.Container {
     const col = ROD_COLORS[Phaser.Math.Clamp(state.rodLevel, 1, ROD_COLORS.length) - 1];
     g.clear();
     const n = Math.max(Math.abs(tip.x - b.x), Math.abs(tip.y - b.y));
+    if (state.rodLevel <= 1) { this.drawStick(g, b, tip, n); return; }
     for (let i = 0; i <= n; i++) {
       const s = i / n;
       const x = Math.round(b.x + (tip.x - b.x) * s);
@@ -205,6 +207,20 @@ export class BoatView extends Phaser.GameObjects.Container {
     // Reel
     g.fillStyle(0x141020, 1).fillRect(b.x + 2, b.y + 1, 3, 2);
     g.fillStyle(0xd8dce0, 1).fillRect(b.x + 3, b.y + 1, 1, 1);
+    g.setVisible(this.rodVisible);
+  }
+
+  /** Stick & String: a crooked branch with a knotted string at the tip (no reel). */
+  private drawStick(g: Phaser.GameObjects.Graphics, b: Point, tip: Point, n: number): void {
+    for (let i = 0; i <= n; i++) {
+      const s = i / n;
+      const x = Math.round(b.x + (tip.x - b.x) * s);
+      const y = Math.round(b.y + (tip.y - b.y) * s + Math.sin(s * Math.PI * 2) * 1.4 + (s > 0.4 && s < 0.85 ? 1 : 0)); // crooked, but ends on the tip
+      g.fillStyle(i % 6 === 2 ? 0x5e4426 : i % 3 === 0 ? 0xa07c4a : 0x8a6a3a, 1).fillRect(x, y, 1, 1);
+      if (i < n * 0.35) g.fillStyle(0x6e5232, 1).fillRect(x, y + 1, 1, 1);
+      if (i === Math.round(n * 0.45)) g.fillStyle(0x8a6a3a, 1).fillRect(x, y - 2, 1, 2); // side twig
+    }
+    g.fillStyle(0xe8e0c8, 1).fillRect(tip.x - 1, tip.y, 2, 1); // knot of string at the tip
     g.setVisible(this.rodVisible);
   }
 

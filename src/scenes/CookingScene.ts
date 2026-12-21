@@ -8,7 +8,7 @@ import {
   SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
-import { COLORS, GLASS, PALETTE } from '../config/gameConfig';
+import { GLASS, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf } from '../systems/GrillMinigame';
@@ -68,6 +68,7 @@ export class CookingScene extends Phaser.Scene {
   private art!: BeachShackArt;
   private ui: CookingOverlay | null = null;
   private elapsed = 0;
+  private lidRattle = 0; // s left on the "open the lid first" rattle
   // Double-click tracking: what was last clicked, when, and whether its fish was already cooking then.
   private lastTap: { key: string; at: number } = { key: '', at: -1e9 };
 
@@ -274,6 +275,13 @@ export class CookingScene extends Phaser.Scene {
   private serve(slotIdx: number) {
     const slot = this.grill.slots[slotIdx];
     if (!slot.fish) return;
+    // v0.4: nothing leaves the grill while the lid is closed (single click, double-click, Serve or Enter).
+    if (this.grill.lidClosed) {
+      this.lidRattle = 0.32;
+      audio.lid(false);
+      this.flash('Open the lid first', 'warn', 1100);
+      return;
+    }
     const seat = slot.seat;
     const guest = this.seats[seat]!;
     const done = donenessOf(slot.cook);
@@ -331,14 +339,14 @@ export class CookingScene extends Phaser.Scene {
     const v = this.seatViews[seat];
     const { acc, pay, perfect, burnt, streakBonus } = r;
     const mood = burnt ? 'Burnt!' : perfect ? 'Perfect!' : acc >= 0.85 ? 'Great' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
-    const moodColor = burnt ? GLASS.coralHi : acc >= 0.6 ? COLORS.green : acc >= 0.35 ? GLASS.gold : GLASS.coralHi;
+    const moodColor = burnt ? GLASS.rose : acc >= 0.6 ? GLASS.mint : acc >= 0.35 ? GLASS.amber : GLASS.rose;
     const line2 = burnt ? '\nno pay, rating down' : streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : '';
     // Mood + payout on a small navy glass card that floats up and fades (the guest's ticket is gone by now).
     const pop = this.add.container(v.sprite.x, 72).setDepth(30);
     const pt = text(this, 0, 0, `${mood} +${money(pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, align: 1, bold: true });
     const pw = pt.width + 12, ph = pt.height + 5;
     const pbg = this.add.graphics();
-    glassPanel(pbg, -pw / 2, -ph / 2, pw, ph, { tone: 'navy', radius: Math.min(ph / 2, 6) });
+    glassPanel(pbg, -pw / 2, -ph / 2, pw, ph, { tone: 'night', radius: Math.min(ph / 2, 6) });
     pop.add([pbg, pt]);
     this.tweens.add({ targets: pop, y: 40, alpha: 0, duration: 1400, delay: burnt ? 900 : 400, onComplete: () => pop.destroy() });
     if (burnt) {
@@ -413,6 +421,7 @@ export class CookingScene extends Phaser.Scene {
   // ---------- loop ----------
   update(_t: number, deltaMs: number): void {
     const dt = Math.min(deltaMs / 1000, 0.05);
+    if (this.lidRattle > 0) this.lidRattle = Math.max(0, this.lidRattle - dt);
     const frozen = !!this.pause?.paused;
     const heat = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
     this.art.update(frozen ? 0 : dt, this.grillReady ? heat : 0, this.grill.lidClosed);
@@ -503,16 +512,18 @@ export class CookingScene extends Phaser.Scene {
     }
 
     if (this.grill.lidClosed) {
-      // Domed lid: hides fish and bars entirely.
-      const top = GRATE_Y - 28;
+      // Domed lid: hides fish and bars entirely. It rattles when you try to serve under it.
+      const rx = this.lidRattle > 0 ? Math.round(Math.sin(this.lidRattle * 70) * 1.5) : 0;
+      const top = GRATE_Y - 28 - (this.lidRattle > 0 && Math.sin(this.lidRattle * 55) > 0.4 ? 1 : 0);
+      const left = GRILL_LEFT + rx, right = GRILL_RIGHT + rx;
       g.fillStyle(0x141018).fillRect(left - 1, top - 1, right - left + 2, 40);
       g.fillStyle(PALETTE.tangerineDark).fillRect(left, top + 4, right - left, 34);
       g.fillStyle(PALETTE.tangerineDark).fillRect(left + 6, top, right - left - 12, 4);
       g.fillStyle(PALETTE.tangerine).fillRect(left + 6, top, right - left - 12, 2);
       g.fillStyle(0xffc070).fillRect(left + 10, top + 6, right - left - 20, 1);
-      for (const cx of SLOT_X) g.fillStyle(0x141018).fillRect(cx - 6, top + 10, 12, 2).fillRect(cx - 6, top + 14, 12, 2);
-      g.fillStyle(0x141018).fillRect(232, top - 5, 32, 4);
-      g.fillStyle(0x8a5a34).fillRect(234, top - 4, 28, 2);
+      for (const cx0 of SLOT_X) { const cx = cx0 + rx; g.fillStyle(0x141018).fillRect(cx - 6, top + 10, 12, 2).fillRect(cx - 6, top + 14, 12, 2); }
+      g.fillStyle(0x141018).fillRect(232 + rx, top - 5, 32, 4);
+      g.fillStyle(0x8a5a34).fillRect(234 + rx, top - 4, 28, 2);
     } else {
       // Lid propped open at the back.
       g.fillStyle(0x141018).fillRect(left - 1, GRATE_Y - 30, right - left + 2, 5);

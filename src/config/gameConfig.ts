@@ -52,4 +52,11 @@ export const GLASS = {
   gold: 0xf2b632, // money / highlight that still reads on light glass
   green: 0x1f9d6b, // success on light glass
   red: 0xd8463a, // error on light glass
+  // v0.4 dark glass (matches the HTML Liquid Glass overlay): surface + type that reads on it.
+  night: 0x0e1c2e,
+  ink: 0xf2f8ff, // primary text on dark glass
+  inkSoft: 0xa6c2d8, // secondary text on dark glass
+  mint: 0x5ee8a6, // success on dark glass
+  rose: 0xff8a7e, // error on dark glass
+  amber: 0xffcd5a, // money / highlight on dark glass
 };

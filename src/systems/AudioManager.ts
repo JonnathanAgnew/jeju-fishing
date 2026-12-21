@@ -255,6 +255,17 @@ class AudioManager {
     this.tone(1568, 0.4, 'triangle', 0.06, { delay: 0.3 });
   }
 
+  /** v0.4 Tug Bubble: a soft rising blip when one appears. */
+  tugBubble(): void { this.tone(660, 0.1, 'sine', 0.06, { to: 990 }); }
+
+  /** Tug Bubble pop: Good = splash, Great = brighter splash + ripple tone, Perfect = crisp chime. */
+  tugPop(grade: 'good' | 'great' | 'perfect'): void {
+    this.noise(0.18, 0.16, 'bandpass', 2600, { to: 700, q: 1.5 });
+    if (grade === 'good') { this.tone(740, 0.1, 'sine', 0.08, { to: 520 }); return; }
+    if (grade === 'great') { this.tone(880, 0.14, 'triangle', 0.08); this.tone(1175, 0.2, 'triangle', 0.07, { delay: 0.06 }); return; }
+    [1319, 1760, 2637].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.07, { delay: i * 0.045 }));
+  }
+
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
 
   // ---------- ambience (the "music" bus) ----------

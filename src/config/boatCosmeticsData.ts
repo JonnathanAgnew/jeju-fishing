@@ -1,10 +1,12 @@
-// Boat paints (starter kayak) and decals (upgraded boats). Save-format note: exported names, PAINTS
+// Hull paints (every boat) and decals (upgraded boats). Save-format note: exported names, PAINTS
 // length (10), and 3 decals per upgraded boat are part of the save format. Values may be retuned.
+// v0.4: paints work on all 6 boats (a paint you own is yours on every boat); decals moved up one
+// level with the boat ladder (Fishing Dinghy is now level 3).
 
 export const PAINT_COST = 100;
 export const DECAL_COST = 150;
 
-// 10 buyable kayak paints. The kayak starts in its free factory finish (paint index -1).
+// 10 buyable hull paints. Each boat starts in its own free factory finish (paint index -1).
 export const PAINTS: { name: string; hull: number }[] = [
   { name: 'Sunrise Violet', hull: 0x7a56b0 },
   { name: 'Hallabong Tangerine', hull: 0xf3a63a },
@@ -17,14 +19,16 @@ export const PAINTS: { name: string; hull: number }[] = [
   { name: 'Sea Foam', hull: 0xcfeee4 },
   { name: 'Camellia Pink', hull: 0xe87aa0 },
 ];
-export const FACTORY_KAYAK_HULL = 0xd86a2a;
 
-// 3 decals per upgraded boat, keyed by boat level (2-5). Each matches that boat's personality.
+/** First boat level that takes decals (the raft and kayak have no room for one). */
+export const FIRST_DECAL_LEVEL = 3;
+
+// 3 decals per upgraded boat, keyed by boat level (3-6). Each matches that boat's personality.
 export const DECALS: Record<number, { name: string }[]> = {
-  2: [{ name: 'Wave Stripes' }, { name: 'Shark Teeth' }, { name: 'Lucky Mackerel' }],
-  3: [{ name: 'Tangerine Crest' }, { name: 'Racing Flame' }, { name: 'Dol Hareubang' }],
-  4: [{ name: 'Haenyeo Diver' }, { name: 'Anchor & Rope' }, { name: 'Harbor Crest' }],
-  5: [{ name: 'Hallasan Peak' }, { name: 'Golden Tuna' }, { name: 'Jeju Compass Rose' }],
+  3: [{ name: 'Wave Stripes' }, { name: 'Shark Teeth' }, { name: 'Lucky Mackerel' }],
+  4: [{ name: 'Tangerine Crest' }, { name: 'Racing Flame' }, { name: 'Dol Hareubang' }],
+  5: [{ name: 'Haenyeo Diver' }, { name: 'Anchor & Rope' }, { name: 'Harbor Crest' }],
+  6: [{ name: 'Hallasan Peak' }, { name: 'Golden Tuna' }, { name: 'Jeju Compass Rose' }],
 };
 
 // Decal colors (free to swap once a decal is owned).

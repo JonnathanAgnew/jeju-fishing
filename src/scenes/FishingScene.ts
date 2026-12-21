@@ -61,6 +61,8 @@ export class FishingScene extends Phaser.Scene {
   private sparkleFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private plankton: { s: Phaser.GameObjects.Image; vx: number; vy: number }[] = [];
   private elapsed = 0;
+  private lookAhead = 0; // px the camera currently leads upward (eases toward OCEAN.reelLookAhead while reeling)
+  private lastCast = false; // the clock ran out mid-fight: nightfall waits for this catch
 
   constructor() { super('Fishing'); }
 
@@ -72,6 +74,8 @@ export class FishingScene extends Phaser.Scene {
     this.minigame = null;
     this.plankton = [];
     this.elapsed = 0;
+    this.lookAhead = 0;
+    this.lastCast = false;
     this.hookX = GAME_WIDTH / 2;
     this.hookY = OCEAN.surfaceY;
     this.holdSpace = false;
@@ -115,12 +119,18 @@ export class FishingScene extends Phaser.Scene {
     onKey(this, (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause.toggle(); return; }
       if (this.pause.paused) return;
-      if (e.code === 'Space') { if (this.mode === 'briefing') this.dismissBriefing(); else this.holdSpace = true; }
+      if (e.code === 'Space') {
+        if (this.mode === 'briefing') this.dismissBriefing();
+        else if (this.mode === 'fighting') { if (!e.repeat) this.minigame?.pop(); } // Tug Bubble
+        else this.holdSpace = true;
+      }
     });
     onKeyUp(this, (e) => { if (e.code === 'Space') this.holdSpace = false; });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.pause.paused || over.length || !p.leftButtonDown()) return;
-      if (this.mode === 'briefing') this.dismissBriefing(); else this.holdMouse = true;
+      if (this.mode === 'briefing') this.dismissBriefing();
+      else if (this.mode === 'fighting') this.minigame?.pop(); // Tug Bubble
+      else this.holdMouse = true;
     });
     const release = () => { this.holdMouse = false; };
     this.input.on('pointerup', release);
@@ -361,8 +371,16 @@ export class FishingScene extends Phaser.Scene {
 
     if (this.mode !== 'briefing' && this.mode !== 'over') {
       this.timeLeft -= dt;
-      if (this.timeLeft <= 0 && this.mode !== 'fighting' && this.mode !== 'landing') { this.endDay(); return; }
-      if (this.timeLeft <= 0 && this.mode === 'fighting' && !MINIGAME.eventTimeAfterDayEnds) { this.endFight(false); }
+      const hookedNow = this.mode === 'fighting' || this.mode === 'landing';
+      if (this.timeLeft <= 0) {
+        this.timeLeft = 0;
+        if (hookedNow && MINIGAME.eventTimeAfterDayEnds) {
+          // "Last Cast" grace: hold nightfall until the hooked fish is landed or lost, never drop it silently.
+          if (!this.lastCast && this.mode === 'fighting') { this.lastCast = true; this.popup('Last cast! Sunset waits for this one', 'craving'); }
+        } else if (this.mode === 'fighting') {
+          this.endFight(false);
+        } else if (this.mode !== 'landing') { this.endDay(); return; }
+      }
     }
 
     const left = this.keys.A.isDown || this.keys.LEFT.isDown;
@@ -430,7 +448,10 @@ export class FishingScene extends Phaser.Scene {
     this.line.lineStyle(1, 0xeaf4ef, 0.7);
     this.line.lineBetween(this.tipX, this.tipY, this.hook.x + 1, this.hook.y);
 
-    const targetScroll = this.mode === 'ready' || this.mode === 'briefing' || this.mode === 'landing' ? 0 : this.hookY - 110;
+    // Reeling an empty hook up: lead the camera upward a little so fish above the hook are easier to read.
+    const leadTarget = this.mode === 'reeling' ? OCEAN.reelLookAhead : 0;
+    this.lookAhead = Phaser.Math.Linear(this.lookAhead, leadTarget, Math.min(1, dt * OCEAN.lookAheadRate));
+    const targetScroll = this.mode === 'ready' || this.mode === 'briefing' || this.mode === 'landing' ? 0 : this.hookY - 110 - this.lookAhead;
     const cam = this.cameras.main;
     // Manual bounds (camera bounds assume a centered zoom origin; ours is top-left).
     cam.scrollY = Phaser.Math.Clamp(Phaser.Math.Linear(cam.scrollY, targetScroll, Math.min(1, dt * 5)), 0, OCEAN.worldHeight - GAME_HEIGHT);

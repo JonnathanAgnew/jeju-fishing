@@ -1,7 +1,8 @@
 // localStorage persistence. The run saves each morning, after night results and after every purchase
 // or cosmetic change. The avatar is also kept under its own key so a New Game starts from your last look.
 import { SAVE_KEY } from '../config/gameConfig';
-import { state, type SaveData } from './GameState';
+import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
+import { SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
 
 const AVATAR_KEY = 'jeju-fishing-avatar-v1';
 
@@ -19,7 +20,7 @@ export const SaveSystem = {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return false;
-      state.fromSave(JSON.parse(raw) as SaveData);
+      state.fromSave(migrate(JSON.parse(raw)));
       return true;
     } catch {
       return false;
@@ -43,3 +44,36 @@ export const SaveSystem = {
     try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }
   },
 };
+
+/**
+ * Upgrade an older save to the current format. GameState.fromSave() then clamps every value, so a
+ * broken or hand-edited save can never put a level, paint or decal out of range.
+ *
+ * v0.3 -> v0.4 (no `version` field): a scrappy Lv.1 tier (Plywood Raft, Stick & String) was added
+ * under both gear ladders, so the Old Kayak and Bamboo Rod that were level 1 are level 2 now and
+ * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
+ * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
+ */
+export function migrate(raw: unknown): SaveData {
+  const d = { ...(raw && typeof raw === 'object' ? raw : {}) } as SaveData & Record<string, unknown>;
+  const version = Number(d.version) || 3;
+  if (version < 4) {
+    const up = (v: unknown) => (Number.isFinite(Number(v)) ? Math.floor(Number(v)) || 1 : 1) + GEAR_LEVEL_SHIFT_V04;
+    d.boatLevel = up(d.boatLevel);
+    d.rodLevel = up(d.rodLevel);
+    const old = (d.boatCosmetics ?? {}) as { ownedPaints?: number[]; paint?: number; decals?: Record<string, DecalState> };
+    const decals: Record<number, DecalState> = {};
+    for (const [lvl, ds] of Object.entries(old.decals ?? {})) {
+      const n = Number(lvl);
+      if (Number.isInteger(n)) decals[n + GEAR_LEVEL_SHIFT_V04] = ds;
+    }
+    const kayak = 1 + GEAR_LEVEL_SHIFT_V04;
+    d.boatCosmetics = {
+      ownedPaints: Array.isArray(old.ownedPaints) ? old.ownedPaints : [],
+      paints: typeof old.paint === 'number' && old.paint >= 0 ? { [kayak]: old.paint } : {},
+      decals,
+    };
+  }
+  d.version = SAVE_VERSION;
+  return d;
+}

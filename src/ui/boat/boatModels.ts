@@ -1,4 +1,4 @@
-// Geometry and pixel painting for the 5 boats. Side view, bow to the right, origin = hull center at
+// Geometry and pixel painting for the 6 boats. Side view, bow to the right, origin = hull center at
 // the waterline (y = 0, up is negative). Each boat paints two layers so the avatar can sit between
 // them: `back` (cabin, coolers, motor, masts) and `front` (the hull side, decal, kayak deck gear).
 import { DECAL_ART, type DecalArea } from './decals';
@@ -12,7 +12,7 @@ export interface BoatModel {
   x0: number; x1: number; // hull ends (stern, bow)
   top(x: number): number; // gunwale/deck row
   bot(x: number): number; // keel row
-  factoryHull: number; // hull color (boats 2-5; the kayak's comes from paint)
+  factoryHull: number; // free factory hull color (a bought paint replaces it on any boat)
   bottomPaint?: number; // antifouling color below the waterline
   boot?: number; // boot stripe just above the waterline
   decal: DecalArea;
@@ -85,7 +85,73 @@ function paintHull(g: PixelGrid, m: BoatModel, hull: Shades, kayak: boolean): vo
 
 const ease = (v: number, p: number) => Math.pow(Math.max(0, Math.min(1, v)), p);
 
-// ---------------------------------------------------------------- Level 1: Old Kayak (56x22)
+// ---------------------------------------------------------------- Level 1: Plywood Raft (50x20)
+// v0.4 starter: a weathered plywood sheet lashed onto two blue plastic drums, a tiny lunchbox for a
+// cooler, a bait tin on the bow and a tattered tangerine pennant. The plywood edge takes hull paint.
+const DRUM = shade(0x3a6ab0);
+const ROPE = 0xc8a86a;
+const WOOD = shade(0x8a6a3a);
+const drumAt = (x: number) => (Math.abs(x) >= 5 && Math.abs(x) <= 17);
+const raft: BoatModel = {
+  w: 50, h: 20, below: 4, x0: -22, x1: 22,
+  top: (x) => (Math.abs(x) >= 21 ? -5 : -6), // chipped corners
+  bot: (x) => (drumAt(x) ? 2 : -3),
+  factoryHull: 0xb89a6a, // sun-bleached plywood
+  decal: { x0: -20, x1: 20, yTop: -5, yBot: -4, cx: 0 },
+  coolerBox: { x: -20, y: -11, w: 8, h: 4 },
+  seat: { x: 3, y: -6 }, rodBase: { x: 9, y: -16 }, rodTip: { x: 33, y: -27 },
+  cooler: { x: -17, y: -9 }, landing: { x: -17, y: -15 },
+  lights: [],
+  back(_g, post) {
+    // Tattered pennant on a broom-handle mast at the bow.
+    post.vline(20, -15, -7, WOOD.base);
+    post.set(20, -16, WOOD.hi);
+    const flag = shade(0xf39a2b);
+    post.hline(21, 23, -15, flag.base); post.hline(21, 22, -14, flag.lo); post.set(24, -15, flag.hi);
+  },
+  front(g, hull) {
+    // Two blue drums under the deck, half sunk, with ribs.
+    for (const [a, b] of [[-17, -5], [5, 17]]) {
+      for (let x = a; x <= b; x++) for (let y = -2; y <= 2; y++) {
+        let c = y === -2 ? DRUM.hi : y >= 0 ? DRUM.lo : DRUM.base;
+        if (x === a || x === b) c = DRUM.lo;
+        if ((x - a) % 4 === 2 && y < 0) c = DRUM.lo; // ribs
+        if (y === 2) c = DRUM.deep;
+        g.set(x, y, c);
+      }
+    }
+    // Plywood slab: lit top edge, weathered face, plank seams with nail heads.
+    for (let x = this.x0; x <= this.x1; x++) {
+      const t = Math.round(this.top(x));
+      for (let y = t; y <= -3; y++) {
+        let c = y === t ? hull.hi : y === -3 ? hull.lo : hull.base;
+        if (y > t && y < -3) {
+          if ((x * 7 + y * 13) % 11 === 0) c = hull.lo; // weathering
+          else if ((x * 5 + y * 3) % 17 === 0) c = hull.hi;
+        }
+        g.set(x, y, c);
+      }
+    }
+    for (const sx of [-13, -4, 5, 14]) { g.vline(sx, -5, -4, hull.lo); g.set(sx + 1, -5, METAL.hi); }
+    // Rope lashings over the deck edge down to each drum.
+    for (const rx of [-11, 11]) for (let y = -6; y <= -1; y++) g.set(rx, y, y % 2 ? ROPE : shade(ROPE).lo);
+    // Tiny lunchbox (the "cooler") at the stern with a wire handle.
+    const box = shade(0xd8503a);
+    for (let x = -21; x <= -13; x++) for (let y = -11; y <= -7; y++) {
+      let c = y === -11 ? box.hi : y === -9 ? box.lo : y === -7 ? box.deep : box.base;
+      if (x === -21 && y > -11) c = box.lo;
+      if (x === -13 && y > -11) c = box.hi;
+      g.set(x, y, c);
+    }
+    g.set(-17, -9, METAL.hi); g.set(-17, -8, METAL.base); // latch
+    g.set(-19, -12, METAL.lo); g.set(-15, -12, METAL.lo); g.hline(-19, -15, -13, METAL.base); // wire handle
+    // Bait tin on the bow.
+    const tin = shade(0x9aa0aa);
+    g.rect(15, -9, 3, 3, tin.base); g.hline(15, 17, -9, tin.hi); g.set(17, -8, tin.lo); g.set(16, -8, 0xe0503a);
+  },
+};
+
+// ---------------------------------------------------------------- Level 2: Old Kayak (56x22)
 const kayak: BoatModel = {
   w: 56, h: 22, below: 4, x0: -26, x1: 26,
   top: (x) => { const t = Math.abs(x) / 26; return -5 - (t > 0.55 ? Math.round(ease((t - 0.55) / 0.45, 1.5) * 2) : 0); },
@@ -120,7 +186,7 @@ const kayak: BoatModel = {
   },
 };
 
-// ---------------------------------------------------------------- Level 2: Fishing Dinghy (68x28)
+// ---------------------------------------------------------------- Level 3: Fishing Dinghy (68x28)
 const dinghy: BoatModel = {
   w: 68, h: 28, below: 5, x0: -28, x1: 32,
   top: (x) => (x < 12 ? -10 : -10 - Math.round(ease((x - 12) / 20, 2) * 2)),
@@ -149,7 +215,7 @@ const dinghy: BoatModel = {
   front(g, hull) { paintHull(g, this, hull, false); },
 };
 
-// ---------------------------------------------------------------- Level 3: Jeju Skiff (76x30)
+// ---------------------------------------------------------------- Level 4: Jeju Skiff (76x30)
 const skiff: BoatModel = {
   w: 76, h: 30, below: 5, x0: -33, x1: 36,
   top: (x) => (x < 8 ? -11 : -11 - Math.round(ease((x - 8) / 28, 2) * 3)),
@@ -190,7 +256,7 @@ function underLineRod(g: PixelGrid, x0: number, y0: number, x1: number, y1: numb
   under(g, x0 + Math.sign(x1 - x0), y0 - 2, 0xf39a2b); // reel
 }
 
-// ---------------------------------------------------------------- Level 4: Haenyeo Trawler (86x33)
+// ---------------------------------------------------------------- Level 5: Haenyeo Trawler (86x33)
 const trawler: BoatModel = {
   w: 86, h: 33, below: 6, x0: -40, x1: 41,
   top: (x) => (x < 14 ? -13 : -13 - Math.round(ease((x - 14) / 27, 2) * 4)),
@@ -226,7 +292,7 @@ const trawler: BoatModel = {
   front(g, hull) { paintHull(g, this, hull, false); },
 };
 
-// ---------------------------------------------------------------- Level 5: Island Cruiser (96x36)
+// ---------------------------------------------------------------- Level 6: Island Cruiser (96x36)
 const cruiser: BoatModel = {
   w: 96, h: 36, below: 6, x0: -46, x1: 46,
   top: (x) => (x < 10 ? -14 : -14 - Math.round(ease((x - 10) / 36, 2) * 4)),
@@ -269,12 +335,12 @@ const cruiser: BoatModel = {
   },
 };
 
-export const BOAT_MODELS: BoatModel[] = [kayak, dinghy, skiff, trawler, cruiser];
+export const BOAT_MODELS: BoatModel[] = [raft, kayak, dinghy, skiff, trawler, cruiser];
 
 export interface BoatLayers { back: PixelGrid; front: PixelGrid; }
 
 /**
- * Paint both layers. `decal` = [index, color] for boats 2-5; `stickers` = list of [rim, center]
+ * Paint both layers. `decal` = [index, color] for boats 3-6; `stickers` = list of [rim, center]
  * colors for the mini rival stickers on the cooler.
  */
 export function paintBoat(level: number, hullColor: number, decal: [number, number] | null, stickers: [number, number][]): BoatLayers {
@@ -303,7 +369,7 @@ export function paintBoat(level: number, hullColor: number, decal: [number, numb
   // Mini rival stickers slapped on the cooler, collage style.
   const box = m.coolerBox;
   const mini = ['.AA.', 'ABBA', 'ABBA', '.AA.'];
-  const coolerLayer = level === 1 ? front : back;
+  const coolerLayer = level <= 2 ? front : back; // raft lunchbox and kayak cooler sit on the front layer
   stickers.slice(0, 4).forEach(([rim, center], i) => {
     const step = Math.min(4, Math.floor((box.w - 4) / Math.max(1, Math.min(4, stickers.length) - 1)));
     coolerLayer.stamp(box.x + i * step, box.y + (i % 2), mini, { A: rim, B: center });

@@ -1,0 +1,176 @@
+/* Boat Look: "Boathouse Lantern Glass" (theme-boathouse), v0.4. Scoped under .boatlook-ui.
+   The left ~55% of the canvas shows the pixel-art harbor and the boat; the options panel docks right.
+   Canvas-anchored margins use calc(Npx * --k) (N = canvas px); everything else is in em. */
+
+.boatlook-ui {
+  --brass-1: #ffe3a2;
+  --brass-2: #f0c060;
+  --brass-3: #c98f2e;
+  --edge: calc(16px * var(--k, 1));
+  --panel-left: calc(560px * var(--k, 1));
+  container-type: size;
+  container-name: boatlook;
+}
+
+/* ---------- Header ---------- */
+.boatlook-ui .bl-head {
+  position: absolute; top: calc(10px * var(--k, 1)); left: var(--edge); right: var(--edge);
+  display: flex; align-items: center; justify-content: space-between; gap: 1em;
+  padding: 0.35em 0.45em 0.35em 1.05em;
+  border-radius: 999px;
+}
+.boatlook-ui .bl-head__titles { display: flex; align-items: baseline; gap: 0.75em; min-width: 0; }
+.boatlook-ui .bl-title {
+  margin: 0;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700; font-size: 1.55em; line-height: 1.05;
+  color: #fff3dc;
+  text-shadow: 0 0.06em 0 rgba(120, 60, 20, 0.55), 0 0 0.6em rgba(255, 180, 90, 0.35);
+  white-space: nowrap;
+}
+.boatlook-ui .bl-sub { color: var(--glass-text-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boatlook-ui .bl-wallet {
+  display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.34em 0.95em 0.34em 0.4em;
+  border-radius: 999px;
+  font-weight: 800; color: var(--accent-ink); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, var(--brass-1) 0%, var(--brass-2) 55%, var(--brass-3) 100%);
+  border: 1px solid rgba(255, 246, 220, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0.9em rgba(255, 196, 96, 0.45);
+}
+.boatlook-ui .bl-wallet__coin {
+  width: 1.5em; height: 1.5em; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #fff1c4, #e2a43c 70%);
+  border: 1px solid rgba(120, 70, 10, 0.45);
+  font-size: 0.85em;
+}
+
+/* ---------- Options panel ---------- */
+.boatlook-ui .bl-panel {
+  position: absolute;
+  top: calc(64px * var(--k, 1)); bottom: calc(16px * var(--k, 1));
+  left: var(--panel-left); right: var(--edge);
+  display: flex; flex-direction: column; gap: 0.55em;
+  padding: 0.75em 0.85em 0.85em;
+  border-radius: 1.1em;
+  overflow: hidden;
+  /* A touch denser than the default boathouse glass so the sunset doesn't wash the type out. */
+  --glass-bg: rgba(16, 28, 42, 0.74);
+}
+.boatlook-ui .bl-tabs {
+  flex: none;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em;
+  padding: 0.22em;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.24);
+  border: 1px solid rgba(255, 220, 160, 0.16);
+}
+.boatlook-ui .bl-tab {
+  font: inherit; font-weight: 700; cursor: pointer;
+  color: var(--glass-text-soft);
+  background: none; border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0.42em 0.6em;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.boatlook-ui .bl-tab:hover { color: var(--glass-text); background: rgba(255, 255, 255, 0.06); }
+.boatlook-ui .bl-tab.is-on {
+  color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
+  border-color: rgba(255, 246, 220, 0.8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0.8em rgba(255, 196, 96, 0.35);
+}
+.boatlook-ui .bl-tab:focus-visible, .boatlook-ui .bl-tile:focus-visible, .boatlook-ui .bl-color:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.boatlook-ui .bl-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 0.4em; scrollbar-width: thin; }
+.boatlook-ui .bl-caption { display: flex; justify-content: space-between; align-items: baseline; font-size: 0.86em; padding: 0 0.2em; }
+.boatlook-ui .bl-caption b { color: var(--glass-text); }
+.boatlook-ui .bl-caption span { color: var(--glass-text-soft); font-weight: 600; }
+.boatlook-ui .bl-caption--colors { margin-top: 0.35em; }
+
+.boatlook-ui .bl-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.3em; }
+.boatlook-ui .bl-list { display: flex; flex-direction: column; gap: 0.3em; }
+
+.boatlook-ui .bl-tile {
+  font: inherit; font-size: 0.86em; cursor: pointer;
+  display: flex; align-items: center; gap: 0.55em;
+  min-width: 0;
+  padding: 0.42em 0.6em 0.42em 0.45em;
+  border-radius: 0.7em;
+  color: var(--glass-text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 220, 160, 0.14);
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+.boatlook-ui .bl-tile--decal { padding: 0.62em 0.8em; font-size: 0.92em; }
+.boatlook-ui .bl-tile:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-1px); }
+.boatlook-ui .bl-tile.is-selected {
+  background: linear-gradient(180deg, rgba(61, 191, 174, 0.5), rgba(27, 132, 131, 0.55));
+  border-color: rgba(210, 255, 240, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0.8em rgba(61, 191, 174, 0.3);
+}
+.boatlook-ui .bl-swatch {
+  flex: none; width: 1.35em; height: 1.35em; border-radius: 0.35em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sw) 70%, #fff) 0%, var(--sw) 40%, color-mix(in srgb, var(--sw) 70%, #000) 100%);
+  border: 1px solid rgba(20, 16, 32, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  image-rendering: pixelated;
+}
+.boatlook-ui .bl-tile__name { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.boatlook-ui .bl-tile__status { flex: none; font-weight: 800; font-size: 0.9em; font-variant-numeric: tabular-nums; }
+.boatlook-ui .bl-tile__status.is-on { color: #4fe0a4; }
+.boatlook-ui .bl-tile__status.is-owned { color: #9fe6ff; }
+.boatlook-ui .bl-tile__status.is-price { color: #ffcd5a; }
+.boatlook-ui .bl-tile__status.is-short { color: rgba(255, 244, 226, 0.45); }
+.boatlook-ui .bl-tile.is-selected .bl-tile__status { color: #f4fffb; }
+
+.boatlook-ui .bl-colors { display: grid; grid-template-columns: repeat(8, 1fr); gap: 0.35em; padding: 0 0.1em; }
+.boatlook-ui .bl-color {
+  aspect-ratio: 1; width: 100%; cursor: pointer;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--sw) 60%, #fff), var(--sw) 60%);
+  border: 1px solid rgba(20, 16, 32, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  transition: transform 120ms ease, box-shadow 140ms ease;
+}
+.boatlook-ui .bl-color:hover { transform: scale(1.08); }
+.boatlook-ui .bl-color.is-on { box-shadow: 0 0 0 2px #fff3dc, 0 0 0 4px #3dbfae, 0 0 0.8em rgba(61, 191, 174, 0.6); }
+
+.boatlook-ui .bl-locked {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 0.45em;
+  flex: 1; padding: 1.2em 1em;
+  border-radius: 0.9em;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px dashed rgba(255, 220, 160, 0.3);
+}
+.boatlook-ui .bl-locked__icon { font-size: 1.8em; opacity: 0.85; }
+.boatlook-ui .bl-locked span { color: var(--glass-text-soft); max-width: 20em; }
+
+.boatlook-ui .bl-note { flex: none; margin: 0; font-size: 0.78em; color: var(--glass-text-soft); padding: 0 0.2em; }
+.boatlook-ui .bl-act { flex: none; display: flex; }
+.boatlook-ui .bl-act__btn { flex: 1; }
+.boatlook-ui .bl-act__btn:disabled { cursor: default; opacity: 0.72; filter: saturate(0.6); transform: none; }
+
+/* ---------- Footer (under the boat) ---------- */
+.boatlook-ui .bl-foot {
+  position: absolute; left: var(--edge); bottom: calc(16px * var(--k, 1));
+  right: calc(100% - var(--panel-left) + 12px * var(--k, 1));
+  display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap;
+}
+.boatlook-ui .bl-shelf { display: inline-flex; align-items: center; gap: 0.4em; font-size: 0.82em; color: var(--glass-text-soft); min-width: 0; }
+.boatlook-ui .bl-sticker { width: 1.5em; height: 1.5em; image-rendering: pixelated; }
+
+.boatlook-ui .bl-toast {
+  position: absolute; left: calc(276px * var(--k, 1)); top: calc(82px * var(--k, 1)); transform: translate(-50%, -0.4em);
+  padding: 0.4em 1em; border-radius: 999px;
+  font-weight: 800; color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
+  border: 1px solid rgba(255, 246, 220, 0.85);
+  box-shadow: 0 0 1em rgba(255, 196, 96, 0.5);
+  opacity: 0; pointer-events: none; white-space: nowrap;
+  transition: opacity 200ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
+}
+.boatlook-ui .bl-toast.is-on { opacity: 1; transform: translate(-50%, 0); }

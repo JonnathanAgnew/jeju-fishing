@@ -14,7 +14,7 @@
 // this file only shows what it is told, and touches the DOM only when a value changes.
 import type Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, speciesOfTier, type FishTier } from '../../config/fishData';
-import { state } from '../../state/GameState';
+import { CRAVINGS_UNLOCK_DAY, state } from '../../state/GameState';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './fishingHud.css';
 
@@ -75,7 +75,10 @@ export class FishingHud {
 
     const chips = state.cravings.map((tier) =>
       h('span', { class: 'fh-chip' }, h('img', { class: `fh-fish fh-fish--t${tier}`, src: this.fishIcon(tier), alt: '' }), `T${tier} ×${CRAVING_MULTIPLIER}`));
-    const cravings = h('div', { class: 'glass glass-pill fh-cravings' }, h('span', { class: 'fh-cravings__label' }, 'Cravings'), ...chips);
+    // Days 1-5 have no Taste of the Day: the pill stays out of the top bar until Day 6 (v0.4).
+    const cravings = state.cravings.length
+      ? h('div', { class: 'glass glass-pill fh-cravings' }, h('span', { class: 'fh-cravings__label' }, 'Taste of the Day'), ...chips)
+      : h('div', { class: 'fh-cravings fh-cravings--none', 'aria-hidden': 'true' });
 
     const cooler = h('span', {});
     const coolerPill = h('div', { class: 'glass glass-pill fh-cooler' }, coolerIcon(), cooler);
@@ -156,15 +159,33 @@ export class FishingHud {
       h('span', { class: 'fh-chip' }, `×${CRAVING_MULTIPLIER} pay`)));
     const card = h('div', { class: 'glass fh-brief', role: 'dialog', 'aria-label': `Day ${state.day} morning` },
       h('h2', {}, `Day ${state.day} morning`),
-      h('p', { class: 'fh-brief__gear' }, `${state.boat.name} with a ${state.capacity}-slot cooler. ${state.rod.name}, level ${state.rod.level}.`),
+      h('p', { class: 'fh-brief__gear' }, `${state.boat.name} with a ${state.capacity}-slot ${state.boat.cooler}. ${state.rod.name}, level ${state.rod.level}.`),
       h('div', { class: 'fh-brief__sea' }, h('b', {}, dot, sea.name), h('span', {}, sea.blurb)),
-      h('h3', {}, `Tonight's cravings pay ${CRAVING_MULTIPLIER}×`),
-      h('ul', { class: 'fh-brief__list' }, ...rows),
+      ...this.tasteOfTheDay(rows),
       h('p', { class: 'fh-brief__go' }, 'Press ', h('b', {}, 'Space'), ' or click to head out'));
     const scrim = h('div', { class: 'fh-scrim ui-interactive' }, card);
     scrim.addEventListener('pointerdown', (ev) => { if (ev.button === 0) onGo(); });
     this.layer.append(scrim);
     this.briefing = scrim;
+  }
+
+  /** The briefing's Taste of the Day block: a cozy countdown on Days 1-5, a celebration on Day 6. */
+  private tasteOfTheDay(rows: HTMLElement[]): HTMLElement[] {
+    const day = state.day;
+    if (day < CRAVINGS_UNLOCK_DAY) {
+      return [h('div', { class: 'fh-brief__newtown' },
+        h('span', { class: 'fh-brief__newtown-icon', 'aria-hidden': 'true' }, '☕'),
+        h('span', {}, h('b', {}, `New in town · Day ${day}/${CRAVINGS_UNLOCK_DAY - 1}`),
+          ` — serve regulars to unlock Taste of the Day (${CRAVING_MULTIPLIER}×) on Day ${CRAVINGS_UNLOCK_DAY}!`))];
+    }
+    const out: HTMLElement[] = [];
+    if (day === CRAVINGS_UNLOCK_DAY) {
+      out.push(h('div', { class: 'fh-brief__unlock', role: 'status' },
+        h('span', { class: 'fh-brief__unlock-icon', 'aria-hidden': 'true' }, '🎉'),
+        h('span', {}, h('b', {}, 'Word is spreading!'), ` Regulars now request a Taste of the Day (${CRAVING_MULTIPLIER}× bonus)!`)));
+    }
+    out.push(h('h3', {}, `Taste of the Day pays ${CRAVING_MULTIPLIER}×`), h('ul', { class: 'fh-brief__list' }, ...rows));
+    return out;
   }
 
   hideBriefing(): void {
@@ -178,11 +199,13 @@ export class FishingHud {
   // ---------- Day 1 controls card ----------
   showDay1Hint(): void {
     this.day1?.remove();
+    // v0.4: one hint pill at a time. The Day 1 controls card takes the hint pill's place while it shows.
     this.day1 = h('div', { class: 'glass fh-day1' },
       h('span', {}, h('b', {}, 'Hold Space'), ' or click to drop'),
       h('span', {}, h('b', {}, 'Mouse'), ' or ', h('b', {}, 'A/D'), ' to steer'),
       h('span', {}, h('b', {}, 'Let go'), ' to reel and snag'));
-    this.layer.querySelector('.fh-bottom')?.prepend(this.day1);
+    this.layer.querySelector('.fh-hint-slot')?.append(this.day1);
+    this.els.hint.classList.add('is-covered');
   }
 
   hideDay1Hint(): void {
@@ -190,7 +213,7 @@ export class FishingHud {
     if (!d) return;
     this.day1 = null;
     d.classList.add('is-leaving');
-    window.setTimeout(() => d.remove(), 420);
+    window.setTimeout(() => { d.remove(); if (!this.day1) this.els.hint.classList.remove('is-covered'); }, 420);
   }
 
   // ---------- toasts + end card ----------

@@ -1,4 +1,4 @@
-// Hull decals for upgraded boats (levels 2-5), 3 per boat, in the order of DECALS in
+// Hull decals for upgraded boats (levels 3-6 since v0.4), 3 per boat, in the order of DECALS in
 // config/boatCosmeticsData.ts. Each draws into a scratch grid in one paint color ('#'), its
 // cool shadow ('+') and warm highlight ('o'); the caller outlines it and clips it to the hull side.
 import { INK, PixelGrid } from './pixelGrid';
@@ -211,8 +211,8 @@ const compassRose: Draw = (g, a, c) => {
 
 /** Decal painters by boat level, index-aligned with DECALS. `outline` = wrap in ink. */
 export const DECAL_ART: Record<number, { draw: Draw; outline: boolean }[]> = {
-  2: [{ draw: waveStripes, outline: false }, { draw: sharkTeeth, outline: true }, { draw: luckyMackerel, outline: true }],
-  3: [{ draw: tangerineCrest, outline: true }, { draw: racingFlame, outline: true }, { draw: dolHareubang, outline: true }],
-  4: [{ draw: haenyeoDiver, outline: true }, { draw: anchorRope, outline: true }, { draw: harborCrest, outline: true }],
-  5: [{ draw: hallasanPeak, outline: true }, { draw: goldenTuna, outline: true }, { draw: compassRose, outline: true }],
+  3: [{ draw: waveStripes, outline: false }, { draw: sharkTeeth, outline: true }, { draw: luckyMackerel, outline: true }],
+  4: [{ draw: tangerineCrest, outline: true }, { draw: racingFlame, outline: true }, { draw: dolHareubang, outline: true }],
+  5: [{ draw: haenyeoDiver, outline: true }, { draw: anchorRope, outline: true }, { draw: harborCrest, outline: true }],
+  6: [{ draw: hallasanPeak, outline: true }, { draw: goldenTuna, outline: true }, { draw: compassRose, outline: true }],
 };

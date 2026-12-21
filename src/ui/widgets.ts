@@ -60,12 +60,15 @@ export function text(scene: Phaser.Scene, x: number, y: number, str: string, o: 
 
 // ---------- glass surfaces ----------
 
-export type GlassTone = 'ice' | 'sky' | 'deep' | 'navy';
+export type GlassTone = 'ice' | 'sky' | 'deep' | 'navy' | 'night' | 'slate';
 const TONE: Record<GlassTone, { fill: number; alpha: number; sheen: number; rim: number }> = {
   ice: { fill: GLASS.ice, alpha: 0.82, sheen: 0.35, rim: GLASS.edge },
   sky: { fill: GLASS.sky, alpha: 0.78, sheen: 0.3, rim: 0x5aa8d4 },
   deep: { fill: GLASS.deep, alpha: 0.8, sheen: 0.16, rim: 0x0f3d5e },
   navy: { fill: GLASS.navy, alpha: 0.82, sheen: 0.1, rim: 0x06182a },
+  // v0.4: dark translucent Liquid Glass to match the HTML overlay (white type on it).
+  night: { fill: GLASS.night, alpha: 0.72, sheen: 0.07, rim: 0x5f93b8 },
+  slate: { fill: 0x1c3048, alpha: 0.62, sheen: 0.05, rim: 0x4f7fa0 }, // inner card on night glass
 };
 
 export interface GlassOpts {
@@ -96,7 +99,7 @@ export function glassPanel(g: Phaser.GameObjects.Graphics, x: number, y: number,
   else g.fillStyle(0xffffff, t.sheen * k).fillRect(x + 0.5, y + 0.5, w - 1, sh);
   // Rim: cool outline, then a bright specular line along the top edge.
   g.lineStyle(0.5, t.rim, 0.55 * k).strokeRoundedRect(x, y, w, h, r);
-  g.fillStyle(0xffffff, 0.95 * k).fillRect(x + r * 0.8, y + 0.5, Math.max(0, w - r * 1.6), 0.5);
+  g.fillStyle(0xffffff, (o.tone === 'night' || o.tone === 'slate' ? 0.28 : 0.95) * k).fillRect(x + r * 0.8, y + 0.5, Math.max(0, w - r * 1.6), 0.5);
 }
 
 /** A glass pill (fully rounded ends), e.g. a badge, chip or tag. */
@@ -116,7 +119,7 @@ export function stonePanel(g: Phaser.GameObjects.Graphics, x: number, y: number,
 
 // ---------- buttons ----------
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'glass';
 
 export interface Button {
   container: Phaser.GameObjects.Container;
@@ -138,6 +141,7 @@ const BTN: Record<ButtonVariant, { fill: number; hi: number; text: number; alpha
   primary: { fill: GLASS.teal, hi: GLASS.tealHi, text: GLASS.white, alpha: 0.95 },
   secondary: { fill: GLASS.ice, hi: 0xffffff, text: GLASS.navy, alpha: 0.85 },
   danger: { fill: GLASS.coral, hi: GLASS.coralHi, text: GLASS.white, alpha: 0.95 },
+  glass: { fill: GLASS.night, hi: 0x24405e, text: GLASS.ink, alpha: 0.74 }, // v0.4 dark translucent glass
 };
 
 /** Glass button: a pill with sheen and specular edge. Hover brightens, selected gets a navy ring. */
@@ -162,6 +166,13 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   };
   function draw() {
     g.clear();
+    const dark = variant === 'glass';
+    if (!b.enabled && dark) {
+      g.fillStyle(GLASS.night, 0.45).fillRoundedRect(0, 0, w, h, r);
+      g.lineStyle(0.5, 0x4f7fa0, 0.5).strokeRoundedRect(0, 0, w, h, r);
+      t.setTint(0x6f8aa0);
+      return;
+    }
     if (!b.enabled) {
       g.fillStyle(0xc8dcea, 0.55).fillRoundedRect(0, 0, w, h, r);
       g.lineStyle(0.5, 0x9ab8cc, 0.6).strokeRoundedRect(0, 0, w, h, r);
@@ -172,9 +183,9 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
     // Shadow, body, sheen, rim, specular line.
     g.fillStyle(GLASS.shadow, hover ? 0.28 : 0.18).fillRoundedRect(0, 1, w, h, r);
     g.fillStyle(fill, selected ? 1 : st.alpha).fillRoundedRect(0, 0, w, h, r);
-    g.fillStyle(0xffffff, variant === 'secondary' && !selected ? 0.45 : 0.22).fillRoundedRect(0.5, 0.5, w - 1, h * 0.48, { tl: r, tr: r, bl: 0, br: 0 });
-    g.lineStyle(0.5, variant === 'secondary' && !selected ? GLASS.edge : 0xffffff, 0.7).strokeRoundedRect(0, 0, w, h, r);
-    g.fillStyle(0xffffff, 0.95).fillRect(r * 0.8, 0.5, Math.max(0, w - r * 1.6), 0.5);
+    g.fillStyle(0xffffff, dark && !selected ? 0.08 : variant === 'secondary' && !selected ? 0.45 : 0.22).fillRoundedRect(0.5, 0.5, w - 1, h * 0.48, { tl: r, tr: r, bl: 0, br: 0 });
+    g.lineStyle(0.5, dark && !selected ? 0x6fa3c8 : variant === 'secondary' && !selected ? GLASS.edge : 0xffffff, 0.7).strokeRoundedRect(0, 0, w, h, r);
+    g.fillStyle(0xffffff, dark && !selected ? 0.3 : 0.95).fillRect(r * 0.8, 0.5, Math.max(0, w - r * 1.6), 0.5);
     if (selected) g.lineStyle(1, GLASS.navy, 0.9).strokeRoundedRect(-1, -1, w + 2, h + 2, r + 1);
     t.setTint(selected ? GLASS.white : st.text);
   }

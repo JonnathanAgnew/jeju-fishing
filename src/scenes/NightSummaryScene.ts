@@ -11,8 +11,8 @@ import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
 import { button, glassPanel, glassPill, goTo, money, stars, text } from '../ui/widgets';
 
-// Deep teal ink: readable on ice glass (GLASS.teal itself is a button fill).
-const INK_TEAL = 0x0b6f80;
+// Sea-glass teal ink: readable on the dark Liquid Glass cards.
+const INK_TEAL = 0x6fe0e8; // v0.4: bright sea-glass teal on dark glass
 
 export class NightSummaryScene extends Phaser.Scene {
   constructor() { super('NightSummary'); }
@@ -38,15 +38,15 @@ export class NightSummaryScene extends Phaser.Scene {
     SaveSystem.save();
 
     const g = this.add.graphics();
-    // Deep-ocean wash over the night beach so the ice cards float on it.
-    g.fillStyle(GLASS.navy, 0.35).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
-    glassPanel(g, 8, 8, 196, 254, { tone: 'ice', radius: 10 });
-    glassPanel(g, 210, 8, 262, 140, { tone: 'ice', radius: 10 });
-    glassPanel(g, 210, 152, 262, 110, { tone: 'ice', radius: 10 });
+    // Night wash over the beach so the dark glass cards float on it.
+    g.fillStyle(0x050c18, 0.45).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+    glassPanel(g, 8, 8, 196, 254, { tone: 'night', radius: 10, alpha: 1.22 });
+    glassPanel(g, 210, 8, 262, 140, { tone: 'night', radius: 10, alpha: 1.22 });
+    glassPanel(g, 210, 152, 262, 110, { tone: 'night', radius: 10, alpha: 1.22 });
 
     // Earnings column: the night's take is the headline.
-    text(this, 18, 15, `Night ${night} wrap-up`, { color: GLASS.navy, scale: 1.5, bold: true });
-    text(this, 18, 33, 'Earned tonight', { color: GLASS.navySoft });
+    text(this, 18, 15, `Night ${night} wrap-up`, { color: GLASS.ink, scale: 1.5, bold: true });
+    text(this, 18, 33, 'Earned tonight', { color: GLASS.inkSoft });
     const earn = text(this, 17, 42, money(0), { color: INK_TEAL, scale: 3.2, shadow: false });
     this.tweens.addCounter({ from: 0, to: res.earnings, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => earn.setText(money(tw.getValue() ?? 0)) });
     const perfect = state.served.filter((p) => p.accuracy >= PERFECT_ACCURACY).length;
@@ -56,65 +56,65 @@ export class NightSummaryScene extends Phaser.Scene {
       ['Guests served', `${state.served.length}`],
       ['Perfect plates', `${perfect}`],
       ...(bestStreak >= 2 ? [['Best streak', `${bestStreak} in a row`] as [string, string]] : []),
-      ['Craving plates', `${cravings}`],
-      ...(state.unserved ? [['Sent home hungry', `${state.unserved}`, GLASS.red] as [string, string, number]] : []),
+      ...(state.served.some((p) => p.craving) || cravings ? [['Taste of the Day plates', `${cravings}`] as [string, string]] : []),
+      ...(state.unserved ? [['Sent home hungry', `${state.unserved}`, GLASS.rose] as [string, string, number]] : []),
       ['Satisfaction', `${Math.round(res.avgSatisfaction * 100)}%`],
     ];
     const rowH = 11;
-    g.fillStyle(GLASS.sky, 0.55).fillRoundedRect(14, 72, 184, rows.length * rowH + 6, 6);
+    g.fillStyle(0xffffff, 0.05).fillRoundedRect(14, 72, 184, rows.length * rowH + 6, 6);
     rows.forEach(([label, val, col], i) => {
       const y = 75 + i * rowH;
-      if (i > 0) g.fillStyle(GLASS.edge, 0.5).fillRect(20, y - 1, 172, 0.5);
-      text(this, 20, y, label, { color: GLASS.navySoft });
-      text(this, 192, y, val, { color: col ?? GLASS.navy, origin: [1, 0], bold: true });
+      if (i > 0) g.fillStyle(0x6fa3c8, 0.25).fillRect(20, y - 1, 172, 0.5);
+      text(this, 20, y, label, { color: GLASS.inkSoft });
+      text(this, 192, y, val, { color: col ?? GLASS.ink, origin: [1, 0], bold: true });
     });
     const sy = 80 + rows.length * rowH + 4;
-    text(this, 18, sy, 'Tonight', { color: GLASS.navySoft });
-    stars(this, 18, sy + 10, res.stars, { scale: 2, color: GLASS.navy });
-    text(this, 18, sy + 32, 'Overall rating', { color: GLASS.navySoft });
+    text(this, 18, sy, 'Tonight', { color: GLASS.inkSoft });
+    stars(this, 18, sy + 10, res.stars, { scale: 2, color: GLASS.ink });
+    text(this, 18, sy + 32, 'Overall rating', { color: GLASS.inkSoft });
     const delta = res.newRating - prev;
-    stars(this, 18, sy + 42, res.newRating, { scale: 2, color: GLASS.navy });
+    stars(this, 18, sy + 42, res.newRating, { scale: 2, color: GLASS.ink });
     const deltaMsg = Math.abs(delta) < 0.05 ? `Holding at ${prev.toFixed(1)}` : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta).toFixed(1)} from ${prev.toFixed(1)}`;
-    text(this, 18, sy + 62, deltaMsg, { color: Math.abs(delta) < 0.05 ? GLASS.navySoft : delta > 0 ? GLASS.green : GLASS.red, bold: true });
+    text(this, 18, sy + 62, deltaMsg, { color: Math.abs(delta) < 0.05 ? GLASS.navySoft : delta > 0 ? GLASS.mint : GLASS.rose, bold: true });
     // Money jar as a small pill beside the shop button.
-    glassPill(g, 14, 240, 84, 16, { tone: 'sky', shadow: false });
-    text(this, 56, 248, `Jar ${money(state.money)}`, { color: GLASS.navy, origin: [0.5, 0.5], bold: true });
+    glassPill(g, 14, 240, 84, 16, { tone: 'slate', shadow: false });
+    text(this, 56, 248, `Jar ${money(state.money)}`, { color: GLASS.ink, origin: [0.5, 0.5], bold: true });
 
     // Reviews: each one is its own small glass card.
-    text(this, 220, 14, 'What guests are saying', { color: GLASS.navy, bold: true, scale: 1.1 });
+    text(this, 220, 14, 'What guests are saying', { color: GLASS.ink, bold: true, scale: 1.1 });
     let y = 29;
     const bottom = state.rivalsPassed.length ? 128 : 142;
     reviews.forEach((r) => {
       if (y > bottom - 24) return;
-      const body = text(this, 224, y + 15, `"${r.text}"`, { color: GLASS.navy, maxWidth: 238 });
+      const body = text(this, 224, y + 15, `"${r.text}"`, { color: GLASS.ink, maxWidth: 238 });
       const h = Math.min(body.height + 19, bottom - y);
-      glassPanel(g, 216, y, 250, h, { tone: 'sky', radius: 6, shadow: false });
+      glassPanel(g, 216, y, 250, h, { tone: 'slate', radius: 6, shadow: false });
       stars(this, 224, y + 4, r.stars, { number: false });
-      text(this, 278, y + 4, r.author, { color: GLASS.navySoft, bold: true });
+      text(this, 278, y + 4, r.author, { color: GLASS.inkSoft, bold: true });
       body.setDepth(1);
       y += h + 5;
     });
 
     // Cooler stickers earned by passing rivals: a little shelf at the foot of the reviews card.
     if (state.rivalsPassed.length) {
-      glassPill(g, 216, 130, 250, 14, { tone: 'sky', shadow: false });
-      text(this, 224, 137, 'Cooler stickers', { color: GLASS.navySoft, origin: [0, 0.5] });
+      glassPill(g, 216, 130, 250, 14, { tone: 'slate', shadow: false });
+      text(this, 224, 137, 'Cooler stickers', { color: GLASS.inkSoft, origin: [0, 0.5] });
       state.rivalsPassed.forEach((r, i) => this.add.image(306 + i * 13, 137, stickerTexture(this, r)).setDepth(1));
     }
 
     // Leaderboard
-    text(this, 220, 158, 'Jeju grill rankings', { color: GLASS.navy, bold: true, scale: 1.1 });
+    text(this, 220, 158, 'Jeju grill rankings', { color: GLASS.ink, bold: true, scale: 1.1 });
     leaderboard(state).forEach((row, i) => {
       const ry = 174 + i * 17;
       if (row.you) {
-        g.fillStyle(GLASS.teal, 0.2).fillRoundedRect(215, ry - 3, 252, 15, 7.5);
+        g.fillStyle(GLASS.teal, 0.28).fillRoundedRect(215, ry - 3, 252, 15, 7.5);
         g.lineStyle(0.5, GLASS.teal, 0.9).strokeRoundedRect(215, ry - 3, 252, 15, 7.5);
       } else if (i > 0) {
-        g.fillStyle(GLASS.edge, 0.45).fillRect(222, ry - 3.5, 238, 0.5);
+        g.fillStyle(0x6fa3c8, 0.25).fillRect(222, ry - 3.5, 238, 0.5);
       }
       text(this, 226, ry, `${i + 1}`, { color: row.you ? INK_TEAL : GLASS.navySoft, origin: [0.5, 0], bold: true });
-      text(this, 238, ry, row.name, { color: row.you ? INK_TEAL : GLASS.navy, bold: row.you });
-      stars(this, 396, ry, row.rating, { color: GLASS.navy });
+      text(this, 238, ry, row.name, { color: row.you ? INK_TEAL : GLASS.ink, bold: row.you });
+      stars(this, 396, ry, row.rating, { color: GLASS.ink });
     });
     showAwards(this, rivalAwards);
 
