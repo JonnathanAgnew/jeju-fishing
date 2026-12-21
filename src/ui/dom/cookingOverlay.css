@@ -58,8 +58,8 @@
   cursor: pointer;
   /* Frosted ember glass with a warm wash from the string lights. */
   background:
-    linear-gradient(180deg, rgba(255, 214, 160, 0.16) 0%, rgba(255, 255, 255, 0.04) 40%, rgba(0, 0, 0, 0.08) 100%),
-    rgba(24, 22, 48, 0.66);
+    linear-gradient(180deg, rgba(255, 214, 160, 0.14) 0%, rgba(255, 255, 255, 0.03) 40%, rgba(0, 0, 0, 0.1) 100%),
+    rgba(20, 18, 42, 0.82); /* v0.4: denser so the moon never bleeds through the order text */
   border: 1px solid rgba(255, 210, 160, 0.38);
   border-top: 0;
   -webkit-backdrop-filter: blur(14px) saturate(140%);

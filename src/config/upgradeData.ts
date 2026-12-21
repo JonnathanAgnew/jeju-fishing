@@ -10,21 +10,27 @@ export interface RodDef {
   zoneBonus: number; // added to green zone width (fraction of bar)
 }
 
+// v0.4: a scrappy Level 1 tier (Plywood Raft / Stick & String) joined the bottom of both ladders.
 export const BOATS: BoatDef[] = [
-  { level: 1, name: 'Old Kayak', cooler: 'Yeti-style Cooler', capacity: 10, cost: 0 },
-  { level: 2, name: 'Fishing Dinghy', cooler: 'Twin Coolers', capacity: 15, cost: 250 },
-  { level: 3, name: 'Jeju Skiff', cooler: 'Ice Chest', capacity: 22, cost: 600 },
-  { level: 4, name: 'Haenyeo Trawler', cooler: 'Deck Freezer', capacity: 30, cost: 1200 },
-  { level: 5, name: 'Island Cruiser', cooler: 'Cold Hold', capacity: 40, cost: 2200 },
+  { level: 1, name: 'Plywood Raft', cooler: 'Lunchbox', capacity: 5, cost: 0 },
+  { level: 2, name: 'Old Kayak', cooler: 'Yeti-style Cooler', capacity: 10, cost: 180 },
+  { level: 3, name: 'Fishing Dinghy', cooler: 'Twin Coolers', capacity: 15, cost: 450 },
+  { level: 4, name: 'Jeju Skiff', cooler: 'Ice Chest', capacity: 22, cost: 1000 },
+  { level: 5, name: 'Haenyeo Trawler', cooler: 'Deck Freezer', capacity: 30, cost: 2000 },
+  { level: 6, name: 'Island Cruiser', cooler: 'Cold Hold', capacity: 40, cost: 3800 },
 ];
 
 export const RODS: RodDef[] = [
-  { level: 1, name: 'Bamboo Rod', cost: 0, dropSpeed: 70, reelSpeed: 100, reelMult: 1.0, chaosMult: 1.0, tensionMult: 1.0, zoneBonus: 0 },
-  { level: 2, name: 'Fiberglass Rod', cost: 150, dropSpeed: 85, reelSpeed: 118, reelMult: 1.12, chaosMult: 0.96, tensionMult: 1.15, zoneBonus: 0.01 },
-  { level: 3, name: 'Graphite Rod', cost: 400, dropSpeed: 100, reelSpeed: 135, reelMult: 1.25, chaosMult: 0.92, tensionMult: 1.3, zoneBonus: 0.02 },
-  { level: 4, name: 'Carbon Rod', cost: 800, dropSpeed: 115, reelSpeed: 152, reelMult: 1.38, chaosMult: 0.88, tensionMult: 1.45, zoneBonus: 0.03 },
-  { level: 5, name: 'Halla Master Rod', cost: 1500, dropSpeed: 130, reelSpeed: 170, reelMult: 1.5, chaosMult: 0.85, tensionMult: 1.6, zoneBonus: 0.04 },
+  { level: 1, name: 'Stick & String', cost: 0, dropSpeed: 50, reelSpeed: 76, reelMult: 0.78, chaosMult: 1.12, tensionMult: 0.78, zoneBonus: -0.03 },
+  { level: 2, name: 'Bamboo Rod', cost: 120, dropSpeed: 70, reelSpeed: 100, reelMult: 1.0, chaosMult: 1.0, tensionMult: 1.0, zoneBonus: 0 },
+  { level: 3, name: 'Fiberglass Rod', cost: 320, dropSpeed: 85, reelSpeed: 118, reelMult: 1.12, chaosMult: 0.96, tensionMult: 1.15, zoneBonus: 0.01 },
+  { level: 4, name: 'Graphite Rod', cost: 750, dropSpeed: 100, reelSpeed: 135, reelMult: 1.25, chaosMult: 0.92, tensionMult: 1.3, zoneBonus: 0.02 },
+  { level: 5, name: 'Carbon Rod', cost: 1500, dropSpeed: 115, reelSpeed: 152, reelMult: 1.38, chaosMult: 0.88, tensionMult: 1.45, zoneBonus: 0.03 },
+  { level: 6, name: 'Halla Master Rod', cost: 2800, dropSpeed: 130, reelSpeed: 170, reelMult: 1.5, chaosMult: 0.85, tensionMult: 1.6, zoneBonus: 0.04 },
 ];
+
+/** v0.4 added one level at the bottom of BOATS and RODS: older saves shift up by this much. */
+export const GEAR_LEVEL_SHIFT_V04 = 1;
 
 export const LOCKED_LOCATIONS = [
   { id: 2, name: 'Food Truck', dish: "Fish Po'Boys", blurb: 'Po\'boys + shrimp on wheels.' },

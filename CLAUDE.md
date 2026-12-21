@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.3 Alpha`** (Option A demo + the v0.2 passes and the v0.3 passes below).
+**Current version: `v0.4 Alpha`** (Option A demo + the v0.2, v0.3 and v0.4 passes below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -8,7 +8,7 @@
 ### Core Loop (Day → Cooler → Night → Upgrade)
 1. **Morning Briefing & Day Cycle — Fishing (90-second timer):**
    - Before casting, show **Tonight's 2 Cravings** (2.0× sell bonus, weighted to roll Tier 1–3 fish more often than Tier 4–5 so lower/mid fish stay competitive).
-   - Fish from your boat (starts as an Old Kayak with a Yeti-style **10-slot cooler**).
+   - Fish from your boat (starts as a Plywood Raft with a **5-slot Lunchbox**; v0.4).
    - Drop your hook vertically through 5 ocean depth tiers (**all 5 tiers unlocked from Day 1**): Tier 1 at the surface → Tier 3 mid-depth → Tier 5 at the bottom.
    - **Hook Steering:** While sinking, the player can gently steer the hook left/right (`A`/`D` or mouse) to weave past unwanted fish and aim for specific silhouettes.
    - **Skill-Based Catching Minigame (Ramping Chaos):**
@@ -32,8 +32,8 @@
 3. **Night Summary & Upgrade Shop:**
    - Display nightly earnings, 1–2 short funny Yelp/Google-style customer reviews, updated star rating, and a local leaderboard comparing your spot against 4 rival restaurants.
    - Spend earnings to upgrade:
-     - **Boat & Cooler** (starts: Old Kayak, 10 slots → larger boats/coolers).
-     - **Fishing Rod (Lv. 1–5)** (faster drop & reel speed, slightly calmer tempo/shake, stronger line-tension buffer).
+     - **Boat & Cooler** (starts: Plywood Raft, 5 slots → larger boats/coolers, 6 levels).
+     - **Fishing Rod (Lv. 1–6)** (faster drop & reel speed, slightly calmer tempo/shake, stronger line-tension buffer).
    - Display **Location 2 (Food Truck — Fish Po'Boys)** and **Location 3 (Pier Sunset Restaurant — Sushi)** in the shop as locked "Coming Soon" previews for the Option A demo.
    - Persist progress in `localStorage`.
 
@@ -83,15 +83,24 @@
 - Each scene's CSS is scoped under its own layer class; workers never edit `glass.css`, `UiOverlay.ts` or `uiScale.ts`.
 - Still Phaser UI: Avatar/Boat customize, Cooler select, Night summary, Fish Journal, Transition vignettes, catch minigame bar.
 
+## v0.4 Alpha, Pass 1 (built): starter gear, slower economy, Tug Bubbles
+- **6-level gear ladders** (`upgradeData.ts`): new Lv.1 `Plywood Raft` (Lunchbox, 5 slots, pixel raft on blue drums in `boatModels.ts`) and `Stick & String` rod (crooked branch + knotted string in `gearPreview.ts` / `boatArt.ts`). Old Kayak $180 → Island Cruiser $3800; Bamboo $120 → Halla Master $2800.
+- **Save format v4** (`SaveData.version`): `SaveSystem.migrate()` moves v0.3 saves up one boat and rod level, turns the kayak `paint` into per-boat `paints`, and shifts decals from levels 2-5 to 3-6. `fromSave` only clamps.
+- **Economy:** tier bases $8 / $20 / $50 / $105 / $170. **Taste of the Day** (2× cravings) is locked on Days 1-5 (`CRAVINGS_UNLOCK_DAY` in `GameState.ts`, `rollCravings()` returns `[]`): no cravings pill, a "New in town · Day X/5" note in the briefing, and a Day 6 celebration banner.
+- **Tug Bubble QTE** (`CatchMinigame.ts`, `MINIGAME.bubble`): while you hold the green zone a bubble rides it; Space / click as the shrinking ring crosses outer / middle / core = Good 2× / Great 2.5× / Perfect 3× reel burst. Missing or ignoring it costs nothing.
+- **Hull paint on every boat** (`BoatCosmetics.paints` per level, owned paints shared). Boat Look screen is DOM glass (`src/ui/dom/boatLookOverlay.ts` + `boatLook.css`, `.theme-boathouse`) with Hull Paint and Decals tabs over a full-screen pixel harbor.
+- **Fixes:** serving is blocked while the grill lid is closed (lid rattle + "Open the lid first"); one bottom hint pill on Day 1; "Last Cast": nightfall waits for a hooked fish; camera leads upward while reeling an empty hook (`OCEAN.reelLookAhead`).
+- **Dark glass:** new `night` / `slate` glass tones and a `glass` button variant in `widgets.ts`; catch bar, plate popup, Avatar, Night Summary and Fish Journal use them. Beach Grill tickets are denser.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
-- **Non-Linear Base Sell Prices (Lv.5 ≈ 20× Lv.1), 16 species:**
-  - **Tier 1** (Surface, 1 slot): Sardine `$8`, Anchovy `$7`, Jeju Mackerel `$10`, Yellow Croaker `$13`
-  - **Tier 2** (Shallows, 2 slots): Flying Fish `$26`, Red Tilefish `$30`, Spanish Mackerel `$34`
-  - **Tier 3** (Mid-Water, 3 slots): Black Rockfish `$75`, Red Sea Bream `$82`, Yellowtail `$70`
-  - **Tier 4** (Deep Reef, 4 slots): Giant Hairtail `$140`, Amberjack `$135`, Longtooth Grouper `$155`
-  - **Tier 5** (Abyss, 5 slots): Jeju Bluefin Tuna `$200`, Swordfish `$190`, Hammerhead Shark `$180`
-- **Tonight's Cravings:** 2 distinct fish tiers per day, `2.0×` payout bonus, weighted heavily toward Tiers 1–3.
+- **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
+  - **Tier 1** (Surface, 1 slot): Sardine `$7`, Anchovy `$6`, Jeju Mackerel `$8`, Yellow Croaker `$10`
+  - **Tier 2** (Shallows, 2 slots): Flying Fish `$18`, Red Tilefish `$20`, Spanish Mackerel `$23`
+  - **Tier 3** (Mid-Water, 3 slots): Black Rockfish `$50`, Red Sea Bream `$55`, Yellowtail `$46`
+  - **Tier 4** (Deep Reef, 4 slots): Giant Hairtail `$105`, Amberjack `$98`, Longtooth Grouper `$112`
+  - **Tier 5** (Abyss, 5 slots): Jeju Bluefin Tuna `$175`, Swordfish `$170`, Hammerhead Shark `$160`
+- **Taste of the Day (Cravings):** from Day 6, 2 distinct fish tiers per day, `2.0×` payout bonus, weighted heavily toward Tiers 1–3. None on Days 1–5.
 
 ---
 

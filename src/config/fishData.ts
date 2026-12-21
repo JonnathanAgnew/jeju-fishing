@@ -27,23 +27,23 @@ export interface FishDef {
 
 export const FISH: Record<FishTier, FishDef> = {
   1: {
-    tier: 1, zone: 'Surface', group: 'Surface fish', slots: 1, price: 10, perBand: 7,
+    tier: 1, zone: 'Surface', group: 'Surface fish', slots: 1, price: 8, perBand: 7,
     minigame: { zoneWidth: 0.34, zoneSpeed: 38, retarget: 1.3, rampMult: 1.15, shake: 0, reelRate: 0.34, slipRate: 0.04, tensionDrain: 0.3 },
   },
   2: {
-    tier: 2, zone: 'Shallows', group: 'Shallows fish', slots: 2, price: 30, perBand: 6,
+    tier: 2, zone: 'Shallows', group: 'Shallows fish', slots: 2, price: 20, perBand: 6,
     minigame: { zoneWidth: 0.29, zoneSpeed: 52, retarget: 1.05, rampMult: 1.45, shake: 1, reelRate: 0.27, slipRate: 0.05, tensionDrain: 0.36 },
   },
   3: {
-    tier: 3, zone: 'Mid-Water', group: 'Mid-water fish', slots: 3, price: 75, perBand: 5,
+    tier: 3, zone: 'Mid-Water', group: 'Mid-water fish', slots: 3, price: 50, perBand: 5,
     minigame: { zoneWidth: 0.25, zoneSpeed: 66, retarget: 0.85, rampMult: 1.85, shake: 2, reelRate: 0.21, slipRate: 0.06, tensionDrain: 0.42 },
   },
   4: {
-    tier: 4, zone: 'Deep Reef', group: 'Deep reef fish', slots: 4, price: 140, perBand: 4,
+    tier: 4, zone: 'Deep Reef', group: 'Deep reef fish', slots: 4, price: 105, perBand: 4,
     minigame: { zoneWidth: 0.21, zoneSpeed: 82, retarget: 0.65, rampMult: 2.35, shake: 3.5, reelRate: 0.17, slipRate: 0.07, tensionDrain: 0.5 },
   },
   5: {
-    tier: 5, zone: 'Abyss', group: 'Abyss giants', slots: 5, price: 200, perBand: 3,
+    tier: 5, zone: 'Abyss', group: 'Abyss giants', slots: 5, price: 170, perBand: 3,
     minigame: { zoneWidth: 0.18, zoneSpeed: 98, retarget: 0.5, rampMult: 3.0, shake: 5, reelRate: 0.14, slipRate: 0.08, tensionDrain: 0.6 },
   },
 };
@@ -82,59 +82,60 @@ export interface SpeciesDef {
   art: FishArt;
 }
 
-// Prices keep the non-linear curve: about $8-13/slot at Tier 1 up to $36-42/slot at Tier 5.
+// v0.4 economy: retuned so Days 1-2 on the 5-slot Lunchbox earn about $40-85 a night. Tier bases are
+// $8 / $20 / $50 / $105 / $170 (about 21x from Tier 1 to Tier 5); species vary a little around them.
 export const SPECIES: SpeciesDef[] = [
   // ---- Tier 1: Surface (1 slot) ----
-  { id: 'sardine', tier: 1, name: 'Sardine', shortName: 'Sardine', price: 8, weight: 3, swimSpeed: [24, 38], trait: 'Darting school fish',
+  { id: 'sardine', tier: 1, name: 'Sardine', shortName: 'Sardine', price: 7, weight: 3, swimSpeed: [24, 38], trait: 'Darting school fish',
     fight: { zoneSpeed: 1.25, retarget: 0.8, tensionDrain: 0.8, reelRate: 1.1 },
     art: { length: 10, height: 4, body: 0x4f7fa8, belly: 0xe4eef4, accent: 0x1f3a5a, tail: 'fork', stripes: 'spots', dorsal: 'low' } },
-  { id: 'anchovy', tier: 1, name: 'Anchovy', shortName: 'Anchovy', price: 7, weight: 3, swimSpeed: [26, 42], trait: 'Tiny and very quick',
+  { id: 'anchovy', tier: 1, name: 'Anchovy', shortName: 'Anchovy', price: 6, weight: 3, swimSpeed: [26, 42], trait: 'Tiny and very quick',
     fight: { zoneSpeed: 1.35, retarget: 0.7, tensionDrain: 0.7, reelRate: 1.15 },
     art: { length: 9, height: 3, body: 0x7aa0b8, belly: 0xdfe8ee, accent: 0xc8d8e4, tail: 'fork', stripes: 'band', dorsal: 'low' } },
-  { id: 'jeju-mackerel', tier: 1, name: 'Jeju Mackerel', shortName: 'Jeju Mackerel', price: 10, weight: 3, swimSpeed: [18, 30], trait: 'The steady classic',
+  { id: 'jeju-mackerel', tier: 1, name: 'Jeju Mackerel', shortName: 'Jeju Mackerel', price: 8, weight: 3, swimSpeed: [18, 30], trait: 'The steady classic',
     fight: {},
     art: { length: 12, height: 5, body: 0x4f90b8, belly: 0xd8e8f0, accent: 0x1f3a5a, tail: 'fork', stripes: 'wavy', dorsal: 'low' } },
-  { id: 'croaker', tier: 1, name: 'Yellow Croaker', shortName: 'Croaker', price: 13, weight: 2, swimSpeed: [14, 24], trait: 'Slow but heavy',
+  { id: 'croaker', tier: 1, name: 'Yellow Croaker', shortName: 'Croaker', price: 10, weight: 2, swimSpeed: [14, 24], trait: 'Slow but heavy',
     fight: { zoneSpeed: 0.85, retarget: 1.2, tensionDrain: 1.25, reelRate: 0.9 },
     art: { length: 13, height: 6, body: 0xc8a040, belly: 0xf4dc80, accent: 0x8a6a2a, tail: 'fan', stripes: 'none', dorsal: 'spiny', hump: 0.3 } },
   // ---- Tier 2: Shallows (2 slots) ----
-  { id: 'flying-fish', tier: 2, name: 'Flying Fish', shortName: 'Flying Fish', price: 26, weight: 3, swimSpeed: [26, 40], trait: 'Darter: skips around',
+  { id: 'flying-fish', tier: 2, name: 'Flying Fish', shortName: 'Flying Fish', price: 18, weight: 3, swimSpeed: [26, 40], trait: 'Darter: skips around',
     fight: { zoneSpeed: 1.35, retarget: 0.75, zoneWidth: 0.95, tensionDrain: 0.85 },
     art: { length: 14, height: 5, body: 0x3a6ab0, belly: 0xd8e4f4, accent: 0x9ac8f0, tail: 'fork', stripes: 'none', dorsal: 'low', wings: true } },
-  { id: 'red-tilefish', tier: 2, name: 'Red Tilefish', shortName: 'Red Tilefish', price: 30, weight: 3, swimSpeed: [16, 28], trait: 'Even, honest fight',
+  { id: 'red-tilefish', tier: 2, name: 'Red Tilefish', shortName: 'Red Tilefish', price: 20, weight: 3, swimSpeed: [16, 28], trait: 'Even, honest fight',
     fight: {},
     art: { length: 14, height: 7, body: 0xe2604e, belly: 0xf6c0a8, accent: 0xf5d94a, tail: 'fan', stripes: 'band', dorsal: 'low' } },
-  { id: 'spanish-mackerel', tier: 2, name: 'Spanish Mackerel', shortName: 'Spanish Mack.', price: 34, weight: 2, swimSpeed: [24, 36], trait: 'Fast runs, sharp teeth',
+  { id: 'spanish-mackerel', tier: 2, name: 'Spanish Mackerel', shortName: 'Spanish Mack.', price: 23, weight: 2, swimSpeed: [24, 36], trait: 'Fast runs, sharp teeth',
     fight: { zoneSpeed: 1.25, retarget: 0.85, tensionDrain: 1.1 },
     art: { length: 18, height: 5, body: 0x5a7a9a, belly: 0xe8eef2, accent: 0xd8b850, tail: 'fork', stripes: 'spots', dorsal: 'finlets' } },
   // ---- Tier 3: Mid-Water (3 slots) ----
-  { id: 'black-rockfish', tier: 3, name: 'Black Rockfish', shortName: 'Black Rockfish', price: 75, weight: 3, swimSpeed: [14, 24], trait: 'Stubborn reef holder',
+  { id: 'black-rockfish', tier: 3, name: 'Black Rockfish', shortName: 'Black Rockfish', price: 50, weight: 3, swimSpeed: [14, 24], trait: 'Stubborn reef holder',
     fight: {},
     art: { length: 16, height: 8, body: 0x4a4e5c, belly: 0x7a7e8c, accent: 0x2a2630, tail: 'fan', stripes: 'none', dorsal: 'spiny' } },
-  { id: 'sea-bream', tier: 3, name: 'Red Sea Bream', shortName: 'Sea Bream', price: 82, weight: 2, swimSpeed: [14, 22], trait: 'Heavy, head-shaking',
+  { id: 'sea-bream', tier: 3, name: 'Red Sea Bream', shortName: 'Sea Bream', price: 55, weight: 2, swimSpeed: [14, 22], trait: 'Heavy, head-shaking',
     fight: { zoneSpeed: 0.9, tensionDrain: 1.2, reelRate: 0.9, shake: 1.15 },
     art: { length: 16, height: 9, body: 0xe07a8a, belly: 0xf8d0d4, accent: 0x6ac0e0, tail: 'fork', stripes: 'spots', dorsal: 'spiny', hump: 0.5 } },
-  { id: 'yellowtail', tier: 3, name: 'Yellowtail', shortName: 'Yellowtail', price: 70, weight: 3, swimSpeed: [22, 34], trait: 'Darter: long fast runs',
+  { id: 'yellowtail', tier: 3, name: 'Yellowtail', shortName: 'Yellowtail', price: 46, weight: 3, swimSpeed: [22, 34], trait: 'Darter: long fast runs',
     fight: { zoneSpeed: 1.25, retarget: 0.8, tensionDrain: 1.05 },
     art: { length: 18, height: 6, body: 0x6a8ab0, belly: 0xeef2f4, accent: 0xf0d040, tail: 'fork', stripes: 'band', dorsal: 'low' } },
   // ---- Tier 4: Deep Reef (4 slots) ----
-  { id: 'giant-hairtail', tier: 4, name: 'Giant Hairtail', shortName: 'Giant Hairtail', price: 140, weight: 3, swimSpeed: [20, 34], trait: 'Slippery ribbon',
+  { id: 'giant-hairtail', tier: 4, name: 'Giant Hairtail', shortName: 'Giant Hairtail', price: 105, weight: 3, swimSpeed: [20, 34], trait: 'Slippery ribbon',
     fight: {},
     art: { length: 28, height: 4, body: 0xd8e0ea, belly: 0xf4f8fc, accent: 0x9aa8bc, tail: 'ribbon', stripes: 'none', dorsal: 'low' } },
-  { id: 'amberjack', tier: 4, name: 'Amberjack', shortName: 'Amberjack', price: 135, weight: 3, swimSpeed: [22, 34], trait: 'Power runs, heavy pull',
+  { id: 'amberjack', tier: 4, name: 'Amberjack', shortName: 'Amberjack', price: 98, weight: 3, swimSpeed: [22, 34], trait: 'Power runs, heavy pull',
     fight: { zoneSpeed: 1.1, tensionDrain: 1.25, reelRate: 0.9, shake: 1.1 },
     art: { length: 22, height: 8, body: 0x8a7a5a, belly: 0xe8e0c8, accent: 0xe0a030, tail: 'fork', stripes: 'band', dorsal: 'low' } },
-  { id: 'grouper', tier: 4, name: 'Longtooth Grouper', shortName: 'Grouper', price: 155, weight: 2, swimSpeed: [10, 18], trait: 'Heavy: drains the line',
+  { id: 'grouper', tier: 4, name: 'Longtooth Grouper', shortName: 'Grouper', price: 112, weight: 2, swimSpeed: [10, 18], trait: 'Heavy: drains the line',
     fight: { zoneSpeed: 0.8, retarget: 1.25, zoneWidth: 1.05, tensionDrain: 1.4, reelRate: 0.85, shake: 1.2 },
     art: { length: 20, height: 11, body: 0x6a5a3a, belly: 0xa8946a, accent: 0x3a2e1e, tail: 'fan', stripes: 'spots', dorsal: 'spiny', hump: 0.6 } },
   // ---- Tier 5: Abyss (5 slots) ----
-  { id: 'bluefin-tuna', tier: 5, name: 'Jeju Bluefin Tuna', shortName: 'Bluefin Tuna', price: 200, weight: 3, swimSpeed: [24, 40], trait: 'The king of the abyss',
+  { id: 'bluefin-tuna', tier: 5, name: 'Jeju Bluefin Tuna', shortName: 'Bluefin Tuna', price: 175, weight: 3, swimSpeed: [24, 40], trait: 'The king of the abyss',
     fight: {},
     art: { length: 24, height: 10, body: 0x24407a, belly: 0xc8d4e4, accent: 0xf5d94a, tail: 'fork', stripes: 'none', dorsal: 'finlets' } },
-  { id: 'swordfish', tier: 5, name: 'Swordfish', shortName: 'Swordfish', price: 190, weight: 2, swimSpeed: [28, 44], trait: 'Darter: fast slashes',
+  { id: 'swordfish', tier: 5, name: 'Swordfish', shortName: 'Swordfish', price: 170, weight: 2, swimSpeed: [28, 44], trait: 'Darter: fast slashes',
     fight: { zoneSpeed: 1.25, retarget: 0.8, zoneWidth: 0.92, tensionDrain: 0.95 },
     art: { length: 24, height: 8, body: 0x3a3e6a, belly: 0xb8bcd0, accent: 0x6a6ea0, tail: 'fork', stripes: 'none', dorsal: 'tall', head: 'bill' } },
-  { id: 'hammerhead', tier: 5, name: 'Hammerhead Shark', shortName: 'Hammerhead', price: 180, weight: 2, swimSpeed: [18, 30], trait: 'Heavy thrasher',
+  { id: 'hammerhead', tier: 5, name: 'Hammerhead Shark', shortName: 'Hammerhead', price: 160, weight: 2, swimSpeed: [18, 30], trait: 'Heavy thrasher',
     fight: { zoneSpeed: 0.9, retarget: 1.1, tensionDrain: 1.35, reelRate: 0.88, shake: 1.3 },
     art: { length: 26, height: 8, body: 0x6a7480, belly: 0xd8dce0, accent: 0x4a525c, tail: 'shark', stripes: 'none', dorsal: 'shark', head: 'hammer' } },
 ];
@@ -173,7 +174,8 @@ export function rollSpecies(tier: FishTier): SpeciesDef {
 
 export const FISH_TIERS: FishTier[] = [1, 2, 3, 4, 5];
 
-// Cravings: 2 distinct tiers per day, weighted toward 1-3.
+// Cravings ("Taste of the Day"): 2 distinct tiers per day, weighted toward 1-3. Locked until
+// CRAVINGS_UNLOCK_DAY (Day 6, see GameState): Days 1-5 have none.
 export const CRAVING_MULTIPLIER = 2.0;
 export const CRAVINGS_PER_DAY = 2;
 export const CRAVING_WEIGHTS: Record<FishTier, number> = { 1: 30, 2: 30, 3: 25, 4: 9, 5: 6 };
@@ -191,6 +193,8 @@ export const OCEAN = {
   escapeImmunity: 2.5, // s a fish that snapped the line can't be re-hooked
   biteHitStop: 0.09, // s of frozen frames when a fish bites
   respawnDelay: 4, // s before a caught fish is replaced
+  reelLookAhead: 46, // px the camera leads upward while an empty hook reels up (fish above are easier to read)
+  lookAheadRate: 3, // how fast the look-ahead eases in and out (1/s)
 };
 
 // Minigame bar layout and needle physics.
@@ -211,5 +215,21 @@ export const MINIGAME = {
   shakeZoneJitter: 2.4, // green-zone displacement (px per shake px)
   shakeRetarget: 0.08, // s between new turbulence directions
   visualShake: 0.35, // fraction of the shake still drawn as bar wobble
-  eventTimeAfterDayEnds: true, // finish the fight even if the clock hits 0
+  // v0.4 "Tug Bubble" QTE: every so often while you hold the green zone, a bubble rides the zone.
+  // A ring shrinks onto its core; pop it (Space / click) as the ring crosses outer, middle or core
+  // for a Good / Great / Perfect burst. Missing or ignoring it costs nothing: it just fades out.
+  bubble: {
+    firstDelay: [2.2, 3.4] as [number, number], // s of fighting before the first bubble can appear
+    gap: [3.6, 6.2] as [number, number], // s between bubbles
+    inZoneFor: 0.5, // s you must have held the green zone before one spawns
+    shrinkTime: 1.25, // s for the ring to shrink from startR to nothing
+    startR: 12, // px, shrinking ring's starting radius
+    outerR: 7.5, // px: ring inside this = Good
+    middleR: 4.8, // px: Great
+    coreR: 2.4, // px: Perfect
+    mult: { good: 2.0, great: 2.5, perfect: 3.0 }, // reel-rate multiplier during the burst
+    burstTime: 0.9, // s the burst lasts (no slip while it runs)
+    popJolt: 0.015, // instant progress on a pop, times the multiplier
+  },
+  eventTimeAfterDayEnds: true, // "Last Cast": nightfall waits for a hooked fish's fight to finish
 };

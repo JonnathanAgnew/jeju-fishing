@@ -7,6 +7,11 @@ import { SEA_CONDITIONS, seaById } from '../config/seaData';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
 import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
 
+/** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear. */
+export const SAVE_VERSION = 4;
+/** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
+export const CRAVINGS_UNLOCK_DAY = 6;
+
 // ---------- v0.2 shared types (locked: other modules build on these) ----------
 
 /** Player avatar. Every number is an index into the matching table in config/avatarData.ts. */
@@ -22,18 +27,18 @@ export interface AvatarSettings {
 
 export const DEFAULT_AVATAR: AvatarSettings = { body: 'male', hair: 1, hairColor: 0, skin: 3, outfit: 0, top: 0, bottom: 4 };
 
-/** Per-boat decal state for upgraded boats (levels 2-5). */
+/** Per-boat decal state for upgraded boats (levels 3-6). */
 export interface DecalState {
   owned: number[]; // indices into DECALS[level] that have been bought
   active: number; // index into DECALS[level], or -1 for none
   color: number; // index into DECAL_COLORS
 }
 
-/** Boat cosmetics. Paints apply to the starter kayak; decals to boats 2-5. */
+/** Boat cosmetics. Hull paints apply to every boat (owned once, usable on all); decals to boats 3-6. */
 export interface BoatCosmetics {
-  ownedPaints: number[]; // indices into PAINTS
-  paint: number; // active PAINTS index, or -1 for the free factory finish
-  decals: Record<number, DecalState>; // keyed by boat level 2-5
+  ownedPaints: number[]; // indices into PAINTS (shared by every boat)
+  paints: Record<number, number>; // active PAINTS index per boat level 1-6, missing / -1 = factory finish
+  decals: Record<number, DecalState>; // keyed by boat level 3-6
 }
 
 /** Fish Journal collection stats. */
@@ -46,7 +51,7 @@ export interface JournalData {
 }
 
 export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, species: {}, bestPlate: 0, perfectPlates: 0, badges: [] });
-export const defaultCosmetics = (): BoatCosmetics => ({ ownedPaints: [], paint: -1, decals: {} });
+export const defaultCosmetics = (): BoatCosmetics => ({ ownedPaints: [], paints: {}, decals: {} });
 
 
 export interface CaughtFish { id: number; tier: FishTier; species: string; }
@@ -63,6 +68,7 @@ export interface ServedPlate {
 }
 
 export interface SaveData {
+  version?: number; // SAVE_VERSION; missing on v0.3 and older saves
   day: number;
   money: number;
   boatLevel: number;
@@ -123,10 +129,18 @@ export class GameState {
     this.cooler = [];
     this.served = [];
     this.unserved = 0;
-    if (this.cravings.length !== CRAVINGS_PER_DAY) this.rollCravings();
+    if (this.cravings.length !== this.cravingsWanted) this.rollCravings();
   }
 
+  /** How many cravings today should have (0 before the unlock day). */
+  get cravingsWanted(): number { return this.cravingsUnlocked ? CRAVINGS_PER_DAY : 0; }
+
+  /** True once Taste of the Day (2× cravings) is unlocked. */
+  get cravingsUnlocked(): boolean { return this.day >= CRAVINGS_UNLOCK_DAY; }
+
   rollCravings(): void {
+    // v0.4: new in town. No Taste of the Day until regulars spread the word on Day 6.
+    if (this.day < CRAVINGS_UNLOCK_DAY) { this.cravings = []; return; }
     const pool = [...FISH_TIERS];
     const picks: FishTier[] = [];
     while (picks.length < CRAVINGS_PER_DAY && pool.length) {
@@ -150,6 +164,9 @@ export class GameState {
     for (const c of SEA_CONDITIONS) { r -= c.weight; if (r <= 0) { this.seaId = c.id; return; } }
     this.seaId = SEA_CONDITIONS[SEA_CONDITIONS.length - 1].id;
   }
+
+  /** Active hull paint for a boat level (-1 = factory finish). */
+  paintFor(level: number): number { return this.boatCosmetics.paints[level] ?? -1; }
 
   /** Decal state for a boat level, created on first use. */
   decalsFor(level: number): DecalState {
@@ -183,7 +200,7 @@ export class GameState {
 
   toSave(): SaveData {
     return {
-      day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
+      version: SAVE_VERSION, day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
       resumeAt: this.resumeAt,
@@ -191,16 +208,18 @@ export class GameState {
   }
 
   fromSave(d: SaveData): void {
+    // Older save formats are upgraded by SaveSystem.migrate() before they get here; this only clamps.
+    const lvl = (v: unknown, max: number) => Math.min(max, Math.max(1, Math.floor(Number(v)) || 1));
     this.day = d.day ?? 1;
     this.money = d.money ?? 0;
-    this.boatLevel = Math.min(BOATS.length, Math.max(1, d.boatLevel ?? 1));
-    this.rodLevel = Math.min(RODS.length, Math.max(1, d.rodLevel ?? 1));
+    this.boatLevel = lvl(d.boatLevel, BOATS.length);
+    this.rodLevel = lvl(d.rodLevel, RODS.length);
     this.rating = d.rating ?? STARTING_RATING;
     this.totalEarned = d.totalEarned ?? 0;
     this.cravings = Array.isArray(d.cravings) ? d.cravings : [];
     this.rivalRatings = Array.isArray(d.rivalRatings) && d.rivalRatings.length === RIVALS.length
       ? d.rivalRatings : RIVALS.map((r) => r.rating);
-    if (this.cravings.length !== CRAVINGS_PER_DAY) this.rollCravings();
+    if (this.cravings.length !== this.cravingsWanted) this.rollCravings();
     this.avatar = sanitizeAvatar(d.avatar);
     this.boatCosmetics = sanitizeCosmetics(d.boatCosmetics);
     this.journal = sanitizeJournal(d.journal);
@@ -231,8 +250,12 @@ function sanitizeAvatar(a: Partial<AvatarSettings> | undefined): AvatarSettings 
 function sanitizeCosmetics(c: Partial<BoatCosmetics> | undefined): BoatCosmetics {
   const out = defaultCosmetics();
   if (!c || typeof c !== 'object') return out;
-  out.ownedPaints = Array.isArray(c.ownedPaints) ? c.ownedPaints.filter((i) => idx(i, PAINTS.length, -1) >= 0) : [];
-  out.paint = out.ownedPaints.includes(c.paint as number) ? (c.paint as number) : -1;
+  out.ownedPaints = Array.isArray(c.ownedPaints) ? [...new Set(c.ownedPaints.filter((i) => idx(i, PAINTS.length, -1) >= 0))] : [];
+  const paints: Record<number, unknown> = c.paints && typeof c.paints === 'object' ? c.paints : {};
+  for (let lvl = 1; lvl <= BOATS.length; lvl++) {
+    const p = paints[lvl];
+    if (typeof p === 'number' && out.ownedPaints.includes(p)) out.paints[lvl] = p;
+  }
   for (const lvl of Object.keys(DECALS).map(Number)) {
     const ds = c.decals?.[lvl];
     if (!ds) continue;

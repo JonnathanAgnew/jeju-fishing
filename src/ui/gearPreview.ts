@@ -69,12 +69,52 @@ export function boatPreview(scene: Phaser.Scene, x: number, y: number, w: number
 }
 
 /**
- * Pixel-art fishing rod for a rod level (1-5), laid diagonally across a preview window. Higher
- * levels get longer, darker blanks, more line guides, a bigger reel and gold trim on the top rod.
+ * Level 1 "Stick & String": a crooked driftwood branch with a knotted string tied to the tip and a
+ * bent-nail hook. No reel, no guides.
+ */
+function drawStickPreview(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
+  const bx = x + 12, by = y + h - 9;
+  const ex = Math.round(bx + (w - 24) * 0.72), ey = Math.round(by - (h - 16) * 0.72);
+  const n = Math.max(Math.abs(ex - bx), Math.abs(ey - by));
+  // Crooked: two gentle kinks plus a small wobble along the length.
+  const bend = (i: number) => Math.round(Math.sin((i / n) * Math.PI * 2.2) * 1.6 + (i > n * 0.55 ? 1 : 0));
+  const px = (i: number) => [Math.round(bx + ((ex - bx) * i) / n), Math.round(by + ((ey - by) * i) / n) + bend(i)] as const;
+  for (let i = 0; i <= n; i++) { const [cx, cy] = px(i); g.fillStyle(INK).fillRect(cx - 1, cy - 1, 3, i < n * 0.4 ? 4 : 3); }
+  for (let i = 0; i <= n; i++) {
+    const [cx, cy] = px(i);
+    const c = i % 7 === 3 ? 0x5e4426 : i % 3 === 0 ? 0xa07c4a : 0x8a6a3a;
+    g.fillStyle(c).fillRect(cx, cy, 1, 1);
+    if (i < n * 0.4) g.fillStyle(0x6e5232).fillRect(cx, cy + 1, 1, 1); // thicker, darker butt end
+  }
+  // A side twig and a knot (bark knob) partway up.
+  const [kx, ky] = px(Math.round(n * 0.45));
+  g.fillStyle(INK).fillRect(kx - 1, ky - 4, 3, 4);
+  g.fillStyle(0x8a6a3a).fillRect(kx, ky - 3, 1, 3);
+  g.fillStyle(0x7fae4a).fillRect(kx + 1, ky - 4, 1, 1); // one stubborn leaf
+  const [qx, qy] = px(Math.round(n * 0.25));
+  g.fillStyle(0x5e4426).fillRect(qx, qy, 2, 1);
+  // Knotted string wrapped round the tip, then hanging down with a couple of knots.
+  g.fillStyle(0xe8e0c8).fillRect(ex - 1, ey - 1, 3, 1).fillRect(ex - 1, ey + 1, 3, 1);
+  g.fillStyle(0xd8cfa8).fillRect(ex + 1, ey, 1, 1);
+  const lineLen = Math.min(h - 12, Math.round(by - ey - 4));
+  for (let k = 2; k < lineLen; k++) {
+    const sx = ex + 1 + (k > lineLen * 0.5 ? 1 : 0);
+    g.fillStyle(0xe8e0c8, 0.9).fillRect(sx, ey + k, 1, 1);
+    if (k === Math.round(lineLen * 0.35) || k === Math.round(lineLen * 0.7)) g.fillStyle(0xc8bc90).fillRect(sx - 1, ey + k, 3, 1);
+  }
+  const hx = ex + 2, hy = Math.min(y + h - 6, ey + lineLen);
+  g.fillStyle(0x7a7f88).fillRect(hx, hy, 1, 2).fillRect(hx - 2, hy + 2, 3, 1).fillRect(hx - 2, hy + 1, 1, 1);
+}
+
+/**
+ * Pixel-art fishing rod for a rod level (1-6), laid diagonally across a preview window. Level 1 is a
+ * crooked stick with a string; from level 2 up, higher levels get longer, darker blanks, more line
+ * guides, a bigger reel and gold trim on the top rod.
  */
 export function drawRodPreview(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, level: number): void {
-  const lv = Phaser.Math.Clamp(level, 1, 5);
-  const col = ROD_COLORS[lv - 1];
+  if (level <= 1) { drawStickPreview(g, x, y, w, h); return; }
+  const col = ROD_COLORS[Phaser.Math.Clamp(level, 2, ROD_COLORS.length) - 1];
+  const lv = Phaser.Math.Clamp(level - 1, 1, 5); // shape step 1-5 for the real rods (Bamboo .. Halla Master)
   const len = 0.7 + lv * 0.06; // fraction of the window diagonal
   const bx = x + 10, by = y + h - 8;
   const ex = Math.round(bx + (w - 20) * len), ey = Math.round(by - (h - 14) * len);

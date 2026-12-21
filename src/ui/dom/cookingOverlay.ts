@@ -211,7 +211,7 @@ export class CookingOverlay {
     el.root.replaceChildren(
       h('div', { class: 'cook-ticket__head' },
         h('span', { class: 'cook-ticket__guest' }, t.guest),
-        t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Tonight\u2019s craving pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
+        t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
       h('div', { class: 'cook-ticket__line' },
         h('span', { class: 'cook-ticket__fish' }, t.fish),
         h('span', { class: `cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness)),

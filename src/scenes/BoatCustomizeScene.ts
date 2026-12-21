@@ -1,8 +1,9 @@
-// Harbor > Boat Customization: kayak paints and upgraded-boat decals.
-// Pick a row to try it on in the live preview; buy or equip it with the action button.
+// Harbor > Boat Look (v0.4): hull paint for every boat and decals for upgraded boats.
+// The Phaser canvas shows the harbor at golden hour with your boat (and you) bobbing in it; the
+// controls are HTML "Boathouse Lantern" glass (src/ui/dom/boatLookOverlay.ts) with two tabs.
+// Pick a swatch or decal to try it on in the live preview; buy or equip it with the action button.
 import Phaser from 'phaser';
-import { GAME_WIDTH, GLASS } from '../config/gameConfig';
-import { DECALS, DECAL_COLORS, DECAL_COST, FACTORY_KAYAK_HULL, PAINTS, PAINT_COST } from '../config/boatCosmeticsData';
+import { DECALS, DECAL_COLORS, DECAL_COST, FIRST_DECAL_LEVEL, PAINTS, PAINT_COST } from '../config/boatCosmeticsData';
 import { RIVALS } from '../config/rivalData';
 import { BOATS } from '../config/upgradeData';
 import { state, type BoatCosmetics } from '../state/GameState';
@@ -10,343 +11,236 @@ import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { makeAvatar } from '../ui/avatarArt';
-import { BoatView, type BoatLook } from '../ui/boatArt';
-import { INKS, harborBackdrop, windowFrame } from '../ui/gearPreview';
-import { shade } from '../ui/boat/shade';
+import { BoatView, factoryHullOf, type BoatLook } from '../ui/boatArt';
+import { BoatLookOverlay, type BoatLookTab } from '../ui/dom/boatLookOverlay';
 import { stickerTexture } from '../ui/stickers';
-import { button, glassPanel, glassPill, goTo, money, onKey, text, type Button } from '../ui/widgets';
+import { goTo, money, onKey } from '../ui/widgets';
 
 export interface BoatCustomizeData { returnTo?: string; }
 
-const INK = 0x141020;
-// Preview window (inside the left panel).
-const WIN = { x: 14, y: 50, w: 224, h: 132 };
-const WATER_Y = 104; // waterline inside the window
-const LIST = { x: 250, y: 44, w: 222, h: 188 };
-
-interface Row { label: string; swatch: number | null; index: number; }
+const W = 480, H = 270;
+const WATER_Y = 176; // waterline of the full-screen harbor backdrop
+const BOAT_X = 138; // the DOM panel covers the right side of the screen
 
 export class BoatCustomizeScene extends Phaser.Scene {
-  private data0: BoatCustomizeData = {} as BoatCustomizeData;
+  private data0: BoatCustomizeData = {};
   private boat!: BoatView;
-  private selected = -1; // paint or decal index under consideration (-1 = factory finish / no decal)
-  private rows: Row[] = [];
-  private rowGfx!: Phaser.GameObjects.Graphics;
-  private rowTexts: { name: Phaser.GameObjects.Text; status: Phaser.GameObjects.Text }[] = [];
-  private hover = -2;
-  private action!: Button;
-  private moneyText!: Phaser.GameObjects.Text;
-  private moneyPill!: Phaser.GameObjects.Graphics;
-  private toast!: Phaser.GameObjects.Text;
-  private toastT = 0;
-  private colorGfx: Phaser.GameObjects.Graphics | null = null;
+  private ui!: BoatLookOverlay;
+  private tab: BoatLookTab = 'paint';
+  private selPaint = -1; // paint under consideration (-1 = factory finish)
+  private selDecal = -1; // decal under consideration (-1 = none)
   private glints!: Phaser.GameObjects.Graphics;
   private t = 0;
-  private rowH = 13;
-  private rowsY = 62;
 
   constructor() { super('BoatCustomize'); }
 
   init(data: BoatCustomizeData): void {
-    this.data0 = data ?? ({} as BoatCustomizeData);
-    this.rows = []; this.rowTexts = []; this.hover = -2; this.colorGfx = null; this.t = 0; this.toastT = 0;
+    this.data0 = data ?? {};
+    this.t = 0;
+    this.tab = 'paint';
   }
 
   private get level(): number { return state.boatLevel; }
-  private get kayak(): boolean { return this.level === 1; }
+  private get hasDecals(): boolean { return this.level >= FIRST_DECAL_LEVEL && !!DECALS[this.level]; }
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
-    harborBackdrop(this);
-    const g = this.add.graphics();
-
-    // Header
-    glassPanel(g, 8, 8, GAME_WIDTH - 16, 30, { radius: 12 });
-    text(this, 18, 12, 'Boat customization', { scale: 2, color: GLASS.navy });
-    this.moneyPill = this.add.graphics();
-    this.moneyText = text(this, GAME_WIDTH - 24, 23, '', { color: GLASS.navy, origin: [1, 0.5], bold: true, shadow: false });
-
-    // Preview
-    glassPanel(g, 8, 44, 236, 188, { radius: 12 });
     this.ensureBackdrop();
-    this.add.image(WIN.x, WIN.y, 'boatcust-bg').setOrigin(0);
+    this.add.image(0, 0, 'boatlook-bg').setOrigin(0);
     this.glints = this.add.graphics();
-    const scale = this.kayak ? 3 : 2;
-    this.boat = new BoatView(this, WIN.x + WIN.w / 2 - (this.kayak ? 6 : 10), WIN.y + WATER_Y, this.previewLook());
-    this.boat.setScale(scale).setRodVisible(false);
+
+    const small = this.level <= 2;
+    this.boat = new BoatView(this, BOAT_X, WATER_Y, this.previewLook()).setScale(small ? 3 : 2).setRodVisible(false);
     this.boat.attachRider(makeAvatar(this, 0, 0, { anim: 'sit' }));
-    const mask = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(WIN.x, WIN.y, WIN.w, WIN.h).createGeometryMask();
-    this.boat.setMask(mask);
-    this.glints.setMask(mask);
-    windowFrame(this.add.graphics(), WIN.x, WIN.y, WIN.w, WIN.h, 6);
 
-    const boat = BOATS[this.level - 1];
-    text(this, 16, 186, boat.name, { color: GLASS.navy, bold: true });
-    this.stickerShelf(16, 199);
-    this.toast = text(this, 16, 218, '', { color: GLASS.green, bold: true });
+    this.selPaint = state.paintFor(this.level);
+    this.selDecal = this.hasDecals ? state.decalsFor(this.level).active : -1;
 
-    // Options list
-    glassPanel(g, LIST.x, LIST.y, LIST.w, LIST.h, { radius: 12 });
-    this.rowGfx = this.add.graphics();
-    if (this.kayak) this.buildPaintList(); else this.buildDecalList();
-    text(this, LIST.x + 8, LIST.y + LIST.h - 23, 'Owned kayak paints and other boats\'\ndecals stay yours after upgrades.', { color: GLASS.navySoft });
-
-    // Buttons
-    button(this, 8, 240, 110, 18, 'Back to harbor', () => this.leave(), { variant: 'secondary' });
-    this.action = button(this, GAME_WIDTH - 168, 240, 160, 18, '', () => this.act());
+    const got = [...new Set(state.rivalsPassed)].sort((a, b) => a - b);
+    this.ui = new BoatLookOverlay(this, {
+      boatName: BOATS[this.level - 1].name,
+      level: this.level,
+      firstDecalBoat: BOATS[FIRST_DECAL_LEVEL - 1].name,
+      stickers: got.map((r) => this.textures.getBase64(stickerTexture(this, r)) as string),
+      stickerNote: got.length ? `${got.length} of ${RIVALS.length} rival stickers` : 'Beat a rival to earn a cooler sticker',
+      onTab: (t) => { audio.click(); this.tab = t; this.refresh(); },
+      onPick: (i) => { audio.click(); if (this.tab === 'paint') this.selPaint = i; else this.selDecal = i; this.refresh(); },
+      onColor: (i) => this.setDecalColor(i),
+      onAct: () => this.act(),
+      onBack: () => this.leave(),
+    });
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
-
-    this.selected = this.equipped();
     this.refresh();
   }
 
   update(_t: number, dms: number): void {
     const dt = Math.min(dms, 100) / 1000;
     this.t += dt;
-    if (this.toastT > 0) { this.toastT -= dt; if (this.toastT <= 0) this.toast.setText(''); }
     // Slow sun glints drifting across the harbor water.
     const g = this.glints;
     g.clear();
-    for (let i = 0; i < 7; i++) {
-      const y = WIN.y + WATER_Y + 4 + ((i * 5) % 24);
-      const x = WIN.x + ((i * 53 + this.t * (6 + i * 1.5)) % (WIN.w + 20)) - 10;
-      const a = 0.35 + 0.35 * Math.sin(this.t * 1.5 + i);
-      g.fillStyle(0xeaf4ef, a).fillRect(Math.round(x), y, 3 + (i % 3) * 2, 1);
+    for (let i = 0; i < 14; i++) {
+      const y = WATER_Y + 6 + ((i * 7) % 80);
+      const x = ((i * 53 + this.t * (6 + i * 1.5)) % (W + 20)) - 10;
+      const a = 0.3 + 0.3 * Math.sin(this.t * 1.5 + i);
+      g.fillStyle(0xf8e4b0, a).fillRect(Math.round(x), y, 3 + (i % 3) * 2, 1);
     }
-  }
-
-  // ------------------------------------------------------------------ lists
-
-  private buildPaintList(): void {
-    text(this, LIST.x + 8, LIST.y + 6, 'Kayak paint', { color: GLASS.navy, bold: true });
-    text(this, LIST.x + LIST.w - 8, LIST.y + 6, `${money(PAINT_COST)} each`, { color: GLASS.navySoft, origin: [1, 0] });
-    this.rowH = 12; this.rowsY = LIST.y + 19;
-    this.rows = [{ label: 'Factory finish', swatch: FACTORY_KAYAK_HULL, index: -1 },
-      ...PAINTS.map((p, i) => ({ label: p.name, swatch: p.hull, index: i }))];
-    this.makeRows();
-  }
-
-  private buildDecalList(): void {
-    const name = BOATS[this.level - 1].name;
-    text(this, LIST.x + 8, LIST.y + 6, `${name} decals`, { color: GLASS.navy, bold: true });
-    text(this, LIST.x + LIST.w - 8, LIST.y + 6, `${money(DECAL_COST)} each`, { color: GLASS.navySoft, origin: [1, 0] });
-    this.rowH = 16; this.rowsY = LIST.y + 21;
-    this.rows = [{ label: 'No decal', swatch: null, index: -1 },
-      ...(DECALS[this.level] ?? []).map((d, i) => ({ label: d.name, swatch: null, index: i }))];
-    this.makeRows();
-
-    // Decal color swatches (free).
-    const y = this.rowsY + this.rows.length * this.rowH + 8;
-    text(this, LIST.x + 8, y, 'Decal color', { color: GLASS.navy, bold: true });
-    text(this, LIST.x + LIST.w - 8, y, 'Free', { color: GLASS.navySoft, origin: [1, 0] });
-    this.colorGfx = this.add.graphics();
-    DECAL_COLORS.forEach((_c, i) => {
-      const sx = LIST.x + 10 + i * 25, sy = y + 12;
-      this.add.zone(sx + 9, sy + 9, 20, 20).setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.setDecalColor(i));
-    });
-  }
-
-  private makeRows(): void {
-    this.rows.forEach((r, i) => {
-      const y = this.rowsY + i * this.rowH;
-      const nx = LIST.x + (r.swatch !== null ? 24 : 10);
-      const name = text(this, nx, y + (this.rowH - 1) / 2, r.label, { shadow: false, origin: [0, 0.5] });
-      const status = text(this, LIST.x + LIST.w - 12, y + (this.rowH - 1) / 2, '', { origin: [1, 0.5], shadow: false, bold: true });
-      this.rowTexts.push({ name, status });
-      this.add.zone(LIST.x + LIST.w / 2, y + this.rowH / 2, LIST.w - 12, this.rowH).setInteractive({ useHandCursor: true })
-        .on('pointerover', () => { this.hover = i; this.drawRows(); })
-        .on('pointerout', () => { if (this.hover === i) this.hover = -2; this.drawRows(); })
-        .on('pointerdown', () => { audio.click(); this.selected = r.index; this.refresh(); });
-    });
-  }
-
-  private drawRows(): void {
-    const g = this.rowGfx;
-    g.clear();
-    this.rows.forEach((r, i) => {
-      const y = this.rowsY + i * this.rowH;
-      const sel = r.index === this.selected;
-      const x0 = LIST.x + 5, w = LIST.w - 10;
-      const rh = this.rowH - 1, rr = rh / 2;
-      if (sel) {
-        g.fillStyle(GLASS.shadow, 0.18).fillRoundedRect(x0, y + 1, w, rh, rr);
-        g.fillStyle(GLASS.teal).fillRoundedRect(x0, y, w, rh, rr);
-        g.fillStyle(0xffffff, 0.25).fillRoundedRect(x0 + 0.5, y + 0.5, w - 1, rh * 0.45, { tl: rr, tr: rr, bl: 0, br: 0 });
-      } else if (this.hover === i) {
-        g.fillStyle(GLASS.sky, 0.9).fillRoundedRect(x0, y, w, rh, rr);
-      } else if (i % 2 === 1) {
-        g.fillStyle(GLASS.navy, 0.05).fillRoundedRect(x0, y, w, rh, rr);
-      }
-      if (r.swatch !== null) this.swatch(g, LIST.x + 9, y + 2, 10, this.rowH - 5, r.swatch);
-      const status = this.statusOf(r.index);
-      const t = this.rowTexts[i];
-      t.name.setTint(sel ? GLASS.white : GLASS.navy);
-      t.status.setText(status.label).setTint(sel ? GLASS.white : status.color);
-    });
-    // Decal color row
-    if (this.colorGfx) {
-      const cg = this.colorGfx;
-      cg.clear();
-      const cur = state.decalsFor(this.level).color;
-      const y = this.rowsY + this.rows.length * this.rowH + 20;
-      DECAL_COLORS.forEach((c, i) => {
-        const sx = LIST.x + 10 + i * 25;
-        if (i === cur) cg.lineStyle(1.5, GLASS.teal, 1).strokeRoundedRect(sx - 2.5, y - 2.5, 23, 23, 4);
-        this.swatch(cg, sx, y, 18, 18, c.color);
-      });
-    }
-  }
-
-  /** A little 3-tone chip: the same warm-highlight / cool-shadow ramp the boats use. */
-  private swatch(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, color: number): void {
-    const s = shade(color);
-    g.fillStyle(INK).fillRect(x, y, w, h);
-    g.fillStyle(s.base).fillRect(x + 1, y + 1, w - 2, h - 2);
-    g.fillStyle(s.hi).fillRect(x + 1, y + 1, w - 2, 1).fillRect(x + 1, y + 1, 1, h - 2);
-    g.fillStyle(s.lo).fillRect(x + 1, y + h - 2, w - 2, 1).fillRect(x + w - 2, y + 2, 1, h - 3);
   }
 
   // ------------------------------------------------------------------ state
 
-  private owned(index: number): boolean {
+  private owned(tab: BoatLookTab, index: number): boolean {
     if (index < 0) return true;
-    return this.kayak ? state.boatCosmetics.ownedPaints.includes(index) : state.decalsFor(this.level).owned.includes(index);
+    return tab === 'paint' ? state.boatCosmetics.ownedPaints.includes(index) : state.decalsFor(this.level).owned.includes(index);
   }
 
-  private equipped(): number {
-    return this.kayak ? state.boatCosmetics.paint : state.decalsFor(this.level).active;
+  private equipped(tab: BoatLookTab): number {
+    return tab === 'paint' ? state.paintFor(this.level) : this.hasDecals ? state.decalsFor(this.level).active : -1;
   }
 
-  private get cost(): number { return this.kayak ? PAINT_COST : DECAL_COST; }
+  private cost(tab: BoatLookTab): number { return tab === 'paint' ? PAINT_COST : DECAL_COST; }
 
-  private statusOf(index: number): { label: string; color: number } {
-    if (index === this.equipped()) return { label: 'On', color: GLASS.green };
-    if (this.owned(index)) return { label: index < 0 ? 'Free' : 'Owned', color: INKS.teal };
-    return { label: money(this.cost), color: state.money >= this.cost ? INKS.amber : 0x7a93a8 };
+  private status(tab: BoatLookTab, index: number): { status: string; kind: 'on' | 'owned' | 'price' | 'short' } {
+    if (index === this.equipped(tab)) return { status: 'On', kind: 'on' };
+    if (this.owned(tab, index)) return { status: index < 0 ? 'Free' : 'Owned', kind: 'owned' };
+    const c = this.cost(tab);
+    return { status: money(c), kind: state.money >= c ? 'price' : 'short' };
   }
 
   private previewLook(): BoatLook {
     const c = state.boatCosmetics;
-    const cosmetics: BoatCosmetics = { ownedPaints: c.ownedPaints, paint: c.paint, decals: { ...c.decals } };
-    if (this.kayak) cosmetics.paint = this.selected;
-    else {
+    const cosmetics: BoatCosmetics = { ownedPaints: c.ownedPaints, paints: { ...c.paints, [this.level]: this.selPaint }, decals: { ...c.decals } };
+    if (this.hasDecals) {
       const d = state.decalsFor(this.level);
-      cosmetics.decals[this.level] = { owned: d.owned, active: this.selected, color: d.color };
+      cosmetics.decals[this.level] = { owned: d.owned, active: this.selDecal, color: d.color };
     }
     return { level: this.level, cosmetics, stickers: [...state.rivalsPassed] };
   }
 
   private refresh(): void {
-    this.moneyText.setText(`${money(state.money)} to spend`);
-    this.moneyPill.clear();
-    glassPill(this.moneyPill, GAME_WIDTH - 32 - this.moneyText.width, 15, this.moneyText.width + 16, 16, { fill: GLASS.gold, shadow: false });
     this.boat.setLook(this.previewLook());
-    this.drawRows();
-    const i = this.selected;
-    const noun = this.kayak ? 'paint' : 'decal';
-    if (i === this.equipped()) {
-      this.action.setLabel(i < 0 ? (this.kayak ? 'Factory finish on' : 'No decal on') : `${noun === 'paint' ? 'Paint' : 'Decal'} equipped`);
-      this.action.setEnabled(false);
-    } else if (this.owned(i)) {
-      this.action.setLabel(i < 0 ? (this.kayak ? 'Use factory finish' : 'Remove decal') : `Equip ${noun}`);
-      this.action.setEnabled(true);
-    } else if (state.money >= this.cost) {
-      this.action.setLabel(`Buy for ${money(this.cost)}`);
-      this.action.setEnabled(true);
-    } else {
-      this.action.setLabel(`Need ${money(this.cost - state.money)} more`);
-      this.action.setEnabled(false);
-    }
+    const tab = this.tab;
+    const sel = tab === 'paint' ? this.selPaint : this.selDecal;
+    const paintRows = [{ index: -1, label: 'Factory finish', swatch: factoryHullOf(this.level) },
+      ...PAINTS.map((p, i) => ({ index: i, label: p.name, swatch: p.hull }))]
+      .map((r) => ({ ...r, ...this.status('paint', r.index), selected: r.index === this.selPaint }));
+    const decalRows = this.hasDecals
+      ? [{ index: -1, label: 'No decal' }, ...DECALS[this.level].map((d, i) => ({ index: i, label: d.name }))]
+        .map((r) => ({ ...r, swatch: null, ...this.status('decal', r.index), selected: r.index === this.selDecal }))
+      : [];
+
+    // Action button for the active tab.
+    let action: { label: string; enabled: boolean; primary: boolean };
+    const noun = tab === 'paint' ? 'paint' : 'decal';
+    const c = this.cost(tab);
+    if (tab === 'decal' && !this.hasDecals) action = { label: 'Decals need a bigger boat', enabled: false, primary: false };
+    else if (sel === this.equipped(tab)) action = { label: sel < 0 ? (tab === 'paint' ? 'Factory finish on' : 'No decal on') : `${tab === 'paint' ? 'Paint' : 'Decal'} equipped`, enabled: false, primary: false };
+    else if (this.owned(tab, sel)) action = { label: sel < 0 ? (tab === 'paint' ? 'Use factory finish' : 'Remove decal') : `Equip ${noun}`, enabled: true, primary: true };
+    else if (state.money >= c) action = { label: `Buy for ${money(c)}`, enabled: true, primary: true };
+    else action = { label: `Need ${money(c - state.money)} more`, enabled: false, primary: false };
+
+    this.ui.render({
+      tab, wallet: `${money(state.money)} to spend`,
+      paintRows, decalRows, hasDecals: this.hasDecals,
+      decalColor: this.hasDecals ? state.decalsFor(this.level).color : 0,
+      decalColors: DECAL_COLORS.map((d) => ({ name: d.name, color: d.color })),
+      paintCost: money(PAINT_COST), decalCost: money(DECAL_COST),
+      action,
+    });
   }
 
   private act(): void {
-    const i = this.selected;
-    const label = this.rows.find((r) => r.index === i)?.label ?? '';
-    if (!this.owned(i)) {
-      if (state.money < this.cost) return;
-      state.money -= this.cost;
-      if (this.kayak) state.boatCosmetics.ownedPaints.push(i);
+    const tab = this.tab;
+    if (tab === 'decal' && !this.hasDecals) return;
+    const i = tab === 'paint' ? this.selPaint : this.selDecal;
+    const name = i < 0 ? '' : tab === 'paint' ? PAINTS[i].name : DECALS[this.level][i].name;
+    if (!this.owned(tab, i)) {
+      const c = this.cost(tab);
+      if (state.money < c) return;
+      state.money -= c;
+      if (tab === 'paint') state.boatCosmetics.ownedPaints.push(i);
       else state.decalsFor(this.level).owned.push(i);
       audio.coin();
-      this.say(`Bought ${label}`);
+      this.ui.toast(`Bought ${name}`);
     } else {
-      this.say(i < 0 ? (this.kayak ? 'Back to the factory finish' : 'Decal removed') : `${label} equipped`);
+      audio.click();
+      this.ui.toast(i < 0 ? (tab === 'paint' ? 'Back to the factory finish' : 'Decal removed') : `${name} on`);
     }
-    if (this.kayak) state.boatCosmetics.paint = i;
+    if (tab === 'paint') state.boatCosmetics.paints[this.level] = i;
     else state.decalsFor(this.level).active = i;
     SaveSystem.save();
     this.refresh();
   }
 
   private setDecalColor(i: number): void {
+    if (!this.hasDecals) return;
     audio.click();
     state.decalsFor(this.level).color = i;
     SaveSystem.save();
     this.refresh();
   }
 
-  private say(s: string): void { this.toast.setText(s); this.toastT = 2.2; }
-
   private leave(): void { SaveSystem.save(); goTo(this, this.data0.returnTo ?? 'UpgradeShop'); }
 
   // ------------------------------------------------------------------ art
 
-  /** Full-size rival stickers earned so far, like a shelf of trophies. */
-  private stickerShelf(x: number, y: number): void {
-    const got = [...new Set(state.rivalsPassed)].sort((a, b) => a - b);
-    if (!got.length) {
-      text(this, x, y + 1, 'Beat a rival to earn a cooler sticker.', { color: GLASS.navySoft });
-      return;
-    }
-    got.forEach((r, i) => this.add.image(x + i * 12, y, stickerTexture(this, r)).setOrigin(0));
-    text(this, x + got.length * 12 + 4, y + 1, `${got.length} of ${RIVALS.length} rival stickers`, { color: GLASS.navySoft });
-  }
-
-  /** Harbor at golden hour: Seongsan Ilchulbong on the horizon, a red lighthouse on the breakwater. */
+  /** Full-screen harbor at golden hour: Seongsan Ilchulbong, a basalt breakwater and a red lighthouse. */
   private ensureBackdrop(): void {
-    if (this.textures.exists('boatcust-bg')) return;
-    const { w, h } = WIN;
-    const tex = this.textures.createCanvas('boatcust-bg', w, h)!;
+    if (this.textures.exists('boatlook-bg')) return;
+    const tex = this.textures.createCanvas('boatlook-bg', W, H)!;
     const ctx = tex.getContext();
-    ditherGradient(ctx, 0, 0, w, WATER_Y, [0x2a2a6a, 0x5a4f8a, 0xe08a6a, 0xf8d488], 9);
-    // Sun low over the cone
+    ditherGradient(ctx, 0, 0, W, WATER_Y, [0x232458, 0x4a3f7e, 0x9a5f86, 0xe08a6a, 0xf8d488], 9);
+    // Sun low over the water.
     ctx.fillStyle = css(rgb(0xfff2c0));
-    for (let yy = -7; yy <= 7; yy++) { const hw = Math.round(Math.sqrt(49 - yy * yy)); ctx.fillRect(58 - hw, WATER_Y - 20 + yy, hw * 2, 1); }
+    for (let yy = -9; yy <= 9; yy++) { const hw = Math.round(Math.sqrt(81 - yy * yy)); ctx.fillRect(196 - hw, WATER_Y - 16 + yy, hw * 2, 1); }
     // Seongsan Ilchulbong: a flat-topped tuff cone with a ridged rim.
-    silhouette(ctx, 0, 120, WATER_Y, (x) => {
-      const d = Math.abs(x - 46);
-      const cone = d < 24 ? 26 - Math.max(0, d - 16) * 1.1 + (d < 16 ? (d % 5 === 0 ? 1 : 0) : 0) : Math.max(0, 9 - (d - 24) * 0.35);
-      return Math.max(cone, x < 6 ? 10 : 0);
+    silhouette(ctx, 0, 150, WATER_Y, (x) => {
+      const d = Math.abs(x - 62);
+      const cone = d < 30 ? 32 - Math.max(0, d - 20) * 1.1 + (d < 20 ? (d % 5 === 0 ? 1 : 0) : 0) : Math.max(0, 11 - (d - 30) * 0.35);
+      return Math.max(cone, x < 8 ? 12 : 0);
     }, css(rgb(0x3a3058)));
-    silhouette(ctx, 0, 120, WATER_Y, (x) => { const d = Math.abs(x - 46); return d < 22 ? 4 + (22 - d) * 0.25 : 2; }, css(rgb(0x2a2448)));
-    // Basalt breakwater and lighthouse on the right.
-    silhouette(ctx, 150, w, WATER_Y, (x) => 6 + ((x * 7) % 3 === 0 ? 1 : 0), css(rgb(0x231e30)));
-    const lx = 196;
-    for (let yy = 0; yy < 24; yy++) {
+    silhouette(ctx, 0, 150, WATER_Y, (x) => { const d = Math.abs(x - 62); return d < 28 ? 5 + (28 - d) * 0.25 : 2; }, css(rgb(0x2a2448)));
+    // Distant Hallasan ridge behind the breakwater.
+    silhouette(ctx, 150, W, WATER_Y, (x) => { const d = (x - 360) / 140; return Math.max(0, 22 * (1 - d * d)); }, css(rgb(0x4a3f6e)));
+    // Basalt breakwater and lighthouse.
+    silhouette(ctx, 205, W, WATER_Y, (x) => 7 + ((x * 7) % 3 === 0 ? 1 : 0), css(rgb(0x231e30)));
+    const lx = 236;
+    for (let yy = 0; yy < 28; yy++) {
       const band = Math.floor(yy / 4) % 2 === 0;
       ctx.fillStyle = css(rgb(band ? 0xe0503a : 0xeaf4ef));
-      const half = 3 + Math.floor(yy / 8);
-      ctx.fillRect(lx - half, WATER_Y - 30 + yy, half * 2, 1);
+      const half = 3 + Math.floor(yy / 9);
+      ctx.fillRect(lx - half, WATER_Y - 35 + yy, half * 2, 1);
     }
-    ctx.fillStyle = css(rgb(0x141020)); ctx.fillRect(lx - 4, WATER_Y - 35, 8, 5);
-    ctx.fillStyle = css(rgb(0xffe08a)); ctx.fillRect(lx - 2, WATER_Y - 34, 4, 3);
-    ctx.fillStyle = css(rgb(0x141020)); ctx.fillRect(lx - 3, WATER_Y - 37, 6, 2);
-    // Water: turquoise into deep teal, dithered, with horizon sparkle.
-    const top = rgb(0x5fd6c8), deep = rgb(0x1d4a6a);
-    const img = ctx.createImageData(w, h - WATER_Y);
-    for (let yy = 0; yy < h - WATER_Y; yy++) {
-      const f = yy / (h - WATER_Y - 1);
-      for (let xx = 0; xx < w; xx++) {
+    ctx.fillStyle = css(rgb(0x141020)); ctx.fillRect(lx - 4, WATER_Y - 40, 8, 5);
+    ctx.fillStyle = css(rgb(0xffe08a)); ctx.fillRect(lx - 2, WATER_Y - 39, 4, 3);
+    ctx.fillStyle = css(rgb(0x141020)); ctx.fillRect(lx - 3, WATER_Y - 42, 6, 2);
+    // Water: warm-lit turquoise into deep teal, dithered, with a sun path.
+    const top = rgb(0x5fc6c0), deep = rgb(0x173a5a);
+    const img = ctx.createImageData(W, H - WATER_Y);
+    for (let yy = 0; yy < H - WATER_Y; yy++) {
+      const f = yy / (H - WATER_Y - 1);
+      for (let xx = 0; xx < W; xx++) {
         const lvl = Math.min(4, Math.floor(f * 4 + bayer(xx, yy)));
         const c = lerpRGB(top, deep, lvl / 4);
-        const k = (yy * w + xx) * 4;
+        const k = (yy * W + xx) * 4;
         img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, WATER_Y);
+    ctx.fillStyle = css(rgb(0xffffff)); ctx.fillRect(0, WATER_Y, W, 1);
     ctx.fillStyle = css(rgb(0xf8d488));
-    for (let xx = 30; xx < 90; xx += 3) ctx.fillRect(xx + ((xx * 13) % 5), WATER_Y + 2 + ((xx * 7) % 4), 2, 1);
+    for (let yy = 2; yy < 60; yy += 3) {
+      const spread = 6 + yy * 0.8;
+      for (let xx = 196 - spread; xx < 196 + spread; xx += 5) ctx.fillRect(Math.round(xx + ((yy * 13) % 4)), WATER_Y + yy, 2, 1);
+    }
+    // Dock pilings on the left edge.
+    for (const px of [6, 22]) {
+      ctx.fillStyle = css(rgb(0x3a2214)); ctx.fillRect(px, WATER_Y - 30, 6, 70);
+      ctx.fillStyle = css(rgb(0x6e4530)); ctx.fillRect(px + 1, WATER_Y - 30, 3, 70);
+      ctx.fillStyle = css(rgb(0x8a5a34)); ctx.fillRect(px, WATER_Y - 31, 6, 2);
+    }
+    ctx.fillStyle = css(rgb(0x4a2c1a)); ctx.fillRect(0, WATER_Y - 32, 34, 4);
+    ctx.fillStyle = css(rgb(0xa06a3e)); ctx.fillRect(0, WATER_Y - 32, 34, 1);
     tex.refresh();
   }
 }

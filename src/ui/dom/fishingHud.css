@@ -184,15 +184,15 @@
 .fishing-hud .fh-end[hidden] { display: none; }
 .fishing-hud .fh-end:disabled { opacity: 0.5; cursor: default; filter: none; transform: none; }
 
-/* Day 1 controls card, floating over the bottom row. */
+/* Day 1 controls card. v0.4: it takes the hint pill's slot (one pill, never two stacked). */
+.fishing-hud .fh-hint.is-covered { display: none; }
 .fishing-hud .fh-day1 {
-  position: absolute; left: 50%; bottom: calc(100% + 0.5em);
-  transform: translateX(-50%);
   display: flex; gap: 0.95em; flex-wrap: wrap; justify-content: center;
   width: max-content; max-width: 42em;
-  padding: 0.5em 1em;
-  border-radius: 0.9em;
-  font-size: 0.8em; font-weight: 600;
+  padding: 0.42em 1em;
+  border-radius: 999px;
+  font-size: 0.82em; font-weight: 600;
+  --glass-bg: rgba(6, 26, 42, 0.62);
   color: var(--glass-text-soft);
   animation: fh-rise 300ms ease-out both;
   transition: opacity 400ms ease;
@@ -297,6 +297,25 @@
 .fishing-hud .fh-endcard p { margin: 0.2em 0 0; font-size: 0.88em; color: var(--glass-text-soft); }
 .fishing-hud.is-over .fh-bottom, .fishing-hud.is-over .fh-day1 { visibility: hidden; }
 
+.fishing-hud .fh-cravings--none { display: none; }
+.fishing-hud .fh-brief__newtown, .fishing-hud .fh-brief__unlock {
+  display: flex; align-items: flex-start; gap: 0.6em;
+  padding: 0.55em 0.8em;
+  border-radius: 0.8em;
+  font-size: 0.85em; font-weight: 500; line-height: 1.35;
+  background: rgba(255, 236, 196, 0.08);
+  border: 1px solid rgba(226, 182, 100, 0.3);
+}
+.fishing-hud .fh-brief__newtown b, .fishing-hud .fh-brief__unlock b { color: var(--brass); font-weight: 800; }
+.fishing-hud .fh-brief__newtown-icon, .fishing-hud .fh-brief__unlock-icon { font-size: 1.2em; line-height: 1.1; }
+.fishing-hud .fh-brief__unlock {
+  background: linear-gradient(180deg, rgba(255, 214, 120, 0.24), rgba(255, 170, 80, 0.12));
+  border-color: rgba(255, 214, 140, 0.6);
+  box-shadow: 0 0 1.1em rgba(255, 196, 96, 0.3);
+  animation: fh-celebrate 1.6s ease-in-out 320ms 2;
+}
+@keyframes fh-celebrate { 50% { box-shadow: 0 0 1.8em rgba(255, 210, 110, 0.6); transform: scale(1.02); } }
+
 @keyframes fh-pulse { 50% { opacity: 0.55; } }
 @keyframes fh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes fh-rise { from { opacity: 0; transform: translate(var(--tx, 0), 0.5em); } to { opacity: 1; transform: translate(var(--tx, 0), 0); } }
@@ -308,7 +327,6 @@
   70% { opacity: 1; transform: translateY(-0.4em); }
   100% { opacity: 0; transform: translateY(-1.3em); }
 }
-.fishing-hud .fh-day1 { --tx: -50%; }
 
 @media (prefers-reduced-motion: reduce) {
   .fishing-hud *:not(.fh-toast) { animation-duration: 1ms !important; animation-iteration-count: 1 !important; }
