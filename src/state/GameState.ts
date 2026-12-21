@@ -83,6 +83,7 @@ export interface SaveData {
   journal?: JournalData;
   rivalsPassed?: number[];
   resumeAt?: 'morning' | 'harbor'; // where Continue picks up (v0.3)
+  autoPackOnArrival?: boolean; // v0.4: Cooler packing runs Auto-Pack as soon as it opens (Boat Lv.3+)
 }
 
 let nextFishId = 1;
@@ -108,6 +109,10 @@ export class GameState {
   cooler: CaughtFish[] = [];
   served: ServedPlate[] = [];
   unserved = 0;
+  /** v0.4 Fresh-Packed: every usable ice tile was filled tonight, so plates earn the tight-pack tip. Reset each morning. */
+  tightPack = false;
+  /** v0.4 setting: run Auto-Pack as soon as the cooler opens (offered from Boat Lv.3). Saved. */
+  autoPackOnArrival = false;
   lastNight = { earnings: 0, stars: 0, prevRating: STARTING_RATING };
 
   get boat() { return BOATS[this.boatLevel - 1]; }
@@ -129,6 +134,7 @@ export class GameState {
     this.cooler = [];
     this.served = [];
     this.unserved = 0;
+    this.tightPack = false;
     if (this.cravings.length !== this.cravingsWanted) this.rollCravings();
   }
 
@@ -203,7 +209,7 @@ export class GameState {
       version: SAVE_VERSION, day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
-      resumeAt: this.resumeAt,
+      resumeAt: this.resumeAt, autoPackOnArrival: this.autoPackOnArrival,
     };
   }
 
@@ -225,6 +231,7 @@ export class GameState {
     this.journal = sanitizeJournal(d.journal);
     this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
     this.resumeAt = d.resumeAt === 'harbor' ? 'harbor' : 'morning';
+    this.autoPackOnArrival = d.autoPackOnArrival === true;
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }

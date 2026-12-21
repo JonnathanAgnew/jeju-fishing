@@ -50,6 +50,8 @@ export const DONENESS_ADJACENT_CREDIT = 0.45;
 export const PERFECT_ACCURACY = 0.999; // at or above this a plate counts as 100% perfect
 // Perfect-plate streak: each consecutive perfect plate after the first adds this much payout (x2 = +10%, x3 = +20%...).
 export const STREAK_BONUS_PER_PLATE = 0.1;
+/** v0.4 Fresh-Packed tip: +10% on every plate tonight when the cooler's usable ice tiles were 100% filled. */
+export const TIGHT_PACK_TIP = 0.1;
 export const DOUBLE_CLICK_MS = 350; // two clicks on the same fish or guest within this = instant serve
 export const SERVE_FLY_MS = 320; // plate flight from the grill to the guest
 export const AUTO_END_NIGHT_DELAY = 1.8; // s after the last plate before the night summary opens

@@ -5,6 +5,9 @@ const PREFS_KEY = 'jeju-fishing-audio-v1';
 
 type Ambient = 'day' | 'night' | null;
 
+/** Harbor cat voices: the orange tom and his black-cat girlfriend. */
+export type CatVoice = 'tom' | 'queen';
+
 interface Loop { nodes: AudioNode[]; sources: AudioScheduledSourceNode[]; gain: GainNode; timers: number[]; }
 
 class AudioManager {
@@ -267,6 +270,118 @@ class AudioManager {
   }
 
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
+
+  // ---------- harbor cats (v0.4) ----------
+  // Both cat sounds go through sfxBus (so the Sound Off toggle silences them) and are skipped
+  // entirely while SFX are muted, so a muted shop builds no audio nodes at all.
+
+  /** A warm purr for petting: a low rumble amplitude-modulated at ~25 Hz, in two breaths. */
+  purr(kind: CatVoice = 'tom'): void {
+    if (this.sfxMuted) return;
+    const ctx = this.ready(); if (!ctx) return;
+    const tom = kind === 'tom';
+    const t = ctx.currentTime;
+    const dur = tom ? 1.45 : 1.2;
+    const end = t + dur + 0.1;
+
+    // Voiced rumble: a low sawtooth softened by a lowpass.
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(tom ? 46 : 60, t);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = tom ? 300 : 420; lp.Q.value = 0.7;
+    // Breathy layer: noise through a low bandpass.
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = tom ? 190 : 260; bp.Q.value = 0.9;
+    const breath = ctx.createGain();
+    breath.gain.value = 0.7;
+    // The purr flutter: an LFO swings the amplitude between ~0 and 1.
+    const am = ctx.createGain();
+    am.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.type = 'triangle';
+    const rate = tom ? 23 : 27;
+    const lfoAmt = ctx.createGain();
+    lfoAmt.gain.value = 0.5;
+    lfo.connect(lfoAmt).connect(am.gain);
+    // Two breaths: a quieter, slightly faster inhale, then a fuller exhale.
+    const out = ctx.createGain();
+    const split = t + dur * 0.42;
+    const vol = tom ? 0.24 : 0.2;
+    lfo.frequency.setValueAtTime(rate + 3, t);
+    lfo.frequency.setValueAtTime(rate, split);
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(vol * 0.65, t + 0.12);
+    out.gain.linearRampToValueAtTime(vol * 0.55, split - 0.08);
+    out.gain.linearRampToValueAtTime(vol * 0.15, split);
+    out.gain.linearRampToValueAtTime(vol, split + 0.12);
+    out.gain.linearRampToValueAtTime(vol * 0.8, t + dur - 0.2);
+    out.gain.linearRampToValueAtTime(0.0001, t + dur);
+
+    osc.connect(lp).connect(am);
+    src.connect(bp).connect(breath).connect(am);
+    am.connect(out).connect(this.sfxBus);
+    osc.start(t); lfo.start(t); src.start(t, Math.random() * 0.5);
+    osc.stop(end); lfo.stop(end); src.stop(end);
+  }
+
+  /** A soft pixel meow: "mi-aa-ow" pitch and formant glide. The tom is warmer and lower, the queen sleek and higher. */
+  meow(kind: CatVoice = 'tom', volume = 1): void {
+    if (this.sfxMuted) return;
+    const ctx = this.ready(); if (!ctx) return;
+    const tom = kind === 'tom';
+    const p = tom
+      ? { f0: 330, peak: 470, end: 255, dur: 0.62, fA: 750, fB: 1350, fC: 560, vol: 0.075 }
+      : { f0: 560, peak: 840, end: 500, dur: 0.48, fA: 1200, fB: 2100, fC: 950, vol: 0.06 };
+    const t = ctx.currentTime;
+    const end = t + p.dur + 0.06;
+
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    const sq = ctx.createOscillator(); // a quiet square an octave up: the chiptune "pixel" edge
+    sq.type = 'square';
+    for (const [osc, mul] of [[o, 1], [sq, 2]] as const) {
+      osc.frequency.setValueAtTime(p.f0 * mul, t);
+      osc.frequency.exponentialRampToValueAtTime(p.peak * mul, t + p.dur * 0.32);
+      osc.frequency.exponentialRampToValueAtTime(p.end * mul, t + p.dur);
+    }
+    const vib = ctx.createOscillator();
+    vib.frequency.value = tom ? 5.5 : 7;
+    const vibAmt = ctx.createGain();
+    vibAmt.gain.value = tom ? 7 : 10;
+    vib.connect(vibAmt).connect(o.frequency);
+
+    // Mouth: a bandpass formant that opens ("aa") then closes ("ow"), plus a little soft body.
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.Q.value = 2.4;
+    bp.frequency.setValueAtTime(p.fA, t);
+    bp.frequency.exponentialRampToValueAtTime(p.fB, t + p.dur * 0.35);
+    bp.frequency.exponentialRampToValueAtTime(p.fC, t + p.dur);
+    const body = ctx.createBiquadFilter();
+    body.type = 'lowpass'; body.frequency.value = tom ? 900 : 1400;
+    const bodyAmt = ctx.createGain();
+    bodyAmt.gain.value = 0.28;
+    const sqAmt = ctx.createGain();
+    sqAmt.gain.value = 0.12;
+    const soft = ctx.createBiquadFilter();
+    soft.type = 'lowpass'; soft.frequency.value = 3200;
+
+    const g = ctx.createGain();
+    const v = p.vol * Math.max(0, volume);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.06);
+    g.gain.linearRampToValueAtTime(v * 0.85, t + p.dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + p.dur);
+
+    o.connect(bp).connect(g);
+    o.connect(body).connect(bodyAmt).connect(g);
+    sq.connect(sqAmt).connect(bp);
+    g.connect(soft).connect(this.sfxBus);
+    o.start(t); sq.start(t); vib.start(t);
+    o.stop(end); sq.stop(end); vib.stop(end);
+  }
 
   // ---------- ambience (the "music" bus) ----------
   setAmbient(kind: Ambient): void {
