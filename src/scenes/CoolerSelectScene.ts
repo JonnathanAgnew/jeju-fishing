@@ -5,7 +5,9 @@
 //   right   DOM Nautical Sea-Glass summary (src/ui/dom/coolerOverlay.ts): Est. Night Value, ice tiles
 //           + Fresh-Packed status, Auto-Pack, Auto-Pack on arrival (Boat Lv.3+), Head to Beach Grill
 //
-// Drag a fish onto the ice; R or right-click while dragging rotates it 90°. A green outline shows a
+// Drag a fish onto the ice; R or right-click while dragging rotates it 90°. v0.5: fish still on the
+// deck tray rotate too (R while hovering, right-click, or the little ↻ badge on each tray fish), and
+// keep that orientation when you drag them onto the ice. A green outline shows a
 // valid snap, red a blocked one (dropping there gives a gentle shake and the fish goes back). Drop a
 // fish on the deck to unpack it. Fish left on the tray are released back to sea when you leave.
 // Filling 100% of the usable ice tiles sets state.tightPack (+10% tips at tonight's Beach Grill).
@@ -47,8 +49,11 @@ interface Piece {
   glow: Phaser.GameObjects.Graphics;
   g: Phaser.GameObjects.Graphics;
   img: Phaser.GameObjects.Image;
+  rotBtn: Phaser.GameObjects.Graphics; // v0.5 ↻ badge, shown while the fish sits on the deck tray
   size: number; // px per tile as currently drawn
 }
+
+const ROT_BTN_R = 4.5; // world px
 
 interface Drag {
   p: Piece;
@@ -80,6 +85,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   private wasTight = false;
   private confirmEmpty = false;
   private ui!: CoolerOverlay;
+  private hovered: Piece | null = null; // piece under the pointer (R rotates it)
 
   constructor() { super('CoolerSelect'); }
 
@@ -108,7 +114,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.ghost = this.add.graphics().setDepth(DEPTH.ghost);
 
     this.trayLabel = text(this, TRAY.x + 4, 8, '', { color: GLASS.ink, bold: true });
-    const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, 'Drag fish onto the ice  ·  R / right-click rotates  ·  drop on the deck to unpack',
+    const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, 'Drag fish onto the ice  ·  R / right-click / ↻ rotates (on the deck too)  ·  drop on the deck to unpack',
       { color: GLASS.inkSoft, origin: [0.5, 0.5], scale: 0.82 });
     hint.setX(Math.round((TRAY.x + AREA.x + AREA.w) / 2));
     const hw = Math.ceil(hint.width) + 14;
@@ -365,10 +371,11 @@ export class CoolerSelectScene extends Phaser.Scene {
     const glow = this.add.graphics();
     const g = this.add.graphics();
     const img = this.add.image(0, 0, fishTexture(f.species));
-    const c = this.add.container(0, 0, [g, glow, img]).setDepth(DEPTH.tray);
+    const rotBtn = this.add.graphics();
+    const c = this.add.container(0, 0, [g, glow, img, rotBtn]).setDepth(DEPTH.tray);
     const p: Piece = {
       f, shape, base, rot: 0, cells: base, value: speciesById(f.species).price * (craving ? CRAVING_MULTIPLIER : 1),
-      craving, at: null, c, glow, g, img, size: this.cs,
+      craving, at: null, c, glow, g, img, rotBtn, size: this.cs,
     };
     this.render(p, this.cs);
     return p;
@@ -419,13 +426,56 @@ export class CoolerSelectScene extends Phaser.Scene {
     let cx = b.cx, cy = b.cy, { w: bw, h: bh } = cellsSize(p.base);
     for (let i = 0; i < p.rot; i++) { [cx, cy] = [bh - cy, cx]; [bw, bh] = [bh, bw]; }
     p.img.setScale(sc).setAngle(p.rot * 90).setPosition(cx * s, cy * s).setTint(mode === 'bad' ? 0xffc0b8 : 0xffffff);
+    this.drawRotBtn(p, s, !p.at && mode === 'idle' && this.drag?.p !== p);
+  }
+
+  /** Where a tray fish's ↻ badge sits (container-local): its bounding box's top-right corner. */
+  private rotBtnPos(p: Piece, s = p.size): { x: number; y: number } {
+    const { w } = cellsSize(p.cells);
+    return { x: w * s - 1.5, y: 1.5 };
+  }
+
+  /** The small rotate badge on a deck-tray fish: a night-glass dot with a white ↻ arrow. */
+  private drawRotBtn(p: Piece, s: number, show: boolean, hot = false): void {
+    const g = p.rotBtn.clear();
+    if (!show) return;
+    const { x, y } = this.rotBtnPos(p, s);
+    const r = ROT_BTN_R;
+    g.fillStyle(0x04101c, 0.35).fillCircle(x + 0.5, y + 0.8, r);
+    g.fillStyle(hot ? GLASS.teal : GLASS.night, hot ? 1 : 0.9).fillCircle(x, y, r);
+    g.lineStyle(0.5, 0xa6eef0, 0.8).strokeCircle(x, y, r);
+    // ↻: a 3/4 arc with an arrowhead at its end.
+    const ar = r * 0.52;
+    g.lineStyle(1, 0xffffff, 1).beginPath().arc(x, y, ar, Phaser.Math.DegToRad(-60), Phaser.Math.DegToRad(210), false).strokePath();
+    const ex = x + Math.cos(Phaser.Math.DegToRad(-60)) * ar, ey = y + Math.sin(Phaser.Math.DegToRad(-60)) * ar;
+    g.fillStyle(0xffffff, 1).fillTriangle(ex - 1.6, ey - 1.1, ex + 1.3, ey - 1.4, ex + 0.2, ey + 1.5);
+  }
+
+  /** The loose (tray) fish whose ↻ badge is under the pointer, if any. */
+  private rotBtnAt(wx: number, wy: number): Piece | null {
+    for (const p of this.pieces) {
+      if (p.at || this.drag?.p === p) continue;
+      const b = this.rotBtnPos(p);
+      if (Phaser.Math.Distance.Between(wx, wy, p.c.x + b.x, p.c.y + b.y) <= ROT_BTN_R + 1.5) return p;
+    }
+    return null;
+  }
+
+  /** Rotate a fish that is still on the deck tray; the tray re-flows around its new shape. */
+  private rotateTray(p: Piece | null): void {
+    if (!p || p.at || this.busy) return;
+    this.setRot(p, p.rot + 1);
+    audio.click();
+    this.layoutTray(true);
+    this.hovered = p;
+    this.refresh();
   }
 
   /** Lay the unpacked fish out on the deck tray (shelf packing, shrinking tiles for big hauls). */
   private layoutTray(animate: boolean): void {
     const loose = this.pieces.filter((p) => !p.at && p !== this.drag?.p);
     loose.sort((a, b) => Number(b.craving) - Number(a.craving) || b.value - a.value || a.f.id - b.f.id);
-    for (const p of loose) if (p.rot) this.setRot(p, 0);
+    // v0.5: tray fish keep the rotation the player gave them.
     const gap = 3;
     const place = (s: number) => {
       const spots: { x: number; y: number }[] = [];
@@ -502,11 +552,15 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => {
       if (this.busy) return;
       if (ptr.rightButtonDown()) {
-        if (this.drag) this.rotateDrag();
-        else this.rotateInPlace(this.pieceAt(ptr.worldX, ptr.worldY));
+        if (this.drag) { this.rotateDrag(); return; }
+        const hit = this.rotBtnAt(ptr.worldX, ptr.worldY) ?? this.pieceAt(ptr.worldX, ptr.worldY);
+        if (hit && !hit.at) this.rotateTray(hit);
+        else this.rotateInPlace(hit);
         return;
       }
       if (!ptr.leftButtonDown() || this.drag) return;
+      const badge = this.rotBtnAt(ptr.worldX, ptr.worldY);
+      if (badge) { this.rotateTray(badge); return; }
       const p = this.pieceAt(ptr.worldX, ptr.worldY);
       if (p) this.startDrag(p, ptr.worldX, ptr.worldY);
     });
@@ -523,7 +577,10 @@ export class CoolerSelectScene extends Phaser.Scene {
 
     onKey(this, (e) => {
       if (e.code === 'KeyR' && this.drag) this.rotateDrag();
-      else if (e.code === 'Escape' && this.drag) this.cancelDrag();
+      else if (e.code === 'KeyR' && this.hovered && !this.busy) {
+        if (this.hovered.at) this.rotateInPlace(this.hovered);
+        else this.rotateTray(this.hovered);
+      } else if (e.code === 'Escape' && this.drag) this.cancelDrag();
     });
   }
 
@@ -539,12 +596,17 @@ export class CoolerSelectScene extends Phaser.Scene {
   }
 
   private hover(wx: number, wy: number): void {
-    const p = this.pieceAt(wx, wy);
-    this.input.setDefaultCursor(p && !this.busy ? 'grab' : 'default');
+    const badge = this.rotBtnAt(wx, wy);
+    const p = badge ?? this.pieceAt(wx, wy);
+    if (this.hovered && this.hovered !== badge && !this.hovered.at) this.drawRotBtn(this.hovered, this.hovered.size, true);
+    if (badge) this.drawRotBtn(badge, badge.size, true, true);
+    this.hovered = p;
+    this.input.setDefaultCursor(badge && !this.busy ? 'pointer' : p && !this.busy ? 'grab' : 'default');
     if (!p) { this.tip.setVisible(false); return; }
     const sp = speciesById(p.f.species);
     const tiles = p.base.length;
-    this.tipText.setText(`${sp.name}  ·  ${money(p.value)}  ·  ${tiles} tile${tiles > 1 ? 's' : ''}${p.craving ? '  ·  2× Craving' : ''}`);
+    this.tipText.setText(badge ? 'Rotate 90°  ·  R or right-click works too'
+      : `${sp.name}  ·  ${money(p.value)}  ·  ${tiles} tile${tiles > 1 ? 's' : ''}${p.craving ? '  ·  2× Craving' : ''}  ·  R rotates`);
     this.tipText.setTint(p.craving ? GLASS.amber : GLASS.ink);
     const w = Math.ceil(this.tipText.width) + 12, h = 14;
     this.tipBg.clear().fillStyle(GLASS.night, 0.88).fillRoundedRect(0, 0, w, h, 7).lineStyle(0.5, 0xa6eef0, 0.45).strokeRoundedRect(0, 0, w, h, 7);

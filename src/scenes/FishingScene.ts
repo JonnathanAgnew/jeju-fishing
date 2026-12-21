@@ -5,7 +5,7 @@ import { DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../con
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
-import { CatchMinigame } from '../systems/CatchMinigame';
+import { CatchMinigame, type TugGrade } from '../systems/CatchMinigame';
 import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, currentBoatLook } from '../ui/boatArt';
@@ -63,6 +63,11 @@ export class FishingScene extends Phaser.Scene {
   private elapsed = 0;
   private lookAhead = 0; // px the camera currently leads upward (eases toward OCEAN.reelLookAhead while reeling)
   private lastCast = false; // the clock ran out mid-fight: nightfall waits for this catch
+  // v0.5 Tug juice: the fish's upward yank (px, decays), camera kick (px up) and zoom punch (fraction).
+  private yank = 0;
+  private camKick = 0;
+  private zoomKick = 0;
+  private camY = 0; // the camera's follow position before kicks are added
 
   constructor() { super('Fishing'); }
 
@@ -76,6 +81,10 @@ export class FishingScene extends Phaser.Scene {
     this.elapsed = 0;
     this.lookAhead = 0;
     this.lastCast = false;
+    this.yank = 0;
+    this.camKick = 0;
+    this.zoomKick = 0;
+    this.camY = 0;
     this.hookX = GAME_WIDTH / 2;
     this.hookY = OCEAN.surfaceY;
     this.holdSpace = false;
@@ -121,7 +130,7 @@ export class FishingScene extends Phaser.Scene {
       if (this.pause.paused) return;
       if (e.code === 'Space') {
         if (this.mode === 'briefing') this.dismissBriefing();
-        else if (this.mode === 'fighting') { if (!e.repeat) this.minigame?.pop(); } // Tug Bubble
+        else if (this.mode === 'fighting') { if (!e.repeat) this.tugPop(); } // Tug Bubble
         else this.holdSpace = true;
       }
     });
@@ -129,7 +138,7 @@ export class FishingScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.pause.paused || over.length || !p.leftButtonDown()) return;
       if (this.mode === 'briefing') this.dismissBriefing();
-      else if (this.mode === 'fighting') this.minigame?.pop(); // Tug Bubble
+      else if (this.mode === 'fighting') this.tugPop(); // Tug Bubble
       else this.holdMouse = true;
     });
     const release = () => { this.holdMouse = false; };
@@ -301,6 +310,51 @@ export class FishingScene extends Phaser.Scene {
     this.minigame.layout(uiScale());
   }
 
+  /**
+   * Space / click mid-fight pops a Tug Bubble. Feedback scales with the grade (v0.5):
+   * Good = snappy yank + splash; Great = 40 ms hitstop, upward camera kick, foam + sparks;
+   * Perfect = 65 ms hitstop, white flash, screen-shake + zoom punch, a big yank and spray.
+   * (Rings, banners and the panel flash live in CatchMinigame; sound in AudioManager.tugPop.)
+   */
+  private tugPop() {
+    const grade: TugGrade | null = this.minigame?.pop() ?? null;
+    const f = this.hooked;
+    if (!grade || !f) return;
+    const B = MINIGAME.bubble;
+    this.hitStop = Math.max(this.hitStop, B.hitStopMs[grade] / 1000);
+    this.yank = Math.max(this.yank, B.yank[grade]);
+    this.camKick = Math.max(this.camKick, B.camKick[grade]);
+    this.zoomKick = Math.max(this.zoomKick, B.zoomKick[grade]);
+    const fx = f.sprite.x, fy = f.sprite.y;
+    if (grade === 'good') {
+      this.splashFx.explode(10, fx, fy - 2);
+    } else if (grade === 'great') {
+      this.splashFx.explode(16, fx, fy - 2);
+      this.sparkleFx.explode(10, fx, fy);
+      this.shockwave(fx, fy, 0xffcd5a, 34, 380);
+    } else {
+      this.splashFx.explode(28, fx, fy - 2);
+      this.sparkleFx.explode(22, fx, fy);
+      this.shockwave(fx, fy, 0xffffff, 26, 240);
+      this.shockwave(fx, fy, 0xffcd5a, 60, 520);
+      this.cameras.main.flash(110, 255, 244, 214, true);
+      this.cameras.main.shake(220, 0.009, true);
+    }
+  }
+
+  /** Golden radial shockwave ring in the water around the hooked fish. */
+  private shockwave(x: number, y: number, color: number, radius: number, ms: number) {
+    const g = this.add.graphics().setDepth(24);
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: ms, ease: 'Cubic.easeOut',
+      onUpdate: (tw) => {
+        const k = tw.getValue() ?? 0;
+        g.clear().lineStyle(2.5 * (1 - k) + 0.5, color, 1 - k).strokeCircle(x, y, 4 + k * radius);
+      },
+      onComplete: () => g.destroy(),
+    });
+  }
+
   private endFight(success: boolean) {
     const f = this.hooked!;
     this.minigame?.destroy();
@@ -435,15 +489,15 @@ export class FishingScene extends Phaser.Scene {
         this.hookY = Phaser.Math.Linear(this.hookedFromY, OCEAN.surfaceY + 6, mg.progress);
         const f = this.hooked!;
         f.sprite.x = this.hookX + Math.sin(this.elapsed * (10 + f.tier * 3)) * (2 + f.tier);
-        f.sprite.y = this.hookY + 6;
-        f.sprite.angle = Math.sin(this.elapsed * 14) * 12;
+        f.sprite.y = this.hookY + 6 - this.yank;
+        f.sprite.angle = Math.sin(this.elapsed * 14) * 12 - this.yank * 1.5;
         if (mg.result === 'caught') this.endFight(true);
         else if (mg.result === 'snapped') this.endFight(false);
         break;
       }
     }
 
-    this.hook.setPosition(Math.round(this.hookX), Math.round(this.hookY));
+    this.hook.setPosition(Math.round(this.hookX), Math.round(this.hookY - this.yank));
     this.line.clear();
     this.line.lineStyle(1, 0xeaf4ef, 0.7);
     this.line.lineBetween(this.tipX, this.tipY, this.hook.x + 1, this.hook.y);
@@ -454,7 +508,17 @@ export class FishingScene extends Phaser.Scene {
     const targetScroll = this.mode === 'ready' || this.mode === 'briefing' || this.mode === 'landing' ? 0 : this.hookY - 110 - this.lookAhead;
     const cam = this.cameras.main;
     // Manual bounds (camera bounds assume a centered zoom origin; ours is top-left).
-    cam.scrollY = Phaser.Math.Clamp(Phaser.Math.Linear(cam.scrollY, targetScroll, Math.min(1, dt * 5)), 0, OCEAN.worldHeight - GAME_HEIGHT);
+    this.camY = Phaser.Math.Clamp(Phaser.Math.Linear(this.camY, targetScroll, Math.min(1, dt * 5)), 0, OCEAN.worldHeight - GAME_HEIGHT);
+    // v0.5 tug juice: decay the yank / kick / zoom punch, then apply them on top of the follow position.
+    const decay = (v: number, rate: number) => (v > 0.01 ? v * Math.exp(-rate * dt) : 0);
+    this.yank = decay(this.yank, 9);
+    this.camKick = decay(this.camKick, 12);
+    this.zoomKick = decay(this.zoomKick, 14);
+    // The zoom punch scales from the top-left origin, so scroll by half the lost view to keep it centred.
+    const z = 1 + this.zoomKick;
+    cam.setZoom(RENDER_ZOOM * z);
+    cam.scrollX = (GAME_WIDTH - GAME_WIDTH / z) / 2;
+    cam.scrollY = Math.max(0, this.camY - this.camKick) + (GAME_HEIGHT - GAME_HEIGHT / z) / 2;
     this.updateHud();
   }
 

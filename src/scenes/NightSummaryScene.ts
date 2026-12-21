@@ -11,6 +11,7 @@ import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
 import { button, glassPanel, glassPill, goTo, money, stars, text } from '../ui/widgets';
 
+
 // Sea-glass teal ink: readable on the dark Liquid Glass cards.
 const INK_TEAL = 0x6fe0e8; // v0.4: bright sea-glass teal on dark glass
 
@@ -41,83 +42,159 @@ export class NightSummaryScene extends Phaser.Scene {
     // Night wash over the beach so the dark glass cards float on it.
     g.fillStyle(0x050c18, 0.45).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     glassPanel(g, 8, 8, 196, 254, { tone: 'night', radius: 10, alpha: 1.22 });
-    glassPanel(g, 210, 8, 262, 140, { tone: 'night', radius: 10, alpha: 1.22 });
-    glassPanel(g, 210, 152, 262, 110, { tone: 'night', radius: 10, alpha: 1.22 });
+    glassPanel(g, 210, 8, 262, 58, { tone: 'night', radius: 10, alpha: 1.22 });
+    glassPanel(g, 210, 70, 262, 84, { tone: 'night', radius: 10, alpha: 1.22 });
+    glassPanel(g, 210, 158, 262, 104, { tone: 'night', radius: 10, alpha: 1.22 });
 
-    // Earnings column: the night's take is the headline.
-    text(this, 18, 15, `Night ${night} wrap-up`, { color: GLASS.ink, scale: 1.5, bold: true });
-    text(this, 18, 33, 'Earned tonight', { color: GLASS.inkSoft });
-    const earn = text(this, 17, 42, money(0), { color: INK_TEAL, scale: 3.2, shadow: false });
-    this.tweens.addCounter({ from: 0, to: res.earnings, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => earn.setText(money(tw.getValue() ?? 0)) });
+    // ---------- v0.5 itemized night receipt (left card) ----------
+    text(this, 18, 14, `Night ${night} receipt`, { color: GLASS.ink, scale: 1.5, bold: true });
+    this.drawReceipt(g, res.earnings);
+
+    // ---------- tonight's stars + rating (right top) ----------
     const perfect = state.served.filter((p) => p.accuracy >= PERFECT_ACCURACY).length;
     const bestStreak = state.served.reduce((m, p) => Math.max(m, p.streak ?? 0), 0);
-    const cravings = state.served.filter((p) => p.craving).length;
-    const rows: [string, string, number?][] = [
-      ['Guests served', `${state.served.length}`],
-      ['Perfect plates', `${perfect}`],
-      ...(bestStreak >= 2 ? [['Best streak', `${bestStreak} in a row`] as [string, string]] : []),
-      ...(state.served.some((p) => p.craving) || cravings ? [['Taste of the Day plates', `${cravings}`] as [string, string]] : []),
-      ...(state.unserved ? [['Sent home hungry', `${state.unserved}`, GLASS.rose] as [string, string, number]] : []),
-      ['Satisfaction', `${Math.round(res.avgSatisfaction * 100)}%`],
-    ];
-    const rowH = 11;
-    g.fillStyle(0xffffff, 0.05).fillRoundedRect(14, 72, 184, rows.length * rowH + 6, 6);
-    rows.forEach(([label, val, col], i) => {
-      const y = 75 + i * rowH;
-      if (i > 0) g.fillStyle(0x6fa3c8, 0.25).fillRect(20, y - 1, 172, 0.5);
-      text(this, 20, y, label, { color: GLASS.inkSoft });
-      text(this, 192, y, val, { color: col ?? GLASS.ink, origin: [1, 0], bold: true });
-    });
-    const sy = 80 + rows.length * rowH + 4;
-    text(this, 18, sy, 'Tonight', { color: GLASS.inkSoft });
-    stars(this, 18, sy + 10, res.stars, { scale: 2, color: GLASS.ink });
-    text(this, 18, sy + 32, 'Overall rating', { color: GLASS.inkSoft });
+    text(this, 220, 14, 'Tonight', { color: GLASS.inkSoft });
+    stars(this, 220, 24, res.stars, { scale: 1.4, color: GLASS.ink });
+    text(this, 336, 14, 'Overall rating', { color: GLASS.inkSoft });
+    stars(this, 336, 24, res.newRating, { scale: 1.4, color: GLASS.ink });
     const delta = res.newRating - prev;
-    stars(this, 18, sy + 42, res.newRating, { scale: 2, color: GLASS.ink });
-    const deltaMsg = Math.abs(delta) < 0.05 ? `Holding at ${prev.toFixed(1)}` : `${delta > 0 ? 'Up' : 'Down'} ${Math.abs(delta).toFixed(1)} from ${prev.toFixed(1)}`;
-    text(this, 18, sy + 62, deltaMsg, { color: Math.abs(delta) < 0.05 ? GLASS.navySoft : delta > 0 ? GLASS.mint : GLASS.rose, bold: true });
-    // Money jar as a small pill beside the shop button.
-    glassPill(g, 14, 240, 84, 16, { tone: 'slate', shadow: false });
-    text(this, 56, 248, `Jar ${money(state.money)}`, { color: GLASS.ink, origin: [0.5, 0.5], bold: true });
+    const deltaMsg = Math.abs(delta) < 0.05 ? `Holding at ${prev.toFixed(1)}` : `${delta > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(delta).toFixed(1)} from ${prev.toFixed(1)}`;
+    text(this, 336, 40, deltaMsg, { color: Math.abs(delta) < 0.05 ? GLASS.inkSoft : delta > 0 ? GLASS.mint : GLASS.rose, bold: true });
+    const facts = [
+      `${state.served.length} served`, `${perfect} perfect`,
+      ...(bestStreak >= 2 ? [`best streak ${bestStreak}`] : []),
+      `${Math.round(res.avgSatisfaction * 100)}% happy`,
+    ];
+    text(this, 220, 40, facts.slice(0, 2).join(' · '), { color: GLASS.ink });
+    text(this, 220, 51, facts.slice(2).join(' · '), { color: GLASS.ink });
+    if (state.unserved) text(this, 336, 51, `${state.unserved} sent home hungry`, { color: GLASS.rose, bold: true });
 
-    // Reviews: each one is its own small glass card.
-    text(this, 220, 14, 'What guests are saying', { color: GLASS.ink, bold: true, scale: 1.1 });
-    let y = 29;
-    const bottom = state.rivalsPassed.length ? 128 : 142;
+    // ---------- reviews ----------
+    text(this, 220, 75, 'What guests are saying', { color: GLASS.ink, bold: true, scale: 1.1 });
+    let y = 89;
+    const bottom = state.rivalsPassed.length ? 134 : 150;
     reviews.forEach((r) => {
-      if (y > bottom - 24) return;
-      const body = text(this, 224, y + 15, `"${r.text}"`, { color: GLASS.ink, maxWidth: 238 });
-      const h = Math.min(body.height + 19, bottom - y);
+      if (y > bottom - 20) return;
+      const body = text(this, 224, y + 13, `"${r.text}"`, { color: GLASS.ink, maxWidth: 238 });
+      const h = Math.min(body.height + 16, bottom - y);
       glassPanel(g, 216, y, 250, h, { tone: 'slate', radius: 6, shadow: false });
-      stars(this, 224, y + 4, r.stars, { number: false });
-      text(this, 278, y + 4, r.author, { color: GLASS.inkSoft, bold: true });
+      stars(this, 224, y + 3, r.stars, { number: false });
+      text(this, 278, y + 3, r.author, { color: GLASS.inkSoft, bold: true });
       body.setDepth(1);
-      y += h + 5;
+      if (body.height + 16 > h) body.setCrop(0, 0, 238 * 4, (h - 15) * 4 / body.scaleY);
+      y += h + 3;
     });
-
     // Cooler stickers earned by passing rivals: a little shelf at the foot of the reviews card.
     if (state.rivalsPassed.length) {
-      glassPill(g, 216, 130, 250, 14, { tone: 'slate', shadow: false });
-      text(this, 224, 137, 'Cooler stickers', { color: GLASS.inkSoft, origin: [0, 0.5] });
-      state.rivalsPassed.forEach((r, i) => this.add.image(306 + i * 13, 137, stickerTexture(this, r)).setDepth(1));
+      glassPill(g, 216, 137, 250, 13, { tone: 'slate', shadow: false });
+      text(this, 224, 143.5, 'Cooler stickers', { color: GLASS.inkSoft, origin: [0, 0.5] });
+      state.rivalsPassed.forEach((r, i) => this.add.image(306 + i * 13, 143.5, stickerTexture(this, r)).setDepth(1));
     }
 
-    // Leaderboard
-    text(this, 220, 158, 'Jeju grill rankings', { color: GLASS.ink, bold: true, scale: 1.1 });
+    // ---------- leaderboard ----------
+    text(this, 220, 163, 'Jeju grill rankings', { color: GLASS.ink, bold: true, scale: 1.1 });
     leaderboard(state).forEach((row, i) => {
-      const ry = 174 + i * 17;
+      const ry = 179 + i * 14;
       if (row.you) {
-        g.fillStyle(GLASS.teal, 0.28).fillRoundedRect(215, ry - 3, 252, 15, 7.5);
-        g.lineStyle(0.5, GLASS.teal, 0.9).strokeRoundedRect(215, ry - 3, 252, 15, 7.5);
+        g.fillStyle(GLASS.teal, 0.28).fillRoundedRect(215, ry - 2.5, 252, 13, 6.5);
+        g.lineStyle(0.5, GLASS.teal, 0.9).strokeRoundedRect(215, ry - 2.5, 252, 13, 6.5);
       } else if (i > 0) {
-        g.fillStyle(0x6fa3c8, 0.25).fillRect(222, ry - 3.5, 238, 0.5);
+        g.fillStyle(0x6fa3c8, 0.25).fillRect(222, ry - 2.5, 238, 0.5);
       }
-      text(this, 226, ry, `${i + 1}`, { color: row.you ? INK_TEAL : GLASS.navySoft, origin: [0.5, 0], bold: true });
+      text(this, 226, ry, `${i + 1}`, { color: row.you ? INK_TEAL : GLASS.inkSoft, origin: [0.5, 0], bold: true });
       text(this, 238, ry, row.name, { color: row.you ? INK_TEAL : GLASS.ink, bold: row.you });
       stars(this, 396, ry, row.rating, { color: GLASS.ink });
     });
     showAwards(this, rivalAwards);
 
-    button(this, 104, 240, 94, 16, 'Visit the shop', () => goTo(this, 'UpgradeShop'), { variant: 'primary' });
+    button(this, 14, 243, 184, 15, 'Visit the shop', () => goTo(this, 'UpgradeShop'), { variant: 'primary' });
+  }
+
+  /**
+   * v0.5 Itemized Night Receipt: every dollar tonight, line by line. Fish sold at list price, the
+   * accuracy adjustment for missed order details, cooking tips and streaks, the Fresh-Packed tip and
+   * any bounties, then the Night Total and the jar. Long hauls fold the extra lines into "+N more".
+   */
+  private drawReceipt(g: Phaser.GameObjects.Graphics, plates: number): void {
+    const L = state.ledger;
+    type Row = { kind: 'head'; label: string } | { kind: 'line'; label: string; amount: number; color?: number; note?: string; plain?: boolean };
+    const head = (label: string): Row => ({ kind: 'head', label });
+    const line = (label: string, amount: number, color?: number, note?: string, plain = false): Row => ({ kind: 'line', label, amount, color, note, plain });
+    const bounties = L.milestoneBounties.reduce((a, b) => a + b.cash, 0);
+    const total = plates + bounties;
+
+    // Budget: when a big night won't fit, fold lines in this order: per-species perfect tips into one
+    // line, then bounties down to two lines, then fish sold down to two ("+N more").
+    const MAX_ROWS = 16;
+    let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
+    const count = () => {
+      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0);
+      return 1 + Math.max(1, fishCap) + (L.accuracyAdjust ? 1 : 0) + (tips ? 1 + tips : 0) + (L.tightPackBonus ? 2 : 0)
+        + (bountyCap ? 1 + bountyCap : 0);
+    };
+    while (count() > MAX_ROWS) {
+      if (perfectCap > 1) perfectCap = 1;
+      else if (bountyCap > 2) bountyCap--;
+      else if (fishCap > 2) fishCap--;
+      else break;
+    }
+    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0);
+    const fold = <T,>(items: T[], cap: number) => (items.length > cap ? { shown: items.slice(0, cap - 1), rest: items.slice(cap - 1) } : { shown: items, rest: [] as T[] });
+
+    const rows: Row[] = [];
+    rows.push(head('Fish sold'));
+    if (!L.fishSold.length) rows.push(line('Nothing served tonight', 0, GLASS.inkSoft, '$0'));
+    const fish = fold([...L.fishSold].sort((a, b) => b.baseEarned - a.baseEarned), fishCap);
+    for (const f of fish.shown) rows.push(line(`${f.count}× ${f.name}`, f.baseEarned, undefined, undefined, true));
+    if (fish.rest.length) rows.push(line(`+${fish.rest.length} more species`, fish.rest.reduce((a, f) => a + f.baseEarned, 0), undefined, undefined, true));
+    if (L.accuracyAdjust) rows.push(line(`Missed order details (${L.missedPlates} plate${L.missedPlates === 1 ? '' : 's'})`, L.accuracyAdjust, GLASS.rose));
+    if (tipRows) {
+      rows.push(head('Cooking tips & streaks'));
+      if (L.cravingBonus) rows.push(line('Taste of the Day 2×', L.cravingBonus, GLASS.amber));
+      if (perfectCap < L.perfectTips.length) {
+        const n = L.perfectTips.reduce((a, t) => a + t.count, 0), tip = L.perfectTips.reduce((a, t) => a + t.tipEarned, 0);
+        rows.push(line(`Perfect plates, ${L.perfectTips.length} kinds (×${n})`, tip, GLASS.mint, tip ? undefined : 'full price'));
+      } else for (const t of L.perfectTips) rows.push(line(`Perfect ${t.name} (×${t.count})`, t.tipEarned, GLASS.mint, t.tipEarned ? undefined : 'full price'));
+      if (L.flipTips.count) rows.push(line(`Crispy flips (×${L.flipTips.count})`, L.flipTips.tipEarned, GLASS.mint));
+    }
+    if (L.tightPackBonus) { rows.push(head('Tight-Pack freshness')); rows.push(line('Fresh-Packed tips (+10%)', L.tightPackBonus, INK_TEAL)); }
+    if (L.milestoneBounties.length) {
+      rows.push(head('Bounties & milestones'));
+      const b = fold(L.milestoneBounties, bountyCap);
+      for (const m of b.shown) rows.push(line(m.title, m.cash, GLASS.amber));
+      if (b.rest.length) rows.push(line(`+${b.rest.length} more bounties`, b.rest.reduce((a, m) => a + m.cash, 0), GLASS.amber));
+    }
+
+    const x0 = 18, x1 = 194;
+    const top = 32, bottomY = 206;
+    const rowH = Math.min(10.5, (bottomY - top) / Math.max(1, rows.length + rows.filter((r) => r.kind === 'head').length * 0.25));
+    g.fillStyle(0xffffff, 0.05).fillRoundedRect(13, top - 3, 186, bottomY - top + 4, 6);
+    let y = top;
+    const signed = (n: number) => `${n < 0 ? '−' : '+'}${money(Math.abs(n))}`;
+    rows.forEach((r, i) => {
+      if (r.kind === 'head') {
+        if (i > 0) y += rowH * 0.25;
+        text(this, x0, y, r.label.toUpperCase(), { color: GLASS.inkSoft, bold: true, scale: 0.8 });
+        y += rowH;
+        return;
+      }
+      const amt = r.note ?? (r.plain ? money(r.amount) : signed(r.amount));
+      const label = text(this, x0 + 4, y, r.label, { color: r.color === GLASS.rose ? GLASS.rose : GLASS.ink });
+      const val = text(this, x1, y, amt, { color: r.note ? GLASS.inkSoft : r.color ?? GLASS.ink, origin: [1, 0], bold: true });
+      // Leader dots between label and price, like a real till receipt.
+      const from = x0 + 4 + label.width + 3, to = x1 - val.width - 3;
+      for (let dx = from; dx < to; dx += 3) g.fillStyle(0x9fc3dc, 0.35).fillRect(Math.round(dx), Math.round(y + 6), 1, 0.5);
+      if (label.width > x1 - x0 - val.width - 10) label.setCrop(0, 0, (x1 - x0 - val.width - 10) * 4 / label.scaleX, 100 * 4);
+      y += rowH;
+    });
+
+    // Divider, Night Total and Jar Balance.
+    const ty = 212;
+    for (let dx = 16; dx < 196; dx += 4) g.fillStyle(0xbfe0f2, 0.55).fillRect(dx, ty - 2, 2, 0.5);
+    text(this, x0, ty + 2, 'Night total', { color: GLASS.ink, bold: true, scale: 1.2 });
+    const tot = text(this, x1, ty, '+$0', { color: INK_TEAL, origin: [1, 0], bold: true, scale: 1.6, shadow: false });
+    this.tweens.addCounter({ from: 0, to: total, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => tot.setText(`+${money(tw.getValue() ?? 0)}`) });
+    text(this, x0, ty + 17, 'Jar balance', { color: GLASS.inkSoft });
+    text(this, x1, ty + 17, money(state.money), { color: GLASS.amber, origin: [1, 0], bold: true });
   }
 }

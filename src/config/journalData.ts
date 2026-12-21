@@ -23,31 +23,32 @@ export interface BadgeDef {
 
 // ---------- tuning ----------
 
-/** Cash for discovering (first catch of) each species. */
-export const DISCOVER_CASH: Record<FishTier, number> = { 1: 15, 2: 30, 3: 50, 4: 80, 5: 120 };
+/** Cash for discovering (first catch of) each species. v0.5: small bounties, so early money comes from catching and cooking. */
+export const DISCOVER_CASH: Record<FishTier, number> = { 1: 5, 2: 8, 3: 15, 4: 25, 5: 40 };
 
 /** Per-species catch thresholds: bronze / silver / gold. */
 export const SPECIES_THRESHOLDS = [5, 15, 30] as const;
 export const SPECIES_METALS: BadgeMetal[] = ['bronze', 'silver', 'gold'];
 export const SPECIES_RANKS = ['Bronze', 'Silver', 'Gold'];
 
-/** Cash per species badge, indexed [tier][rank]. Deeper fish pay more. (v0.3: trimmed since there are 16 species now.) */
+/** Cash per species badge, indexed [tier][rank]. Deeper fish pay more. (v0.3: trimmed since there are 16 species now.)
+ *  v0.5: Bronze halved (the early windfall); Silver and Gold unchanged so completion still pays. */
 export const SPECIES_CASH: Record<FishTier, [number, number, number]> = {
-  1: [20, 45, 90],
-  2: [30, 75, 150],
-  3: [50, 120, 240],
-  4: [75, 180, 360],
-  5: [100, 240, 480],
+  1: [10, 45, 90],
+  2: [15, 75, 150],
+  3: [25, 120, 240],
+  4: [38, 180, 360],
+  5: [50, 240, 480],
 };
 
 export const ALL_SPECIES_CASH = 500;
 export const TOTAL_CATCH_GOAL = 100;
 export const TOTAL_CATCH_CASH = 300;
-export const PERFECT_GOALS: [number, number][] = [[5, 100], [25, 400]]; // [plates, cash]
-export const BEST_PLATE_GOALS: [number, number][] = [[120, 100], [300, 250]]; // [payout over $, cash]
+export const PERFECT_GOALS: [number, number][] = [[10, 40], [30, 150]]; // [plates, cash]
+export const BEST_PLATE_GOALS: [number, number][] = [[150, 40], [350, 120]]; // [payout over $, cash]
 
 /** One-time bonus when your star rating passes a rival restaurant. */
-export const RIVAL_PASS_CASH = 100;
+export const RIVAL_PASS_CASH = 25; // v0.5: was 100
 
 // ---------- badge ids ----------
 

@@ -517,3 +517,80 @@ export class BeachShackArt {
     });
   }
 }
+
+// ---------------------------------------------------------------- v0.5 hands-on grill props
+// Small pixel props the Beach Grill animates: the bamboo coal fan, the spice shaker, the sauce
+// bottle and the trophy cutting board. Each is a container whose origin is its pivot.
+
+const shadeHex = (c: number, t: number) => {
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t))));
+  return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
+};
+
+/** Bamboo uchiwa fan, pivot at the bottom of the handle. About 18 x 26 px. */
+export function makeBambooFan(scene: Phaser.Scene, x: number, y: number): Phaser.GameObjects.Container {
+  const g = scene.add.graphics();
+  const ink = 0x1b120a;
+  // Handle: two-tone bamboo with nodes.
+  g.fillStyle(ink).fillRect(-2, -12, 4, 13);
+  g.fillStyle(0xc9a35a).fillRect(-1, -12, 2, 12);
+  g.fillStyle(0xe8cd86).fillRect(-1, -12, 1, 12);
+  g.fillStyle(0x8a6a2e).fillRect(-1, -8, 2, 1).fillRect(-1, -3, 2, 1);
+  // Paddle: a rounded woven-bamboo leaf with ribs fanning from the handle.
+  g.fillStyle(ink).fillEllipse(0, -20, 20, 17);
+  g.fillStyle(0xd9b46a).fillEllipse(0, -20, 18, 15);
+  g.fillStyle(0xf0d898).fillEllipse(-2, -22, 11, 8);
+  g.lineStyle(0.5, 0x9a7434, 0.9);
+  for (let k = -3; k <= 3; k++) g.lineBetween(0, -12, k * 2.6, -27.5 + Math.abs(k) * 0.9);
+  // A red Jeju tangerine stamp on the paper.
+  g.fillStyle(0xf39a2b).fillCircle(3, -20, 2.2);
+  g.fillStyle(0x5aa04a).fillRect(3, -23, 1, 1);
+  return scene.add.container(x, y, [g]);
+}
+
+/** Pixel spice shaker in the seasoning's color; pivot at its cap (where the flakes fall from). */
+export function makeShaker(scene: Phaser.Scene, color: number): Phaser.GameObjects.Container {
+  const g = scene.add.graphics();
+  const ink = 0x140c10;
+  g.fillStyle(ink).fillRoundedRect(-4.5, 0, 9, 13, 2);
+  g.fillStyle(0xf4ecd8).fillRoundedRect(-3.5, 1, 7, 11, 1.5); // glass jar
+  g.fillStyle(color).fillRect(-3.5, 5, 7, 7); // spice inside
+  g.fillStyle(shadeHex(color, 0.35)).fillRect(-3.5, 5, 7, 1);
+  g.fillStyle(0xffffff, 0.55).fillRect(-2.5, 2, 1, 9);
+  g.fillStyle(ink).fillRect(-4.5, -3, 9, 4); // cap
+  g.fillStyle(0xb8bcc4).fillRect(-3.5, -2, 7, 2);
+  g.fillStyle(ink).fillRect(-2, -2, 1, 1).fillRect(0, -2, 1, 1).fillRect(2, -2, 1, 1);
+  return scene.add.container(0, 0, [g]);
+}
+
+/** Squeeze bottle in the topping's color; pivot at the nozzle tip. */
+export function makeSauceBottle(scene: Phaser.Scene, color: number): Phaser.GameObjects.Container {
+  const g = scene.add.graphics();
+  const ink = 0x140c10;
+  g.fillStyle(ink).fillTriangle(-1.5, -3, 1.5, -3, 0, 1);
+  g.fillStyle(ink).fillRoundedRect(-4, -16, 8, 13, 2);
+  g.fillStyle(color).fillRoundedRect(-3, -15, 6, 11, 1.5);
+  g.fillStyle(shadeHex(color, 0.4)).fillRect(-2, -14, 1, 9);
+  g.fillStyle(0xf4ecd8).fillRect(-3, -11, 6, 3); // label
+  g.fillStyle(ink).fillRect(-2, -18, 4, 2); // cap
+  return scene.add.container(0, 0, [g]);
+}
+
+/** End-grain cutting board, centred on (0,0), w x h px. Drawn into `g`. */
+export function drawCuttingBoard(g: Phaser.GameObjects.Graphics, w: number, h: number): void {
+  const ink = 0x1b120a;
+  g.fillStyle(0x000000, 0.35).fillRoundedRect(-w / 2 + 3, -h / 2 + 5, w, h, 8);
+  g.fillStyle(ink).fillRoundedRect(-w / 2 - 1, -h / 2 - 1, w + 2, h + 2, 8);
+  g.fillStyle(0xb7834a).fillRoundedRect(-w / 2, -h / 2, w, h, 7);
+  g.fillStyle(0xcf9c5e).fillRoundedRect(-w / 2 + 2, -h / 2 + 2, w - 4, h - 7, 6);
+  // Grain: long soft stripes.
+  const rnd = mulberry(5);
+  for (let i = 0; i < 14; i++) {
+    const y = -h / 2 + 5 + rnd() * (h - 14);
+    g.fillStyle(i % 2 ? 0xb98650 : 0xdcae72, 0.6).fillRect(-w / 2 + 6 + rnd() * 20, Math.round(y), w - 30 - rnd() * 30, 1);
+  }
+  g.fillStyle(0xf2c88a, 0.6).fillRect(-w / 2 + 8, -h / 2 + 3, w - 16, 1);
+  // Juice groove + hang hole.
+  g.lineStyle(1, 0x8a5c2c, 0.8).strokeRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 15, 5);
+  g.fillStyle(ink).fillCircle(w / 2 - 10, -h / 2 + 10, 2.5);
+}

@@ -4,31 +4,52 @@
 // and seasoning/topping trays are HTML "Moonlit Ember Glass" (src/ui/dom/cookingOverlay.ts).
 import Phaser from 'phaser';
 import {
-  AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY,
-  SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
+  MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
 import { GLASS, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
-import { GrillMinigame, donenessOf } from '../systems/GrillMinigame';
+import { GrillMinigame, donenessOf, type FlipGrade } from '../systems/GrillMinigame';
 import { recordPlate } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { showAwards } from '../ui/milestonePopup';
 import { accuracy, payout, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
-import { BeachShackArt } from '../ui/cooking/shackArt';
+import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
 import { CookingOverlay, hexCss, mountEmptyNight, type TicketView } from '../ui/dom/cookingOverlay';
 
 interface Guest { name: string; order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
 interface SeatView { sprite: Phaser.GameObjects.Image; }
 interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
+/** v0.5 what's been done to a fillet, drawn over it (fish-local px, origin at the fish centre). */
+interface Dressing {
+  specks: { x: number; y: number; c: number }[];
+  drizzle: { x: number; y: number }[][]; // strokes
+  drizzleColor: number;
+  drizzleAnim: { path: { x: number; y: number }[]; t: number } | null; // auto zigzag being drawn
+  flipT: number; // s left on the flip arc (0 = resting)
+}
+const emptyDressing = (): Dressing => ({ specks: [], drizzle: [], drizzleColor: 0, drizzleAnim: null, flipT: 0 });
+/** Trophy prep on the cutting board (Tier 4-5). */
+interface Prep {
+  guestSeat: number;
+  root: Phaser.GameObjects.Container;
+  fish: Phaser.GameObjects.Image;
+  lines: { x: number; y0: number; y1: number; cut: boolean; g: Phaser.GameObjects.Graphics }[];
+  count: Phaser.GameObjects.Text;
+  last: { x: number; y: number } | null;
+  done: boolean;
+}
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
 const GUEST_NAMES = ['Mina', 'Jun', 'Soo-ah', 'Dae-ho', 'Hana', 'Kai', 'Lena', 'Omar', 'Yuki', 'Marco', 'Bo-ra', 'Tae', 'Priya', 'Sam', 'Ji-woo', 'Rosa',
   'Eun-ji', 'Theo', 'Ana', 'Min-jun', 'Grace', 'Haru', 'Nia', 'Seo-yeon'];
 const SLOT_X = [166, 248, 330];
+const FAN_X = 392; // bamboo fan pivot (bottom of its handle)
+const FAN_Y = 206;
 const GRATE_Y = 146;
 const GRILL_LEFT = 124;
 const GRILL_RIGHT = 372;
@@ -37,6 +58,11 @@ const DONENESS_BAR_COLORS: Record<Doneness, number> = {
 };
 const DONENESS_TINT: Record<Doneness, number> = {
   Raw: 0xffffff, 'Light Sear': 0xffd8a8, Medium: 0xd89a60, 'Well-Blackened': 0x8a5a3a, Burnt: 0x3a2a2a,
+};
+
+const shadeColor = (c: number, t: number) => {
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t))));
+  return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
 };
 
 function weighted<T>(items: readonly T[], weights: number[]): T {
@@ -71,6 +97,16 @@ export class CookingScene extends Phaser.Scene {
   private lidRattle = 0; // s left on the "open the lid first" rattle
   // Double-click tracking: what was last clicked, when, and whether its fish was already cooking then.
   private lastTap: { key: string; at: number } = { key: '', at: -1e9 };
+  // v0.5 hands-on grill
+  private marksG!: Phaser.GameObjects.Graphics; // grill marks, spice and sauce on the fillets
+  private ringG!: Phaser.GameObjects.Graphics; // flip rings
+  private dressing: Dressing[] = [];
+  private paint: { slot: number; stroke: { x: number; y: number }[] } | null = null; // drag-to-drizzle
+  private fan!: Phaser.GameObjects.Container;
+  private fanBusyUntil = 0;
+  private emberFx!: Phaser.GameObjects.Particles.ParticleEmitter;
+  private prep: Prep | null = null;
+  private prepFrame = -1; // frame the board opened on (the click that opened it never cuts)
 
   constructor() { super('Cooking'); }
 
@@ -93,6 +129,11 @@ export class CookingScene extends Phaser.Scene {
     this.pause = null;
     this.ui = null;
     this.lastTap = { key: '', at: -1e9 };
+    this.dressing = [emptyDressing(), emptyDressing(), emptyDressing()];
+    this.paint = null;
+    this.fanBusyUntil = 0;
+    this.prep = null;
+    state.resetNightLedger();
     state.served = [];
     state.unserved = 0;
   }
@@ -158,10 +199,32 @@ export class CookingScene extends Phaser.Scene {
   private makeGrill() {
     for (let i = 0; i < 9; i++) this.flames.push(this.add.image(140 + i * 27, GRATE_Y + 14, 'flame').setOrigin(0.5, 1));
     this.grillG = this.add.graphics();
+    this.marksG = this.add.graphics().setDepth(2);
+    this.ringG = this.add.graphics().setDepth(7);
     for (let i = 0; i < 3; i++) {
       const zone = this.add.zone(SLOT_X[i], GRATE_Y, 78, 52).setInteractive({ useHandCursor: true });
-      zone.on('pointerdown', () => this.clickSlot(i));
+      zone.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
+        if (!ptr.leftButtonDown()) return;
+        this.clickSlot(i);
+        // Pressing on a sauced fillet starts a drag-to-drizzle stroke.
+        const sl = this.grill.slots[i];
+        if (sl.fish && sl.topping !== 'None' && !this.grill.lidClosed) this.paint = { slot: i, stroke: [] };
+      });
     }
+    this.input.on(Phaser.Input.Events.POINTER_MOVE, (ptr: Phaser.Input.Pointer) => this.onPointerMove(ptr));
+    const up = () => { this.paint = null; if (this.prep) this.prep.last = null; };
+    this.input.on(Phaser.Input.Events.POINTER_UP, up);
+    this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, up);
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => this.prepPointer(ptr, true));
+
+    // Bamboo coal fan, leaning by the right side of the grill.
+    this.fan = makeBambooFan(this, FAN_X, FAN_Y).setDepth(8).setAngle(-12);
+    const fz = this.add.zone(FAN_X, FAN_Y - 16, 26, 34).setInteractive({ useHandCursor: true });
+    fz.on('pointerdown', () => this.fanCoals());
+    this.emberFx = this.add.particles(0, 0, 'px', {
+      speed: { min: 50, max: 150 }, angle: { min: 245, max: 295 }, gravityY: -20, lifespan: { min: 600, max: 1100 },
+      scale: { start: 1.5, end: 0.5 }, alpha: { start: 1, end: 0 }, tint: [0xffd27a, 0xff8a30, 0xff5a20], blendMode: 'ADD', emitting: false,
+    }).setDepth(9);
   }
 
   private makeUi() {
@@ -177,12 +240,13 @@ export class CookingScene extends Phaser.Scene {
 
     onKey(this, (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
-      if (this.pause?.paused) return;
+      if (this.pause?.paused || this.prep) return;
       if (e.code === 'Space' || e.code === 'KeyL') this.toggleLid();
       else if (e.code === 'Digit1') this.select(0);
       else if (e.code === 'Digit2') this.select(1);
       else if (e.code === 'Digit3') this.select(2);
       else if (e.code === 'Enter' && this.selected >= 0) this.serve(this.selected);
+      else if (e.code === 'KeyF') this.flipKey();
     });
   }
 
@@ -245,14 +309,16 @@ export class CookingScene extends Phaser.Scene {
 
   /** Single click selects a grilling fish; double-click plates and serves it. */
   private clickSlot(i: number) {
-    if (this.pause?.paused || this.finished) return;
+    if (this.pause?.paused || this.finished || this.prep) return;
     if (!this.grill.slots[i]?.fish) { this.select(i); return; }
+    // v0.5: while a flip ring is showing, a click on the fillet flips it.
+    if (this.grill.flipRing(i) !== null) { this.select(i); this.doFlip(i); this.lastTap = { key: '', at: -1e9 }; return; }
     if (this.isDoubleClick(this.tapKey(i))) { this.serve(i); return; }
     this.select(i);
   }
 
   private clickSeat(i: number) {
-    if (this.pause?.paused || this.finished) return;
+    if (this.pause?.paused || this.finished || this.prep) return;
     const guest = this.seats[i];
     if (!guest || guest.status === 'leaving') return;
     const slot = this.grill.slots.findIndex((s) => s.seat === i && s.fish);
@@ -262,9 +328,20 @@ export class CookingScene extends Phaser.Scene {
       else this.select(slot);
       return;
     }
+    if (!this.grill.slots.some((sl) => !sl.fish)) { this.flash('The grill is full. Serve a fish first.', 'warn'); return; }
+    this.lastTap = { key: '', at: -1e9 };
+    // v0.5: Tier 4-5 trophies get filleted on the cutting board first.
+    if (guest.fish.tier >= PREP.minTier) { this.openPrep(i); return; }
+    this.putOnGrill(i);
+  }
+
+  /** Lay a guest's fish on the first free grate. */
+  private putOnGrill(i: number) {
+    const guest = this.seats[i];
+    if (!guest) return;
     const placed = this.grill.place(guest.fish, i);
     if (placed < 0) { this.flash('The grill is full. Serve a fish first.', 'warn'); return; }
-    this.lastTap = { key: '', at: -1e9 };
+    this.dressing[placed] = emptyDressing();
     guest.status = 'cooking';
     const img = this.add.image(SLOT_X[placed], GRATE_Y - 2, fishTexture(guest.fish.species)).setScale(guest.fish.tier >= 4 ? 0.9 : 1.2);
     this.fishOnGrill[placed] = img;
@@ -274,7 +351,7 @@ export class CookingScene extends Phaser.Scene {
 
   private serve(slotIdx: number) {
     const slot = this.grill.slots[slotIdx];
-    if (!slot.fish) return;
+    if (!slot.fish || this.prep) return;
     // v0.4: nothing leaves the grill while the lid is closed (single click, double-click, Serve or Enter).
     if (this.grill.lidClosed) {
       this.lidRattle = 0.32;
@@ -300,11 +377,17 @@ export class CookingScene extends Phaser.Scene {
     const streakBonus = perfect ? (this.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
     // Fresh-Packed tip (v0.4): a 100%-filled cooler adds +10% to every plate tonight (a Burnt plate still pays $0).
     const tip = state.tightPack ? TIGHT_PACK_TIP : 0;
-    const pay = Math.round(payout(fish.species, acc, craving, done) * (1 + streakBonus + tip));
+    // Crispy Flip (v0.5): a sweet-spot flip adds a small sear tip on top.
+    const flipTip = slot.flip === 'crispy' && !burnt ? CRISPY_FLIP_TIP : 0;
+    const base = payout(fish.species, acc, craving, done);
+    const pay = Math.round(base * (1 + streakBonus + tip + flipTip));
     state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, perfect });
     this.earnings += pay;
     const awards = recordPlate(pay, perfect);
     this.grill.take(slotIdx);
+    this.dressing[slotIdx] = emptyDressing();
+    if (this.paint?.slot === slotIdx) this.paint = null;
     this.fishOnGrill[slotIdx]?.destroy();
     this.fishOnGrill[slotIdx] = null;
     if (this.selected === slotIdx) this.selected = -1;
@@ -387,7 +470,7 @@ export class CookingScene extends Phaser.Scene {
 
   // ---------- grill controls ----------
   private toggleLid() {
-    if (!this.grillReady || this.finished || this.pause?.paused) return;
+    if (!this.grillReady || this.finished || this.pause?.paused || this.prep) return;
     this.grill.lidClosed = !this.grill.lidClosed;
     audio.lid(!this.grill.lidClosed);
   }
@@ -397,13 +480,274 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private applySeasoning(i: number) {
+    if (this.prep) return;
     if (this.selected < 0) { this.flash('Select a fish on the grill first.', 'info'); return; }
-    this.grill.slots[this.selected].seasoning = SEASONINGS[i];
+    const slot = this.grill.slots[this.selected];
+    if (slot.seasoning === SEASONINGS[i]) return;
+    slot.seasoning = SEASONINGS[i];
+    this.shakeSeasoning(this.selected, SEASONINGS[i]);
   }
 
   private applyTopping(i: number) {
+    if (this.prep) return;
     if (this.selected < 0) { this.flash('Select a fish on the grill first.', 'info'); return; }
-    this.grill.slots[this.selected].topping = TOPPINGS[i];
+    const slot = this.grill.slots[this.selected];
+    if (slot.topping === TOPPINGS[i]) return;
+    slot.topping = TOPPINGS[i];
+    this.drizzleTopping(this.selected, TOPPINGS[i]);
+  }
+
+  // ---------- v0.5 receipt ----------
+  /** Split one plate's payout into receipt lines. The pieces always add up to `pay`. */
+  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; perfect: boolean }) {
+    const list = speciesById(species).price;
+    const atAccuracy = r.burnt ? 0 : Math.round(list * Math.max(MIN_PAYOUT_FRACTION, r.acc));
+    let streak = Math.round(r.base * r.streakBonus);
+    let flip = Math.round(r.base * r.flipTip);
+    let tight = r.pay - r.base - streak - flip;
+    if (!state.tightPack && tight !== 0) {
+      // Rounding residue without a tight-pack tip: fold it into whichever tip earned it.
+      if (r.streakBonus > 0) streak += tight; else flip += tight;
+      tight = 0;
+    }
+    state.ledgerPlate({
+      species, listPrice: list, accuracyAdjust: atAccuracy - list, craving: r.base - atAccuracy,
+      streak, flip, tight, perfect: r.perfect, missed: !r.perfect,
+    });
+  }
+
+  // ---------- v0.5 hands-on grill ----------
+  /** Little floating callout over the grill ("EVEN COAT!", "CRISPY FLIP!", "+25°C"). */
+  private popText(x: number, y: number, msg: string, color: number, big = false) {
+    const t = text(this, x, y, msg, { origin: [0.5, 0.5], bold: true, color, shadow: false, scale: big ? 1.5 : 1.1 }).setDepth(46);
+    t.setStroke('#140c10', big ? 3 : 2);
+    const s0 = t.scaleX;
+    t.setScale(s0 * 0.4);
+    this.tweens.add({ targets: t, scale: s0, duration: 180, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: t, y: y - 16, alpha: 0, duration: 650, delay: 520, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+  }
+
+  /** Fish-local size of the fillet on slot i (half extents). */
+  private filletHalf(i: number): { hw: number; hh: number } {
+    const img = this.fishOnGrill[i];
+    return { hw: img ? img.displayWidth / 2 : 12, hh: img ? img.displayHeight / 2 : 5 };
+  }
+
+  /** Shaker tilts over the fillet and rains flakes; the flakes stay on the fish. */
+  private shakeSeasoning(i: number, sea: (typeof SEASONINGS)[number]) {
+    const d = this.dressing[i];
+    d.specks = [];
+    if (sea === 'Plain') { this.popText(SLOT_X[i], GRATE_Y - 24, 'Plain', GLASS.inkSoft); return; }
+    const color = SEASONING_COLORS[sea];
+    const fishId = this.grill.slots[i].fish?.id;
+    const { hw, hh } = this.filletHalf(i);
+    const shaker = makeShaker(this, color).setDepth(44).setPosition(SLOT_X[i] - 8, GRATE_Y - 34).setAngle(0);
+    shaker.setAlpha(0);
+    this.tweens.add({ targets: shaker, alpha: 1, x: SLOT_X[i] - 4, y: GRATE_Y - 26, angle: 150, duration: 140, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: shaker, angle: { from: 135, to: 165 }, x: '+=6', duration: 75, yoyo: true, repeat: 4, delay: 140 });
+    this.tweens.add({ targets: shaker, alpha: 0, y: GRATE_Y - 36, duration: 160, delay: 900, onComplete: () => shaker.destroy() });
+    audio.shaker();
+    for (let k = 0; k < 22; k++) {
+      this.time.delayedCall(150 + k * 30, () => {
+        if (this.grill.slots[i].fish?.id !== fishId) return;
+        const fx = Phaser.Math.FloatBetween(-hw * 0.8, hw * 0.8), fy = Phaser.Math.FloatBetween(-hh * 0.6, hh * 0.6);
+        const flake = this.add.image(shaker.x, shaker.y + 2, 'px').setTint(k % 4 === 0 ? shadeColor(color, 0.4) : color).setDepth(43);
+        this.tweens.add({
+          targets: flake, x: SLOT_X[i] + fx, y: GRATE_Y + 3 + fy, duration: 220, ease: 'Quad.easeIn',
+          onComplete: () => { flake.destroy(); if (this.grill.slots[i].fish?.id === fishId) d.specks.push({ x: fx, y: fy, c: k % 4 === 0 ? shadeColor(color, 0.4) : color }); },
+        });
+      });
+    }
+    this.time.delayedCall(880, () => this.popText(SLOT_X[i], GRATE_Y - 24, 'EVEN COAT!', 0xfff0c0));
+  }
+
+  /** Squeeze bottle glides across the fillet drawing a zigzag ribbon of sauce. */
+  private drizzleTopping(i: number, top: (typeof TOPPINGS)[number]) {
+    const d = this.dressing[i];
+    d.drizzle = [];
+    d.drizzleAnim = null;
+    if (top === 'None') return;
+    const color = TOPPING_COLORS[top];
+    d.drizzleColor = color;
+    const { hw, hh } = this.filletHalf(i);
+    const path: { x: number; y: number }[] = [];
+    const n = 9;
+    for (let k = 0; k < n; k++) path.push({ x: -hw * 0.75 + (k / (n - 1)) * hw * 1.5, y: (k % 2 ? 1 : -1) * hh * 0.45 });
+    d.drizzleAnim = { path, t: 0 };
+    const bottle = makeSauceBottle(this, color).setDepth(44).setPosition(SLOT_X[i] + path[0].x, GRATE_Y - 6).setAngle(160).setAlpha(0);
+    this.tweens.add({ targets: bottle, alpha: 1, duration: 100 });
+    this.tweens.add({ targets: bottle, x: SLOT_X[i] + path[n - 1].x, duration: 480, ease: 'Sine.easeInOut', delay: 60 });
+    this.tweens.add({ targets: bottle, y: { from: GRATE_Y - 7, to: GRATE_Y - 3 }, duration: 55, yoyo: true, repeat: 4, delay: 60 });
+    this.tweens.add({ targets: bottle, alpha: 0, y: GRATE_Y - 16, duration: 150, delay: 600, onComplete: () => bottle.destroy() });
+    audio.drizzle();
+    this.time.delayedCall(560, () => this.popText(SLOT_X[i], GRATE_Y - 24, 'DRIZZLED!', 0xfff0c0));
+  }
+
+  /** Drag across a sauced fillet to paint more drizzle on it; also drives the cutting board. */
+  private onPointerMove(ptr: Phaser.Input.Pointer) {
+    if (this.prep) { if (ptr.isDown) this.prepPointer(ptr, false); return; }
+    const p = this.paint;
+    if (!p || !ptr.isDown) return;
+    const sl = this.grill.slots[p.slot];
+    if (!sl.fish || sl.topping === 'None' || this.grill.lidClosed) { this.paint = null; return; }
+    const { hw, hh } = this.filletHalf(p.slot);
+    const lx = ptr.worldX - SLOT_X[p.slot], ly = ptr.worldY - (GRATE_Y + 3);
+    if (Math.abs(lx) > hw + 4 || Math.abs(ly) > hh + 6) return;
+    const pt = { x: Phaser.Math.Clamp(lx, -hw, hw), y: Phaser.Math.Clamp(ly, -hh, hh) };
+    const d = this.dressing[p.slot];
+    const last = p.stroke[p.stroke.length - 1];
+    if (last && Phaser.Math.Distance.Between(last.x, last.y, pt.x, pt.y) < 1.5) return;
+    if (!p.stroke.length) {
+      d.drizzle.push(p.stroke);
+      if (d.drizzle.length > 6) d.drizzle.shift();
+      d.drizzleColor = TOPPING_COLORS[sl.topping];
+      audio.drizzle();
+    }
+    if (p.stroke.length < 40) p.stroke.push(pt);
+  }
+
+  /** F: flip the selected fillet, or else the first one whose ring is showing. */
+  private flipKey() {
+    if (!this.grillReady || this.prep) return;
+    const order = this.selected >= 0 ? [this.selected, 0, 1, 2] : [0, 1, 2];
+    const i = order.find((k) => this.grill.flipRing(k) !== null);
+    if (i === undefined) {
+      if (this.grill.lidClosed && this.grill.slots.some((sl) => sl.fish && !sl.flip)) this.flash('Open the lid to flip', 'info', 900);
+      return;
+    }
+    this.doFlip(i);
+  }
+
+  /** Spatula flip: the fillet arcs up, lands seared side up with smoke, sparks and a callout. */
+  private doFlip(i: number) {
+    const grade: FlipGrade | null = this.grill.flip(i);
+    if (!grade) return;
+    const crispy = grade === 'crispy';
+    this.dressing[i].flipT = FLIP.arcMs / 1000;
+    audio.flip(crispy);
+    this.time.delayedCall(FLIP.arcMs * 0.85, () => {
+      if (!this.grill.slots[i].fish) return;
+      for (let k = 0; k < (crispy ? 10 : 6); k++) {
+        const p = this.add.image(SLOT_X[i] + Phaser.Math.Between(-12, 12), GRATE_Y, 'smoke').setTint(0xf0ece8).setAlpha(0.7).setDepth(5).setScale(0.6);
+        this.puffs.push({ s: p, vx: Phaser.Math.FloatBetween(-14, 14), vy: Phaser.Math.FloatBetween(-34, -16), life: 0, max: Phaser.Math.FloatBetween(0.7, 1.2) });
+      }
+      for (let k = 0; k < (crispy ? 14 : 7); k++) {
+        const sp = this.add.image(SLOT_X[i] + Phaser.Math.Between(-14, 14), GRATE_Y + 4, 'px').setTint(k % 2 ? PALETTE.canola : PALETTE.tangerine).setDepth(6);
+        this.puffs.push({ s: sp, vx: Phaser.Math.FloatBetween(-50, 50), vy: Phaser.Math.FloatBetween(-70, -30), life: 0, max: 0.45 });
+      }
+      if (crispy) this.cameras.main.shake(70, 0.003);
+      this.popText(SLOT_X[i], GRATE_Y - 24, crispy ? 'CRISPY FLIP!' : 'NICE FLIP!', crispy ? 0xffd66a : 0xbff6ff, crispy);
+    });
+  }
+
+  /** Bamboo fan: a quick wave, embers fly and the grill gets a +25°C burst. */
+  private fanCoals() {
+    if (!this.grillReady || this.finished || this.pause?.paused || this.prep) return;
+    const now = this.time.now;
+    if (now < this.fanBusyUntil) return; // the fan is still mid-swing
+    this.fanBusyUntil = now + FAN.cooldownMs;
+    this.grill.fan();
+    audio.fan();
+    this.tweens.killTweensOf(this.fan);
+    this.fan.setAngle(-12);
+    this.tweens.add({ targets: this.fan, angle: { from: -12, to: -48 }, duration: 90, yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => this.fan.setAngle(-12) });
+    for (let k = 0; k < 3; k++) this.emberFx.explode(14, GRILL_RIGHT - 30 - k * 70 + Phaser.Math.Between(-10, 10), GRATE_Y + 12);
+    this.popText(FAN_X - 4, FAN_Y - 36, `+${FAN.heatC}°C`, 0xffb060);
+  }
+
+  // ---------- v0.5 trophy prep ----------
+  private openPrep(seat: number) {
+    const guest = this.seats[seat];
+    if (!guest) return;
+    const cx = 248, cy = 118, bw = 210, bh = 92;
+    const root = this.add.container(0, 0).setDepth(60);
+    const dim = this.add.graphics().fillStyle(0x05070c, 0.6).fillRect(0, 0, 480, 270);
+    const board = this.add.graphics().setPosition(cx, cy);
+    drawCuttingBoard(board, bw, bh);
+    const fish = this.add.image(cx, cy + 2, fishTexture(guest.fish.species));
+    fish.setScale(Math.min(150 / fish.width, 54 / fish.height));
+    const title = text(this, cx, cy - bh / 2 - 12, `Trophy prep · ${speciesById(guest.fish.species).name}`, { origin: [0.5, 0.5], bold: true, color: 0xfff0c0, scale: 1.3 });
+    title.setStroke('#140c10', 2);
+    const hint = text(this, cx, cy + bh / 2 + 10, 'Swipe or click across the dotted lines to fillet it', { origin: [0.5, 0.5], color: GLASS.ink, shadow: true });
+    const count = text(this, cx + bw / 2 - 10, cy - bh / 2 + 9, `0/${PREP.cuts}`, { origin: [1, 0.5], bold: true, color: 0x3a2208, shadow: false });
+    root.add([dim, board, fish, title, hint, count]);
+    const fw = fish.displayWidth, fh = fish.displayHeight;
+    const lines: Prep['lines'] = [];
+    for (let k = 0; k < PREP.cuts; k++) {
+      const x = Math.round(cx - fw / 2 + (fw * (k + 1)) / (PREP.cuts + 1));
+      const g = this.add.graphics();
+      root.add(g);
+      lines.push({ x, y0: cy + 2 - fh / 2 - 6, y1: cy + 2 + fh / 2 + 6, cut: false, g });
+    }
+    root.setAlpha(0);
+    this.tweens.add({ targets: root, alpha: 1, duration: 140 });
+    board.setScale(0.85);
+    this.tweens.add({ targets: board, scale: 1, duration: 200, ease: 'Back.easeOut' });
+    this.prep = { guestSeat: seat, root, fish, lines, count, last: null, done: false };
+    this.ui?.setPrepping(true);
+    this.prepFrame = this.game.loop.frame;
+    this.drawPrepLines();
+    audio.click();
+  }
+
+  private drawPrepLines() {
+    const pr = this.prep;
+    if (!pr) return;
+    const t = this.elapsed;
+    for (const l of pr.lines) {
+      l.g.clear();
+      if (l.cut) {
+        l.g.fillStyle(0x2a1208, 0.9).fillRect(l.x - 1, l.y0 + 6, 2, l.y1 - l.y0 - 12);
+        l.g.fillStyle(0xffe6c0, 0.9).fillRect(l.x + 1, l.y0 + 6, 0.5, l.y1 - l.y0 - 12);
+        continue;
+      }
+      const a = 0.65 + 0.35 * Math.sin(t * 8 + l.x);
+      for (let y = l.y0; y < l.y1; y += 4) l.g.fillStyle(0xffffff, a).fillRect(l.x - 0.5, y, 1.5, 2);
+      l.g.fillStyle(0xffd66a, a).fillTriangle(l.x - 3, l.y0 - 4, l.x + 3, l.y0 - 4, l.x, l.y0);
+    }
+  }
+
+  /** Pointer on the cutting board: a click near a line or a swipe across it cuts it. */
+  private prepPointer(ptr: Phaser.Input.Pointer, down: boolean) {
+    const pr = this.prep;
+    if (!pr || pr.done || (down && this.game.loop.frame === this.prepFrame)) return;
+    const x = ptr.worldX, y = ptr.worldY;
+    const prev = down ? null : pr.last;
+    pr.last = { x, y };
+    for (const l of pr.lines) {
+      if (l.cut || y < l.y0 - 4 || y > l.y1 + 4) continue;
+      const hit = prev ? (prev.x - l.x) * (x - l.x) <= 0 && Math.abs(prev.x - x) > 0.01 : Math.abs(x - l.x) <= 5;
+      if (hit) this.cutLine(l);
+    }
+  }
+
+  private cutLine(l: Prep['lines'][number]) {
+    const pr = this.prep!;
+    l.cut = true;
+    audio.chop();
+    const flash = this.add.graphics().fillStyle(0xffffff, 0.9).fillRect(l.x - 3, l.y0, 6, l.y1 - l.y0);
+    pr.root.add(flash);
+    this.tweens.add({ targets: flash, alpha: 0, scaleX: 2, duration: 160, onComplete: () => flash.destroy() });
+    this.cameras.main.shake(60, 0.003);
+    pr.fish.setY(pr.fish.y + 1);
+    this.time.delayedCall(50, () => pr.fish.setY(pr.fish.y - 1));
+    const n = pr.lines.filter((q) => q.cut).length;
+    pr.count.setText(`${n}/${PREP.cuts}`);
+    this.drawPrepLines();
+    if (n < pr.lines.length) return;
+    pr.done = true;
+    audio.coin();
+    this.popText(248, 118, 'FILLETED!', 0xffd66a, true);
+    this.time.delayedCall(420, () => this.closePrep());
+  }
+
+  private closePrep() {
+    const pr = this.prep;
+    if (!pr) return;
+    this.tweens.add({ targets: pr.root, alpha: 0, duration: 140, onComplete: () => pr.root.destroy() });
+    this.prep = null;
+    this.ui?.setPrepping(false);
+    if (!this.finished) this.putOnGrill(pr.guestSeat);
   }
 
   private flash(msg: string, tone: 'warn' | 'info' | 'good', ms?: number) {
@@ -429,7 +773,15 @@ export class CookingScene extends Phaser.Scene {
     this.art.update(frozen ? 0 : dt, this.grillReady ? heat : 0, this.grill.lidClosed);
     if (!this.grillReady || frozen) return;
     this.elapsed += dt;
+    if (this.prep) { this.drawPrepLines(); this.updateSmoke(dt); return; } // the grill waits while you fillet
     this.grill.update(dt);
+    for (const d of this.dressing) {
+      if (d.flipT > 0) d.flipT = Math.max(0, d.flipT - dt);
+      if (d.drizzleAnim) {
+        d.drizzleAnim.t += dt / 0.5;
+        if (d.drizzleAnim.t >= 1) { d.drizzle.push(d.drizzleAnim.path); d.drizzleAnim = null; }
+      }
+    }
     const onGrill = this.grill.slots.filter((sl) => sl.fish).length;
     const heat01 = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
     audio.setSizzle(this.ending ? 0 : (0.15 + heat01 * 0.85) * (onGrill ? 0.4 + onGrill * 0.2 : 0.25), this.grill.lidClosed);
@@ -490,6 +842,15 @@ export class CookingScene extends Phaser.Scene {
         const d = donenessOf(s.cook);
         img.setTint(DONENESS_TINT[d]).setVisible(!this.grill.lidClosed);
         img.y = GRATE_Y + 3 + (s.cook > 5 ? Math.round(Math.sin(this.elapsed * 20 + i) * 0.6) : 0);
+        // v0.5 flip arc: up and over (scaleY folds through 0) and back down onto the grate.
+        const base = s.fish.tier >= 4 ? 0.9 : 1.2;
+        const ft = this.dressing[i].flipT;
+        if (ft > 0) {
+          const k = 1 - ft / (FLIP.arcMs / 1000);
+          img.y -= Math.sin(k * Math.PI) * 22;
+          img.setScale(base, base * Math.max(0.08, Math.abs(Math.cos(k * Math.PI))));
+          img.setAngle(Math.sin(k * Math.PI) * 14);
+        } else img.setScale(base).setAngle(0);
         g.fillStyle(SEAT_COLORS[s.seat]).fillRect(cx - 36, GRATE_Y - 18, 3, 6);
         if (!this.grill.lidClosed) {
           // Exact cook bar, segmented by doneness thresholds (hidden entirely under the lid).
@@ -513,6 +874,9 @@ export class CookingScene extends Phaser.Scene {
       }
     }
 
+    this.drawDressing();
+    this.drawFlipRings();
+
     if (this.grill.lidClosed) {
       // Domed lid: hides fish and bars entirely. It rattles when you try to serve under it.
       const rx = this.lidRattle > 0 ? Math.round(Math.sin(this.lidRattle * 70) * 1.5) : 0;
@@ -530,6 +894,80 @@ export class CookingScene extends Phaser.Scene {
       // Lid propped open at the back.
       g.fillStyle(0x141018).fillRect(left - 1, GRATE_Y - 30, right - left + 2, 5);
       g.fillStyle(PALETTE.tangerineDark).fillRect(left, GRATE_Y - 29, right - left, 3);
+    }
+  }
+
+  /** Grill marks after a flip, spice flakes and sauce ribbons, drawn over each fillet (lid open only). */
+  private drawDressing() {
+    const g = this.marksG.clear();
+    if (this.grill.lidClosed) return;
+    for (let i = 0; i < 3; i++) {
+      const s = this.grill.slots[i];
+      const img = this.fishOnGrill[i];
+      const d = this.dressing[i];
+      if (!s.fish || !img || d.flipT > 0) continue;
+      const cx = img.x, cy = img.y;
+      const hw = img.displayWidth / 2, hh = Math.abs(img.displayHeight) / 2;
+      if (s.flip) {
+        const crispy = s.flip === 'crispy';
+        for (let k = -1; k <= 1; k++) {
+          const x = cx + k * hw * 0.42;
+          g.lineStyle(crispy ? 1.5 : 1, 0x24120a, crispy ? 0.85 : 0.6).lineBetween(x - 2.5, cy - hh * 0.6, x + 2.5, cy + hh * 0.6);
+        }
+      }
+      for (const p of d.specks) g.fillStyle(p.c, 0.95).fillRect(Math.round(cx + p.x), Math.round(cy + p.y), 1, 1);
+      const ribbon = (pts: { x: number; y: number }[]) => {
+        if (pts.length < 2) return;
+        g.lineStyle(2, shadeColor(d.drizzleColor, -0.35), 0.8).beginPath();
+        g.moveTo(cx + pts[0].x, cy + pts[0].y + 0.5);
+        for (const p of pts.slice(1)) g.lineTo(cx + p.x, cy + p.y + 0.5);
+        g.strokePath();
+        g.lineStyle(1.2, d.drizzleColor, 1).beginPath();
+        g.moveTo(cx + pts[0].x, cy + pts[0].y);
+        for (const p of pts.slice(1)) g.lineTo(cx + p.x, cy + p.y);
+        g.strokePath();
+      };
+      for (const st of d.drizzle) ribbon(st);
+      if (d.drizzleAnim) {
+        // Reveal the zigzag up to t along its length.
+        const path = d.drizzleAnim.path;
+        const upto = Phaser.Math.Clamp(d.drizzleAnim.t, 0, 1) * (path.length - 1);
+        const k = Math.floor(upto);
+        const pts = path.slice(0, k + 1);
+        if (k < path.length - 1) {
+          const f = upto - k;
+          pts.push({ x: Phaser.Math.Linear(path[k].x, path[k + 1].x, f), y: Phaser.Math.Linear(path[k].y, path[k + 1].y, f) });
+        }
+        ribbon(pts);
+      }
+    }
+  }
+
+  /** Golden flip ring tightening over a fillet as side 1 finishes, with a little spatula icon. */
+  private drawFlipRings() {
+    const g = this.ringG.clear();
+    for (let i = 0; i < 3; i++) {
+      const k = this.grill.flipRing(i);
+      if (k === null) continue;
+      const cx = SLOT_X[i], cy = GRATE_Y + 3;
+      const cook = this.grill.slots[i].cook;
+      const late = cook > FLIP.sweet + FLIP.sweetWindow;
+      const sweet = Math.abs(cook - FLIP.sweet) <= FLIP.sweetWindow;
+      const fade = late ? Phaser.Math.Clamp(1 - (cook - FLIP.sweet - FLIP.sweetWindow) / (FLIP.ringUntil - FLIP.sweet - FLIP.sweetWindow), 0, 1) : 1;
+      const minR = 13, r = Phaser.Math.Linear(30, minR, k);
+      const pulse = 0.5 + 0.5 * Math.sin(this.elapsed * 14);
+      // Sweet-spot target ring + the tightening ring.
+      g.lineStyle(1, 0xffd66a, 0.45 * fade).strokeCircle(cx, cy, minR);
+      if (sweet) g.fillStyle(0xffd66a, (0.12 + 0.12 * pulse) * fade).fillCircle(cx, cy, minR);
+      g.lineStyle(4, 0xffb030, 0.25 * fade).strokeCircle(cx, cy, r);
+      g.lineStyle(2, sweet ? 0xfff0a0 : 0xffcd5a, fade).strokeCircle(cx, cy, r);
+      // Spatula badge at the ring's top-right.
+      const bx = cx + 15, by = cy - 15;
+      g.fillStyle(0x140c10, 0.85 * fade).fillCircle(bx, by, 6);
+      g.lineStyle(0.5, 0xffd66a, fade).strokeCircle(bx, by, 6);
+      g.fillStyle(0xd8dde4, fade).fillRect(bx - 3, by - 3.5, 4, 4);
+      g.fillStyle(0x8a5a34, fade).fillRect(bx, by, 1.5, 4.5);
+      g.fillStyle(0xffffff, 0.8 * fade).fillRect(bx - 2.5, by - 3, 1, 3);
     }
   }
 

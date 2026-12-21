@@ -261,12 +261,69 @@ class AudioManager {
   /** v0.4 Tug Bubble: a soft rising blip when one appears. */
   tugBubble(): void { this.tone(660, 0.1, 'sine', 0.06, { to: 990 }); }
 
-  /** Tug Bubble pop: Good = splash, Great = brighter splash + ripple tone, Perfect = crisp chime. */
+  /**
+   * Tug Bubble pop, scaled to the grade (v0.5):
+   *   Good    = water splash + a clean pop chime.
+   *   Great   = brighter splash, a low thump, and a rising two-tone chime.
+   *   Perfect = big splash + sub thump + a rich harmonic chord with a shimmering top note.
+   */
   tugPop(grade: 'good' | 'great' | 'perfect'): void {
-    this.noise(0.18, 0.16, 'bandpass', 2600, { to: 700, q: 1.5 });
-    if (grade === 'good') { this.tone(740, 0.1, 'sine', 0.08, { to: 520 }); return; }
-    if (grade === 'great') { this.tone(880, 0.14, 'triangle', 0.08); this.tone(1175, 0.2, 'triangle', 0.07, { delay: 0.06 }); return; }
-    [1319, 1760, 2637].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.07, { delay: i * 0.045 }));
+    if (grade === 'good') {
+      this.noise(0.16, 0.16, 'bandpass', 2600, { to: 900, q: 1.5 });
+      this.tone(1046, 0.09, 'sine', 0.09, { to: 1568 });
+      this.tone(1568, 0.14, 'triangle', 0.05, { delay: 0.04 });
+      return;
+    }
+    if (grade === 'great') {
+      this.noise(0.26, 0.2, 'bandpass', 3200, { to: 600, q: 1.2 });
+      this.tone(140, 0.16, 'sine', 0.16, { to: 60 });
+      this.tone(880, 0.12, 'triangle', 0.09, { to: 990 });
+      this.tone(1318, 0.24, 'triangle', 0.08, { delay: 0.07 });
+      this.tone(2637, 0.2, 'sine', 0.025, { delay: 0.07 });
+      return;
+    }
+    this.noise(0.42, 0.26, 'lowpass', 4200, { to: 400 });
+    this.noise(0.14, 0.14, 'highpass', 5000, { delay: 0.02 });
+    this.tone(110, 0.3, 'sine', 0.22, { to: 45 });
+    // C major add-9 chord, staggered like a strum, then a shimmer on top.
+    [523, 659, 784, 1175, 1568].forEach((f, i) => {
+      this.tone(f, 0.55 - i * 0.05, 'triangle', 0.06, { delay: 0.03 + i * 0.03 });
+      this.tone(f * 2, 0.35, 'sine', 0.018, { delay: 0.03 + i * 0.03 });
+    });
+    this.tone(3136, 0.5, 'sine', 0.03, { delay: 0.22, to: 3520 });
+  }
+
+  // ---------- v0.5 hands-on grill ----------
+
+  /** Spice shaker: a quick run of dry rattles. */
+  shaker(): void {
+    for (let i = 0; i < 6; i++) this.noise(0.045, 0.07, 'bandpass', 5200 + Math.random() * 2000, { q: 3, delay: i * 0.075 });
+  }
+
+  /** Sauce drizzle: a soft wet squeeze sliding down in pitch. */
+  drizzle(): void {
+    this.noise(0.42, 0.07, 'bandpass', 900, { to: 420, q: 4 });
+    this.tone(300, 0.3, 'sine', 0.03, { to: 180, delay: 0.04 });
+  }
+
+  /** Spatula flip: a whoosh up, then a sizzle slap on landing (crispy = louder, brighter). */
+  flip(crispy: boolean): void {
+    this.noise(0.16, 0.08, 'bandpass', 900, { to: 2600, q: 1.5 });
+    this.noise(0.5, crispy ? 0.22 : 0.15, 'highpass', 3200, { delay: 0.3 });
+    this.tone(180, 0.1, 'sine', 0.12, { to: 70, delay: 0.3 });
+    if (crispy) [1175, 1568].forEach((f, i) => this.tone(f, 0.16, 'triangle', 0.05, { delay: 0.34 + i * 0.06 }));
+  }
+
+  /** Bamboo fan: an airy whoosh and a crackle as the coals flare. */
+  fan(): void {
+    this.noise(0.28, 0.12, 'bandpass', 600, { to: 1800, q: 0.8 });
+    for (let i = 0; i < 4; i++) this.noise(0.03, 0.06, 'bandpass', 2400 + Math.random() * 2500, { q: 4, delay: 0.12 + i * 0.06 });
+  }
+
+  /** Knife chop on the cutting board. */
+  chop(): void {
+    this.noise(0.05, 0.3, 'bandpass', 3400, { q: 2 });
+    this.tone(220, 0.08, 'triangle', 0.14, { to: 90 });
   }
 
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }

@@ -148,6 +148,7 @@ export class FishingHud {
   // ---------- briefing ----------
   /** Morning briefing card; any click on it (or Space, handled by the scene) heads out. */
   showBriefing(onGo: () => void): void {
+    if (state.day === 1) { this.showTutorial(onGo); return; }
     const sea = state.sea;
     const dot = h('span', { class: 'fh-dot' });
     dot.style.setProperty('--dot', hex(sea.color));
@@ -167,6 +168,35 @@ export class FishingHud {
     scrim.addEventListener('pointerdown', (ev) => { if (ev.button === 0) onGo(); });
     this.layer.append(scrim);
     this.briefing = scrim;
+  }
+
+  /**
+   * v0.5 Day 1 morning: a How to Fish card in place of the usual briefing. Only its button (or Space,
+   * handled by the scene) heads out, so a stray click can't skip it before it's read.
+   */
+  private showTutorial(onGo: () => void): void {
+    const sea = state.sea;
+    const dot = h('span', { class: 'fh-dot' });
+    dot.style.setProperty('--dot', hex(sea.color));
+    const key = (k: string) => h('kbd', { class: 'fh-key' }, k);
+    const step = (n: number, title: string, ...body: (string | HTMLElement)[]) => h('li', { class: 'fh-tut__step' },
+      h('span', { class: 'fh-tut__num', 'aria-hidden': 'true' }, String(n)),
+      h('div', { class: 'fh-tut__text' }, h('b', {}, title), h('p', {}, ...body)));
+    const go = glassButton('Got it \u2014 Cast Out!', onGo, { variant: 'primary', class: 'fh-tut__go' });
+    const card = h('div', { class: 'glass fh-brief fh-tut', role: 'dialog', 'aria-label': 'How to fish' },
+      h('span', { class: 'fh-tut__eyebrow' }, dot, `Day 1 morning \u00b7 ${sea.name}`),
+      h('h2', {}, 'How to Fish'),
+      h('ol', { class: 'fh-tut__steps' },
+        step(1, 'Drop the Line', 'Hold ', key('Space'), ' or ', key('Left Click'), ' to sink your hook deeper. Bigger, rarer fish live deeper.'),
+        step(2, 'Hook a Fish', 'Steer with ', key('Mouse'), ' or ', key('A / D'), ', then release to reel up and snag a fish.'),
+        step(3, 'Reel & Tug', 'Keep the marker inside the green bar to pull the fish up. Pop glowing ', h('b', { class: 'fh-tut__bubble' }, 'Tug Bubbles'),
+          ' as the ring tightens for huge ', h('b', { class: 'fh-tut__mult' }, '2\u00d7'), ', ', h('b', { class: 'fh-tut__mult' }, '2.5\u00d7'), ' and ', h('b', { class: 'fh-tut__mult' }, '3\u00d7'), ' pull boosts!')),
+      go,
+      h('p', { class: 'fh-brief__gear fh-tut__gear' }, `${state.boat.name} \u00b7 ${state.capacity}-slot ${state.boat.cooler} \u00b7 ${state.rod.name}`));
+    const scrim = h('div', { class: 'fh-scrim fh-scrim--tut ui-interactive' }, card);
+    this.layer.append(scrim);
+    this.briefing = scrim;
+    requestAnimationFrame(() => go.focus({ preventScroll: true }));
   }
 
   /** The briefing's Taste of the Day block: a cozy countdown on Days 1-5, a celebration on Day 6. */

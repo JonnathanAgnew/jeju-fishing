@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.4 Alpha`** (Option A demo + the v0.2, v0.3 and v0.4 passes below).
+**Current version: `v0.5 Alpha`** (Option A demo + the v0.2, v0.3, v0.4 and v0.5 passes below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -96,6 +96,14 @@
 - **Pack the Cooler** (`CoolerSelectScene.ts`, `src/systems/CoolerPacker.ts`, `src/config/coolerData.ts`, DOM panel `src/ui/dom/coolerOverlay.ts` + `.css`, `.theme-nautical`): every day with a catch ends here. Grids by boat level: 3×2 (ice pack bottom-right), 5×2, 5×3, 6×4 (2 corner ice packs), 6×5, 8×5. Each fish is a polyomino by tier/species (`SHAPES`, `SPECIES_SHAPE`). Drag and drop, right-click or `R` rotates, green snap outline when it fits, red shake when blocked. Unpacked fish are released. Filling 100% of usable tiles sets `state.tightPack` (reset in `startDay`), which adds `TIGHT_PACK_TIP` (+10%, `cookingData.ts`) to every plate that night. **Auto-Pack** is a value-first branch-and-bound solver; "Auto-Pack on arrival" (`state.autoPackOnArrival`, saved) unlocks at Boat Lv.3.
 - **Harbor cats** (`harborArt.ts`, `UpgradeShopScene.ts`): a pettable dock cat with a 4-day pier routine by `day % 4` (0 Cooler Nap, 1 Pier Stroll, 2 Pier Fishing with a sardine, 3 Sunset Hangout with his black-cat girlfriend; both pettable). Petting gives squint/stretch, hearts and a purr; ambient meows every ~14-22 s. Clicks reach the canvas through `#ui-root`. Debug: `window.__catMode = 0..3` before entering the Harbor. The cooler on the pier is now drawn live with the cats.
 - **Audio** (`AudioManager.ts`): procedural `purr(kind)` and `meow(kind, volume)` (tom lower, queen higher) on the SFX bus, silent when Sound is off.
+
+## v0.5 Alpha, Pass 1 (built): slower start, itemized receipt, juicier tug, hands-on grill
+- **Economy:** `STARTING_RATING` 1.5 (a perfect Night 1 lands ~2.9, below every rival). Bounties trimmed in `journalData.ts`: discovery $5/8/15/25/40, Bronze species badges halved (Silver/Gold unchanged), `PERFECT_GOALS` [[10,40],[30,150]], `BEST_PLATE_GOALS` [[150,40],[350,120]], `RIVAL_PASS_CASH` 25. Cooking accuracy / perfect / streak / tight-pack multipliers are unchanged.
+- **Night Receipt:** `state.ledger` (`NightLedger` in `GameState.ts`) records fish sold at list price, the missed-details adjustment, Taste of the Day bonus, perfect-streak tips, Crispy Flip tips, Fresh-Packed tips and every bounty since the morning (`JournalSystem.grant` / rival passes). Plate pieces always sum to the payout (`CookingScene.recordReceipt`). `NightSummaryScene` shows it line by line, folding long nights into "+N more", then Night Total and Jar balance.
+- **Day 1:** the briefing is a How to Fish card (`fishingHud.ts showTutorial`) with a "Got it — Cast Out!" button; Days 2-5 keep "New in town".
+- **Tug QTE:** bubble radii 1.8× (`MINIGAME.bubble`), luminous contracting ring + glow pulse. Grade juice tunables `hitStopMs` / `yank` / `camKick` / `zoomKick`; banners GOOD! / GREAT! / PERFECT!! in `CatchMinigame.banner`; shockwaves, flash, shake and zoom punch in `FishingScene.tugPop` (zoom punch re-centres by scrolling, camera follow lives in `camY`). Richer `audio.tugPop`.
+- **Cooler:** tray fish rotate (↻ badge, right-click, or R while hovering) and keep that rotation when dragged onto the ice.
+- **Beach Grill:** shaker + flakes ("EVEN COAT!"), zigzag sauce drizzle (also drag across a sauced fillet to paint), spatula flip ring from 36% to the 50% sweet spot (`FLIP`, click or F; CRISPY FLIP = `CRISPY_FLIP_TIP` +5%; late or no flip never burns), bamboo fan (+25°C, `FAN`), Tier 4-5 trophy cutting board (`PREP`, the grill pauses while you fillet). Props drawn in `shackArt.ts`; new SFX `shaker/drizzle/flip/fan/chop`.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
