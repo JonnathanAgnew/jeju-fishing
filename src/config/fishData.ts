@@ -80,6 +80,10 @@ export interface SpeciesDef {
   trait: string; // one-line fight note shown in the journal
   fight: FightTraits;
   art: FishArt;
+  /** v0.5 Pass 2: Day 10+ boss fish (Tier 5+ trophy class). Not in SPECIES, so normal rolls never pick it. */
+  isLegendary?: boolean;
+  /** Legendary only: shimmer color of its glowing silhouette (gold or crimson). */
+  aura?: number;
 }
 
 // v0.4 economy: retuned so Days 1-2 on the 5-slot Lunchbox earn about $40-85 a night. Tier bases are
@@ -140,13 +144,76 @@ export const SPECIES: SpeciesDef[] = [
     art: { length: 26, height: 8, body: 0x6a7480, belly: 0xd8dce0, accent: 0x4a525c, tail: 'shark', stripes: 'none', dorsal: 'shark', head: 'hammer' } },
 ];
 
-const BY_ID = new Map(SPECIES.map((s) => [s.id, s]));
+// v0.5 Pass 2: Legendary Abyss fish. Day 10+ only, ~15% of days, at most one a day, near the sea floor.
+// They're Tier 5 for depth and cooler size, but fight in Legendary mode (stamina bar, dives, rhythm bubbles).
+export const LEGENDARIES: SpeciesDef[] = [
+  { id: 'goliath-grouper', tier: 5, name: 'Goliath Grouper', shortName: 'Goliath', price: 340, weight: 1, swimSpeed: [8, 14], trait: 'Legendary: bulldozes back to its cave',
+    fight: { zoneSpeed: 0.8, retarget: 1.2, tensionDrain: 1.4, reelRate: 0.8, shake: 1.2 }, isLegendary: true, aura: 0xffc23a,
+    art: { length: 34, height: 18, body: 0x6a5434, belly: 0xc8ac78, accent: 0x34281a, tail: 'fan', stripes: 'spots', dorsal: 'spiny', hump: 0.7 } },
+  { id: 'giant-bluefin', tier: 5, name: 'Giant Bluefin Tuna', shortName: 'Giant Bluefin', price: 380, weight: 1, swimSpeed: [26, 40], trait: 'Legendary: endless deep runs',
+    fight: { zoneSpeed: 1.15, retarget: 0.9, tensionDrain: 1.15, reelRate: 0.85 }, isLegendary: true, aura: 0xffd84a,
+    art: { length: 38, height: 15, body: 0x1a3470, belly: 0xd4dcec, accent: 0xffd84a, tail: 'fork', stripes: 'none', dorsal: 'finlets' } },
+  { id: 'super-swordfish', tier: 5, name: 'Super Swordfish', shortName: 'Super Sword', price: 410, weight: 1, swimSpeed: [30, 46], trait: 'Legendary: lightning slashes',
+    fight: { zoneSpeed: 1.3, retarget: 0.75, zoneWidth: 0.92, tensionDrain: 1.05 }, isLegendary: true, aura: 0xff5a4a,
+    art: { length: 36, height: 12, body: 0x2c2e62, belly: 0xc0c4dc, accent: 0xff6a5a, tail: 'fork', stripes: 'none', dorsal: 'tall', head: 'bill' } },
+  { id: 'tiger-shark', tier: 5, name: 'Tiger Shark', shortName: 'Tiger Shark', price: 450, weight: 1, swimSpeed: [18, 30], trait: 'Legendary: the abyss apex',
+    fight: { zoneSpeed: 1.0, retarget: 0.95, tensionDrain: 1.45, reelRate: 0.82, shake: 1.35 }, isLegendary: true, aura: 0xff3a3a,
+    art: { length: 40, height: 13, body: 0x5a6a5e, belly: 0xdcdcd0, accent: 0x2a3228, tail: 'shark', stripes: 'bars', dorsal: 'shark' } },
+];
+
+/** Legendary spawn + fight tuning (FishingScene, CatchMinigame). */
+export const LEGENDARY = {
+  minDay: 10, // first day a legendary can appear
+  chance: 0.15, // chance per day (max one a day)
+  floorPad: 38, // px above the bottom of the Abyss band where it cruises
+  pingEvery: [3.2, 4.8] as [number, number], // s between faint sonar pings while it's on screen
+  pingRange: 260, // px: pings only play when the hook is within this (vertical) distance
+  stamina: 1, // full stamina bar
+  fightTime: [2.4, 1.6] as [number, number], // s of normal fighting before the first dive / before later dives
+  maxProgressUntilTired: 0.96, // it can only be hauled out of the water while it's tired
+  // Phase A: diving. Being in the green zone = reeling against it: the line drains fast.
+  diveDrainPerS: 0.1, // stamina the fish burns by itself while diving (~10 s dive if you pop nothing)
+  reelDrainMult: 2.0, // tension drain multiplier while you reel during a dive
+  diveWarnTime: 0.7, // s at the start of a dive while that extra drain ramps up (time to let go)
+  diveSlip: 0.05, // progress/s the fish pulls back down while diving
+  diveRegen: 0.22, // tension regained/s while you let it run (needle out of the zone)
+  // Rhythm bubbles during the dive: one at a time, anywhere along the bar.
+  rhythmShrink: 1.05, // s for the approach ring to close
+  rhythmGap: [0.25, 0.55] as [number, number], // s between bubbles
+  rhythmHit: { good: 0.12, great: 0.17, perfect: 0.24 }, // stamina chunked off by a pop
+  // Phase B: tired. Calm, wide zone and a boosted reel for a few seconds.
+  tiredTime: 3.8,
+  tiredZoneWidth: 0.46, // fraction of the bar
+  tiredReel: 1.6, // reel-rate multiplier while tired
+  tiredZoneSpeed: 0.35, // zone speed multiplier while tired
+  staminaRefill: [0.75, 0.9] as [number, number], // stamina it gets back for the next dive (fraction)
+  weightKg: [180, 520] as [number, number], // record weights
+};
+
+const BY_ID = new Map([...SPECIES, ...LEGENDARIES].map((s) => [s.id, s]));
 /** Species by id (falls back to the tier-1 classic so bad save data can't crash a scene). */
 export const speciesById = (id: string): SpeciesDef => BY_ID.get(id) ?? BY_ID.get('jeju-mackerel')!;
 export const speciesOfTier = (tier: FishTier): SpeciesDef[] => SPECIES.filter((s) => s.tier === tier);
 /** The original v0.2 species of each tier (used for save migration and tier icons). */
 export const CLASSIC_SPECIES: Record<FishTier, string> = { 1: 'jeju-mackerel', 2: 'red-tilefish', 3: 'black-rockfish', 4: 'giant-hairtail', 5: 'bluefin-tuna' };
 export const fishTexture = (speciesId: string) => `fish-${speciesId}`;
+export const isLegendary = (speciesId: string): boolean => BY_ID.get(speciesId)?.isLegendary === true;
+
+/** Realistic weight ranges (kg) by tier, for journal records. Heavier species roll toward the top. */
+export const WEIGHT_KG: Record<FishTier, [number, number]> = { 1: [0.08, 0.6], 2: [0.5, 3.2], 3: [1.5, 9], 4: [6, 38], 5: [60, 320] };
+/** Roll a catch weight in kg (2 decimals under 10 kg, 1 above). */
+export function rollWeightKg(speciesId: string): number {
+  const s = speciesById(speciesId);
+  const [lo, hi] = s.isLegendary ? LEGENDARY.weightKg : WEIGHT_KG[s.tier];
+  // Bigger-priced species within a tier skew heavier; a soft bell around the middle, rare trophies.
+  const peers = s.isLegendary ? LEGENDARIES : speciesOfTier(s.tier);
+  const prices = peers.map((p) => p.price);
+  const rank = (s.price - Math.min(...prices)) / Math.max(1, Math.max(...prices) - Math.min(...prices));
+  const bell = (Math.random() + Math.random() + Math.random()) / 3;
+  const k = Math.min(1, Math.max(0, bell * 0.8 + rank * 0.2 + (Math.random() < 0.05 ? 0.25 : 0)));
+  const kg = lo + (hi - lo) * k;
+  return kg < 10 ? Math.round(kg * 100) / 100 : Math.round(kg * 10) / 10;
+}
 
 /** A species' full catch-fight stats: its tier's base fight scaled by its traits. */
 export function fightStats(speciesId: string): FightStats {

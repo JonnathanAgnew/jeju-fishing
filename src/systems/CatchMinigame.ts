@@ -3,14 +3,21 @@
 // v0.4: "Tug Bubbles" now and then ride the green zone: pop one (Space / click) as its shrinking ring
 // crosses the outer ring, middle ring or core for a 2× / 2.5× / 3× reel burst. Ignoring or missing
 // one has no cost; it just fades. The panel is dark Liquid Glass to match the HTML HUD.
+// v0.5 Pass 2: Legendary fish fight in cycles over a Stamina bar. Fighting -> Diving (the zone turns
+// crimson: reeling inside it drains the line fast; rhythm bubbles pop one at a time to chunk stamina)
+// -> Tired at 0 stamina (wide calm emerald zone, boosted reel, the only time it can be landed) -> again.
 import Phaser from 'phaser';
-import { MINIGAME, fightStats, speciesById, type FightStats, type FishTier } from '../config/fishData';
+import { LEGENDARY, MINIGAME, fightStats, speciesById, type FightStats, type FishTier } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
 import type { RodDef } from '../config/upgradeData';
 import { glassPanel, glassPill, text } from '../ui/widgets';
 import { audio } from './AudioManager';
 
 export type TugGrade = 'good' | 'great' | 'perfect';
+/** Legendary fight phase ('fight' is also the only phase of a normal fish). */
+export type FightPhase = 'fight' | 'dive' | 'tired';
+interface RhythmBubble { x: number; age: number; done: null | 'popped' | 'missed'; fade: number; }
+interface CalmBubble { x: number; y: number; r: number; vy: number; age: number; }
 
 interface TugBubble { offset: number; age: number; done: null | 'popped' | 'missed'; fade: number; grade: TugGrade | null; }
 interface Ripple { x: number; age: number; color: number; max: number; width?: number; life?: number; }
@@ -27,7 +34,8 @@ export class CatchMinigame {
 
   private readonly def: FightStats;
   readonly tier: FishTier;
-  private readonly zoneW: number;
+  private zoneW: number;
+  private readonly baseZoneW: number;
   private needleX: number;
   private needleV = 0;
   private zoneX: number;
@@ -55,6 +63,21 @@ export class CatchMinigame {
   private flashT = 0; // s left on the Perfect flash over the panel
   /** Popped bubbles this fight, by grade (read by the scene for juice / stats). */
   readonly pops: Record<TugGrade, number> = { good: 0, great: 0, perfect: 0 };
+  // ---- Legendary mode ----
+  readonly legendary: boolean;
+  phase: FightPhase = 'fight';
+  stamina = 1;
+  /** True while the player reels inside the zone during a dive (the scene adds sparks). */
+  straining = false;
+  private phaseT = 0;
+  private dives = 0;
+  private rhythm: RhythmBubble | null = null;
+  private rhythmIn = 0.6;
+  private strainCue = 0;
+  private calm: CalmBubble[] = [];
+  private staminaShown = 1;
+  private readonly lg: Phaser.GameObjects.Graphics | null = null;
+  private readonly phaseText: Phaser.GameObjects.Text | null = null;
 
   private readonly root: Phaser.GameObjects.Container;
   private readonly g: Phaser.GameObjects.Graphics;
@@ -68,6 +91,8 @@ export class CatchMinigame {
     this.def = fightStats(species);
     const bw = MINIGAME.barWidth;
     this.zoneW = (this.def.zoneWidth + rod.zoneBonus) * bw;
+    this.baseZoneW = this.zoneW;
+    this.legendary = sp.isLegendary === true;
     this.needleX = bw / 2;
     this.zoneX = bw / 2;
     this.zoneTarget = bw / 2;
@@ -84,15 +109,32 @@ export class CatchMinigame {
     this.fx = scene.add.graphics();
     const name = text(scene, 10, 4, sp.name, { color: GLASS.ink, bold: true });
     const chipX = 10 + name.width + 6;
-    glassPill(bg, chipX, 4, 34, 11, { tone: 'deep', shadow: false });
-    const chip = text(scene, chipX + 17, 9.5, `Tier ${sp.tier}`, { color: GLASS.white, origin: [0.5, 0.5], shadow: false });
+    const chipW = sp.isLegendary ? 50 : 34;
+    glassPill(bg, chipX, 4, chipW, 11, { tone: 'deep', shadow: false });
+    const chip = text(scene, chipX + chipW / 2, 9.5, sp.isLegendary ? 'Legendary' : `Tier ${sp.tier}`, { color: GLASS.white, origin: [0.5, 0.5], shadow: false });
     this.status = text(scene, panelW - 10, 4, '', { origin: [1, 0], bold: true, shadow: false });
-    const hint = text(scene, panelW / 2, 59, 'Mouse or A/D to stay in the green · Space / click pops tug bubbles', { color: GLASS.inkSoft, origin: [0.5, 0.5], shadow: false });
+    const hint = text(scene, panelW / 2, 59, this.legendary
+      ? 'Diving: dodge the red, pop bubbles · Tired: reel it in!'
+      : 'Mouse or A/D to stay in the green · Space / click pops tug bubbles', { color: GLASS.inkSoft, origin: [0.5, 0.5], shadow: false });
     const lineLbl = text(scene, this.barX, 41, 'Line strength', { color: GLASS.inkSoft, shadow: false });
     const reelLbl = text(scene, this.barX + bw, 41, 'Reeled to surface', { color: GLASS.inkSoft, origin: [1, 0], shadow: false });
     this.callout = text(scene, panelW / 2, 4, '', { origin: [0.5, 0], bold: true, shadow: false }).setAlpha(0);
     this.root.add([bg, this.g, this.fx, name, chip, this.status, hint, lineLbl, reelLbl, this.callout]);
+    if (this.legendary) {
+      // Stamina strip directly above the catch bar, on its own dark-glass plate.
+      const lbg = scene.add.graphics();
+      glassPanel(lbg, 0, -30, panelW, 26, { radius: 10, tone: 'night' });
+      lbg.lineStyle(1, 0xffc23a, 0.8).strokeRoundedRect(0.5, -29.5, panelW - 1, 25, 10);
+      this.lg = scene.add.graphics();
+      const lbl = text(scene, 10, -27, 'Fish stamina', { color: 0xffd66a, bold: true, shadow: false });
+      this.phaseText = text(scene, panelW - 10, -27, '', { origin: [1, 0], bold: true, shadow: false });
+      this.root.addAt([lbg, this.lg, lbl, this.phaseText], 0);
+      this.phaseT = 0;
+    }
   }
+
+  /** Seconds since the bite (for the logbook's fastest catch). */
+  get elapsed(): number { return this.time; }
 
   /** chaos multiplier: ramps from 1 at the bite to rampMult at the surface, calmed by the rod. */
   private chaos(): number {
@@ -112,15 +154,20 @@ export class CatchMinigame {
       this.zoneTarget = Phaser.Math.Clamp(this.zoneX + Phaser.Math.FloatBetween(-reach, reach), this.zoneW / 2, bw - this.zoneW / 2);
       this.retargetIn = (this.def.retarget / chaos) * Phaser.Math.FloatBetween(0.6, 1.4);
     }
-    const speed = this.def.zoneSpeed * chaos;
+    const tired = this.phase === 'tired';
+    const speed = this.def.zoneSpeed * chaos * (tired ? LEGENDARY.tiredZoneSpeed : 1);
+    if (this.legendary) {
+      const wantW = tired ? LEGENDARY.tiredZoneWidth * bw : this.baseZoneW;
+      this.zoneW = Phaser.Math.Linear(this.zoneW, wantW, Math.min(1, dt * 6));
+    }
     const diff = this.zoneTarget - this.zoneX;
     this.zoneX += Math.sign(diff) * Math.min(Math.abs(diff), speed * dt);
-    if (this.tier >= 3) this.zoneX += Math.sin(this.time * (6 + this.tier * 2)) * (chaos - 1) * 18 * dt;
+    if (this.tier >= 3 && !tired) this.zoneX += Math.sin(this.time * (6 + this.tier * 2)) * (chaos - 1) * 18 * dt;
     this.zoneX = Phaser.Math.Clamp(this.zoneX, this.zoneW / 2, bw - this.zoneW / 2);
 
     // Real bar shake: as a high-tier fish nears the surface, turbulence kicks the needle around and
     // jolts the green zone. Both feed the in-zone test, so it changes the fight, not just the look.
-    const shake = this.shakeAmount();
+    const shake = tired ? 0 : this.shakeAmount();
     this.turbIn -= dt;
     if (this.turbIn <= 0) {
       this.turbIn = MINIGAME.shakeRetarget * Phaser.Math.FloatBetween(0.5, 1.5);
@@ -152,7 +199,8 @@ export class CatchMinigame {
     this.inZone = Math.abs(this.needleX - this.zoneCenter()) <= this.zoneW / 2;
     const bursting = this.burst > 0;
     if (bursting) this.burst = Math.max(0, this.burst - dt);
-    if (this.inZone) {
+    if (this.legendary) this.legendReel(dt, bursting);
+    else if (this.inZone) {
       this.progress += this.def.reelRate * this.rod.reelMult * (bursting ? this.burstMult : 1) * dt;
       this.tension = Math.min(this.tensionMax, this.tension + MINIGAME.tensionRegen * dt);
     } else if (!bursting) {
@@ -164,9 +212,173 @@ export class CatchMinigame {
       this.tension -= this.def.tensionDrain * dt;
     }
     this.updateBubble(dt);
+    if (this.legendary) this.updateLegendFx(dt);
     if (this.tension <= 0) { this.tension = 0; this.result = 'snapped'; }
     else if (this.progress >= 1) { this.progress = 1; this.result = 'caught'; }
     this.draw();
+  }
+
+  // ---------------------------------------------------------------- Legendary fight
+
+  /** Reel physics for a legendary, by phase. */
+  private legendReel(dt: number, bursting: boolean): void {
+    const L = LEGENDARY;
+    this.phaseT += dt;
+    if (this.phase === 'dive') {
+      this.straining = this.inZone;
+      if (this.inZone) {
+        // Reeling against a dive: the line burns fast and the fish still drags it down.
+        const ramp = Math.min(1, this.phaseT / L.diveWarnTime);
+        this.tension -= this.def.tensionDrain * Phaser.Math.Linear(1, L.reelDrainMult, ramp) * dt;
+        this.progress = Math.max(0.02, this.progress - L.diveSlip * 0.5 * dt);
+        this.strainCue -= dt;
+        if (this.strainCue <= 0) {
+          this.strainCue = 0.32;
+          audio.strain();
+          this.say("DON'T REEL — DIVING!", GLASS.rose, 0.7);
+          for (let i = 0; i < 6; i++) {
+            const a = Phaser.Math.FloatBetween(-Math.PI, 0);
+            const v = Phaser.Math.FloatBetween(40, 120);
+            this.drops.push({ x: this.barX + this.needleX, y: this.barY + 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color: Math.random() < 0.5 ? 0xff4a3a : 0xffb03a, size: 1.5 });
+          }
+        }
+      } else {
+        // Letting it run: it pulls some line back down, but the line recovers.
+        this.progress = Math.max(0.02, this.progress - L.diveSlip * dt);
+        this.tension = Math.min(this.tensionMax, this.tension + L.diveRegen * dt);
+        this.strainCue = 0;
+      }
+      this.stamina = Math.max(0, this.stamina - L.diveDrainPerS * dt);
+      this.updateRhythm(dt);
+      if (this.stamina <= 0) this.setPhase('tired');
+      return;
+    }
+    this.straining = false;
+    const tired = this.phase === 'tired';
+    const reel = this.def.reelRate * this.rod.reelMult * (tired ? L.tiredReel : 1);
+    if (this.inZone) {
+      this.progress += reel * (bursting ? this.burstMult : 1) * dt;
+      this.tension = Math.min(this.tensionMax, this.tension + MINIGAME.tensionRegen * (tired ? 2 : 1) * dt);
+    } else if (!bursting) {
+      this.progress = Math.max(0, this.progress - this.def.slipRate * dt);
+      this.tension -= this.def.tensionDrain * (tired ? 0.5 : 1) * dt;
+    } else {
+      this.progress += reel * (this.burstMult - 1) * 0.5 * dt;
+      this.tension -= this.def.tensionDrain * dt;
+    }
+    if (!tired) this.progress = Math.min(this.progress, L.maxProgressUntilTired);
+    if (tired && this.phaseT >= L.tiredTime) {
+      this.stamina = Phaser.Math.FloatBetween(...L.staminaRefill);
+      this.setPhase('fight');
+    } else if (this.phase === 'fight' && this.phaseT >= (this.dives === 0 ? L.fightTime[0] : L.fightTime[1])) {
+      this.setPhase('dive');
+    }
+  }
+
+  private setPhase(p: FightPhase): void {
+    if (this.phase === p) return;
+    this.phase = p;
+    this.phaseT = 0;
+    if (p === 'dive') {
+      this.dives += 1;
+      this.rhythm = null;
+      this.rhythmIn = 0.5;
+      this.bubble = null; // no tug bubbles during a dive
+      this.burst = 0;
+      audio.dive();
+      this.say('IT DIVES! Let it run', GLASS.rose, 1.1);
+    } else if (p === 'tired') {
+      this.rhythm = null;
+      this.straining = false;
+      audio.tired();
+      this.say('TIRED — REEL NOW!', GLASS.mint, 1.4);
+      this.ripples.push({ x: this.barX + this.zoneCenter(), age: 0, color: 0x5ee8a6, max: 60, width: 2.5, life: 0.6 });
+    }
+  }
+
+  private updateRhythm(dt: number): void {
+    const L = LEGENDARY;
+    const r = this.rhythm;
+    if (r) {
+      if (r.done) { r.fade -= dt; if (r.fade <= 0) this.rhythm = null; }
+      else { r.age += dt; if (r.age >= L.rhythmShrink) { r.done = 'missed'; r.fade = 0.3; } } // missed: no penalty
+      return;
+    }
+    this.rhythmIn -= dt;
+    if (this.rhythmIn <= 0) {
+      // One at a time, somewhere along the bar (never right under the needle so it stays readable).
+      const bw = MINIGAME.barWidth;
+      let x = Phaser.Math.FloatBetween(26, bw - 26);
+      if (Math.abs(x - this.needleX) < 30) x = Phaser.Math.Clamp(x + (x < this.needleX ? -40 : 40), 26, bw - 26);
+      this.rhythm = { x, age: 0, done: null, fade: 0 };
+      this.rhythmIn = Phaser.Math.FloatBetween(...L.rhythmGap);
+      audio.rhythmCue();
+    }
+  }
+
+  private rhythmR(): number {
+    const r = this.rhythm;
+    if (!r || r.done) return -1;
+    return MINIGAME.bubble.startR * (1 - r.age / LEGENDARY.rhythmShrink);
+  }
+
+  /** Space / click during a dive: grade the rhythm bubble and chunk the fish's stamina. */
+  private popRhythm(): TugGrade | null {
+    const B = MINIGAME.bubble;
+    const rb = this.rhythm;
+    const r = this.rhythmR();
+    if (!rb || r < 0) return null;
+    const bx = this.barX + rb.x;
+    if (r > B.outerR) { rb.done = 'missed'; rb.fade = 0.25; this.say('Too early', GLASS.inkSoft, 0.5); return null; }
+    const grade: TugGrade = r <= B.coreR ? 'perfect' : r <= B.middleR ? 'great' : 'good';
+    rb.done = 'popped'; rb.fade = 0.3;
+    this.pops[grade] += 1;
+    this.stamina = Math.max(0, this.stamina - LEGENDARY.rhythmHit[grade]);
+    const color = grade === 'perfect' ? 0xffd66a : grade === 'great' ? 0xffb03a : 0xff8a6a;
+    for (let i = 0; i < (grade === 'perfect' ? 22 : 12); i++) {
+      const a = Phaser.Math.FloatBetween(-Math.PI * 0.95, -Math.PI * 0.05);
+      const v = Phaser.Math.FloatBetween(60, grade === 'perfect' ? 230 : 150);
+      this.drops.push({ x: bx, y: this.barY + 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color: i % 3 ? color : 0xffffff, size: 1.5 });
+    }
+    this.ripples.push({ x: bx, age: 0, color, max: grade === 'perfect' ? 60 : 36, width: 2.5, life: 0.5 });
+    if (grade === 'perfect') this.flashT = 0.14;
+    this.banner(grade === 'perfect' ? 'PERFECT!! −Stamina' : grade === 'great' ? 'GREAT! −Stamina' : 'GOOD −Stamina', color, grade);
+    audio.tugPop(grade);
+    return grade;
+  }
+
+  private updateLegendFx(dt: number): void {
+    this.staminaShown = Phaser.Math.Linear(this.staminaShown, this.stamina, Math.min(1, dt * 10));
+    if (this.phase === 'tired') {
+      // Calm bubbles rise off the bar while it rests.
+      if (Math.random() < dt * 14) this.calm.push({ x: this.barX + this.zoneCenter() + Phaser.Math.FloatBetween(-this.zoneW / 2, this.zoneW / 2), y: this.barY + 8, r: Phaser.Math.FloatBetween(0.8, 2), vy: Phaser.Math.FloatBetween(14, 30), age: 0 });
+    }
+    for (const c of this.calm) { c.age += dt; c.y -= c.vy * dt; c.x += Math.sin(c.age * 6 + c.r) * 6 * dt; }
+    this.calm = this.calm.filter((c) => c.age < 1.1);
+  }
+
+  private drawLegend(): void {
+    const lg = this.lg;
+    if (!lg || !this.phaseText) return;
+    const bw = MINIGAME.barWidth;
+    lg.clear();
+    const x = this.barX, y = -15, h = 7;
+    const col = this.phase === 'dive' ? 0xe2484a : this.phase === 'tired' ? 0x5ee8a6 : 0xffb03a;
+    darkMeter(lg, x, y, bw, h, this.staminaShown, col);
+    // Notches every 25% so the chunking reads.
+    for (let i = 1; i < 4; i++) lg.fillStyle(0x04101c, 0.7).fillRect(x + (bw * i) / 4, y + 1, 1, h - 2);
+    if (this.phase === 'dive') {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 14);
+      lg.lineStyle(1.5, 0xff4a3a, 0.35 + 0.5 * pulse).strokeRoundedRect(-1, -31, bw + 42, 101, 12);
+    } else if (this.phase === 'tired') {
+      const pulse = 0.5 + 0.5 * Math.sin(this.time * 10);
+      lg.lineStyle(1.5, 0x5ee8a6, 0.3 + 0.5 * pulse).strokeRoundedRect(-1, -31, bw + 42, 101, 12);
+    }
+    for (const c of this.calm) lg.lineStyle(0.75, 0xbff8e0, 1 - c.age / 1.1).strokeCircle(c.x, c.y, c.r);
+    const flash = Math.sin(this.time * 12) > 0;
+    if (this.phase === 'dive') this.phaseText.setText(this.straining ? "DON'T REEL — DIVING!" : 'DIVING! Pop the bubbles').setTint(this.straining && flash ? 0xffffff : GLASS.rose);
+    else if (this.phase === 'tired') this.phaseText.setText('TIRED — REEL NOW!').setTint(flash ? 0x5ee8a6 : 0xd8ffe8);
+    else this.phaseText.setText('Fighting back').setTint(0xffd66a);
   }
 
   // ---------------------------------------------------------------- Tug Bubble QTE
@@ -185,7 +397,7 @@ export class CatchMinigame {
       }
     } else {
       this.bubbleIn -= dt;
-      if (this.bubbleIn <= 0 && this.heldZone >= B.inZoneFor && this.progress < 0.92) {
+      if (this.bubbleIn <= 0 && this.heldZone >= B.inZoneFor && this.progress < 0.92 && this.phase !== 'dive') {
         // It rides the green zone, a little off-centre so it doesn't hide the needle.
         const off = Phaser.Math.FloatBetween(-0.22, 0.22) * this.zoneW;
         this.bubble = { offset: off, age: 0, done: null, fade: 0, grade: null };
@@ -217,6 +429,8 @@ export class CatchMinigame {
    * Returns the grade, or null when nothing was popped.
    */
   pop(): TugGrade | null {
+    if (this.result !== 'playing') return null;
+    if (this.legendary && this.phase === 'dive') return this.popRhythm();
     const B = MINIGAME.bubble;
     const b = this.bubble;
     const r = this.ringR();
@@ -343,6 +557,30 @@ export class CatchMinigame {
         g.lineStyle(2, 0xffffff, 1 - k).strokeCircle(bx, cy, B.outerR * (1 + k * 0.8));
       }
     }
+    const rb = this.rhythm;
+    if (rb) {
+      // Rhythm bubble: crimson-and-gold target with an approach ring closing on it.
+      const bx = x + rb.x;
+      const a = rb.done ? Math.max(0, rb.fade / 0.3) : Math.min(1, rb.age / 0.12);
+      if (rb.done !== 'popped') {
+        const glow = 0.5 + 0.5 * Math.sin(this.time * 12);
+        g.fillStyle(0xff4a3a, (0.1 + 0.1 * glow) * a).fillCircle(bx, cy, B.outerR + 5 + glow * 2);
+        g.fillStyle(0x1a0810, 0.55 * a).fillCircle(bx, cy, B.outerR + 1);
+        g.lineStyle(1.5, 0xff8a6a, 0.95 * a).strokeCircle(bx, cy, B.outerR);
+        g.lineStyle(1.5, 0xffcd5a, 0.95 * a).strokeCircle(bx, cy, B.middleR);
+        g.fillStyle(0xfff3c4, a).fillCircle(bx, cy, B.coreR);
+        const r = this.rhythmR();
+        if (r > 0) {
+          const near = r <= B.coreR ? 0x5ee8a6 : r <= B.middleR ? 0xffcd5a : r <= B.outerR ? 0xff8a6a : 0xffffff;
+          g.lineStyle(3.5, 0x04101c, 0.75 * a).strokeCircle(bx, cy, r);
+          g.lineStyle(2.5, near, a).strokeCircle(bx, cy, r);
+          g.lineStyle(1, 0xffffff, 0.9 * a).strokeCircle(bx, cy, Math.max(0.5, r - 1));
+        }
+      } else {
+        const k = 1 - rb.fade / 0.3;
+        g.lineStyle(2, 0xffd66a, 1 - k).strokeCircle(bx, cy, B.outerR * (1 + k * 0.9));
+      }
+    }
     for (const r of this.ripples) {
       if (r.age < 0) continue;
       const k = r.age / (r.life ?? 0.6);
@@ -387,7 +625,8 @@ export class CatchMinigame {
     const zl = this.zoneCenter() - this.zoneW / 2;
     const zw = this.zoneW;
     if (this.burst > 0) g.fillStyle(0xffcd5a, 0.35 * (this.burst / MINIGAME.bubble.burstTime)).fillRoundedRect(x + zl - 2, y - 2, zw + 4, 14, 5);
-    g.fillStyle(this.inZone ? 0x5ee89a : 0x2fbf80).fillRoundedRect(x + zl, y, zw, 10, 3);
+    const zc = this.phase === 'dive' ? (this.inZone ? 0xff5a4a : 0xc8343a) : this.phase === 'tired' ? (this.inZone ? 0x7af0b8 : 0x3ed08e) : this.inZone ? 0x5ee89a : 0x2fbf80;
+    g.fillStyle(zc).fillRoundedRect(x + zl, y, zw, 10, 3);
     g.fillStyle(0xffffff, this.inZone ? 0.5 : 0.3).fillRoundedRect(x + zl + 1, y + 0.5, zw - 2, 3.5, { tl: 2.5, tr: 2.5, bl: 0, br: 0 });
     // Needle: a white glass capsule with a navy rim.
     const nx = Math.round(x + this.needleX);
@@ -402,9 +641,14 @@ export class CatchMinigame {
     const pw = 110;
     const px = this.barX + bw - pw;
     darkMeter(g, px, 33, pw, 6, this.progress, this.burst > 0 ? 0xffcd5a : GLASS.tealHi);
-    this.status.setText(this.burst > 0 ? `Tug ×${this.burstMult}` : this.inZone ? 'Reeling' : 'Slipping!');
-    this.status.setTint(this.burst > 0 ? GLASS.amber : this.inZone ? GLASS.mint : GLASS.rose);
+    if (this.phase === 'dive') {
+      this.status.setText(this.inZone ? 'Straining!' : 'Letting it run').setTint(this.inZone ? GLASS.rose : GLASS.amber);
+    } else {
+      this.status.setText(this.burst > 0 ? `Tug ×${this.burstMult}` : this.inZone ? 'Reeling' : 'Slipping!');
+      this.status.setTint(this.burst > 0 ? GLASS.amber : this.inZone ? GLASS.mint : GLASS.rose);
+    }
     this.drawBubble(x, y);
+    this.drawLegend();
   }
 
   /** UI Scale: resize the panel around its bottom-center anchor. */

@@ -3,10 +3,10 @@
 import { FISH_TIERS, SPECIES, speciesById } from '../config/fishData';
 import {
   ALL_SPECIES_ID, BEST_PLATE_GOALS, PERFECT_GOALS, RIVAL_BADGES, SPECIES_THRESHOLDS, TOTAL_CATCH_GOAL,
-  badgeById, discoverId, speciesId,
+  badgeById, discoverId, legendId, speciesId,
 } from '../config/journalData';
 import { RIVALS } from '../config/rivalData';
-import { state } from '../state/GameState';
+import { emptyStats, state, type SpeciesStats } from '../state/GameState';
 
 export interface Award {
   id: string;
@@ -40,14 +40,34 @@ export function nextSpeciesGoal(species: string): { goal: number; rank: number }
   return rank < 0 ? null : { goal: SPECIES_THRESHOLDS[rank], rank };
 }
 
+/** A species' logbook records (blank if never caught). */
+export const statsOf = (species: string): SpeciesStats => state.journal.stats[species] ?? emptyStats();
+
+function statsFor(species: string): SpeciesStats {
+  const j = state.journal;
+  return (j.stats[species] ??= emptyStats());
+}
+
+/** What happened on this catch, for the logbook records (v0.5 Pass 2). */
+export interface CatchInfo { weightKg?: number; catchSec?: number; }
+
 /** Call once per fish landed (before cooler selection, so released fish still count). */
-export function recordCatch(species: string): Award[] {
+export function recordCatch(species: string, info: CatchInfo = {}): Award[] {
   const out: Award[] = [];
   const j = state.journal;
   const sp = speciesById(species);
   j.caught[sp.tier] = (j.caught[sp.tier] ?? 0) + 1;
   j.species[sp.id] = (j.species[sp.id] ?? 0) + 1;
   const n = j.species[sp.id];
+  const st = statsFor(sp.id);
+  st.count = n;
+  if (info.weightKg && info.weightKg > st.maxWeightKg) st.maxWeightKg = info.weightKg;
+  if (info.catchSec && info.catchSec > 0 && (!st.fastestCatchSec || info.catchSec < st.fastestCatchSec)) st.fastestCatchSec = Math.round(info.catchSec * 10) / 10;
+  if (sp.isLegendary) {
+    grant(legendId(sp.id), out);
+    if (totalCaught() >= TOTAL_CATCH_GOAL) grant(`total-${TOTAL_CATCH_GOAL}`, out);
+    return out;
+  }
   if (n >= 1) grant(discoverId(sp.id), out);
   SPECIES_THRESHOLDS.forEach((g, r) => { if (n >= g) grant(speciesId(sp.id, r), out); });
   if (SPECIES.every((s) => (j.species[s.id] ?? 0) > 0)) grant(ALL_SPECIES_ID, out);
@@ -55,11 +75,15 @@ export function recordCatch(species: string): Award[] {
   return out;
 }
 
-/** Call once per plate served, with its final payout and whether it was a perfect plate. */
-export function recordPlate(payout: number, perfect: boolean): Award[] {
+/** Call once per plate served, with its final payout, whether it was perfect, and its species. */
+export function recordPlate(payout: number, perfect: boolean, species?: string): Award[] {
   const out: Award[] = [];
   const j = state.journal;
   if (payout > j.bestPlate) j.bestPlate = Math.round(payout);
+  if (species) {
+    const st = statsFor(speciesById(species).id);
+    if (payout > st.bestPlatePayout) st.bestPlatePayout = Math.round(payout);
+  }
   if (perfect) j.perfectPlates += 1;
   for (const [n] of PERFECT_GOALS) if (j.perfectPlates >= n) grant(`perfect-${n}`, out);
   for (const [n] of BEST_PLATE_GOALS) if (j.bestPlate > n) grant(`plate-${n}`, out);

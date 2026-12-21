@@ -32,6 +32,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.dock = createHarborDock(this, {
       catMode: UpgradeShopScene.catMode(),
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => audio.meow(k, v) },
+      catLook: state.catCosmetics,
     });
     this.ui = mountShopOverlay(this, {
       buyBoat: () => this.buy('boat'),
@@ -39,6 +40,7 @@ export class UpgradeShopScene extends Phaser.Scene {
       title: () => this.leave('Title'),
       fisher: () => this.leave('AvatarCustomize', { returnTo: 'UpgradeShop' }),
       boatLook: () => this.leave('BoatCustomize', { returnTo: 'UpgradeShop' }),
+      cat: () => this.leave('CatCustomize', { returnTo: 'UpgradeShop' }),
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
       headOut: () => {
         audio.click();

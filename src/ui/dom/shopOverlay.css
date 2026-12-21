@@ -305,7 +305,7 @@
   font-size: min(1em, 2.05cqw);
 }
 .shop-ui .shop-nav__left { display: flex; gap: 0.55em; min-width: 0; }
-.shop-ui .shop-nav .g-btn { padding: 0.58em 1.15em; font-size: 0.9em; }
+.shop-ui .shop-nav .g-btn { padding: 0.58em 0.95em; font-size: 0.9em; }
 .shop-ui .shop-nav .head-out { font-size: 1em; padding: 0.62em 1.15em 0.62em 1.35em; gap: 0.6em; }
 .shop-ui .head-out__arrow { display: inline-block; transition: transform 160ms ease; }
 .shop-ui .head-out:hover .head-out__arrow { transform: translateX(0.2em); }

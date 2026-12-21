@@ -53,6 +53,8 @@ export const SaveSystem = {
  * under both gear ladders, so the Old Kayak and Bamboo Rod that were level 1 are level 2 now and
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
+ *
+ * v4 -> v5: adds `catCosmetics` and `journal.stats`; both default safely in fromSave().
  */
 export function migrate(raw: unknown): SaveData {
   const d = { ...(raw && typeof raw === 'object' ? raw : {}) } as SaveData & Record<string, unknown>;
@@ -74,6 +76,8 @@ export function migrate(raw: unknown): SaveData {
       decals,
     };
   }
+  // v4 -> v5 (v0.5 Pass 2): the dock cat's look and per-species logbook records are new. Nothing moves:
+  // fromSave() gives the classic orange tabby and builds records from the existing species tallies.
   d.version = SAVE_VERSION;
   return d;
 }

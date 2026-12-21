@@ -1,6 +1,6 @@
 // Day cycle: morning briefing, then 90 seconds of dropping, steering and reeling.
 import Phaser from 'phaser';
-import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, MINIGAME, OCEAN, fishTexture, rollSpecies, speciesById, type FishTier } from '../config/fishData';
+import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, LEGENDARIES, LEGENDARY, MINIGAME, OCEAN, fishTexture, rollSpecies, rollWeightKg, speciesById, type FishTier } from '../config/fishData';
 import { DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
@@ -28,6 +28,7 @@ interface SwimFish {
   phase: number;
   hooked: boolean;
   immuneUntil: number; // scene seconds; a fish that just escaped can't bite again until then
+  legendary?: { aura: Phaser.GameObjects.Image; ping: number; color: number }; // v0.5 Pass 2 boss fish
 }
 
 const bandTop = (tier: FishTier) => OCEAN.surfaceY + (tier - 1) * OCEAN.bandHeight;
@@ -68,6 +69,8 @@ export class FishingScene extends Phaser.Scene {
   private camKick = 0;
   private zoomKick = 0;
   private camY = 0; // the camera's follow position before kicks are added
+  private sparkCue = 0; // s until the next red strain spark at the hook (legendary dives)
+  private lastPhase = 'fight';
 
   constructor() { super('Fishing'); }
 
@@ -85,6 +88,8 @@ export class FishingScene extends Phaser.Scene {
     this.camKick = 0;
     this.zoomKick = 0;
     this.camY = 0;
+    this.sparkCue = 0;
+    this.lastPhase = 'fight';
     this.hookX = GAME_WIDTH / 2;
     this.hookY = OCEAN.surfaceY;
     this.holdSpace = false;
@@ -105,6 +110,7 @@ export class FishingScene extends Phaser.Scene {
     this.coast = createJejuCoast(this, OCEAN.worldHeight, { boatX: () => this.boat?.x ?? GAME_WIDTH / 2, seaId: state.sea.id });
     this.makePlankton();
     this.spawnAllFish();
+    this.maybeSpawnLegendary();
 
     // The player's customized boat with their avatar seated in it (BoatView bobs and draws the rod).
     this.boat = new BoatView(this, GAME_WIDTH / 2 - 20, OCEAN.surfaceY, currentBoatLook()).setDepth(20);
@@ -200,8 +206,47 @@ export class FishingScene extends Phaser.Scene {
     this.fish.push({ sprite, tier, species: sp.id, dir, speed: Phaser.Math.FloatBetween(...sp.swimSpeed) * state.sea.swimMult, baseY, phase: Math.random() * 6, hooked: false, immuneUntil: 0 });
   }
 
+  /**
+   * v0.5 Pass 2: from Day 10, ~15% of days hide one Legendary near the floor of the Abyss. Debug:
+   * set window.__legendary = '<species id>' (or 'any') before the day starts to force one.
+   */
+  private maybeSpawnLegendary() {
+    const force = (window as unknown as { __legendary?: string }).__legendary;
+    if (!force && (state.day < LEGENDARY.minDay || Math.random() >= LEGENDARY.chance)) return;
+    const pick = LEGENDARIES.find((l) => l.id === force) ?? Phaser.Utils.Array.GetRandom(LEGENDARIES);
+    const floor = bandTop(5) + OCEAN.bandHeight - LEGENDARY.floorPad;
+    const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+    const x = Phaser.Math.Between(60, GAME_WIDTH - 60);
+    const color = pick.aura ?? 0xffc23a;
+    // A glowing golden / crimson silhouette: a dark body with an additive shimmer copy behind it.
+    const aura = this.add.image(x, floor, fishTexture(pick.id)).setDepth(9.5).setFlipX(dir === -1)
+      .setTintFill(color).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setScale(1.14);
+    const sprite = this.add.image(x, floor, fishTexture(pick.id)).setDepth(10).setFlipX(dir === -1).setTint(0x2a1e3a);
+    this.fish.push({
+      sprite, tier: 5, species: pick.id, dir, speed: Phaser.Math.FloatBetween(...pick.swimSpeed) * 0.6, baseY: floor, phase: 0,
+      hooked: false, immuneUntil: 0, legendary: { aura, ping: Phaser.Math.FloatBetween(1, 2.5), color },
+    });
+  }
+
+  /** Legendary telegraph: shimmer pulse and a faint sonar ping + ring when the hook is deep. */
+  private updateLegendary(f: SwimFish, dt: number) {
+    const L = f.legendary!;
+    const shimmer = 0.5 + 0.5 * Math.sin(this.elapsed * 3.2 + f.phase);
+    L.aura.setPosition(f.sprite.x, f.sprite.y).setFlipX(f.sprite.flipX).setAngle(f.sprite.angle)
+      .setAlpha(f.hooked ? 0.3 + 0.35 * shimmer : 0.45 + 0.5 * shimmer).setScale(1.12 + 0.1 * shimmer);
+    if (f.hooked) return;
+    L.ping -= dt;
+    if (L.ping > 0) return;
+    L.ping = Phaser.Math.FloatBetween(...LEGENDARY.pingEvery);
+    const dist = Math.abs(this.hookY - f.sprite.y);
+    const seen = this.mode === 'sinking' || this.mode === 'reeling';
+    if (seen && dist < LEGENDARY.pingRange) audio.sonar(1 - dist / LEGENDARY.pingRange);
+    this.shockwave(f.sprite.x, f.sprite.y, L.color, 44, 1400, 0.6);
+  }
+
   private updateFish(dt: number) {
     for (const f of this.fish) {
+      if (f.legendary) this.updateLegendary(f, dt);
       if (f.hooked) continue;
       f.phase += dt;
       f.sprite.x += f.dir * f.speed * dt;
@@ -213,6 +258,7 @@ export class FishingScene extends Phaser.Scene {
       const aiming = this.mode === 'sinking' || this.mode === 'reeling';
       const near = aiming && Phaser.Math.Distance.Between(f.sprite.x, f.sprite.y, this.hookX, this.hookY) < OCEAN.nearHighlight * state.sea.visibility;
       f.sprite.setAlpha(near ? 1 : 0.85);
+      if (f.legendary) f.sprite.setTint(near ? 0x7a5a4a : 0x2a1e3a);
     }
   }
 
@@ -305,6 +351,11 @@ export class FishingScene extends Phaser.Scene {
     this.splashFx.explode(14, this.hookX, this.hookY + 4);
     this.cameras.main.shake(120, 0.004);
     audio.bite();
+    if (f.legendary) {
+      audio.legendHook();
+      this.cameras.main.shake(380, 0.008);
+      this.popup(`LEGENDARY: ${speciesById(f.species).name}!`, 'craving');
+    }
     this.hideDay1Hint();
     this.minigame = new CatchMinigame(this, f.species, state.rod, state.sea.chaosMult);
     this.minigame.layout(uiScale());
@@ -343,8 +394,8 @@ export class FishingScene extends Phaser.Scene {
   }
 
   /** Golden radial shockwave ring in the water around the hooked fish. */
-  private shockwave(x: number, y: number, color: number, radius: number, ms: number) {
-    const g = this.add.graphics().setDepth(24);
+  private shockwave(x: number, y: number, color: number, radius: number, ms: number, alpha = 1) {
+    const g = this.add.graphics().setDepth(24).setAlpha(alpha);
     this.tweens.addCounter({
       from: 0, to: 1, duration: ms, ease: 'Cubic.easeOut',
       onUpdate: (tw) => {
@@ -357,6 +408,7 @@ export class FishingScene extends Phaser.Scene {
 
   private endFight(success: boolean) {
     const f = this.hooked!;
+    const catchSec = this.minigame?.elapsed ?? null;
     this.minigame?.destroy();
     this.minigame = null;
     this.hooked = null;
@@ -365,11 +417,20 @@ export class FishingScene extends Phaser.Scene {
     audio.setTension(0);
     if (success) {
       state.addCatch(f.species);
-      showAwards(this, recordCatch(f.species));
+      const weightKg = rollWeightKg(f.species);
+      showAwards(this, recordCatch(f.species, { weightKg, catchSec: catchSec ?? undefined }));
       this.mode = 'landing';
       const craving = state.isCraving(f.tier);
-      this.popup(`${speciesById(f.species).name}!${craving ? `  Craving ×${CRAVING_MULTIPLIER}` : ''}`, craving ? 'craving' : 'catch');
+      const kg = weightKg < 10 ? weightKg.toFixed(2) : weightKg.toFixed(1);
+      this.popup(`${f.legendary ? 'LEGENDARY! ' : ''}${speciesById(f.species).name} · ${kg} kg${craving ? `  Craving ×${CRAVING_MULTIPLIER}` : ''}`, craving || f.legendary ? 'craving' : 'catch');
       f.sprite.clearTint();
+      if (f.legendary) {
+        audio.legendLand();
+        this.cameras.main.flash(200, 255, 236, 190, true);
+        this.shockwave(f.sprite.x, f.sprite.y, f.legendary.color, 90, 700);
+        this.sparkleFx.explode(40, f.sprite.x, f.sprite.y);
+        f.legendary.aura.destroy();
+      }
       this.tweens.add({
         targets: f.sprite, x: this.boat.x + this.boat.anchors.landing.x, y: this.boat.y + this.boat.anchors.landing.y, angle: 360, scale: 0.5, duration: 450, ease: 'Quad.easeOut',
         onComplete: () => {
@@ -380,7 +441,8 @@ export class FishingScene extends Phaser.Scene {
           this.cameras.main.shake(90, 0.004);
           f.sprite.destroy();
           this.fish = this.fish.filter((o) => o !== f);
-          this.time.delayedCall(OCEAN.respawnDelay * 1000, () => { if (this.scene.isActive()) this.spawnFish(f.tier, false); });
+          // A landed legendary isn't replaced: at most one a day.
+          if (!f.legendary) this.time.delayedCall(OCEAN.respawnDelay * 1000, () => { if (this.scene.isActive()) this.spawnFish(f.tier, false); });
           this.mode = 'ready';
           this.hookX = this.tipX;
           this.hookY = OCEAN.surfaceY;
@@ -393,7 +455,9 @@ export class FishingScene extends Phaser.Scene {
       f.hooked = false;
       f.immuneUntil = this.elapsed + OCEAN.escapeImmunity;
       f.sprite.angle = 0;
-      f.baseY = Phaser.Math.Clamp(this.hookedFromY, bandTop(f.tier) + 24, bandTop(f.tier) + OCEAN.bandHeight - 24);
+      f.baseY = f.legendary ? bandTop(5) + OCEAN.bandHeight - LEGENDARY.floorPad
+        : Phaser.Math.Clamp(this.hookedFromY, bandTop(f.tier) + 24, bandTop(f.tier) + OCEAN.bandHeight - 24);
+      if (f.legendary) f.sprite.setTint(0x2a1e3a);
       f.speed *= 2.5;
       this.time.delayedCall(2500, () => { f.speed /= 2.5; });
       this.mode = 'reeling';
@@ -491,6 +555,7 @@ export class FishingScene extends Phaser.Scene {
         f.sprite.x = this.hookX + Math.sin(this.elapsed * (10 + f.tier * 3)) * (2 + f.tier);
         f.sprite.y = this.hookY + 6 - this.yank;
         f.sprite.angle = Math.sin(this.elapsed * 14) * 12 - this.yank * 1.5;
+        if (f.legendary) this.legendFightFx(f, mg, dt);
         if (mg.result === 'caught') this.endFight(true);
         else if (mg.result === 'snapped') this.endFight(false);
         break;
@@ -520,6 +585,33 @@ export class FishingScene extends Phaser.Scene {
     cam.scrollX = (GAME_WIDTH - GAME_WIDTH / z) / 2;
     cam.scrollY = Math.max(0, this.camY - this.camKick) + (GAME_HEIGHT - GAME_HEIGHT / z) / 2;
     this.updateHud();
+  }
+
+  /** Legendary fight visuals: amber / crimson flashing while it dives, red sparks when you strain. */
+  private legendFightFx(f: SwimFish, mg: CatchMinigame, dt: number) {
+    if (mg.phase !== this.lastPhase) {
+      this.lastPhase = mg.phase;
+      if (mg.phase === 'dive') { this.cameras.main.shake(260, 0.006); this.splashFx.explode(18, f.sprite.x, f.sprite.y); }
+      if (mg.phase === 'tired') this.shockwave(f.sprite.x, f.sprite.y, 0x5ee8a6, 50, 700);
+    }
+    if (mg.phase === 'dive') {
+      const on = Math.sin(this.elapsed * 16) > 0;
+      f.sprite.setTint(on ? 0xff4a3a : 0xffb03a);
+      f.sprite.angle += 18 * Math.sign(Math.sin(this.elapsed * 3)); // nose-down thrash
+    } else if (mg.phase === 'tired') {
+      f.sprite.setTint(0xcfeee0);
+      f.sprite.angle *= 0.3; // barely fighting
+      f.sprite.x = this.hookX + Math.sin(this.elapsed * 3) * 1.5;
+    } else f.sprite.clearTint();
+    if (mg.straining) {
+      this.sparkCue -= dt;
+      if (this.sparkCue <= 0) {
+        this.sparkCue = 0.08;
+        this.sparkleFx.explode(3, this.hookX, this.hookY - 4);
+        this.shockwave(this.hookX, this.hookY - 2, 0xff4a3a, 12, 220);
+        this.cameras.main.shake(60, 0.003);
+      }
+    }
   }
 
   private endDay() {
