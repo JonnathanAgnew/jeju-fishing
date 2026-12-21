@@ -384,7 +384,7 @@ export class CookingScene extends Phaser.Scene {
     state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
     this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, perfect });
     this.earnings += pay;
-    const awards = recordPlate(pay, perfect);
+    const awards = recordPlate(pay, perfect, fish.species);
     this.grill.take(slotIdx);
     this.dressing[slotIdx] = emptyDressing();
     if (this.paint?.slot === slotIdx) this.paint = null;

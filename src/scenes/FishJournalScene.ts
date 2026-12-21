@@ -1,75 +1,110 @@
-// Fish Journal collection book. As an overlay (overlay: true) it is launched over a paused scene: close with this.scene.stop() then this.scene.resume(returnTo).
-// A frosted-glass logbook floating over deep water: species log on the left, totals, badges and rivals on the right.
+// Fish Journal, v0.5 Pass 2: the Worn Navigator's Logbook. A leather-bound journal lies open across
+// two aged parchment pages on a dark wooden ship's desk: worn edges, a stitched spine shadow, a faint
+// compass-rose watermark and a crimson ribbon bookmark. Leather tabs on the right edge switch spreads:
+//   Species      left: 4x4 grid of ink-framed cards (uncaught = sepia silhouette, "???", depth hint)
+//                right: the picked species' field-guide entry (sprite, depth gauge, flavor and fight
+//                note, Total Caught / Heaviest / Fastest / Best Plate, Bronze-Silver-Gold wax seals)
+//   Legendaries  crimson-and-gold trophy plates for the 4 Day 10+ legendaries, sealed once landed
+//   Records      logbook totals, record holders, and the milestone medal shelf with captions
+//   Rivals       the rival restaurants, their stickers and how far you are from passing each
+// As an overlay (overlay: true) it runs over a paused scene: close with stop() then resume(returnTo).
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
-import { FISH, FISH_TIERS, SPECIES, fishTexture, speciesOfTier, type FishTier, type SpeciesDef } from '../config/fishData';
+import { GAME_HEIGHT, GAME_WIDTH } from '../config/gameConfig';
+import { FISH, LEGENDARIES, LEGENDARY, SPECIES, fishTexture, type FishTier, type SpeciesDef } from '../config/fishData';
 import {
-  EXTRA_BADGES, JOURNAL_BADGES, SPECIES_METALS, SPECIES_THRESHOLDS, badgeById, speciesId, type BadgeDef,
+  DEPTH_HINT, EXTRA_BADGES, JOURNAL_BADGES, SPECIES_FLAVOR, SPECIES_RANKS, SPECIES_THRESHOLDS, legendId, speciesId, type BadgeDef,
 } from '../config/journalData';
 import { RIVALS } from '../config/rivalData';
 import { state } from '../state/GameState';
-import { caughtOf, nextSpeciesGoal, totalCaught } from '../systems/JournalSystem';
+import { caughtOf, statsOf, totalCaught } from '../systems/JournalSystem';
+import { audio } from '../systems/AudioManager';
+import { bayer } from '../ui/art';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
 import { stickerTexture } from '../ui/stickers';
-import { button, glassPanel, glassPill, goTo, money, onKey, text } from '../ui/widgets';
+import { TEXT_RESOLUTION, goTo, money, onKey } from '../ui/widgets';
 
 export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
-// Glass-page inks: navy type on ice glass, deep teal for money and progress, a darker gold that
-// still reads on light glass, and a frosted blue for things not found yet.
-// v0.4: inks for the dark Liquid Glass journal.
-const INK = GLASS.ink;
-const INK_DIM = GLASS.inkSoft;
-const INK_TEAL = 0x6fe0e8;
-const INK_GOLD = GLASS.amber;
-const FROST = 0x4f6f8a; // silhouettes, locked stickers
-const FROST_LINE = 0x4f7fa0;
+type Tab = 'species' | 'legend' | 'records' | 'rivals';
+const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals']];
 
-const LEFT = { x: 17, y: 12, w: 220, h: 232 };
-const RIGHT = { x: 243, y: 12, w: 220, h: 232 };
+// Inks on parchment.
+const INK = 0x3a2614;
+const INK_SOFT = 0x6e5232;
+const INK_FAINT = 0x9a7e56;
+const INK_RED = 0x8e2a1c;
+const INK_GOLD = 0x9a6a14;
+const SEPIA = 0x8a6a44;
+const SERIF = '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "DejaVu Serif", serif';
+
+// Book geometry (world units).
+const BOOK = { x: 22, y: 10, w: 426, h: 246 };
+const LP = { x: 32, y: 17, w: 200, h: 232 }; // left page
+const RP = { x: 238, y: 17, w: 200, h: 232 }; // right page
+const SPINE_X = 235;
+
+const SEAL_COLORS = { bronze: [0xc07a3a, 0x8a4e1e, 0xe8a868], silver: [0xb8c0c8, 0x7a8490, 0xeef2f6], gold: [0xe0b040, 0x9a7016, 0xfff0a0], legend: [0xb4202a, 0x6a0c14, 0xff6a5a] } as const;
 
 function hash(n: number): number { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); }
+const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const kgText = (kg: number) => (kg <= 0 ? '—' : kg < 10 ? `${kg.toFixed(2)} kg` : `${kg.toFixed(1)} kg`);
+const secText = (s: number) => (s <= 0 ? '—' : `${s.toFixed(1)} s`);
 
 export class FishJournalScene extends Phaser.Scene {
-  private data0: FishJournalData = {} as FishJournalData;
-  private captionTitle!: Phaser.GameObjects.Text;
-  private captionDetail!: Phaser.GameObjects.Text;
-  private captionCash!: Phaser.GameObjects.Text;
+  private data0: FishJournalData = {};
   private closing = false;
-  private tab: FishTier = 1;
-  private leftLayer: Phaser.GameObjects.GameObject[] = [];
+  private tab: Tab = 'species';
+  private pick = SPECIES[0].id;
+  private page: Phaser.GameObjects.GameObject[] = [];
+  private tabObjs: Phaser.GameObjects.GameObject[] = [];
+  private caption: { title: Phaser.GameObjects.Text; detail: Phaser.GameObjects.Text; cash: Phaser.GameObjects.Text } | null = null;
 
   constructor() { super('FishJournal'); }
-  init(data: FishJournalData): void { this.data0 = data ?? ({} as FishJournalData); this.closing = false; this.leftLayer = []; }
+
+  init(data: FishJournalData): void {
+    this.data0 = data ?? {};
+    this.closing = false;
+    this.page = [];
+    this.tabObjs = [];
+    this.tab = 'species';
+    // Open on the most recently relevant fish: the first caught one, else the first species.
+    this.pick = SPECIES.find((s) => caughtOf(s.id) > 0)?.id ?? SPECIES[0].id;
+  }
 
   create(): void {
     const overlay = !!this.data0.overlay;
     if (overlay) {
       // Swallow every click so nothing reaches the paused scene underneath.
       this.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT).setInteractive();
-      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, GLASS.navy, 0.62).setOrigin(0);
+      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x0c0806, 0.6).setOrigin(0);
     } else {
       this.cameras.main.fadeIn(220, 23, 20, 28);
-      this.drawSea(this.add.graphics());
     }
+    this.ensureTextures();
+    if (!overlay) this.add.image(0, 0, 'logbook-desk').setOrigin(0);
+    this.add.image(0, 0, 'logbook-book').setOrigin(0);
+    this.drawRibbon();
+    this.drawTabs();
+    this.render();
 
-    const g = this.add.graphics();
-    this.drawBook(g);
-    this.rightPage(g);
-    this.leftPage();
+    // Close: a brass plate on the desk.
+    const close = this.add.text(GAME_WIDTH - 12, GAME_HEIGHT - 4, 'Close  ✕', this.font(8, INK, { bold: true })).setOrigin(1, 1).setDepth(6);
+    const plate = this.add.graphics().setDepth(5);
+    const b = close.getBounds();
+    this.brassPlate(plate, b.x - 6, b.y - 2, b.width + 12, b.height + 4);
+    close.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.close());
+    const hint = this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-4 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6);
+    hint.setShadow(0, 1, '#000', 2, false, true);
 
-    // Footer on the desk.
-    const foot = this.add.graphics();
-    glassPill(foot, 12, GAME_HEIGHT - 20, 168, 15, { tone: 'navy', alpha: 0.8, shadow: false });
-    text(this, 96, GAME_HEIGHT - 12.5, 'Esc to close · 1-5 or arrows: tiers', { color: 0xcfeeff, origin: [0.5, 0.5], scale: 0.9 });
-    const close = button(this, GAME_WIDTH - 78, GAME_HEIGHT - 20, 66, 16, 'Close', () => this.close(), { variant: 'primary' });
-    close.container.setDepth(5);
     onKey(this, (e) => {
       if (e.code === 'Escape' || e.code === 'KeyJ') { e.stopImmediatePropagation(); this.close(); return; }
-      const digit = /^Digit([1-5])$/.exec(e.code);
-      if (digit) this.setTab(Number(digit[1]) as FishTier);
-      else if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.setTab((this.tab === 1 ? 5 : this.tab - 1) as FishTier);
-      else if (e.code === 'ArrowRight' || e.code === 'KeyD') this.setTab((this.tab === 5 ? 1 : this.tab + 1) as FishTier);
+      const d = /^Digit([1-4])$/.exec(e.code);
+      if (d) { this.setTab(TABS[Number(d[1]) - 1][0]); return; }
+      if (this.tab !== 'species') return;
+      const i = SPECIES.findIndex((s) => s.id === this.pick);
+      const step = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyD' ? 1
+        : e.code === 'ArrowUp' || e.code === 'KeyW' ? -4 : e.code === 'ArrowDown' || e.code === 'KeyS' ? 4 : 0;
+      if (step) this.select(SPECIES[(i + step + SPECIES.length) % SPECIES.length].id);
     });
   }
 
@@ -89,197 +124,289 @@ export class FishJournalScene extends Phaser.Scene {
     }
   }
 
-  // ---------- book ----------
+  // ------------------------------------------------------------------ helpers
 
-  /** Standalone backdrop: deep water banded from ocean blue down to navy, with a few light shafts. */
-  private drawSea(g: Phaser.GameObjects.Graphics): void {
-    const bands = 9;
-    for (let i = 0; i < bands; i++) {
-      const c = Phaser.Display.Color.Interpolate.ColorWithColor(
-        Phaser.Display.Color.IntegerToColor(GLASS.deep), Phaser.Display.Color.IntegerToColor(GLASS.navy), bands - 1, i);
-      g.fillStyle(Phaser.Display.Color.GetColor(c.r, c.g, c.b)).fillRect(0, Math.floor((GAME_HEIGHT * i) / bands), GAME_WIDTH, Math.ceil(GAME_HEIGHT / bands) + 1);
-    }
-    for (let i = 0; i < 5; i++) {
-      const x = 40 + i * 100 + hash(i) * 40;
-      g.fillStyle(0xbfe6fb, 0.05).fillTriangle(x, 0, x + 26, 0, x - 30, GAME_HEIGHT);
-    }
-    for (let i = 0; i < 26; i++) {
-      g.fillStyle(0xffffff, 0.12 + hash(i * 2.7) * 0.15).fillCircle(hash(i * 5.1) * GAME_WIDTH, hash(i * 1.9) * GAME_HEIGHT, 0.5 + hash(i * 3.3));
-    }
+  private font(size: number, color: number, o: { bold?: boolean; italic?: boolean } = {}): Phaser.Types.GameObjects.Text.TextStyle {
+    return {
+      fontFamily: SERIF, fontSize: `${size}px`, color: hexCss(color), resolution: TEXT_RESOLUTION,
+      fontStyle: `${o.italic ? 'italic ' : ''}${o.bold ? 'bold' : 'normal'}`.trim(), lineSpacing: -1,
+    };
   }
 
-  private drawBook(g: Phaser.GameObjects.Graphics): void {
-    // Two dark Liquid Glass pages side by side (v0.4), with a denser tint under the glass so text stays
-    // crisp over whatever is behind (the deep sea, or the paused scene in overlay mode).
-    for (const p of [LEFT, RIGHT]) {
-      g.fillStyle(0x06101e, this.data0.overlay ? 0.55 : 0.3).fillRoundedRect(p.x - 3, p.y - 3, p.w + 6, p.h + 6, 10);
-      glassPanel(g, p.x - 3, p.y - 3, p.w + 6, p.h + 6, { tone: 'night', radius: 10 });
-    }
+  /** Ink text on the current spread (destroyed on tab / selection change). */
+  private ink(x: number, y: number, s: string, size = 7, color = INK, o: { bold?: boolean; italic?: boolean; origin?: [number, number]; wrap?: number; align?: 'left' | 'center' | 'right' } = {}): Phaser.GameObjects.Text {
+    const t = this.add.text(Math.round(x), Math.round(y), s, this.font(size, color, o)).setDepth(3);
+    if (o.origin) t.setOrigin(...o.origin);
+    if (o.wrap) t.setWordWrapWidth(o.wrap, true);
+    if (o.align) t.setAlign(o.align);
+    this.page.push(t);
+    return t;
   }
 
-  private ink(x: number, y: number, s: string, color: number = INK, o: { scale?: number; origin?: [number, number]; maxWidth?: number; bold?: boolean } = {}) {
-    return text(this, x, y, s, { color, shadow: false, ...o });
-  }
+  private P<T extends Phaser.GameObjects.GameObject>(o: T): T { this.page.push(o); return o; }
 
-  // ---------- left page: species log, one depth tier per tab ----------
-
-  private setTab(t: FishTier): void {
+  private setTab(t: Tab): void {
     if (t === this.tab || this.closing) return;
+    audio.click();
     this.tab = t;
-    this.leftPage();
+    this.drawTabs();
+    this.render();
   }
 
-  /** Track objects on the left page so a tab switch can rebuild just that page. */
-  private L<T extends Phaser.GameObjects.GameObject>(o: T): T { this.leftLayer.push(o); return o; }
+  private select(id: string): void {
+    if (id === this.pick) return;
+    audio.click();
+    this.pick = id;
+    this.render();
+  }
 
-  private leftPage(): void {
-    this.leftLayer.forEach((o) => o.destroy());
-    this.leftLayer = [];
-    const L = LEFT;
-    const g = this.L(this.add.graphics());
-    this.L(this.ink(L.x + 6, L.y + 3, 'Fish journal', INK, { scale: 1.7 }));
-    const found = SPECIES.filter((sp) => caughtOf(sp.id) > 0).length;
-    this.L(this.ink(L.x + L.w - 6, L.y + 7, `${found}/${SPECIES.length} found`, INK_TEAL, { origin: [1, 0], bold: true }));
+  private render(): void {
+    this.page.forEach((o) => o.destroy());
+    this.page = [];
+    this.caption = null;
+    if (this.tab === 'species') { this.speciesGrid(); this.fieldEntry(); }
+    else if (this.tab === 'legend') this.legendSpread();
+    else if (this.tab === 'records') this.recordsSpread();
+    else this.rivalsSpread();
+  }
 
-    // Tier tabs: index cards along the top, the open one joins the page.
-    // Tier tabs: glass pills; the open one is solid ocean teal.
-    const tabW = Math.floor((L.w - 10) / 5);
-    FISH_TIERS.forEach((t, i) => {
-      const tx = L.x + 6 + i * tabW, ty = L.y + 22;
-      const open = t === this.tab;
-      const all = speciesOfTier(t);
-      const got = all.filter((sp) => caughtOf(sp.id) > 0).length;
-      const th = 18, cx = tx + (tabW - 3) / 2;
-      if (open) {
-        g.fillStyle(GLASS.shadow, 0.2).fillRoundedRect(tx, ty + 1, tabW - 3, th, 8);
-        g.fillStyle(GLASS.teal, 1).fillRoundedRect(tx, ty, tabW - 3, th, 8);
-        g.fillStyle(0xffffff, 0.22).fillRoundedRect(tx + 0.5, ty + 0.5, tabW - 4, 8, { tl: 8, tr: 8, bl: 0, br: 0 });
-      } else {
-        glassPanel(g, tx, ty, tabW - 3, th, { tone: 'slate', radius: 8, shadow: false });
+  // ------------------------------------------------------------------ Species spread
+
+  private speciesGrid(): void {
+    const g = this.P(this.add.graphics().setDepth(2));
+    const found = SPECIES.filter((s) => caughtOf(s.id) > 0).length;
+    this.ink(LP.x + 8, LP.y + 5, 'Species of the Jeju Sea', 10, INK, { bold: true });
+    this.ink(LP.x + LP.w - 8, LP.y + 8, `${found} of ${SPECIES.length} logged`, 6.5, INK_RED, { origin: [1, 0], italic: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
+    const cw = 44, ch = 46, gap = 3.5;
+    const x0 = LP.x + (LP.w - (cw * 4 + gap * 3)) / 2, y0 = LP.y + 26;
+    SPECIES.forEach((sp, i) => {
+      const x = x0 + (i % 4) * (cw + gap), y = y0 + Math.floor(i / 4) * (ch + gap);
+      const known = caughtOf(sp.id) > 0;
+      const on = sp.id === this.pick;
+      // Ink-framed card: a slightly darker wash, double sepia rule, corner ticks.
+      g.fillStyle(on ? 0xf6e8c2 : 0xe2cc98, on ? 1 : 0.55).fillRect(x, y, cw, ch);
+      g.lineStyle(1, on ? INK_RED : SEPIA, on ? 1 : 0.8).strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
+      g.lineStyle(0.5, SEPIA, 0.6).strokeRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
+      for (const [cx, cy] of [[x + 1, y + 1], [x + cw - 3, y + 1], [x + 1, y + ch - 3], [x + cw - 3, y + ch - 3]]) g.fillStyle(SEPIA, 0.9).fillRect(cx, cy, 2, 2);
+      const img = this.P(this.add.image(x + cw / 2, y + 16, fishTexture(sp.id)).setDepth(3));
+      img.setScale(Math.min(1, (cw - 8) / img.frame.width, 20 / img.frame.height));
+      if (!known) img.setTintFill(SEPIA).setAlpha(0.55);
+      this.ink(x + cw / 2, y + 28, known ? sp.shortName : '???', known ? (sp.shortName.length > 10 ? 5 : 6) : 7, known ? INK : INK_SOFT, { origin: [0.5, 0], bold: !known });
+      if (!known) this.ink(x + cw / 2, y + 35.5, FISH[sp.tier].zone, 5.5, INK_FAINT, { origin: [0.5, 0], italic: true });
+      else {
+        // Little seal pips: bronze / silver / gold earned.
+        SPECIES_THRESHOLDS.forEach((_, r) => {
+          const have = state.journal.badges.includes(speciesId(sp.id, r));
+          const c = have ? [SEAL_COLORS.bronze, SEAL_COLORS.silver, SEAL_COLORS.gold][r][0] : 0xcbb488;
+          g.fillStyle(c, 1).fillCircle(x + cw / 2 - 6 + r * 6, y + ch - 7, 2);
+        });
       }
-      this.L(this.ink(cx, ty + 6.5, `Tier ${t}`, open ? GLASS.white : INK, { origin: [0.5, 0.5], bold: true, scale: 0.85 }));
-      // One pip per species in the tier, under the label: filled once you've caught it.
-      all.forEach((sp, k) => {
-        const px = cx + (k - (all.length - 1) / 2) * 4.5, py = ty + 13.5;
-        const have = caughtOf(sp.id) > 0;
-        const full = got === all.length;
-        g.fillStyle(have ? (open ? GLASS.white : full ? INK_TEAL : GLASS.gold) : open ? 0x0b6f80 : FROST, 1).fillCircle(px, py, 1.6);
-      });
-      const hit = this.L(this.add.zone(tx + (tabW - 2) / 2, ty + 9, tabW - 2, 18).setInteractive({ useHandCursor: true }));
-      hit.on('pointerdown', () => this.setTab(t));
+      const hit = this.P(this.add.zone(x + cw / 2, y + ch / 2, cw, ch).setInteractive({ useHandCursor: true }).setDepth(4));
+      hit.on('pointerdown', () => this.select(sp.id));
     });
-    const z = FISH[this.tab];
-    this.L(this.ink(L.x + 7, L.y + 42, `${z.zone}, ${z.slots} cooler slot${z.slots > 1 ? 's' : ''} each`, INK_DIM, { scale: 0.9 }));
-
-    const top = L.y + 54;
-    const list = speciesOfTier(this.tab);
-    const rowH = Math.min(44, Math.floor((L.h - 56) / list.length));
-    list.forEach((sp, i) => this.speciesRow(g, sp, L.x + 3, top + i * rowH, L.w - 6, rowH - 3));
   }
 
-  private speciesRow(g: Phaser.GameObjects.Graphics, f: SpeciesDef, x: number, y: number, w: number, h: number): void {
-    const n = caughtOf(f.id);
+  private fieldEntry(): void {
+    const sp = SPECIES.find((s) => s.id === this.pick) ?? SPECIES[0];
+    const st = statsOf(sp.id);
+    const n = caughtOf(sp.id);
     const known = n > 0;
+    const g = this.P(this.add.graphics().setDepth(2));
+    const x0 = RP.x + 10, w = RP.w - 20;
+    this.ink(x0, RP.y + 5, known ? sp.name : 'Unknown specimen', 11, INK, { bold: true });
+    this.ink(x0, RP.y + 19, `Tier ${sp.tier} · ${FISH[sp.tier].zone} · ${FISH[sp.tier].slots} cooler slot${sp.tier > 1 ? 's' : ''}`, 6.5, INK_SOFT, { italic: true });
+    this.inkRule(g, x0, RP.y + 29, w);
 
-    // Row card in slate glass; the specimen sits in a porthole well (deep water once you've caught it).
-    glassPanel(g, x, y, w, h, { tone: 'slate', radius: 6, shadow: false, alpha: known ? 1 : 0.7 });
-    const wy = y + (h - 30) / 2;
-    glassPanel(g, x + 3, wy, 44, 30, { tone: known ? 'deep' : 'night', radius: 5, shadow: false });
-    const img = this.L(this.add.image(x + 25, wy + 15, fishTexture(f.id)));
-    const fr = img.frame;
-    img.setScale(Math.min(1, 40 / fr.width, 26 / fr.height));
-    if (!known) img.setTintFill(FROST);
+    // Specimen plate + depth gauge.
+    const py = RP.y + 34;
+    g.fillStyle(0xf4e6c0, 1).fillRect(x0, py, 128, 50);
+    g.lineStyle(1, SEPIA, 1).strokeRect(x0 + 0.5, py + 0.5, 127, 49);
+    g.lineStyle(0.5, SEPIA, 0.5).strokeRect(x0 + 3, py + 3, 122, 44);
+    const img = this.P(this.add.image(x0 + 64, py + 25, fishTexture(sp.id)).setDepth(3));
+    img.setScale(Math.min(3, Math.floor(Math.min(110 / img.frame.width, 38 / img.frame.height) * 2) / 2 || 1));
+    if (!known) img.setTintFill(SEPIA).setAlpha(0.6);
+    this.depthGauge(g, x0 + 136, py, sp.tier, false);
 
-    const tx = x + 52, rx = x + w - 5;
-    const ty = y + Math.max(1, (h - 38) / 2);
-    this.L(this.ink(tx, ty + 1, known ? f.name : '???', known ? INK : INK_DIM, { bold: true }));
-    this.L(this.ink(rx, ty + 1, known ? money(f.price) : '$ ?', known ? INK_TEAL : INK_DIM, { origin: [1, 0], bold: true }));
-    this.L(this.ink(tx, ty + 11.5, known ? f.trait : 'Not caught yet', INK_DIM, { scale: 0.9 }));
-    this.L(this.ink(rx, ty + 11.5, `×${n}`, known ? INK : INK_DIM, { origin: [1, 0], scale: 0.9 }));
+    const ty = py + 56;
+    const flavor = known ? SPECIES_FLAVOR[sp.id] ?? sp.trait : `${DEPTH_HINT[sp.tier]}. Catch one to fill in this page.`;
+    this.ink(x0, ty, `“${flavor}”`, 6.5, INK_SOFT, { italic: true, wrap: w });
+    this.ink(x0, ty + 22, known ? `Fight note: ${sp.trait}. Sells for ${money(sp.price)}.` : 'Fight note: unknown.', 6.5, INK, { wrap: w });
 
-    // Progress toward the next medal, then the three medal pips.
-    const goal = nextSpeciesGoal(f.id);
-    const barX = tx, barY = ty + 25, barW = 66;
-    const prevGoal = goal ? (goal.rank > 0 ? SPECIES_THRESHOLDS[goal.rank - 1] : 0) : 0;
-    const frac = goal ? (n - prevGoal) / (goal.goal - prevGoal) : 1;
-    g.fillStyle(0x000000, 0.35).fillRoundedRect(barX, barY, barW, 5, 2.5);
-    const fill = Math.round(barW * Phaser.Math.Clamp(frac, 0, 1));
-    if (fill > 0) {
-      g.fillStyle(goal ? GLASS.teal : GLASS.gold, 1).fillRoundedRect(barX, barY, Math.max(5, fill), 5, 2.5);
-      g.fillStyle(0xffffff, 0.45).fillRect(barX + 2, barY + 1, Math.max(1, fill - 4), 1);
+    // Records table.
+    const ry = ty + 36;
+    const rows: [string, string][] = [
+      ['Total caught', `${n}`],
+      ['Heaviest', known ? kgText(st.maxWeightKg) : '—'],
+      ['Fastest catch', known ? secText(st.fastestCatchSec) : '—'],
+      ['Best plate', known && st.bestPlatePayout > 0 ? money(st.bestPlatePayout) : '—'],
+    ];
+    rows.forEach(([k, v], i) => {
+      const cx = x0 + (i % 2) * (w / 2), cy = ry + Math.floor(i / 2) * 19;
+      this.ink(cx, cy, k, 6, INK_FAINT, { italic: true });
+      this.ink(cx, cy + 7, v, 8.5, INK, { bold: true });
+    });
+    this.inkRule(g, x0, ry + 40, w);
+
+    // Wax seals: Bronze / Silver / Gold with progress to the next.
+    const sy = ry + 46;
+    const metals = ['bronze', 'silver', 'gold'] as const;
+    SPECIES_THRESHOLDS.forEach((goal, r) => {
+      const have = state.journal.badges.includes(speciesId(sp.id, r));
+      const cx = x0 + 18 + r * 38;
+      this.waxSeal(g, cx, sy + 13, 11, have ? metals[r] : null, r * 3.1 + sp.price);
+      this.ink(cx, sy + 27, `${SPECIES_RANKS[r]} ×${goal}`, 5.5, have ? INK : INK_FAINT, { origin: [0.5, 0], bold: have });
+    });
+    const next = SPECIES_THRESHOLDS.findIndex((t) => n < t);
+    const px = x0 + 122, pw = w - 122;
+    if (next < 0) this.ink(px, sy + 6, 'All three seals pressed.', 6.5, INK_GOLD, { italic: true, wrap: pw });
+    else {
+      const prev = next > 0 ? SPECIES_THRESHOLDS[next - 1] : 0;
+      const frac = (n - prev) / (SPECIES_THRESHOLDS[next] - prev);
+      this.ink(px, sy + 2, `Next: ${SPECIES_RANKS[next]} seal`, 6.5, INK);
+      g.lineStyle(0.75, SEPIA, 1).strokeRect(px + 0.5, sy + 13.5, pw - 1, 5);
+      g.fillStyle(INK_RED, 0.85).fillRect(px + 1.5, sy + 14.5, Math.max(0, (pw - 3) * Phaser.Math.Clamp(frac, 0, 1)), 3);
+      this.ink(px, sy + 21, `${n} of ${SPECIES_THRESHOLDS[next]} caught`, 6, INK_SOFT, { italic: true });
     }
-    this.L(this.ink(barX + barW + 4, barY - 2.5, goal ? `${n}/${goal.goal}` : 'Gold', goal ? INK_DIM : INK_GOLD, { scale: 0.85, bold: !goal }));
+  }
 
-    SPECIES_THRESHOLDS.forEach((_, r) => {
-      const id = speciesId(f.id, r);
-      const have = state.journal.badges.includes(id);
-      const mx = rx - 31 + r * 12 + 5;
-      const m = this.L(this.add.image(mx, barY + 2, medalTexture(this, have ? SPECIES_METALS[r] : 'locked')));
-      this.inspectable(m, badgeById(id)!, have);
+  /** Five-band depth column with a pointer at the fish's tier. */
+  private depthGauge(g: Phaser.GameObjects.Graphics, x: number, y: number, tier: FishTier, legend: boolean): void {
+    const bands = [0x8ad0d0, 0x5aa8c0, 0x3a7aa0, 0x2a4a80, 0x1a2450];
+    const bh = 9;
+    bands.forEach((c, i) => g.fillStyle(c, 0.75).fillRect(x, y + i * bh + 3, 10, bh));
+    g.lineStyle(0.75, INK, 1).strokeRect(x + 0.5, y + 3.5, 9, bh * 5 - 1);
+    const my = y + 3 + (tier - 1) * bh + bh / 2 + (legend ? 3 : 0);
+    g.fillStyle(legend ? INK_RED : INK, 1).fillTriangle(x + 12, my, x + 17, my - 3, x + 17, my + 3);
+    this.ink(x + 19, my - 4, legend ? 'Sea floor' : FISH[tier].zone, 6, legend ? INK_RED : INK, { bold: true });
+    if (tier > 1) this.ink(x + 19, y, 'Surface', 5, INK_FAINT, { italic: true });
+    if (tier < 5) this.ink(x + 19, y + bh * 5 - 2, 'Abyss', 5, INK_FAINT, { italic: true });
+  }
+
+  // ------------------------------------------------------------------ Legendaries spread
+
+  private legendSpread(): void {
+    const g = this.P(this.add.graphics().setDepth(2));
+    const landed = LEGENDARIES.filter((l) => caughtOf(l.id) > 0).length;
+    this.ink(LP.x + 8, LP.y + 5, 'Legends of the Abyss', 10, INK_RED, { bold: true });
+    this.ink(LP.x + LP.w - 8, LP.y + 8, `${landed} of ${LEGENDARIES.length} landed`, 6.5, INK_GOLD, { origin: [1, 0], italic: true, bold: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16, INK_RED);
+    this.ink(RP.x + 10, RP.y + 5, state.day >= LEGENDARY.minDay ? 'Sonar pings in the deep…' : `Whispers say they rise from Day ${LEGENDARY.minDay}`, 7, INK_SOFT, { italic: true });
+    this.inkRule(g, RP.x + 10, RP.y + 20, RP.w - 20, INK_RED);
+    LEGENDARIES.forEach((l, i) => {
+      const page = i < 2 ? LP : RP;
+      this.trophyPlate(g, l, page.x + 8, page.y + 26 + (i % 2) * 103, page.w - 16, 98);
     });
   }
 
-  // ---------- right page: totals, badges, rivals ----------
+  /** Crimson-and-gold trophy plate; a Legendary wax seal is pressed on it once you've landed one. */
+  private trophyPlate(g: Phaser.GameObjects.Graphics, l: SpeciesDef, x: number, y: number, w: number, h: number): void {
+    const n = caughtOf(l.id);
+    const st = statsOf(l.id);
+    const got = n > 0;
+    // Gold frame, crimson field, inner gold rule.
+    g.fillStyle(0x7a5a14, 1).fillRect(x, y, w, h);
+    g.fillStyle(0xd8a838, 1).fillRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle(0x5a0c12, 1).fillRect(x + 3, y + 3, w - 6, h - 6);
+    g.fillStyle(0x7a1420, 1).fillRect(x + 4, y + 4, w - 8, (h - 8) * 0.55);
+    g.lineStyle(0.5, 0xffd870, 0.8).strokeRect(x + 5.5, y + 5.5, w - 11, h - 11);
+    // Corner studs.
+    for (const [cx, cy] of [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]]) g.fillStyle(0xffe08a, 1).fillCircle(cx, cy, 1.5);
+    const img = this.P(this.add.image(x + w / 2 - 12, y + 34, fishTexture(l.id)).setDepth(3));
+    img.setScale(Math.min(2, Math.floor(Math.min((w - 70) / img.frame.width, 40 / img.frame.height) * 2) / 2 || 1));
+    if (!got) img.setTintFill(0x2a0608).setAlpha(0.85);
+    else img.setTint(0xffffff);
+    const name = got ? l.name : '? ? ?';
+    this.ink(x + 11, y + 55, name, 9, 0xffe08a, { bold: true });
+    this.ink(x + w - 11, y + 57, got ? money(l.price) : `${money(Math.floor(l.price / 100) * 100)}+`, 7, 0xffe08a, { origin: [1, 0], bold: true });
+    if (got) {
+      this.ink(x + 11, y + 68, `Landed ×${n} · heaviest ${kgText(st.maxWeightKg)} · fastest ${secText(st.fastestCatchSec)}`, 5.5, 0xf8d8c0, { wrap: w - 22 });
+      this.ink(x + 11, y + 76, SPECIES_FLAVOR[l.id] ?? l.trait, 5.5, 0xe8b8a8, { italic: true, wrap: w - 22 });
+    } else {
+      this.ink(x + 11, y + 70, `${l.trait.replace('Legendary: ', '')}. A glowing silhouette near the Abyss floor, from Day ${LEGENDARY.minDay}.`, 5.5, 0xe8b8a8, { italic: true, wrap: w - 22 });
+    }
+    const have = state.journal.badges.includes(legendId(l.id));
+    this.waxSeal(g, x + w - 24, y + 28, 15, have ? 'legend' : null, l.price);
+    if (!have) this.ink(x + w - 24, y + 24, 'unsealed', 5, 0xc89a80, { origin: [0.5, 0], italic: true });
+  }
 
-  private rightPage(g: Phaser.GameObjects.Graphics): void {
-    const R = RIGHT;
-    const x0 = R.x + 6, inner = R.w - 12;
-    this.ink(x0, R.y + 3, 'Logbook totals', INK, { bold: true, scale: 1.1 });
-    const stats: [string, string, number][] = [
-      ['Caught', `${totalCaught()}`, INK],
-      ['Top plate', money(state.journal.bestPlate), INK_TEAL],
-      ['Perfect plates', `${state.journal.perfectPlates}`, INK],
+  // ------------------------------------------------------------------ Records spread
+
+  private recordsSpread(): void {
+    const g = this.P(this.add.graphics().setDepth(2));
+    const j = state.journal;
+    this.ink(LP.x + 8, LP.y + 5, 'Captain’s Records', 10, INK, { bold: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
+    const found = SPECIES.filter((s) => caughtOf(s.id) > 0).length;
+    const legends = LEGENDARIES.filter((s) => caughtOf(s.id) > 0).length;
+    const tallies: [string, string][] = [
+      ['Fish caught', `${totalCaught()}`], ['Species logged', `${found}/${SPECIES.length}`],
+      ['Legendaries', `${legends}/${LEGENDARIES.length}`], ['Days at sea', `${state.day}`],
+      ['Perfect plates', `${j.perfectPlates}`], ['Top plate', money(j.bestPlate)],
     ];
-    const bw = Math.floor((inner - 8) / 3);
-    stats.forEach(([label, val, col], i) => {
-      const bx = x0 + i * (bw + 4), by = R.y + 16;
-      glassPanel(g, bx, by, bw, 31, { tone: 'slate', radius: 6, shadow: false });
-      this.ink(bx + bw / 2, by + 3, val, col, { scale: 1.8, origin: [0.5, 0] });
-      this.ink(bx + bw / 2, by + 20, label === 'Perfect plates' ? 'Perfect' : label, INK_DIM, { origin: [0.5, 0], scale: 0.85 });
+    tallies.forEach(([k, v], i) => {
+      const x = LP.x + 12 + (i % 2) * 94, y = LP.y + 26 + Math.floor(i / 2) * 25;
+      this.ink(x, y, k, 6, INK_FAINT, { italic: true });
+      this.ink(x, y + 7, v, 11, INK, { bold: true });
+    });
+    this.inkRule(g, LP.x + 8, LP.y + 104, LP.w - 16);
+    this.ink(LP.x + 8, LP.y + 109, 'Record holders', 8, INK, { bold: true });
+    const all = [...SPECIES, ...LEGENDARIES];
+    const best = (key: 'maxWeightKg' | 'bestPlatePayout') => all.reduce<SpeciesDef | null>((b, s) => (statsOf(s.id)[key] > (b ? statsOf(b.id)[key] : 0) ? s : b), null);
+    const fastest = all.reduce<SpeciesDef | null>((b, s) => {
+      const t = statsOf(s.id).fastestCatchSec;
+      return t > 0 && (!b || t < statsOf(b.id).fastestCatchSec) ? s : b;
+    }, null);
+    const heavy = best('maxWeightKg'), plate = best('bestPlatePayout');
+    const holders: [string, SpeciesDef | null, string][] = [
+      ['Heaviest catch', heavy, heavy ? kgText(statsOf(heavy.id).maxWeightKg) : ''],
+      ['Quickest fight', fastest, fastest ? secText(statsOf(fastest.id).fastestCatchSec) : ''],
+      ['Richest plate', plate, plate ? money(statsOf(plate.id).bestPlatePayout) : ''],
+    ];
+    holders.forEach(([k, sp, v], i) => {
+      const y = LP.y + 124 + i * 34;
+      g.fillStyle(0xe2cc98, 0.5).fillRect(LP.x + 10, y, LP.w - 20, 30);
+      g.lineStyle(0.75, SEPIA, 0.9).strokeRect(LP.x + 10.5, y + 0.5, LP.w - 21, 29);
+      if (sp) {
+        const img = this.P(this.add.image(LP.x + 34, y + 15, fishTexture(sp.id)).setDepth(3));
+        img.setScale(Math.min(1, 40 / img.frame.width, 24 / img.frame.height));
+      }
+      this.ink(LP.x + 62, y + 4, k, 6, INK_FAINT, { italic: true });
+      this.ink(LP.x + 62, y + 13, sp ? sp.name : 'No record yet', 7.5, sp ? INK : INK_FAINT, { bold: !!sp });
+      if (sp) this.ink(LP.x + LP.w - 14, y + 13, v, 7.5, INK_RED, { origin: [1, 0], bold: true });
     });
 
-    // Badge shelf: a driftwood plank with the extra milestones.
-    const earned = JOURNAL_BADGES.filter((b) => state.journal.badges.includes(b.id)).length;
-    const sy = R.y + 52;
-    this.ink(x0, sy, 'Badges', INK, { bold: true, scale: 1.1 });
-    this.ink(x0 + inner, sy + 1, `${earned}/${JOURNAL_BADGES.length} earned`, INK_TEAL, { origin: [1, 0], bold: true });
-    // Shelf: a frosted glass ledge the badges stand on.
-    const plankY = sy + 40;
-    g.fillStyle(0xffffff, 0.05).fillRoundedRect(x0, sy + 13, inner, 30, 6);
-    glassPill(g, x0 - 1, plankY - 1, inner + 2, 6, { tone: 'deep', shadow: true });
-    const step = inner / EXTRA_BADGES.length;
+    // Right page: the medal shelf.
+    const x0 = RP.x + 10, w = RP.w - 20;
+    const earned = JOURNAL_BADGES.filter((b) => j.badges.includes(b.id)).length;
+    this.ink(x0, RP.y + 5, 'Medals & bounties', 10, INK, { bold: true });
+    this.ink(x0 + w, RP.y + 8, `${earned}/${JOURNAL_BADGES.length} earned`, 6.5, INK_RED, { origin: [1, 0], italic: true });
+    this.inkRule(g, x0, RP.y + 20, w);
+    const per = 3, cw = w / per;
     EXTRA_BADGES.forEach((b, i) => {
-      const have = state.journal.badges.includes(b.id);
-      const { key, scale } = have ? badgeIconTexture(this, b.icon, 26) : { key: medalTexture(this, 'locked'), scale: 2 };
-      const img = this.add.image(Math.round(x0 + step * (i + 0.5)), plankY, key).setOrigin(0.5, 1).setScale(scale);
+      const have = j.badges.includes(b.id);
+      const cx = x0 + cw * (i % per) + cw / 2, cy = RP.y + 46 + Math.floor(i / per) * 46;
+      const { key, scale } = have ? badgeIconTexture(this, b.icon, 24) : { key: medalTexture(this, 'locked'), scale: 2 };
+      const img = this.P(this.add.image(cx, cy, key).setScale(scale).setDepth(3));
+      if (!have) img.setTint(0xb8a078);
+      this.ink(cx, cy + 15, b.short, 6, have ? INK : INK_FAINT, { origin: [0.5, 0], bold: have });
       this.inspectable(img, b, have);
     });
-    // Caption: whatever badge is under the pointer.
-    this.captionTitle = this.ink(x0, plankY + 9, '', INK, { bold: true });
-    this.captionCash = this.ink(x0 + inner, plankY + 9, '', INK_TEAL, { origin: [1, 0], bold: true });
-    this.captionDetail = this.ink(x0, plankY + 19, '', INK_DIM, { maxWidth: inner, scale: 0.9 });
+    const capY = RP.y + 150;
+    this.inkRule(g, x0, capY - 4, w);
+    this.caption = {
+      title: this.ink(x0, capY, '', 7.5, INK, { bold: true }),
+      cash: this.ink(x0 + w, capY, '', 7.5, INK_RED, { origin: [1, 0], bold: true }),
+      detail: this.ink(x0, capY + 11, '', 6.5, INK_SOFT, { italic: true, wrap: w }),
+    };
     this.setCaption(null, false);
-
-    // Rival milestones.
-    const ry = R.y + 134;
-    g.fillStyle(FROST_LINE, 0.7).fillRect(x0, ry - 4, inner, 0.5);
-    this.ink(x0, ry, 'Rival milestones', INK, { bold: true, scale: 1.1 });
-    glassPill(g, x0 + inner - 52, ry - 1, 52, 12, { tone: 'deep', shadow: false });
-    this.ink(x0 + inner - 26, ry + 5, `You ${state.rating.toFixed(1)}★`, GLASS.white, { origin: [0.5, 0.5], bold: true, scale: 0.9 });
-    RIVALS.forEach((rv, i) => {
-      const y = ry + 14 + i * 21;
-      const passed = state.rivalsPassed.includes(i);
-      if (passed) g.fillStyle(GLASS.teal, 0.14).fillRoundedRect(x0 - 1, y - 1, inner + 2, 20, 6);
-      const s = this.add.image(x0 + 10, y + 9, stickerTexture(this, i)).setScale(2);
-      if (!passed) s.setTintFill(FROST);
-      const theirs = state.rivalRatings[i] ?? rv.rating;
-      this.ink(x0 + 23, y + 0.5, rv.name, passed ? INK : INK_DIM, { maxWidth: inner - 24, bold: passed });
-      this.ink(x0 + 23, y + 10, passed ? 'Passed. Sticker earned' : `Rated ${theirs.toFixed(1)}. Beat it to earn its sticker`,
-        passed ? INK_TEAL : INK_DIM, { scale: 0.85 });
+    // Legendary seals in a row at the foot.
+    this.ink(x0, RP.y + 186, 'Legendary seals', 7, INK_RED, { bold: true });
+    LEGENDARIES.forEach((l, i) => {
+      const have = j.badges.includes(legendId(l.id));
+      this.waxSeal(g, x0 + 22 + i * 46, RP.y + 213, 10, have ? 'legend' : null, l.price);
     });
   }
-
-  // ---------- hover captions ----------
 
   private inspectable(obj: Phaser.GameObjects.Image, def: BadgeDef, have: boolean): void {
     obj.setInteractive({ useHandCursor: false });
@@ -289,15 +416,248 @@ export class FishJournalScene extends Phaser.Scene {
   }
 
   private setCaption(def: BadgeDef | null, have: boolean): void {
-    if (!this.captionTitle) return;
+    const c = this.caption;
+    if (!c) return;
     if (!def) {
-      this.captionTitle.setText('Point at a medal to read it').setTint(INK_DIM);
-      this.captionDetail.setText('');
-      this.captionCash.setText('');
+      c.title.setText('Point at a medal to read it').setColor(hexCss(INK_FAINT));
+      c.cash.setText('');
+      c.detail.setText('');
       return;
     }
-    this.captionTitle.setText(def.title).setTint(have ? INK : INK_DIM);
-    this.captionCash.setText(`+${money(def.cash)}`).setTint(have ? INK_TEAL : INK_DIM);
-    this.captionDetail.setText(def.detail).setTint(have ? INK_TEAL : INK_DIM);
+    c.title.setText(def.title).setColor(hexCss(have ? INK : INK_FAINT));
+    c.cash.setText(`+${money(def.cash)}`).setColor(hexCss(have ? INK_RED : INK_FAINT));
+    c.detail.setText(def.detail);
+  }
+
+  // ------------------------------------------------------------------ Rivals spread
+
+  private rivalsSpread(): void {
+    const g = this.P(this.add.graphics().setDepth(2));
+    this.ink(LP.x + 8, LP.y + 5, 'Rival restaurants', 10, INK, { bold: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
+    RIVALS.forEach((rv, i) => {
+      const y = LP.y + 26 + i * 50;
+      const passed = state.rivalsPassed.includes(i);
+      const theirs = state.rivalRatings[i] ?? rv.rating;
+      g.fillStyle(passed ? 0xe8d8a8 : 0xe2cc98, passed ? 0.9 : 0.45).fillRect(LP.x + 10, y, LP.w - 20, 45);
+      g.lineStyle(0.75, passed ? INK_RED : SEPIA, 0.9).strokeRect(LP.x + 10.5, y + 0.5, LP.w - 21, 44);
+      const s = this.P(this.add.image(LP.x + 30, y + 22, stickerTexture(this, i)).setScale(3).setDepth(3));
+      if (!passed) s.setTintFill(SEPIA).setAlpha(0.45);
+      this.ink(LP.x + 52, y + 5, rv.name, rv.name.length > 22 ? 6.5 : 8, passed ? INK : INK_SOFT, { bold: true });
+      this.ink(LP.x + 52, y + 17, `Rated ${theirs.toFixed(1)} ★`, 6.5, INK_SOFT, { italic: true });
+      this.ink(LP.x + 52, y + 28, passed ? 'Passed. Sticker on your cooler.' : `Beat ${theirs.toFixed(1)} to earn its sticker`, 6, passed ? INK_RED : INK_FAINT, { italic: true });
+    });
+
+    // Right page: your spot.
+    const x0 = RP.x + 10, w = RP.w - 20;
+    this.ink(x0, RP.y + 5, 'Jay’s Beach Grill', 10, INK, { bold: true });
+    this.inkRule(g, x0, RP.y + 20, w);
+    this.ink(x0, RP.y + 26, 'Your rating', 6, INK_FAINT, { italic: true });
+    this.ink(x0, RP.y + 33, `${state.rating.toFixed(1)} ★`, 16, INK_RED, { bold: true });
+    const passed = state.rivalsPassed.length;
+    this.ink(x0 + w, RP.y + 26, 'Stickers', 6, INK_FAINT, { italic: true, origin: [1, 0] });
+    this.ink(x0 + w, RP.y + 33, `${passed}/${RIVALS.length}`, 16, INK, { bold: true, origin: [1, 0] });
+    const next = RIVALS.map((r, i) => ({ r, i, theirs: state.rivalRatings[i] ?? r.rating }))
+      .filter((o) => !state.rivalsPassed.includes(o.i)).sort((a, b) => a.theirs - b.theirs)[0];
+    this.inkRule(g, x0, RP.y + 58, w);
+    const gap = next ? next.theirs - state.rating : 0;
+    this.ink(x0, RP.y + 64, !next ? 'Every rival passed. The harbor is yours.'
+      : gap < 0 ? `Next to pass: ${next.r.name}. You're already rated higher; it counts at tonight's summary.`
+        : `Next to pass: ${next.r.name}. You need more than ${next.theirs.toFixed(1)} stars (${(gap + 0.1).toFixed(1)} to go).`, 7, INK, { wrap: w });
+    this.ink(x0, RP.y + 96, 'Perfect plates and happy guests lift your stars each night. Each rival you pass pays a small bounty and leaves its sticker on your cooler.', 6.5, INK_SOFT, { italic: true, wrap: w });
+    // Ledger of the standings as a hand-ruled table.
+    const rows = [{ name: 'You', v: state.rating, me: true }, ...RIVALS.map((r, i) => ({ name: r.name, v: state.rivalRatings[i] ?? r.rating, me: false }))].sort((a, b) => b.v - a.v);
+    const ty = RP.y + 140;
+    this.ink(x0, ty - 10, 'Tonight’s standings', 7, INK, { bold: true });
+    rows.forEach((row, i) => {
+      const y = ty + i * 14;
+      g.lineStyle(0.5, SEPIA, 0.5).lineBetween(x0, y + 12, x0 + w, y + 12);
+      this.ink(x0, y + 2, `${i + 1}.  ${row.name}`, 7, row.me ? INK_RED : INK, { bold: row.me });
+      this.ink(x0 + w, y + 2, `${row.v.toFixed(1)} ★`, 7, row.me ? INK_RED : INK, { origin: [1, 0], bold: row.me });
+    });
+  }
+
+  // ------------------------------------------------------------------ book furniture
+
+  private inkRule(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, color = SEPIA): void {
+    g.fillStyle(color, 0.85).fillRect(x, y, w, 0.75);
+    g.fillStyle(color, 0.45).fillRect(x, y + 1.75, w, 0.5);
+  }
+
+  /** An irregular wax seal with an embossed ring and a fish (or star) stamp. null = blank pressing. */
+  private waxSeal(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number, kind: keyof typeof SEAL_COLORS | null, seed: number): void {
+    if (!kind) {
+      // Faint ink circle where the seal will go.
+      g.lineStyle(0.75, SEPIA, 0.6).strokeCircle(cx, cy, r - 1);
+      for (let a = 0; a < 12; a++) { const t = (a / 12) * Math.PI * 2; g.fillStyle(SEPIA, 0.35).fillRect(cx + Math.cos(t) * (r - 3.5) - 0.25, cy + Math.sin(t) * (r - 3.5) - 0.25, 0.5, 0.5); }
+      return;
+    }
+    const [base, dark, hi] = SEAL_COLORS[kind];
+    // Blobby drips around the rim.
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let i = 0; i < 18; i++) {
+      const t = (i / 18) * Math.PI * 2;
+      const rr = r * (0.92 + hash(seed + i * 1.7) * 0.16);
+      pts.push(new Phaser.Math.Vector2(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr));
+    }
+    g.fillStyle(0x000000, 0.25).fillPoints(pts.map((p) => new Phaser.Math.Vector2(p.x + 0.8, p.y + 1.2)), true);
+    g.fillStyle(dark, 1).fillPoints(pts, true);
+    g.fillStyle(base, 1).fillCircle(cx, cy, r * 0.78);
+    g.lineStyle(1, dark, 0.9).strokeCircle(cx, cy, r * 0.62);
+    g.lineStyle(0.5, hi, 0.7).strokeCircle(cx - 0.4, cy - 0.4, r * 0.62);
+    // Stamp: a little fish in relief (a star for legendary).
+    if (kind === 'legend') {
+      const s = r * 0.42;
+      const star: Phaser.Math.Vector2[] = [];
+      for (let i = 0; i < 10; i++) { const t = -Math.PI / 2 + (i / 10) * Math.PI * 2; const rr = i % 2 ? s * 0.45 : s; star.push(new Phaser.Math.Vector2(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr)); }
+      g.fillStyle(0xffd870, 1).fillPoints(star, true);
+    } else {
+      const s = r * 0.3;
+      g.fillStyle(dark, 1).fillEllipse(cx - s * 0.2, cy, s * 2.4, s * 1.3);
+      g.fillTriangle(cx + s * 0.9, cy, cx + s * 1.6, cy - s * 0.7, cx + s * 1.6, cy + s * 0.7);
+      g.fillStyle(hi, 0.8).fillCircle(cx - s * 0.8, cy - s * 0.15, 0.6);
+    }
+    g.fillStyle(hi, 0.55).fillEllipse(cx - r * 0.35, cy - r * 0.45, r * 0.5, r * 0.25);
+  }
+
+  private brassPlate(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
+    g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 1.5, w, h, 3);
+    g.fillStyle(0x8a6a2a, 1).fillRoundedRect(x, y, w, h, 3);
+    g.fillStyle(0xe8c070, 1).fillRoundedRect(x + 0.75, y + 0.75, w - 1.5, h - 1.5, 2.5);
+    g.fillStyle(0xfff0c0, 0.6).fillRect(x + 2, y + 1.25, w - 4, 1);
+  }
+
+  /** Crimson ribbon bookmark draped from the top of the spine over the right page and off the bottom. */
+  private drawRibbon(): void {
+    const g = this.add.graphics().setDepth(5);
+    const x = SPINE_X + 2; // lies in the gutter so it never covers the ink
+    for (let y = BOOK.y - 2; y < BOOK.y + BOOK.h + 8; y++) {
+      const sway = Math.round(Math.sin(y * 0.03) * 1.5 + (y > BOOK.y + BOOK.h - 30 ? (y - (BOOK.y + BOOK.h - 30)) * 0.35 : 0));
+      g.fillStyle(0x8a1420, 0.92).fillRect(x + sway, y, 5, 1);
+      g.fillStyle(0xc8323a, 0.9).fillRect(x + sway + 1, y, 2, 1);
+    }
+    const ey = BOOK.y + BOOK.h + 8, ex = x + Math.round(Math.sin(ey * 0.03) * 1.5 + 38 * 0.35);
+    g.fillStyle(0x8a1420).fillTriangle(ex, ey, ex + 5, ey, ex, ey + 4).fillTriangle(ex + 5, ey, ex + 5, ey + 4, ex, ey);
+  }
+
+  /** Leather tabs sticking out of the right edge of the book; the open one is lifted and lighter. */
+  private drawTabs(): void {
+    this.tabObjs.forEach((o) => o.destroy());
+    this.tabObjs = [];
+    const g = this.add.graphics().setDepth(1);
+    this.tabObjs.push(g);
+    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a];
+    TABS.forEach(([t, label], i) => {
+      const on = t === this.tab;
+      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 18 + i * 52, w = on ? 26 : 22, h = 46;
+      const c = leathers[i];
+      g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 1.5, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
+      g.fillStyle(c, 1).fillRoundedRect(x, y, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
+      g.fillStyle(0xffffff, on ? 0.18 : 0.08).fillRect(x, y + 1, w - 3, 2);
+      // Stitching.
+      for (let k = 3; k < h - 2; k += 3) g.fillStyle(0xe8c890, on ? 0.9 : 0.55).fillRect(x + w - 4, y + k, 0.75, 1.5);
+      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 8 ? 6.5 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
+        .setOrigin(0.5).setAngle(90).setDepth(2);
+      this.tabObjs.push(txt);
+      const z = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(2);
+      z.on('pointerdown', () => this.setTab(t));
+      this.tabObjs.push(z);
+    });
+  }
+
+  /** Desk + book are painted once per session into canvas textures (pixel-exact, dithered). */
+  private ensureTextures(): void {
+    if (!this.textures.exists('logbook-desk')) {
+      const tex = this.textures.createCanvas('logbook-desk', GAME_WIDTH, GAME_HEIGHT)!;
+      const ctx = tex.getContext();
+      const img = ctx.createImageData(GAME_WIDTH, GAME_HEIGHT);
+      // Dark walnut planks running across, with grain streaks, seams and a warm lamp pool top-left.
+      for (let y = 0; y < GAME_HEIGHT; y++) {
+        const plank = Math.floor(y / 34);
+        for (let x = 0; x < GAME_WIDTH; x++) {
+          const grain = Math.sin(x * 0.045 + plank * 7 + Math.sin(x * 0.011 + plank) * 4 + y * 0.32) * 0.5 + 0.5;
+          const lamp = Math.max(0, 1 - Math.hypot(x - 70, y - 40) / 320);
+          let v = 0.16 + grain * 0.07 + lamp * 0.22 + (hash(plank * 13.1) - 0.5) * 0.05;
+          if (y % 34 === 0) v *= 0.45;
+          v += (bayer(x, y) - 0.5) * 0.03;
+          const k = (y * GAME_WIDTH + x) * 4;
+          img.data[k] = Math.min(255, v * 330); img.data[k + 1] = Math.min(255, v * 210); img.data[k + 2] = Math.min(255, v * 130); img.data[k + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      tex.refresh();
+    }
+    if (this.textures.exists('logbook-book')) return;
+    const tex = this.textures.createCanvas('logbook-book', GAME_WIDTH, GAME_HEIGHT)!;
+    const ctx = tex.getContext();
+    const B = BOOK;
+    // Shadow under the book.
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(B.x + 3, B.y + 4, B.w, B.h);
+    // Leather cover with darker worn edges and a stitched border.
+    const img = ctx.createImageData(B.w, B.h);
+    for (let y = 0; y < B.h; y++) for (let x = 0; x < B.w; x++) {
+      const edge = Math.min(x, y, B.w - 1 - x, B.h - 1 - y);
+      const wear = edge < 6 ? (6 - edge) / 6 : 0;
+      const n = hash(x * 3.1 + y * 7.7) * 0.12 + (bayer(x, y) - 0.5) * 0.06;
+      const v = 0.62 - wear * 0.3 + n;
+      const k = (y * B.w + x) * 4;
+      img.data[k] = 120 * v + 20; img.data[k + 1] = 62 * v + 10; img.data[k + 2] = 34 * v + 8; img.data[k + 3] = 255;
+    }
+    ctx.putImageData(img, B.x, B.y);
+    ctx.fillStyle = 'rgba(232,200,144,0.55)';
+    for (let x = B.x + 5; x < B.x + B.w - 5; x += 4) { ctx.fillRect(x, B.y + 3, 2, 1); ctx.fillRect(x, B.y + B.h - 4, 2, 1); }
+    for (let y = B.y + 5; y < B.y + B.h - 5; y += 4) { ctx.fillRect(B.x + 3, y, 1, 2); ctx.fillRect(B.x + B.w - 4, y, 1, 2); }
+    // Two parchment pages: aged color, fibers, foxing spots, darker worn edges, curl toward the spine.
+    const page = (P: { x: number; y: number; w: number; h: number }, left: boolean) => {
+      const pi = ctx.createImageData(P.w + 3, P.h);
+      for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w + 3; x++) {
+        const px = left ? x : x - 3;
+        const toSpine = left ? (P.w + 3 - x) : x;
+        const edgeDist = Math.min(left ? x : P.w + 3 - x, y, P.h - 1 - y);
+        let v = 1;
+        v -= Math.max(0, (8 - edgeDist) / 8) * 0.18; // worn outer edges
+        v -= Math.max(0, (14 - toSpine) / 14) * 0.28; // gutter shadow
+        v += (hash(px * 1.3 + y * 17.9) - 0.5) * 0.05; // fibers
+        v += (bayer(x, y) - 0.5) * 0.04;
+        const fox = hash(Math.floor(px / 9) * 7.3 + Math.floor(y / 9) * 3.1);
+        if (fox > 0.965 && Math.hypot((px % 9) - 4, (y % 9) - 4) < 3) v -= 0.07;
+        const r = 236 * v, gg = 220 * v, b = 176 * v;
+        const k = (y * (P.w + 3) + x) * 4;
+        pi.data[k] = r; pi.data[k + 1] = gg; pi.data[k + 2] = b; pi.data[k + 3] = 255;
+      }
+      ctx.putImageData(pi, left ? P.x - 3 : P.x, P.y);
+      // Page stack lines on the outer edge.
+      ctx.fillStyle = 'rgba(160,130,90,0.8)';
+      const ex = left ? P.x - 5 : P.x + P.w + 3;
+      for (let i = 0; i < 3; i++) ctx.fillRect(ex + (left ? -i : i), P.y + 2 + i, 1, P.h - 4 - i * 2);
+    };
+    page(LP, true);
+    page(RP, false);
+    // Stitched spine.
+    ctx.fillStyle = 'rgba(70,40,20,0.55)'; ctx.fillRect(SPINE_X - 1, LP.y, 3, LP.h);
+    ctx.fillStyle = 'rgba(120,80,40,0.9)';
+    for (let y = LP.y + 4; y < LP.y + LP.h - 4; y += 6) ctx.fillRect(SPINE_X, y, 1, 3);
+    // Faint compass-rose watermark under the right page text.
+    const cx = RP.x + RP.w / 2 + 10, cy = RP.y + RP.h / 2 + 30, R = 58;
+    ctx.fillStyle = 'rgba(120,90,50,0.08)';
+    for (let a = 0; a < 360; a += 1.5) {
+      const t = (a * Math.PI) / 180;
+      ctx.fillRect(Math.round(cx + Math.cos(t) * R), Math.round(cy + Math.sin(t) * R), 1, 1);
+      ctx.fillRect(Math.round(cx + Math.cos(t) * (R - 5)), Math.round(cy + Math.sin(t) * (R - 5)), 1, 1);
+    }
+    for (let i = 0; i < 16; i++) {
+      const t = (i / 16) * Math.PI * 2 - Math.PI / 2;
+      const len = i % 4 === 0 ? R : i % 2 === 0 ? R * 0.7 : R * 0.45;
+      const wid = i % 4 === 0 ? 7 : 4;
+      for (let s = 0; s < len; s++) {
+        const half = Math.max(0, wid * (1 - s / len));
+        for (let q = -half; q <= half; q += 1) {
+          const nx = -Math.sin(t), ny = Math.cos(t);
+          ctx.fillRect(Math.round(cx + Math.cos(t) * s + nx * q), Math.round(cy + Math.sin(t) * s + ny * q), 1, 1);
+        }
+      }
+    }
+    tex.refresh();
   }
 }

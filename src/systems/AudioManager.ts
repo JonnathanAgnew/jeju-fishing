@@ -296,6 +296,50 @@ class AudioManager {
   // ---------- v0.5 hands-on grill ----------
 
   /** Spice shaker: a quick run of dry rattles. */
+  // ---- v0.5 Pass 2: Legendary Abyss fish ----
+
+  /** Faint deep sonar ping: a soft sine blip with a long, low echo. */
+  sonar(volume = 1): void {
+    const v = Math.max(0.15, Math.min(1, volume));
+    this.tone(1180, 0.5, 'sine', 0.05 * v, { to: 1100, attack: 0.005 });
+    this.tone(1180, 0.6, 'sine', 0.018 * v, { delay: 0.32, to: 1080 });
+    this.tone(1180, 0.7, 'sine', 0.008 * v, { delay: 0.64, to: 1060 });
+  }
+
+  /** Legendary on the hook: an ominous low swell under the bite. */
+  legendHook(): void {
+    this.tone(55, 1.1, 'sawtooth', 0.07, { to: 41, attack: 0.08 });
+    this.tone(110, 0.9, 'triangle', 0.05, { to: 82, attack: 0.05 });
+    this.noise(0.8, 0.12, 'lowpass', 400, { to: 120, attack: 0.05 });
+  }
+
+  /** The fish dives: a falling whoosh. */
+  dive(): void {
+    this.noise(0.55, 0.16, 'bandpass', 1400, { to: 250, q: 0.9 });
+    this.tone(330, 0.45, 'square', 0.03, { to: 110 });
+  }
+
+  /** Reeling against a dive: a harsh, short strain buzz (rate-limited by the caller). */
+  strain(): void {
+    this.tone(196, 0.12, 'sawtooth', 0.05, { to: 180 });
+    this.noise(0.08, 0.08, 'highpass', 3000);
+  }
+
+  /** A rhythm bubble appears during a dive. */
+  rhythmCue(): void { this.tone(520, 0.08, 'triangle', 0.05, { to: 780 }); }
+
+  /** The fish is tired: a rising, hopeful arpeggio. */
+  tired(): void {
+    [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.07, { delay: i * 0.07 }));
+  }
+
+  /** A legendary landed: big thump plus a triumphant chord. */
+  legendLand(): void {
+    this.tone(65, 0.5, 'sine', 0.16, { to: 40 });
+    this.noise(0.6, 0.22, 'bandpass', 1800, { to: 500, q: 0.8 });
+    [392, 494, 587, 784, 988].forEach((f, i) => this.tone(f, 0.9, i % 2 ? 'triangle' : 'sine', 0.06, { delay: 0.05 + i * 0.05 }));
+  }
+
   shaker(): void {
     for (let i = 0; i < 6; i++) this.noise(0.045, 0.07, 'bandpass', 5200 + Math.random() * 2000, { q: 3, delay: i * 0.075 });
   }

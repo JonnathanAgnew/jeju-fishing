@@ -1,14 +1,16 @@
 // Runtime game state: persistent progress + the current day's catch/cooler/night results.
-import { CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FISH, FISH_TIERS, SPECIES, speciesById, type FishTier } from '../config/fishData';
+import { CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FISH, FISH_TIERS, LEGENDARIES, SPECIES, speciesById, type FishTier } from '../config/fishData';
 import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
 import { BOATS, RODS } from '../config/upgradeData';
 import { RIVALS } from '../config/rivalData';
 import { SEA_CONDITIONS, seaById } from '../config/seaData';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
 import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
+import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
 
-/** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear. */
-export const SAVE_VERSION = 4;
+/** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
+ *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records. */
+export const SAVE_VERSION = 5;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
 export const CRAVINGS_UNLOCK_DAY = 6;
 
@@ -41,16 +43,27 @@ export interface BoatCosmetics {
   decals: Record<number, DecalState>; // keyed by boat level 3-6
 }
 
+/** v0.5 Pass 2 logbook records for one species. 0 = not recorded yet. */
+export interface SpeciesStats {
+  count: number; // lifetime catches (mirrors JournalData.species)
+  maxWeightKg: number; // heaviest catch
+  fastestCatchSec: number; // quickest fight from bite to landing
+  bestPlatePayout: number; // best single plate cooked from this species ($)
+}
+
+export const emptyStats = (): SpeciesStats => ({ count: 0, maxWeightKg: 0, fastestCatchSec: 0, bestPlatePayout: 0 });
+
 /** Fish Journal collection stats. */
 export interface JournalData {
   caught: Record<FishTier, number>; // lifetime catches per tier
   species: Record<string, number>; // lifetime catches per species id (v0.3)
+  stats: Record<string, SpeciesStats>; // v0.5 Pass 2: per-species records (missing = none yet)
   bestPlate: number; // best single-plate payout ($)
   perfectPlates: number; // lifetime 100% plates
   badges: string[]; // ids of journal milestones already awarded (see JournalSystem)
 }
 
-export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, species: {}, bestPlate: 0, perfectPlates: 0, badges: [] });
+export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, species: {}, stats: {}, bestPlate: 0, perfectPlates: 0, badges: [] });
 export const defaultCosmetics = (): BoatCosmetics => ({ ownedPaints: [], paints: {}, decals: {} });
 
 
@@ -110,6 +123,7 @@ export interface SaveData {
   rivalsPassed?: number[];
   resumeAt?: 'morning' | 'harbor'; // where Continue picks up (v0.3)
   autoPackOnArrival?: boolean; // v0.4: Cooler packing runs Auto-Pack as soon as it opens (Boat Lv.3+)
+  catCosmetics?: CatCosmetics; // v5: the dock cat's breed, size, pattern and colors
 }
 
 let nextFishId = 1;
@@ -127,6 +141,8 @@ export class GameState {
   avatar: AvatarSettings = { ...DEFAULT_AVATAR };
   boatCosmetics: BoatCosmetics = defaultCosmetics();
   journal: JournalData = emptyJournal();
+  /** v0.5 Pass 2: the player's customized dock cat (free to change at the Harbor). */
+  catCosmetics: CatCosmetics = { ...DEFAULT_CAT };
   resumeAt: 'morning' | 'harbor' = 'morning'; // Continue reopens the Harbor if you left from there
   rivalsPassed: number[] = []; // RIVALS indices whose rating you've passed (one-time milestone + cooler sticker)
 
@@ -264,7 +280,7 @@ export class GameState {
       version: SAVE_VERSION, day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
-      resumeAt: this.resumeAt, autoPackOnArrival: this.autoPackOnArrival,
+      resumeAt: this.resumeAt, autoPackOnArrival: this.autoPackOnArrival, catCosmetics: this.catCosmetics,
     };
   }
 
@@ -287,6 +303,7 @@ export class GameState {
     this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
     this.resumeAt = d.resumeAt === 'harbor' ? 'harbor' : 'morning';
     this.autoPackOnArrival = d.autoPackOnArrival === true;
+    this.catCosmetics = sanitizeCat(d.catCosmetics);
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }
@@ -336,7 +353,7 @@ function sanitizeJournal(j: Partial<JournalData> | undefined): JournalData {
   out.perfectPlates = Math.max(0, Math.floor(Number(j.perfectPlates) || 0));
   const badges = Array.isArray(j.badges) ? j.badges.filter((b) => typeof b === 'string') : [];
   if (j.species && typeof j.species === 'object') {
-    for (const sp of SPECIES) {
+    for (const sp of [...SPECIES, ...LEGENDARIES]) {
       const n = Math.max(0, Math.floor(Number(j.species[sp.id]) || 0));
       if (n) out.species[sp.id] = n;
     }
@@ -348,6 +365,20 @@ function sanitizeJournal(j: Partial<JournalData> | undefined): JournalData {
   out.badges = [...new Set(badges.map((b) => b
     .replace(/^discover-([1-5])$/, (_, t) => `discover-${CLASSIC_SPECIES[Number(t) as FishTier]}`)
     .replace(/^species-([1-5])-(\d+)$/, (_, t, n) => `species-${CLASSIC_SPECIES[Number(t) as FishTier]}-${n}`)))];
+  // v5 records: keep valid numbers; v0.4 saves get a count from their species tally and blank records.
+  const num = (v: unknown) => Math.max(0, Number(v) || 0);
+  const rawStats: Record<string, Partial<SpeciesStats>> = j.stats && typeof j.stats === 'object' ? j.stats : {};
+  for (const sp of [...SPECIES, ...LEGENDARIES]) {
+    const r = rawStats[sp.id];
+    const count = out.species[sp.id] ?? 0;
+    if (!count && !r) continue;
+    out.stats[sp.id] = {
+      count,
+      maxWeightKg: num(r?.maxWeightKg),
+      fastestCatchSec: num(r?.fastestCatchSec),
+      bestPlatePayout: Math.round(num(r?.bestPlatePayout)),
+    };
+  }
   return out;
 }
 

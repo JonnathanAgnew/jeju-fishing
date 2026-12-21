@@ -1,7 +1,7 @@
 // Generates every placeholder texture procedurally so the game runs with zero art files.
 // Drop real Aseprite/LDtk exports into public/assets later and load them in preload().
 import Phaser from 'phaser';
-import { CLASSIC_SPECIES, FISH_TIERS, OCEAN, SPECIES, fishTexture, speciesById } from '../config/fishData';
+import { CLASSIC_SPECIES, FISH_TIERS, LEGENDARIES, OCEAN, SPECIES, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
@@ -83,7 +83,7 @@ export class BootScene extends Phaser.Scene {
 
   private makeFish() {
     // One texture per species (fish-<id>), plus fish-1..fish-5 tier icons from each tier's classic species.
-    for (const sp of SPECIES) makeFish(this, fishTexture(sp.id), sp.art);
+    for (const sp of [...SPECIES, ...LEGENDARIES]) makeFish(this, fishTexture(sp.id), sp.art);
     for (const t of FISH_TIERS) makeFish(this, `fish-${t}`, speciesById(CLASSIC_SPECIES[t]).art);
   }
 

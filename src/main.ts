@@ -11,6 +11,7 @@ import { AvatarCustomizeScene } from './scenes/AvatarCustomizeScene';
 import { BoatCustomizeScene } from './scenes/BoatCustomizeScene';
 import { TransitionScene } from './scenes/TransitionScene';
 import { FishJournalScene } from './scenes/FishJournalScene';
+import { CatCustomizeScene } from './scenes/CatCustomizeScene';
 import { state } from './state/GameState';
 import { SaveSystem } from './state/SaveSystem';
 import { audio } from './systems/AudioManager';
@@ -41,7 +42,7 @@ const game = new Phaser.Game({
   physics: { default: 'arcade', arcade: { debug: false } },
   input: { activePointers: 1 },
   scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, NightSummaryScene, UpgradeShopScene,
-    AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene],
+    AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene],
 });
 
 initUiOverlay(game);

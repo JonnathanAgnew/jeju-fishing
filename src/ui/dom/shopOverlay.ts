@@ -20,6 +20,7 @@ export interface ShopActions {
   title(): void;
   fisher(): void;
   boatLook(): void;
+  cat(): void;
   journal(): void;
   headOut(): void;
 }
@@ -119,6 +120,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       glassButton('Title', act.title),
       glassButton('Your Fisher', act.fisher),
       glassButton('Boat Look', act.boatLook),
+      glassButton('Your Cat', act.cat),
       glassButton('Journal', act.journal)),
     headOut);
 

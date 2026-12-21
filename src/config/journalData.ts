@@ -1,5 +1,5 @@
 // Fish Journal milestones + Rival milestones: every badge, threshold and cash bonus lives here.
-import { FISH, SPECIES, type FishTier } from './fishData';
+import { FISH, LEGENDARIES, SPECIES, type FishTier } from './fishData';
 import { RIVALS } from './rivalData';
 
 /** Visual used for a badge: a fish sprite, a medal of a given metal, or a rival sticker. */
@@ -9,7 +9,7 @@ export type BadgeIcon =
   | { kind: 'medal'; metal: BadgeMetal; species?: string }
   | { kind: 'sticker'; rival: number };
 
-export type BadgeGroup = 'discover' | 'species' | 'extra' | 'rival';
+export type BadgeGroup = 'discover' | 'species' | 'extra' | 'rival' | 'legend';
 
 export interface BadgeDef {
   id: string;
@@ -47,6 +47,9 @@ export const TOTAL_CATCH_CASH = 300;
 export const PERFECT_GOALS: [number, number][] = [[10, 40], [30, 150]]; // [plates, cash]
 export const BEST_PLATE_GOALS: [number, number][] = [[150, 40], [350, 120]]; // [payout over $, cash]
 
+/** v0.5 Pass 2: one-time bounty for landing each Legendary (and its wax seal in the logbook). */
+export const LEGEND_CASH = 75;
+
 /** One-time bonus when your star rating passes a rival restaurant. */
 export const RIVAL_PASS_CASH = 25; // v0.5: was 100
 
@@ -56,6 +59,7 @@ export const discoverId = (species: string) => `discover-${species}`;
 export const speciesId = (species: string, rank: number) => `species-${species}-${SPECIES_THRESHOLDS[rank]}`;
 export const ALL_SPECIES_ID = `all-species-${SPECIES.length}`;
 export const rivalId = (i: number) => `rival-${i}`;
+export const legendId = (species: string) => `legend-${species}`;
 
 // ---------- definitions ----------
 
@@ -93,11 +97,48 @@ export const RIVAL_BADGES: BadgeDef[] = RIVALS.map((r, i) => ({
   detail: 'Cooler sticker earned', short: r.name, cash: RIVAL_PASS_CASH, icon: { kind: 'sticker', rival: i },
 }));
 
+export const LEGEND_BADGES: BadgeDef[] = LEGENDARIES.map((f) => ({
+  id: legendId(f.id), group: 'legend', title: `LEGENDARY: ${f.name}`,
+  detail: 'Legendary wax seal pressed in the logbook', short: f.shortName, cash: LEGEND_CASH, icon: { kind: 'fish', species: f.id },
+}));
+
 export const DISCOVER_BADGES = discover;
 export const SPECIES_BADGES = species;
 
 /** Every journal badge (rivals are tracked separately in state.rivalsPassed). */
-export const JOURNAL_BADGES: BadgeDef[] = [...discover, ...species, ...EXTRA_BADGES];
+export const JOURNAL_BADGES: BadgeDef[] = [...discover, ...species, ...EXTRA_BADGES, ...LEGEND_BADGES];
 
 const BY_ID = new Map<string, BadgeDef>([...JOURNAL_BADGES, ...RIVAL_BADGES].map((b) => [b.id, b]));
 export const badgeById = (id: string): BadgeDef | undefined => BY_ID.get(id);
+
+// ---------- v0.5 Pass 2: Navigator's Logbook field notes ----------
+
+/** Depth hint shown under an uncaught "???" card. */
+export const DEPTH_HINT: Record<FishTier, string> = {
+  1: 'Seen near the surface', 2: 'Seen in the sunlit shallows', 3: 'Seen in the mid-water blue',
+  4: 'Seen over the deep reef', 5: 'Seen in the dark abyss',
+};
+
+/** One line of flavor per species, in the old navigator's hand. */
+export const SPECIES_FLAVOR: Record<string, string> = {
+  'sardine': 'Silver confetti of the bay. Grill whole with salt and a squeeze of tangerine.',
+  'anchovy': 'Small enough to lose in a pocket. The harbor grannies dry them by the thousand.',
+  'jeju-mackerel': 'The island\'s honest supper. Blue-backed, oily and always welcome.',
+  'croaker': 'Grumbles when landed, truly. Golden scales fetch luck at New Year.',
+  'flying-fish': 'Skims the waves at dawn like a thrown stone. Mind your hat.',
+  'red-tilefish': 'Jeju\'s okdom, prized at every wedding table. Sweet, flaky flesh.',
+  'spanish-mackerel': 'All teeth and hurry. Best fished when the tide turns.',
+  'black-rockfish': 'Sits in the basalt cracks and refuses to leave. Stubborn as an old captain.',
+  'sea-bream': 'The pink queen of the reef. Blue freckles over a rosy coat.',
+  'yellowtail': 'Runs like a rumour. Winter fat makes it a sashimi favourite.',
+  'giant-hairtail': 'A silver ribbon that glints under lantern light. Jeju galchi, stewed or grilled.',
+  'amberjack': 'Shoulders like a stevedore. Pulls hard, then pulls harder.',
+  'grouper': 'Lurks under ledges with a frown. Its jaw could swallow a boot.',
+  'bluefin-tuna': 'Torpedo of the abyss. Warm-blooded and tireless.',
+  'swordfish': 'Duels with its bill at night. Treat it with respect and a stout rod.',
+  'hammerhead': 'Sweeps the sand with its odd head. The haenyeo give it a wide berth.',
+  'goliath-grouper': 'Old as the lighthouse, they say. Bulldozes the sea floor and roars when hooked.',
+  'giant-bluefin': 'The tuna the old men talk about. Some days it tows boats past Udo.',
+  'super-swordfish': 'A crimson flash in the black water. Its bill has split oars in two.',
+  'tiger-shark': 'Striped king of the trench. When it dives, let it run, or lose everything.',
+};

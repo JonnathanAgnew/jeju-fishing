@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.5 Alpha`** (Option A demo + the v0.2, v0.3, v0.4 and v0.5 passes below).
+**Current version: `v0.5 Alpha`** (Option A demo + the v0.2, v0.3, v0.4 and v0.5 passes below, v0.5 Pass 2 included).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -105,6 +105,13 @@
 - **Cooler:** tray fish rotate (↻ badge, right-click, or R while hovering) and keep that rotation when dragged onto the ice.
 - **Beach Grill:** shaker + flakes ("EVEN COAT!"), zigzag sauce drizzle (also drag across a sauced fillet to paint), spatula flip ring from 36% to the 50% sweet spot (`FLIP`, click or F; CRISPY FLIP = `CRISPY_FLIP_TIP` +5%; late or no flip never burns), bamboo fan (+25°C, `FAN`), Tier 4-5 trophy cutting board (`PREP`, the grill pauses while you fillet). Props drawn in `shackArt.ts`; new SFX `shaker/drizzle/flip/fan/chop`.
 
+## v0.5 Alpha, Pass 2 (built): Your Cat, Legendary Abyss fish, Navigator's Logbook
+- **Save format v5** (`SAVE_VERSION` in `GameState.ts`): adds `catCosmetics` and `journal.stats` (per species `count`, `maxWeightKg`, `fastestCatchSec`, `bestPlatePayout`). v4 saves load with the classic orange tabby and records built from their species tallies (0 = not recorded yet).
+- **Your Cat** (`CatCustomizeScene.ts`, DOM `src/ui/dom/catLookOverlay.ts` + `catLook.css`, `.theme-boathouse`; data `src/config/catCosmeticsData.ts`): Harbor nav button "Your Cat". 10 breeds (ears, tail, face, eye color, fluff, signature colors), 4 sizes (Small, Medium, Fluffy, Chonk), 6 fur patterns, 7 pattern colors, 7 base coats. Free, saves on every pick, Randomize / Classic tom. Big live preview on a sunset pier (Sit / Stroll / Nap, blink, tail swish, click to pet = hearts + purr, idle meows). `src/ui/shop/catStyle.ts` restyles the harbor sprite rows (ears, tail plume, face, pattern recolor, size widen/shrink, fluff fringe); `harborArt.ts` draws the player's cat in all 4 pier routines (the black queen is unchanged). `drawCatPose` / `drawHeart` are exported for the preview.
+- **Legendary fish** (`LEGENDARIES` + `LEGENDARY` tuning in `fishData.ts`, kept out of `SPECIES` so normal rolls, badges and the 16-species chart are unchanged): Goliath Grouper $340, Giant Bluefin Tuna $380, Super Swordfish $410, Tiger Shark $450 (Tier 5 depth and cooler size). Day 10+, 15% a day, at most one, cruising near the Abyss floor as a dark silhouette with a gold / crimson additive shimmer, sonar pings (`audio.sonar`) and ring pulses. Debug: `window.__legendary = '<id>'` before the day. Fight (`CatchMinigame`, `legendary`): stamina bar plate above the catch bar; cycles Fighting -> Diving (crimson zone; reeling inside it drains the line up to 2x after a 0.7 s warning ramp, red sparks + "DON'T REEL — DIVING!"; one-at-a-time rhythm bubbles anywhere on the bar chunk stamina 12/17/24%, misses cost nothing) -> Tired at 0 stamina (wide calm emerald zone, 1.6x reel, rising bubbles, the only phase it can be landed in) -> refill and repeat. New SFX `sonar/legendHook/dive/strain/rhythmCue/tired/legendLand`. Landing pays a one-time $75 `LEGEND_CASH` bounty (`legend-<id>` badge, on the Night Receipt).
+- **Catch records:** every landed fish rolls a weight (`rollWeightKg`, `WEIGHT_KG` per tier) shown in the catch toast; fight time comes from `CatchMinigame.elapsed`; `recordPlate` now takes the species.
+- **Navigator's Logbook** (`FishJournalScene.ts`, Phaser canvas art, serif ink text): leather book on a walnut desk, aged parchment pages with worn edges, stitched spine, compass-rose watermark, crimson ribbon, brass Close plate. Leather side tabs (1-4): Species (4x4 card grid, uncaught = sepia "???" + depth hint; field-guide entry with depth gauge, flavor + fight note from `SPECIES_FLAVOR`, records, Bronze/Silver/Gold wax seals + progress), Legendaries (crimson-and-gold trophy plates, Legendary wax seal once landed), Records (totals, record holders, medal shelf with captions), Rivals. Still opens as an overlay from the Pause menu.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -153,7 +160,7 @@ jeju-fishing/
     │                # avatarData, boatCosmeticsData, journalData, coolerData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
-    │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene
+    │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene
     ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
