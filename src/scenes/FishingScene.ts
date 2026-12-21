@@ -469,8 +469,9 @@ export class FishingScene extends Phaser.Scene {
     const slots = GameState.slotsOf(state.caught);
     this.hud.showEndCard(this.timeLeft > 0 ? 'Heading in early' : 'Sun is setting', `${state.caught.length} fish, ${slots} slot${slots === 1 ? '' : 's'} caught`);
     this.time.delayedCall(1600, () => {
-      if (GameState.slotsOf(state.caught) > state.capacity) goTo(this, 'CoolerSelect');
-      else { state.cooler = [...state.caught]; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
+      // v0.4: every catch gets packed into the cooler's ice grid (shapes may not fit even when slots do).
+      if (state.caught.length) goTo(this, 'CoolerSelect');
+      else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
     });
   }
 }

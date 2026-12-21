@@ -5,7 +5,7 @@
 import Phaser from 'phaser';
 import {
   AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY,
-  SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
 import { GLASS, PALETTE } from '../config/gameConfig';
@@ -298,7 +298,9 @@ export class CookingScene extends Phaser.Scene {
     const perfect = acc >= PERFECT_ACCURACY;
     this.streak = perfect ? this.streak + 1 : 0;
     const streakBonus = perfect ? (this.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
-    const pay = Math.round(payout(fish.species, acc, craving, done) * (1 + streakBonus));
+    // Fresh-Packed tip (v0.4): a 100%-filled cooler adds +10% to every plate tonight (a Burnt plate still pays $0).
+    const tip = state.tightPack ? TIGHT_PACK_TIP : 0;
+    const pay = Math.round(payout(fish.species, acc, craving, done) * (1 + streakBonus + tip));
     state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
     this.earnings += pay;
     const awards = recordPlate(pay, perfect);
