@@ -1,6 +1,9 @@
 // Harbor shop: boat/cooler and rod upgrades, plus locked Coming Soon locations.
 // v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
+// v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
+// Sunset Hangout (with his black-cat girlfriend). Debug: set `window.__catMode = 0..3` before entering
+// the Harbor to force a routine.
 import Phaser from 'phaser';
 import { BOATS, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
@@ -12,7 +15,7 @@ import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
 import { goTo, stopOverlays } from '../ui/widgets';
 
 export class UpgradeShopScene extends Phaser.Scene {
-  private dock!: HarborDock;
+  dock!: HarborDock;
   private ui!: ShopOverlay;
 
   constructor() { super('UpgradeShop'); }
@@ -26,7 +29,10 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     audio.setAmbient('day');
 
-    this.dock = createHarborDock(this);
+    this.dock = createHarborDock(this, {
+      catMode: UpgradeShopScene.catMode(),
+      catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => audio.meow(k, v) },
+    });
     this.ui = mountShopOverlay(this, {
       buyBoat: () => this.buy('boat'),
       buyRod: () => this.buy('rod'),
@@ -41,6 +47,12 @@ export class UpgradeShopScene extends Phaser.Scene {
         goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
       },
     });
+  }
+
+  /** Today's pier routine: `window.__catMode` (debug override) or day % 4. */
+  static catMode(): number {
+    const forced = (window as unknown as { __catMode?: unknown }).__catMode;
+    return typeof forced === 'number' && Number.isFinite(forced) ? forced : state.day % 4;
   }
 
   private leave(key: string, data?: object): void {

@@ -1,0 +1,156 @@
+/* Pack the Cooler: "Nautical Sea-Glass" summary panel (theme-nautical), v0.4. Scoped under .cooler-ui.
+   The panel docks to the right of the canvas (canvas x 676-944); the tray and ice grid on the left
+   are Phaser and must never be covered. Canvas-anchored offsets use calc(Npx * --k); the rest is em. */
+
+.cooler-ui {
+  --edge: calc(16px * var(--k, 1));
+  --brass-1: #ffe7ae;
+  --brass-2: #e9bd62;
+  --brass-3: #b8862c;
+  --mint: #5ee8a6;
+  --amber: #ffcd5a;
+}
+
+.cooler-ui .cl-panel {
+  position: absolute;
+  top: var(--edge); bottom: var(--edge);
+  left: calc(676px * var(--k, 1)); right: var(--edge);
+  display: flex; flex-direction: column; gap: 0.62em;
+  padding: 0.85em 0.95em 0.8em;
+  border-radius: 1.15em;
+  overflow: hidden;
+  /* Slightly denser sea-glass so the planks behind never wash out the numbers. */
+  --glass-bg: rgba(7, 30, 46, 0.72);
+}
+
+/* ---------- Header ---------- */
+.cooler-ui .cl-head { display: flex; flex-direction: column; gap: 0.12em; }
+.cooler-ui .cl-eyebrow {
+  font-size: 0.72em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent);
+}
+.cooler-ui .cl-title {
+  margin: 0;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700; font-size: 1.55em; line-height: 1.05;
+  color: #f2feff;
+  text-shadow: 0 0.06em 0 rgba(0, 40, 60, 0.6), 0 0 0.7em rgba(120, 230, 240, 0.28);
+  white-space: nowrap;
+}
+.cooler-ui .cl-sub { font-size: 0.82em; color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.cooler-ui .cl-label {
+  font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--glass-text-soft);
+}
+
+/* ---------- Est. Night Value ---------- */
+.cooler-ui .cl-value {
+  display: flex; flex-direction: column; gap: 0.1em;
+  padding: 0.55em 0.75em 0.6em;
+  border-radius: 0.85em;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(166, 238, 240, 0.18);
+}
+.cooler-ui .cl-value__num {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 2em; font-weight: 700; line-height: 1.05;
+  color: var(--amber);
+  text-shadow: 0 0 0.6em rgba(255, 200, 90, 0.35);
+  font-variant-numeric: tabular-nums;
+}
+.cooler-ui .cl-value__sub { font-size: 0.8em; color: var(--glass-text-soft); }
+
+/* ---------- Cravings ---------- */
+.cooler-ui .cl-cravings { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em; }
+.cooler-ui .cl-cravings__label { font-size: 0.72em; font-weight: 700; color: var(--amber); margin-right: 0.15em; }
+.cooler-ui .cl-chip {
+  font-size: 0.75em; font-weight: 800; color: #3a2606;
+  padding: 0.18em 0.6em; border-radius: 999px;
+  background: linear-gradient(180deg, #ffe7a8, #f0b848);
+  border: 1px solid rgba(255, 246, 220, 0.85);
+  box-shadow: 0 0 0.7em rgba(255, 196, 96, 0.4);
+}
+
+/* ---------- Ice tiles + Tight-Pack ---------- */
+.cooler-ui .cl-tiles { display: flex; flex-direction: column; gap: 0.35em; }
+.cooler-ui .cl-tiles__row { display: flex; align-items: baseline; justify-content: space-between; }
+.cooler-ui .cl-tiles__num { font-weight: 800; color: var(--glass-text); font-variant-numeric: tabular-nums; }
+.cooler-ui .cl-meter {
+  position: relative; height: 0.62em; border-radius: 999px; overflow: hidden;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(166, 238, 240, 0.22);
+}
+.cooler-ui .cl-meter__fill {
+  position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, #8ee6f4, #2aa6c4);
+  box-shadow: 0 0 0.6em rgba(120, 220, 240, 0.5);
+  transition: width 260ms cubic-bezier(.2, .8, .2, 1), background 200ms ease;
+}
+.cooler-ui .cl-meter.is-full .cl-meter__fill { background: linear-gradient(180deg, #a6ffd2, #2ec486); box-shadow: 0 0 0.8em rgba(94, 232, 166, 0.65); }
+
+.cooler-ui .cl-tight { min-height: 2.1em; display: flex; align-items: center; }
+.cooler-ui .cl-tight__hint { font-size: 0.78em; color: var(--glass-text-soft); }
+.cooler-ui .cl-tight__hint b { color: var(--mint); font-weight: 800; white-space: nowrap; }
+.cooler-ui .cl-badge {
+  display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.3em 0.75em 0.3em 0.35em;
+  border-radius: 999px;
+  color: #06331f; font-size: 0.82em; white-space: nowrap;
+  background: linear-gradient(180deg, #d4fff0 0%, #7cf0bc 55%, #34c88a 100%);
+  border: 1px solid rgba(230, 255, 245, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 1em rgba(94, 232, 166, 0.55);
+}
+.cooler-ui .cl-badge b { font-weight: 800; }
+.cooler-ui .cl-badge__flake {
+  width: 1.55em; height: 1.55em; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  background: radial-gradient(circle at 35% 30%, #ffffff, #b8f4ff 70%);
+  color: #1a7aa0; font-size: 0.95em;
+  border: 1px solid rgba(20, 110, 140, 0.35);
+}
+.cooler-ui .cl-tight.is-pop .cl-badge { animation: cl-pop 520ms cubic-bezier(.2, 1.6, .4, 1) both; }
+.cooler-ui .cl-tight.is-pop .cl-badge::after { content: none; }
+@keyframes cl-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+/* ---------- Actions ---------- */
+.cooler-ui .cl-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.4em; }
+.cooler-ui .cl-actions .g-btn { padding: 0.56em 0.7em; min-width: 0; }
+.cooler-ui .cl-auto__icon { color: var(--amber); font-size: 0.95em; }
+.cooler-ui .cl-clear { color: var(--glass-text-soft); font-size: 0.88em; }
+.cooler-ui .cl-toggle .g-switch { width: 100%; justify-content: space-between; font-size: 0.9em; }
+.cooler-ui .cl-spacer { flex: 1 1 0; min-height: 0; }
+.cooler-ui .cl-leave { width: 100%; font-size: 1.02em; padding: 0.72em 1em; }
+.cooler-ui .cl-leave.is-warn {
+  background: linear-gradient(180deg, #ffb070, #d9703a);
+  border-color: rgba(255, 226, 200, 0.7);
+}
+.cooler-ui .cl-note { margin: 0; font-size: 0.72em; text-align: center; color: var(--glass-text-soft); }
+.cooler-ui .cl-note--lock { text-align: left; opacity: 0.85; }
+
+/* ---------- Short canvases / Large UI Scale: tighten so Head to Beach Grill always fits ---------- */
+.cooler-ui { container-type: size; container-name: cooler; }
+@container cooler (max-height: 34em) {
+  .cooler-ui .cl-panel { gap: 0.4em; padding: 0.65em 0.8em 0.6em; }
+  .cooler-ui .cl-eyebrow { display: none; }
+  .cooler-ui .cl-title { font-size: 1.35em; }
+  .cooler-ui .cl-value { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 0.6em; padding: 0.4em 0.65em; }
+  .cooler-ui .cl-value .cl-label { flex-basis: 100%; }
+  .cooler-ui .cl-value__num { font-size: 1.55em; }
+  .cooler-ui .cl-tiles { gap: 0.25em; }
+  .cooler-ui .cl-tight { min-height: 1.7em; }
+  .cooler-ui .cl-actions .g-btn { padding: 0.45em 0.6em; }
+  .cooler-ui .cl-leave { padding: 0.6em 0.9em; }
+  .cooler-ui .cl-note--lock { display: none; }
+}
+@container cooler (max-height: 29em) {
+  .cooler-ui .cl-panel { font-size: 0.86em; }
+  .cooler-ui .cl-sub { display: none; }
+  .cooler-ui .cl-value__sub { font-size: 0.74em; }
+  .cooler-ui .cl-toggle .g-switch { padding-top: 0.2em; padding-bottom: 0.2em; }
+}

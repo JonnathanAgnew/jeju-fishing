@@ -81,7 +81,7 @@
 - **Beach Grill:** moonlit charcoal shack (`src/ui/cooking/shackArt.ts`: string lights, flickering neon fish sign, spice shelf, coals and embers that follow grill temp, crab / boombox / cooler eggs). DOM UI `src/ui/dom/cookingOverlay.ts` (`.theme-ember`): top bar with Pause, 3 order tickets (click = click that guest; no timers; nothing leaks while the lid is closed), temp gauge + lid toggle + Serve, seasoning/topping trays. PauseMenu's own HUD button is hidden on this scene by scoped CSS.
 - **Award toasts** (`milestonePopup.ts`) are DOM now (`src/ui/dom/awards.css`), so they show above the HUD layers.
 - Each scene's CSS is scoped under its own layer class; workers never edit `glass.css`, `UiOverlay.ts` or `uiScale.ts`.
-- Still Phaser UI: Avatar/Boat customize, Cooler select, Night summary, Fish Journal, Transition vignettes, catch minigame bar.
+- Still Phaser UI: Avatar customize, Night summary, Fish Journal, Transition vignettes, catch minigame bar. (Boat Look went DOM in v0.4 Pass 1; Cooler select is a Phaser grid with a DOM side panel since v0.4 Pass 2.)
 
 ## v0.4 Alpha, Pass 1 (built): starter gear, slower economy, Tug Bubbles
 - **6-level gear ladders** (`upgradeData.ts`): new Lv.1 `Plywood Raft` (Lunchbox, 5 slots, pixel raft on blue drums in `boatModels.ts`) and `Stick & String` rod (crooked branch + knotted string in `gearPreview.ts` / `boatArt.ts`). Old Kayak $180 → Island Cruiser $3800; Bamboo $120 → Halla Master $2800.
@@ -91,6 +91,11 @@
 - **Hull paint on every boat** (`BoatCosmetics.paints` per level, owned paints shared). Boat Look screen is DOM glass (`src/ui/dom/boatLookOverlay.ts` + `boatLook.css`, `.theme-boathouse`) with Hull Paint and Decals tabs over a full-screen pixel harbor.
 - **Fixes:** serving is blocked while the grill lid is closed (lid rattle + "Open the lid first"); one bottom hint pill on Day 1; "Last Cast": nightfall waits for a hooked fish; camera leads upward while reeling an empty hook (`OCEAN.reelLookAhead`).
 - **Dark glass:** new `night` / `slate` glass tones and a `glass` button variant in `widgets.ts`; catch bar, plate popup, Avatar, Night Summary and Fish Journal use them. Beach Grill tickets are denser.
+
+## v0.4 Alpha, Pass 2 (built): Pack the Cooler + Harbor cats
+- **Pack the Cooler** (`CoolerSelectScene.ts`, `src/systems/CoolerPacker.ts`, `src/config/coolerData.ts`, DOM panel `src/ui/dom/coolerOverlay.ts` + `.css`, `.theme-nautical`): every day with a catch ends here. Grids by boat level: 3×2 (ice pack bottom-right), 5×2, 5×3, 6×4 (2 corner ice packs), 6×5, 8×5. Each fish is a polyomino by tier/species (`SHAPES`, `SPECIES_SHAPE`). Drag and drop, right-click or `R` rotates, green snap outline when it fits, red shake when blocked. Unpacked fish are released. Filling 100% of usable tiles sets `state.tightPack` (reset in `startDay`), which adds `TIGHT_PACK_TIP` (+10%, `cookingData.ts`) to every plate that night. **Auto-Pack** is a value-first branch-and-bound solver; "Auto-Pack on arrival" (`state.autoPackOnArrival`, saved) unlocks at Boat Lv.3.
+- **Harbor cats** (`harborArt.ts`, `UpgradeShopScene.ts`): a pettable dock cat with a 4-day pier routine by `day % 4` (0 Cooler Nap, 1 Pier Stroll, 2 Pier Fishing with a sardine, 3 Sunset Hangout with his black-cat girlfriend; both pettable). Petting gives squint/stretch, hearts and a purr; ambient meows every ~14-22 s. Clicks reach the canvas through `#ui-root`. Debug: `window.__catMode = 0..3` before entering the Harbor. The cooler on the pier is now drawn live with the cats.
+- **Audio** (`AudioManager.ts`): procedural `purr(kind)` and `meow(kind, volume)` (tom lower, queen higher) on the SFX bus, silent when Sound is off.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
@@ -137,11 +142,11 @@ jeju-fishing/
     ├── main.ts
     ├── state/       # GameState + SaveSystem (localStorage)
     ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
-    │                # avatarData, boatCosmeticsData, journalData
+    │                # avatarData, boatCosmeticsData, journalData, coolerData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 
