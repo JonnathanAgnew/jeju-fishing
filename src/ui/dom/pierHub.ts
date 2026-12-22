@@ -69,8 +69,10 @@ export function createPierHub(layer: HTMLElement, act: { play(scene: string): vo
 
   function refresh(): void {
     const hot = pierHighlights();
-    badge.textContent = hot.length > 1 ? `${hot.length} READY` : hot[0]?.status ?? '';
-    badge.hidden = !hot.length;
+    const idle = pierActivities().some((a) => a.tone === 'play');
+    badge.textContent = hot.length > 1 && hot[0].tone !== 'derby' ? `${hot.length} READY` : hot[0]?.status ?? 'PLAY';
+    badge.hidden = !hot.length && !idle;
+    badge.className = `pier-pill pier-pill--${hot[0]?.tone ?? 'play'}`;
     if (!scrim.hidden) {
       // Rebuilding drops focus: put it back on the matching control for keyboard players.
       const controls = () => [...list.querySelectorAll<HTMLButtonElement>('button')];

@@ -399,6 +399,100 @@ class AudioManager {
     this.noise(0.07, 0.2, 'bandpass', 2100, { q: 3 });
   }
 
+  private lastBeep = 0;
+  /** Metal detector: call every frame with signal 0-1. Beeps come faster and higher as it climbs; silent near 0. */
+  detectorBeep(signal: number): void {
+    const ctx = this.ready(); if (!ctx || signal < 0.04) return;
+    const s = Math.min(1, signal);
+    if (ctx.currentTime - this.lastBeep < 0.75 - 0.67 * Math.sqrt(s)) return;
+    this.lastBeep = ctx.currentTime;
+    this.tone(420 + s * 1100, 0.05 + (1 - s) * 0.03, 'square', 0.03 + s * 0.03);
+    this.tone((420 + s * 1100) * 2, 0.04, 'sine', 0.015);
+  }
+
+  /** Scoop biting into wet sand. */
+  dig(): void {
+    this.noise(0.22, 0.24, 'bandpass', 1100, { to: 380, q: 0.9 });
+    this.noise(0.18, 0.1, 'highpass', 3000, { delay: 0.12 });
+  }
+
+  /** Knife through citrus: a quick swish and a juicy snick. */
+  slice(): void {
+    this.noise(0.09, 0.14, 'highpass', 2600, { to: 6000 });
+    this.noise(0.12, 0.2, 'bandpass', 1300, { to: 500, q: 1.4, delay: 0.05 });
+  }
+
+  /** Juicer pump, strength 0-1: a wet squelch. */
+  squish(strength = 0.5): void {
+    this.noise(0.16, 0.12 + strength * 0.12, 'bandpass', 700, { to: 260, q: 2.5 });
+    this.tone(260 + strength * 80, 0.14, 'sine', 0.1, { to: 120 });
+  }
+
+  /** Juice filling a glass; fill 0-1 raises the pitch. */
+  pour(fill = 0.5): void {
+    this.noise(0.3, 0.06, 'bandpass', 1200 + fill * 1200, { q: 3 });
+    this.tone(420 + fill * 420, 0.28, 'sine', 0.04, { to: 560 + fill * 520 });
+  }
+
+  /** Two glasses touching. */
+  clink(): void {
+    [2350, 3520, 5010].forEach((f, i) => this.tone(f, 0.35 - i * 0.08, 'sine', 0.05 - i * 0.012));
+  }
+
+  private lastRub = 0;
+  /** Rubbing loop, call every frame while moving (rate-limits itself). speed 0-1. */
+  rub(kind: 'sand' | 'brush' | 'polish', speed: number): void {
+    const ctx = this.ready(); if (!ctx || speed <= 0.02) return;
+    const s = Math.min(1, speed);
+    if (ctx.currentTime - this.lastRub < 0.1 - s * 0.04) return;
+    this.lastRub = ctx.currentTime;
+    if (kind === 'sand') this.noise(0.09, 0.05 + s * 0.07, 'bandpass', 3000 + s * 1500, { q: 0.8 });
+    else if (kind === 'brush') this.noise(0.11, 0.04 + s * 0.05, 'bandpass', 900 + s * 400, { q: 1.2 });
+    else { this.noise(0.07, 0.03 + s * 0.03, 'bandpass', 1800, { q: 3 }); this.tone(1300 + s * 900 + Math.random() * 120, 0.05, 'sine', 0.012 + s * 0.012); }
+  }
+
+  /** Underwater stroke: a soft low swish. */
+  swim(): void { this.noise(0.28, 0.07, 'lowpass', 520, { to: 180, attack: 0.05 }); }
+
+  /** Bubbles rising. */
+  bubbles(n = 4): void {
+    for (let i = 0; i < n; i++) this.tone(380 + Math.random() * 500, 0.07, 'sine', 0.035, { to: 900 + Math.random() * 500, delay: i * 0.06 });
+  }
+
+  /** Pry tool levering shell off rock; done = it pops free. */
+  pry(done: boolean): void {
+    this.noise(0.07, 0.14, 'bandpass', 1700, { q: 4 });
+    if (done) { this.tone(240, 0.12, 'triangle', 0.16, { to: 620 }); this.noise(0.1, 0.14, 'highpass', 2400, { delay: 0.03 }); }
+  }
+
+  /** Jellyfish sting. */
+  zap(): void {
+    this.tone(1500, 0.22, 'sawtooth', 0.06, { to: 180 });
+    this.noise(0.2, 0.12, 'highpass', 3800);
+    this.tone(90, 0.25, 'sine', 0.18, { to: 50 });
+  }
+
+  /** Low-air heartbeat: two soft thumps. */
+  heartbeat(): void {
+    this.tone(62, 0.12, 'sine', 0.24, { to: 44 });
+    this.tone(56, 0.14, 'sine', 0.18, { to: 40, delay: 0.17 });
+  }
+
+  /** Sumbisori: the haenyeo's whistling breath as she breaks the surface. */
+  sumbisori(): void {
+    this.noise(0.5, 0.1, 'bandpass', 2300, { to: 3100, q: 9, attack: 0.08 });
+    this.tone(2100, 0.55, 'sine', 0.05, { to: 2700, attack: 0.1 });
+  }
+
+  /** Rod whipping forward, power 0-1. */
+  whoosh(power = 0.5): void { this.noise(0.22 + power * 0.18, 0.12 + power * 0.1, 'bandpass', 700, { to: 2600 + power * 1600, q: 1.2 }); }
+
+  /** Pier crowd cheering, size 0-1. */
+  cheer(size = 0.5): void {
+    this.noise(0.9 + size * 0.7, 0.06 + size * 0.08, 'bandpass', 1100, { to: 1500, q: 0.7, attack: 0.18 });
+    for (let i = 0; i < 3 + size * 6; i++) this.tone(480 + Math.random() * 420, 0.25, 'triangle', 0.018, { to: 700 + Math.random() * 500, delay: Math.random() * 0.5, attack: 0.05 });
+  }
+
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
 
   // ---------- harbor cats (v0.4) ----------

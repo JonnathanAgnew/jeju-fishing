@@ -15,6 +15,8 @@ import { DEFAULT_CAT, type CatCosmetics } from '../../config/catCosmeticsData';
 import { catPalette, drawCat } from './catStyle';
 import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
 import { drawRodPreview } from '../gearPreview';
+import { state } from '../../state/GameState';
+import { addLeaningBoard } from '../surf/boardArt';
 
 const W = 480, H = 270;
 const HORIZON = 120;
@@ -859,6 +861,8 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   scene.add.image(0, 0, BG_KEY).setOrigin(0).setDepth(0);
   const waterG = scene.add.graphics().setDepth(1);
   scene.add.image(0, 0, FG_KEY).setOrigin(0).setDepth(1.5);
+  // v0.6: your latest custom surfboard leans on the lantern post, behind the cats and the mooring rope.
+  if (state.lastSurfboard) addLeaningBoard(scene, state.lastSurfboard, { x: 270, footY: DECK + 1, len: 54, angle: -9 }).setDepth(1.4);
   const boat = new BoatView(scene, 0, WATER, currentBoatLook());
   boat.setRodVisible(false).setDepth(2);
   const topG = scene.add.graphics().setDepth(3);

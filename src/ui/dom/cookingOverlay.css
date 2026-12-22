@@ -38,6 +38,16 @@
 .cook-ui .cook-unit { color: var(--glass-text-soft); font-weight: 600; font-size: 0.92em; }
 .cook-ui .cook-star { color: #ffd46a; text-shadow: 0 0 0.5em rgba(255, 196, 90, 0.6); }
 .cook-ui .cook-stat--earned .cook-num { color: #ffd46a; }
+/* Hallabong Ade: pixel glass icon at whole canvas pixels, golden count. */
+.cook-ui .cook-ade { align-items: center; }
+.cook-ui .cook-ade__icon { height: calc(28px * var(--k, 1)); width: auto; margin: calc(-7px * var(--k, 1)) 0; image-rendering: pixelated; }
+.cook-ui .cook-ade .cook-num { color: #ffc04a; }
+/* Large UI Scales: a long streak needs the room, so the ade pill keeps only its icon and count. */
+.cook-ui .cook-top { container: cook-top / inline-size; }
+@container cook-top (max-width: 55em) {
+  .cook-ui .cook-ade .cook-unit, .cook-ui .cook-top__group:has(.cook-ade) .cook-night__place { display: none; }
+}
+.cook-ui .cook-ade.is-out { opacity: 0.55; }
 .cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
 .cook-ui .cook-streak.is-on { display: inline-flex; }
 .cook-ui .cook-close { font-size: 0.88em; padding: 0.5em 1.1em; }
@@ -244,3 +254,18 @@
 .cook-ui.is-prepping > * { opacity: 0.3; transition: opacity 140ms ease; }
 .cook-ui.is-prepping button, .cook-ui.is-prepping .ui-interactive { pointer-events: none !important; }
 .cook-ui .cook-tray__hint b { color: #ffd27a; font-weight: 800; }
+
+/* v0.6: Luxury Reef Garnish switch, only on nights with abalone or uni in the pantry. */
+.cook-ui .cook-tray.is-idle .cook-reef__toggle { opacity: 1; }
+.cook-ui .cook-reef__toggle:disabled { opacity: 0.5; cursor: default; }
+.cook-ui .cook-reef__toggle kbd { font: inherit; font-size: 0.85em; opacity: 0.7; }
+.cook-ui .cook-reef__switch { position: relative; width: 1.9em; height: 1.05em; border-radius: 1em; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
+.cook-ui .cook-reef__switch::after { content: ''; position: absolute; top: 0.17em; left: 0.17em; width: 0.71em; height: 0.71em; border-radius: 50%; background: #fff; transition: transform 140ms ease; }
+.cook-ui [aria-pressed='true'] > .cook-reef__switch { background: rgba(60, 24, 6, 0.75); }
+.cook-ui [aria-pressed='true'] > .cook-reef__switch::after { transform: translateX(0.85em); }
+.cook-ui .cook-reef__n { display: inline-flex; align-items: center; gap: 0.35em; margin-left: 0.5em; font-size: 0.8em; color: var(--glass-text-soft); }
+.cook-ui .cook-reef__n b { color: var(--glass-text); font-variant-numeric: tabular-nums; }
+.cook-ui .cook-reef__n img { height: 1.5em; width: auto; margin: -0.3em 0; image-rendering: pixelated; }
+.cook-ui .cook-reef__n.is-out { opacity: 0.5; }
+/* The extra row must not push the tray over the bamboo fan at large UI Scales. */
+.cook-ui .cook-tray:has(.cook-reef) { font-size: min(1em, calc(var(--cap) * 0.83)); }

@@ -1,0 +1,140 @@
+/* Beach metal detector (theme-nautical). Scoped under .detector-ui. Type and controls are em (UI
+   Scale); anything lined up with the canvas uses % or calc(Npx * --k). */
+.detector-ui {
+  container-type: size;
+  --edge: calc(14px * var(--k, 1));
+  --sun: #ffd87a;
+}
+.detector-ui [hidden] { display: none; }
+.detector-ui .glass { --glass-bg: rgba(8, 44, 62, 0.74); }
+.detector-ui .md-label { font-size: 0.72em; font-weight: 600; color: var(--glass-text-soft); line-height: 1.1; }
+.detector-ui .md-sprite { display: block; image-rendering: pixelated; width: calc(var(--w) * var(--sx, 2) * 1px * var(--k, 1)); height: calc(var(--h) * var(--sx, 2) * 1px * var(--k, 1)); }
+
+/* ---------- Control box ---------- */
+.detector-ui .md-console {
+  position: absolute; top: calc(10px * var(--k, 1)); left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 0.9em;
+  padding: 0.5em 0.95em; border-radius: 1em;
+}
+.detector-ui .md-battery { position: relative; display: grid; justify-items: start; gap: 0.28em; width: 4.7em; }
+.detector-ui .md-cells {
+  position: relative; display: flex; gap: 0.12em; padding: 0.16em; border-radius: 0.28em;
+  background: #06202c; border: 1px solid rgba(214, 244, 246, 0.6);
+}
+.detector-ui .md-cells::after { content: ''; position: absolute; left: 100%; top: 28%; bottom: 28%; width: 0.2em; border-radius: 0 0.12em 0.12em 0; background: rgba(214, 244, 246, 0.6); }
+.detector-ui .md-cells i { width: 0.34em; height: 0.85em; border-radius: 0.08em; background: rgba(160, 220, 220, 0.12); }
+.detector-ui .md-cells i.is-on { background: #8fe6c0; }
+.detector-ui .md-secs { font-weight: 700; font-size: 0.86em; line-height: 1; }
+.detector-ui .is-low .md-cells i.is-on { background: #ff7a58; }
+.detector-ui .is-low .md-secs { color: #ffb39c; }
+.detector-ui .md-drain { position: absolute; left: 2.7em; bottom: -0.12em; white-space: nowrap; line-height: 1; font-size: 0.95em; font-weight: 700; color: #ffb39c; animation: md-drain 1s ease-out forwards; }
+@keyframes md-drain { 0% { opacity: 0; transform: scale(1.5); } 18% { opacity: 1; transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(0.4em); } }
+
+/* The LED bank: real little domes, set in smoked acrylic. */
+.detector-ui .md-meter {
+  padding: 0.42em 0.5em; border-radius: 0.5em;
+  background: linear-gradient(180deg, #04121a, #0a2430);
+  box-shadow: inset 0 0.12em 0.4em rgba(0, 0, 0, 0.8), 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.detector-ui .md-leds { display: flex; align-items: flex-end; gap: 0.13em; height: 3.17em; }
+.detector-ui .md-col { display: flex; flex-direction: column; gap: 0.13em; --on: #4df0a0; --core: #e6fff2; --off: #123c34; }
+.detector-ui .md-col.is-amber { --on: #ffb52e; --core: #fff4d2; --off: #42331a; }
+.detector-ui .md-col.is-red { --on: #ff4632; --core: #ffe0d6; --off: #451d20; }
+.detector-ui .md-col i {
+  width: 0.42em; height: 0.42em; border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, rgba(255, 255, 255, 0.35) 0 8%, var(--off) 34%, #061219 100%);
+  transition: background-color 60ms linear;
+}
+.detector-ui .md-col.is-on i {
+  background: radial-gradient(circle at 42% 36%, var(--core) 0 16%, var(--on) 52%, var(--on) 100%);
+  box-shadow: 0 0 0.42em var(--on);
+}
+.detector-ui .md-read { width: 5.4em; display: grid; gap: 0.12em; }
+.detector-ui .md-word { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.16em; line-height: 1.1; white-space: nowrap; }
+.detector-ui .md-word[data-tone='green'] { color: #9af5c8; }
+.detector-ui .md-word[data-tone='amber'] { color: #ffd27a; }
+.detector-ui .md-word[data-tone='red'] { color: #ff9c86; }
+
+.detector-ui .md-leave { position: absolute; top: calc(10px * var(--k, 1)); right: var(--edge); font-size: 0.8em; padding: 0.45em 1.05em; }
+
+/* ---------- Dig: rides under the coil ---------- */
+.detector-ui .md-dig {
+  position: absolute; top: 76.5%; transform: translateX(-50%);
+  padding: 0.42em 1.05em; gap: 0.55em;
+}
+.detector-ui .md-dig:active { transform: translateX(-50%) translateY(1px); }
+.detector-ui .md-dig kbd { font: inherit; font-size: 0.72em; padding: 0.08em 0.5em; border-radius: 0.4em; background: rgba(2, 40, 50, 0.38); }
+.detector-ui .md-dig.is-hot { background: linear-gradient(180deg, #ff8a5c, #d8432e); border-color: #ffd9c4; box-shadow: 0 0 0 0.22em rgba(255, 120, 80, 0.4), 0 0 1.4em rgba(255, 90, 50, 0.75); }
+.detector-ui .md-dig.is-busy { opacity: 0.45; }
+
+/* A relic gets the screen to itself. */
+.detector-ui .md-console, .detector-ui .md-dig { transition: opacity 200ms ease; }
+.detector-ui .is-quiet .md-console, .detector-ui .is-quiet .md-dig { opacity: 0; }
+
+/* ---------- Bottom row ---------- */
+.detector-ui .md-bottom { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(10px * var(--k, 1)); display: flex; align-items: center; gap: 0.8em; }
+.detector-ui .md-tray { flex: none; display: flex; align-items: center; gap: 0.35em; padding: 0.3em 0.9em 0.3em 0.4em; border-radius: 0.8em; }
+.detector-ui .md-slot { display: grid; place-items: center; width: calc(34px * var(--k, 1)); height: calc(34px * var(--k, 1)); border-radius: calc(9px * var(--k, 1)); border: 1px dashed rgba(200, 240, 240, 0.4); }
+.detector-ui .md-slot.is-full { border: 1px solid rgba(255, 224, 150, 0.6); background: rgba(255, 224, 150, 0.16); animation: md-slot 260ms ease-out; }
+.detector-ui .md-slot .md-sprite { --sx: 1; }
+@keyframes md-slot { 40% { transform: scale(1.25); } }
+.detector-ui .md-cash { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.2em; color: var(--sun); min-width: 2em; text-align: right; }
+.detector-ui .md-msg { margin: 0 auto; padding: 0.45em 1.1em; border-radius: 1.2em; font-size: 0.92em; text-align: center; text-wrap: balance; transition: opacity 200ms ease; }
+.detector-ui .md-msg.is-off { opacity: 0; }
+.detector-ui .md-msg[data-tone='good'] { color: #ffe9b0; }
+.detector-ui .md-msg[data-tone='warn'] { color: #ffe3d8; }
+
+/* ---------- A find ---------- */
+.detector-ui .md-pop {
+  position: absolute; transform: translate(-50%, -100%);
+  display: flex; align-items: baseline; gap: 0.5em; white-space: nowrap;
+  font-size: 1.1em; font-family: 'Fredoka', system-ui, sans-serif; padding: 0.2em 0.85em 0.26em;
+  transition: opacity 200ms ease;
+}
+.detector-ui .md-pop b { font-weight: 700; }
+.detector-ui .md-pop__cash { font-weight: 700; color: var(--sun); }
+.detector-ui .md-pop.is-gone { opacity: 0; }
+.detector-ui .md-pop.is-relic {
+  left: 50%; transform: translate(-50%, 0);
+  display: grid; justify-items: center; gap: 0.1em; padding: 0.6em 1.5em 0.75em; border-radius: 1.1em;
+  font-size: 1em; --glass-rim: rgba(255, 216, 122, 0.75);
+  animation: md-card 260ms ease-out both;
+}
+.detector-ui .md-pop.is-relic .md-pop__kind { font-size: 0.86em; color: var(--sun); font-weight: 600; }
+.detector-ui .md-pop.is-relic b { font-size: 1.5em; line-height: 1.1; }
+.detector-ui .md-pop.is-relic .md-pop__cash { font-size: 1.3em; color: var(--sun); }
+.detector-ui .md-pop.is-relic .md-pop__note { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 0.85em; color: var(--glass-text-soft); }
+
+/* ---------- Cash-out ---------- */
+.detector-ui .md-card {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(23em, 80cqw); max-height: 96cqh; overflow: auto;
+  padding: 1.05em 1.3em 1.2em; border-radius: 1.3em; --glass-bg: rgba(6, 38, 54, 0.86);
+  animation: md-card 260ms ease-out both;
+}
+@keyframes md-card { from { opacity: 0; translate: 0 0.6em; } }
+.detector-ui .md-card h2 { margin: 0 0 0.4em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.55em; line-height: 1.1; }
+.detector-ui .md-rows { list-style: none; margin: 0; padding: 0; }
+.detector-ui .md-rows li { display: grid; grid-template-columns: calc(52px * var(--k, 1)) 1fr auto; align-items: center; gap: 0.7em; padding: 0.24em 0; }
+.detector-ui .md-spritebox { display: grid; place-items: center; height: calc(42px * var(--k, 1)); }
+.detector-ui .md-spritebox .md-sprite { --sx: 2; max-height: none; }
+.detector-ui .md-rows li .md-sprite[style*='--h: 2'] { --sx: 1.5; }
+.detector-ui .md-what { display: grid; line-height: 1.2; min-width: 0; }
+.detector-ui .md-what small { font-size: 0.78em; font-weight: 500; color: var(--glass-text-soft); }
+.detector-ui .md-amt { font-weight: 700; }
+.detector-ui .md-rows .is-relic b, .detector-ui .md-rows .is-relic .md-amt { color: var(--sun); }
+.detector-ui .md-total { display: flex; justify-content: space-between; margin: 0.4em 0 0; padding-top: 0.45em; border-top: 1px solid var(--glass-rim); font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.3em; color: var(--sun); }
+.detector-ui .md-note { margin: 0.35em 0 0; font-size: 0.82em; font-weight: 500; color: var(--glass-text-soft); }
+.detector-ui .md-empty p { margin: 0 0 0.6em; }
+.detector-ui .md-empty p + p { color: var(--glass-text-soft); font-weight: 500; }
+.detector-ui .md-main { width: 100%; margin-top: 0.8em; }
+
+@container (max-height: 30em) {
+  .detector-ui .md-card { padding: 0.75em 1.2em 0.85em; }
+  .detector-ui .md-card h2 { margin-bottom: 0.15em; font-size: 1.4em; }
+  .detector-ui .md-rows li { padding: 0.08em 0; }
+  .detector-ui .md-main { margin-top: 0.55em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .detector-ui .md-card, .detector-ui .md-pop.is-relic, .detector-ui .md-slot.is-full { animation: none; }
+}

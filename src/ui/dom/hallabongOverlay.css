@@ -1,0 +1,61 @@
+/* Hallabong Press (theme-boathouse, tinted to orange-leaf green). Scoped under .hallabong-ui. Type and
+   controls are em (UI Scale); anything lined up with the canvas uses calc(Npx * --k). */
+.hallabong-ui {
+  container-type: size;
+  --edge: calc(14px * var(--k, 1));
+  --glass-bg: rgba(16, 52, 38, 0.76);
+  --glass-rim: rgba(226, 246, 178, 0.4);
+  --glass-text: #fdfbea;
+  --glass-text-soft: rgba(240, 246, 220, 0.78);
+  --accent: #ffc04a;
+  --shadow-tint: 12, 34, 22;
+  --primary-top: #ffab3a; --primary-bot: #ef7a16; --primary-rim: rgba(255, 236, 190, 0.75); --primary-text: #3a1702;
+}
+.hallabong-ui [hidden] { display: none; }
+.hallabong-ui .g-btn--primary { text-shadow: none; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0.5em 1.3em -0.35em rgba(150, 66, 6, 0.65); }
+
+.hallabong-ui .hb-top { position: absolute; left: var(--edge); top: calc(10px * var(--k, 1)); display: flex; align-items: center; gap: 0.7em; }
+.hallabong-ui .hb-leave { position: absolute; right: var(--edge); top: calc(12px * var(--k, 1)); font-size: 0.82em; padding: 0.45em 1.1em; }
+
+/* The clock is a slice of the fruit: a segment goes every second. */
+.hallabong-ui .hb-clock { position: relative; width: calc(92px * var(--k, 1)); height: calc(92px * var(--k, 1)); display: grid; place-items: center; filter: drop-shadow(0 calc(3px * var(--k, 1)) calc(5px * var(--k, 1)) rgba(40, 24, 4, 0.45)); }
+.hallabong-ui .hb-clock svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hallabong-ui .hb-rind { fill: #ee7d18; stroke: #a8480a; stroke-width: 2; }
+.hallabong-ui .hb-pith { fill: #fff3d6; }
+.hallabong-ui .hb-wedge { fill: #ff9f2a; stroke: #ffc25a; stroke-width: 0.8; stroke-linejoin: round; }
+.hallabong-ui .hb-core { fill: #fff9e8; stroke: #f6c67a; stroke-width: 1; }
+.hallabong-ui .hb-clock b { position: relative; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: calc(24px * var(--k, 1)); line-height: 1; color: #6b2c04; }
+.hallabong-ui .hb-clock.is-low .hb-wedge { fill: #f2542c; stroke: #ff9270; }
+.hallabong-ui .hb-clock.is-low b { color: #c22a12; }
+.hallabong-ui .hb-clock.is-low { animation: hb-beat 1s ease-in-out infinite; }
+@keyframes hb-beat { 0%, 100% { transform: scale(1); } 18% { transform: scale(1.09); } }
+
+.hallabong-ui .hb-count b { display: inline-block; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.35em; line-height: 1; color: var(--accent); }
+.hallabong-ui .hb-count .is-bump { animation: hb-bump 280ms ease-out; }
+@keyframes hb-bump { 45% { transform: scale(1.45); } }
+
+.hallabong-ui .hb-msg {
+  position: absolute; left: var(--edge); bottom: calc(12px * var(--k, 1)); max-width: calc(340px * var(--k, 1));
+  margin: 0; padding: 0.42em 1.05em; border-radius: 1.2em; font-size: min(0.94em, calc(18.5px * var(--k, 1))); transition: opacity 180ms ease;
+}
+.hallabong-ui .hb-msg.is-off { opacity: 0; }
+
+.hallabong-ui .hb-card {
+  position: absolute; right: calc(20px * var(--k, 1)); top: calc(60px * var(--k, 1));
+  width: min(17.5em, calc(330px * var(--k, 1))); padding: 1.05em 1.25em 1.2em; border-radius: 1.3em;
+  --glass-bg: rgba(14, 48, 35, 0.86);
+  animation: hb-card 260ms ease-out both;
+}
+@keyframes hb-card { from { opacity: 0; translate: 0 0.6em; } }
+.hallabong-ui .hb-card h2 { margin: 0 0 0.35em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.6em; line-height: 1.1; color: #ffd27c; text-wrap: balance; }
+.hallabong-ui .hb-lead { margin: 0 0 0.7em; line-height: 1.4; }
+.hallabong-ui .hb-note { margin: -0.4em 0 0; font-size: 0.88em; color: var(--glass-text-soft); }
+.hallabong-ui .hb-how { display: grid; grid-template-columns: auto 1fr; gap: 0.3em 0.8em; margin: 0; padding-top: 0.6em; border-top: 1px solid var(--glass-rim); font-size: 0.86em; }
+.hallabong-ui .hb-how dt { color: var(--glass-text-soft); }
+.hallabong-ui .hb-how dd { margin: 0; }
+.hallabong-ui kbd { font: inherit; font-weight: 700; padding: 0.02em 0.5em; border-radius: 0.4em; background: rgba(255, 255, 255, 0.12); border: 1px solid var(--glass-rim); }
+.hallabong-ui .hb-main { width: 100%; margin-top: 1em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hallabong-ui .hb-card, .hallabong-ui .hb-clock.is-low, .hallabong-ui .hb-count .is-bump { animation: none; }
+}

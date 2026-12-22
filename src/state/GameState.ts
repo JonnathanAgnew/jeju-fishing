@@ -95,7 +95,14 @@ export interface SideActivityDays {
   metalDetectorDay: number; surfboardDay: number; reefDiveDay: number; hallabongDay: number; derbyDay: number;
 }
 export interface ReefToppings { abalone: number; uni: number; }
-export interface SurfboardDesign { shape: string; baseColor: string; stripeColor: string; }
+/** The last custom board you built (v0.6 Pass 2). Ids and CSS hex colors, see config/surfboardData.ts. */
+export interface SurfboardDesign {
+  shape: string;
+  baseColor: string;
+  stripeColor: string;
+  decal: string; // 'stripe' (racing stripe) or 'sunset'
+  fins: string;
+}
 
 export const emptyOrders = (): SpecialOrdersState => ({ day: 0, orders: [] });
 export const emptyTraps = (): CrabTrapsState => ({ owned: 0, deployed: false, lastHaulDay: 0, deployedDay: 0, shrimpLogged: 0 });
@@ -132,12 +139,16 @@ export interface NightLedger {
   flipTips: { count: number; tipEarned: number };
   /** Fresh-Packed (+10%) tight-pack tips. */
   tightPackBonus: number;
+  /** Hallabong Ade poured with a plate (v0.6): glasses and the citrus tips they earned. */
+  adePairings: { count: number; tipEarned: number };
+  /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
+  reefGarnish: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
   milestoneBounties: { title: string; cash: number }[];
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, milestoneBounties: [],
+  tightPackBonus: 0, adePairings: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 export interface SaveData {
@@ -291,7 +302,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; ade?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -309,6 +320,8 @@ export class GameState {
     }
     if (p.flip > 0) { L.flipTips.count += 1; L.flipTips.tipEarned += p.flip; }
     L.tightPackBonus += p.tight;
+    if (p.ade) { L.adePairings.count += 1; L.adePairings.tipEarned += p.ade; }
+    if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
 
   static slotsOf(list: CaughtFish[]): number {
@@ -317,6 +330,7 @@ export class GameState {
 
   advanceDay(): void {
     this.day += 1;
+    this.hallabongStock = 0; // fresh juice doesn't keep: unpoured glasses are gone by morning
     this.rollCravings();
     this.rollSea();
     // Rivals drift a little each day.
@@ -367,7 +381,10 @@ export class GameState {
     this.reefLuxuryToppings = { abalone: whole(d.reefLuxuryToppings?.abalone), uni: whole(d.reefLuxuryToppings?.uni) };
     const sb = d.lastSurfboard;
     this.lastSurfboard = sb && [sb.shape, sb.baseColor, sb.stripeColor].every((v) => typeof v === 'string')
-      ? { shape: sb.shape, baseColor: sb.baseColor, stripeColor: sb.stripeColor } : null;
+      ? {
+        shape: sb.shape, baseColor: sb.baseColor, stripeColor: sb.stripeColor,
+        decal: typeof sb.decal === 'string' ? sb.decal : 'stripe', fins: typeof sb.fins === 'string' ? sb.fins : 'thruster',
+      } : null;
     this.derbyBestScore = whole(d.derbyBestScore);
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();

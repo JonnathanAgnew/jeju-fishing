@@ -15,6 +15,14 @@ import { button, glassPanel, glassPill, goTo, money, stars, text } from '../ui/w
 // Sea-glass teal ink: readable on the dark Liquid Glass cards.
 const INK_TEAL = 0x6fe0e8; // v0.4: bright sea-glass teal on dark glass
 
+/** Shorten a label by its last word, ending in an ellipsis. False when only one word is left. */
+function trimWord(t: Phaser.GameObjects.Text): boolean {
+  const words = t.text.replace(/…"?$/, '').trim().split(/\s+/);
+  if (words.length < 2) return false;
+  t.setText(`${words.slice(0, -1).join(' ').replace(/[.,!?]+$/, '')}…${t.text.startsWith('"') ? '"' : ''}`);
+  return true;
+}
+
 export class NightSummaryScene extends Phaser.Scene {
   constructor() { super('NightSummary'); }
 
@@ -71,24 +79,24 @@ export class NightSummaryScene extends Phaser.Scene {
 
     // ---------- reviews ----------
     text(this, 220, 75, 'What guests are saying', { color: GLASS.ink, bold: true, scale: 1.1 });
-    let y = 89;
-    const bottom = state.rivalsPassed.length ? 134 : 150;
+    let y = 86;
+    const bottom = state.rivalsPassed.length ? 138 : 152;
     reviews.forEach((r) => {
-      if (y > bottom - 20) return;
-      const body = text(this, 224, y + 13, `"${r.text}"`, { color: GLASS.ink, maxWidth: 238 });
-      const h = Math.min(body.height + 16, bottom - y);
+      if (y > bottom - 23) return;
+      const body = text(this, 224, y + 12.5, `"${r.text}"`, { color: GLASS.ink, maxWidth: 238 });
+      while (body.height + 14 > bottom - y && trimWord(body)); // drop words until it fits its card
+      const h = Math.min(body.height + 14, bottom - y);
       glassPanel(g, 216, y, 250, h, { tone: 'slate', radius: 6, shadow: false });
       stars(this, 224, y + 3, r.stars, { number: false });
       text(this, 278, y + 3, r.author, { color: GLASS.inkSoft, bold: true });
       body.setDepth(1);
-      if (body.height + 16 > h) body.setCrop(0, 0, 238 * 4, (h - 15) * 4 / body.scaleY);
-      y += h + 3;
+      y += h + 2;
     });
     // Cooler stickers earned by passing rivals: a little shelf at the foot of the reviews card.
     if (state.rivalsPassed.length) {
-      glassPill(g, 216, 137, 250, 13, { tone: 'slate', shadow: false });
-      text(this, 224, 143.5, 'Cooler stickers', { color: GLASS.inkSoft, origin: [0, 0.5] });
-      state.rivalsPassed.forEach((r, i) => this.add.image(306 + i * 13, 143.5, stickerTexture(this, r)).setDepth(1));
+      glassPill(g, 216, 139.5, 250, 12.5, { tone: 'slate', shadow: false });
+      text(this, 224, 145.5, 'Cooler stickers', { color: GLASS.inkSoft, origin: [0, 0.5] });
+      state.rivalsPassed.forEach((r, i) => this.add.image(306 + i * 13, 145.5, stickerTexture(this, r)).setDepth(1));
     }
 
     // ---------- leaderboard ----------
@@ -128,7 +136,7 @@ export class NightSummaryScene extends Phaser.Scene {
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
     const count = () => {
-      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0);
+      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.adePairings.count ? 1 : 0);
       return 1 + Math.max(1, fishCap) + (L.accuracyAdjust ? 1 : 0) + (tips ? 1 + tips : 0) + (L.tightPackBonus ? 2 : 0)
         + (bountyCap ? 1 + bountyCap : 0);
     };
@@ -138,7 +146,7 @@ export class NightSummaryScene extends Phaser.Scene {
       else if (fishCap > 2) fishCap--;
       else break;
     }
-    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0);
+    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.adePairings.count ? 1 : 0);
     const fold = <T,>(items: T[], cap: number) => (items.length > cap ? { shown: items.slice(0, cap - 1), rest: items.slice(cap - 1) } : { shown: items, rest: [] as T[] });
 
     const rows: Row[] = [];
@@ -156,6 +164,8 @@ export class NightSummaryScene extends Phaser.Scene {
         rows.push(line(`Perfect plates, ${L.perfectTips.length} kinds (×${n})`, tip, GLASS.mint, tip ? undefined : 'full price'));
       } else for (const t of L.perfectTips) rows.push(line(`Perfect ${t.name} (×${t.count})`, t.tipEarned, GLASS.mint, t.tipEarned ? undefined : 'full price'));
       if (L.flipTips.count) rows.push(line(`Crispy flips (×${L.flipTips.count})`, L.flipTips.tipEarned, GLASS.mint));
+      if (L.reefGarnish.count) rows.push(line(`Luxury Reef Garnish (×${L.reefGarnish.count})`, L.reefGarnish.tipEarned, 0xff9ab0));
+      if (L.adePairings.count) rows.push(line(`Hallabong Ade Pairings (×${L.adePairings.count})`, L.adePairings.tipEarned, 0xffa83c));
     }
     if (L.tightPackBonus) { rows.push(head('Tight-Pack freshness')); rows.push(line('Fresh-Packed tips (+10%)', L.tightPackBonus, INK_TEAL)); }
     if (L.milestoneBounties.length) {
@@ -181,10 +191,10 @@ export class NightSummaryScene extends Phaser.Scene {
       const amt = r.note ?? (r.plain ? money(r.amount) : signed(r.amount));
       const label = text(this, x0 + 4, y, r.label, { color: r.color === GLASS.rose ? GLASS.rose : GLASS.ink });
       const val = text(this, x1, y, amt, { color: r.note ? GLASS.inkSoft : r.color ?? GLASS.ink, origin: [1, 0], bold: true });
+      while (label.width > x1 - x0 - val.width - 10 && trimWord(label));
       // Leader dots between label and price, like a real till receipt.
       const from = x0 + 4 + label.width + 3, to = x1 - val.width - 3;
       for (let dx = from; dx < to; dx += 3) g.fillStyle(0x9fc3dc, 0.35).fillRect(Math.round(dx), Math.round(y + 6), 1, 0.5);
-      if (label.width > x1 - x0 - val.width - 10) label.setCrop(0, 0, (x1 - x0 - val.width - 10) * 4 / label.scaleX, 100 * 4);
       y += rowH;
     });
 
