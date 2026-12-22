@@ -3,7 +3,7 @@
 // draw and play. To add an activity, add an entry to pierActivities().
 import { rollOrders } from '../config/ordersData';
 import { TRAP_COSTS } from '../config/trapData';
-import { state, type CaughtFish, type SpecialOrder } from '../state/GameState';
+import { state, type CaughtFish, type SideActivityDays, type SpecialOrder } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 
 // ---------- Special Orders ----------
@@ -93,6 +93,33 @@ export function sellHaul(cash: number, shrimp: number): void {
   SaveSystem.save();
 }
 
+// ---------- Once-a-day side games (v0.6 Pass 2) ----------
+
+export type DailyGame = keyof SideActivityDays;
+export const playedToday = (g: DailyGame): boolean => state.sideActivityDays[g] === state.day;
+
+/** Call on the player's first real action: today's go is spent, so quitting can't re-roll it. Saves. */
+export function beginDaily(g: DailyGame): void {
+  state.sideActivityDays[g] = state.day;
+  SaveSystem.save();
+}
+
+/** Pay out a finished side game. Call once per game. Saves. */
+export function payDaily(cash: number): void {
+  state.money += cash;
+  state.totalEarned += cash;
+  SaveSystem.save();
+}
+
+/** Glasses of Hallabong Ade one pressing can fill. */
+export const ADE_MAX_GLASSES = 8;
+
+/** Put today's glasses on ice for tonight's Beach Grill. Saves. */
+export function stockAde(glasses: number): void {
+  state.hallabongStock = Math.max(0, Math.min(ADE_MAX_GLASSES, Math.floor(glasses)));
+  SaveSystem.save();
+}
+
 // ---------- Harbor hub ----------
 
 export type PierTone = 'hot' | 'play' | 'wait' | 'done';
@@ -105,6 +132,11 @@ export interface PierActivity {
   tone: PierTone;
   canOpen: boolean;
   action: string; // button label
+}
+
+function daily(id: string, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierActivity {
+  const played = playedToday(game);
+  return { id, scene, name, blurb: played ? done : todo, status: played ? 'DONE TODAY' : 'PLAY', tone: played ? 'done' : 'play', canOpen: !played, action };
 }
 
 export function pierActivities(): PierActivity[] {
@@ -124,9 +156,13 @@ export function pierActivities(): PierActivity[] {
       id: 'orders', scene: 'SpecialOrders', name: 'Special Orders',
       blurb: left ? 'Locals pay 1.5 to 2 times the price for the right raw fish.' : 'Every note is stamped. New orders tomorrow.',
       status: !left ? 'DONE TODAY' : left === orders.length ? 'NEW ORDERS' : `${left} LEFT`,
-      tone: left ? 'hot' : 'done', canOpen: true, action: 'See the board',
+      tone: left ? 'hot' : 'done', canOpen: true, action: 'Open',
     },
-    { id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready, action: 'Haul pots' },
+    { id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready, action: 'Haul' },
+    daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Low tide. Sweep the sand for coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
+    daily('hallabong', 'HallabongPress', 'hallabongDay', 'Hallabong Press', "Press up to 8 glasses of ade. Tonight's guests tip extra.",
+      state.hallabongStock ? `${state.hallabongStock} glass${state.hallabongStock === 1 ? '' : 'es'} on ice for tonight's grill.` : 'No glasses filled. Fresh fruit tomorrow.', 'Press'),
+    daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'A Jungmun surfer wants a custom board. Shape, paint, polish.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
   ];
 }
 

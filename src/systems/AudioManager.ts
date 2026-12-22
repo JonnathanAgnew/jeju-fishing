@@ -399,6 +399,58 @@ class AudioManager {
     this.noise(0.07, 0.2, 'bandpass', 2100, { q: 3 });
   }
 
+  private lastBeep = 0;
+  /** Metal detector: call every frame with signal 0-1. Beeps come faster and higher as it climbs; silent near 0. */
+  detectorBeep(signal: number): void {
+    const ctx = this.ready(); if (!ctx || signal < 0.04) return;
+    const s = Math.min(1, signal);
+    if (ctx.currentTime - this.lastBeep < 0.75 - 0.67 * Math.sqrt(s)) return;
+    this.lastBeep = ctx.currentTime;
+    this.tone(420 + s * 1100, 0.05 + (1 - s) * 0.03, 'square', 0.03 + s * 0.03);
+    this.tone((420 + s * 1100) * 2, 0.04, 'sine', 0.015);
+  }
+
+  /** Scoop biting into wet sand. */
+  dig(): void {
+    this.noise(0.22, 0.24, 'bandpass', 1100, { to: 380, q: 0.9 });
+    this.noise(0.18, 0.1, 'highpass', 3000, { delay: 0.12 });
+  }
+
+  /** Knife through citrus: a quick swish and a juicy snick. */
+  slice(): void {
+    this.noise(0.09, 0.14, 'highpass', 2600, { to: 6000 });
+    this.noise(0.12, 0.2, 'bandpass', 1300, { to: 500, q: 1.4, delay: 0.05 });
+  }
+
+  /** Juicer pump, strength 0-1: a wet squelch. */
+  squish(strength = 0.5): void {
+    this.noise(0.16, 0.12 + strength * 0.12, 'bandpass', 700, { to: 260, q: 2.5 });
+    this.tone(260 + strength * 80, 0.14, 'sine', 0.1, { to: 120 });
+  }
+
+  /** Juice filling a glass; fill 0-1 raises the pitch. */
+  pour(fill = 0.5): void {
+    this.noise(0.3, 0.06, 'bandpass', 1200 + fill * 1200, { q: 3 });
+    this.tone(420 + fill * 420, 0.28, 'sine', 0.04, { to: 560 + fill * 520 });
+  }
+
+  /** Two glasses touching. */
+  clink(): void {
+    [2350, 3520, 5010].forEach((f, i) => this.tone(f, 0.35 - i * 0.08, 'sine', 0.05 - i * 0.012));
+  }
+
+  private lastRub = 0;
+  /** Rubbing loop, call every frame while moving (rate-limits itself). speed 0-1. */
+  rub(kind: 'sand' | 'brush' | 'polish', speed: number): void {
+    const ctx = this.ready(); if (!ctx || speed <= 0.02) return;
+    const s = Math.min(1, speed);
+    if (ctx.currentTime - this.lastRub < 0.1 - s * 0.04) return;
+    this.lastRub = ctx.currentTime;
+    if (kind === 'sand') this.noise(0.09, 0.05 + s * 0.07, 'bandpass', 3000 + s * 1500, { q: 0.8 });
+    else if (kind === 'brush') this.noise(0.11, 0.04 + s * 0.05, 'bandpass', 900 + s * 400, { q: 1.2 });
+    else { this.noise(0.07, 0.03 + s * 0.03, 'bandpass', 1800, { q: 3 }); this.tone(1300 + s * 900 + Math.random() * 120, 0.05, 'sine', 0.012 + s * 0.012); }
+  }
+
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
 
   // ---------- harbor cats (v0.4) ----------
