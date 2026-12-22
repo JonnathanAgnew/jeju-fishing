@@ -86,6 +86,12 @@ export const CRISPY_FLIP_TIP = 0.05;
  */
 export const ADE_TIP = { min: 6, max: 10 };
 
+/**
+ * v0.6 Luxury Reef Garnish: with the toggle on, each paid plate uses one abalone or uni kept from a reef dive
+ * and earns this share of its base price on top. Added beside the other tips, so it never multiplies them.
+ */
+export const REEF_GARNISH_TIP = 0.25;
+
 /** Bamboo charcoal fan: each wave adds a heat burst. */
 export const FAN = {
   heatC: 25, // °C added per wave (on the thermometer's scale)

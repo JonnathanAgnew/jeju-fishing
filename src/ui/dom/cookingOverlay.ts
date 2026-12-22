@@ -8,6 +8,7 @@
 // Everything else lets clicks fall through to the canvas (grates, guests). No patience timers anywhere.
 import Phaser from 'phaser';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
+import { REEF_GARNISH_TIP } from '../../config/cookingData';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -22,6 +23,7 @@ export interface CookingHandlers {
   season(i: number): void;
   topping(i: number): void;
   ticket(i: number): void;
+  garnish(): void;
 }
 
 export interface TicketView {
@@ -109,10 +111,12 @@ export class CookingOverlay {
   private seasonBtns: HTMLButtonElement[] = [];
   private toppingBtns: HTMLButtonElement[] = [];
   private trayKey = '';
+  private garnishBtn: HTMLButtonElement | null = null;
+  private garnishKey = '';
   private toast: HTMLElement;
   private toastTimer = 0;
 
-  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[], adeIcon: HTMLCanvasElement | null = null) {
+  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[], adeIcon: HTMLCanvasElement | null = null, reefIcons: { abalone: string; uni: string } | null = null) {
     this.layer = mountSceneUi(scene, 'ember', 'cook-ui');
 
     // ---------- top bar ----------
@@ -186,9 +190,20 @@ export class CookingOverlay {
       });
       return h('div', { class: 'cook-tray__row', role: 'group', 'aria-label': label }, h('span', { class: 'cook-tray__label' }, label), ...pills);
     };
+    // v0.6: only on nights that start with abalone or uni in the pantry.
+    let reefRow: HTMLElement | null = null;
+    if (reefIcons) {
+      const count = (kind: 'abalone' | 'uni') => h('span', { class: 'cook-reef__n', 'data-kind': kind },
+        h('img', { src: reefIcons[kind], alt: '', draggable: 'false' }), h('b', {}, '0'), ` ${kind}`);
+      this.garnishBtn = glassButton([h('span', { class: 'cook-reef__switch', 'aria-hidden': 'true' }), h('span', {}, `Luxury Reef Garnish (+${Math.round(REEF_GARNISH_TIP * 100)}%)`), h('kbd', {}, 'G')],
+        () => this.on.garnish(), { class: 'cook-chip cook-reef__toggle' });
+      this.garnishBtn.setAttribute('aria-pressed', 'false');
+      reefRow = h('div', { class: 'cook-tray__row cook-reef' }, h('span', { class: 'cook-tray__label' }, 'Extra'), this.garnishBtn, count('abalone'), count('uni'));
+    }
     const tray = h('div', { class: 'glass cook-tray' },
       row('Seasoning', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
       row('Topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
+      reefRow,
       h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'));
 
     this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
@@ -266,6 +281,20 @@ export class CookingOverlay {
     if (hasSelection !== this.lastServe) {
       this.lastServe = hasSelection;
       this.serveBtn.disabled = !hasSelection;
+    }
+  }
+
+  /** Luxury Reef Garnish switch and what is left in the pantry. */
+  setGarnish(on: boolean, abalone: number, uni: number): void {
+    const key = `${on}|${abalone}|${uni}`;
+    if (!this.garnishBtn || key === this.garnishKey) return;
+    this.garnishKey = key;
+    this.garnishBtn.setAttribute('aria-pressed', String(on));
+    this.garnishBtn.disabled = abalone + uni < 1;
+    for (const [kind, n] of [['abalone', abalone], ['uni', uni]] as const) {
+      const el = this.garnishBtn.parentElement!.querySelector<HTMLElement>(`[data-kind=${kind}]`)!;
+      el.querySelector('b')!.textContent = String(n);
+      el.classList.toggle('is-out', n < 1);
     }
   }
 

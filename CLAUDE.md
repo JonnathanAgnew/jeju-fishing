@@ -126,6 +126,11 @@
 - **Hallabong Press** (`HallabongPressScene`, `hallabongData.ts`, art in `ui/hallabong/`): 15 s of slicing and pumping for up to 8 glasses (`state.hallabongStock`, emptied by `advanceDay`). At the grill each paid plate takes a glass and adds a flat $6-$10 (`ADE_TIP`) after every multiplier. Burnt plates pay $0 and take no glass; best-plate records leave the drink out. Receipt line "Hallabong Ade Pairings" (`ledger.adePairings`).
 - **Surfboard Shop** (`SurfboardShopScene`, `surfboardData.ts`, `ui/surf/`): an order seeded by day, then sand, paint and polish. Pays $40-140 plus a $5-15 tip when every order detail matches (average about $79). `state.lastSurfboard` (also `decal`, `fins`) is drawn by `ui/surf/boardArt.ts` leaning in the Harbor and at the Beach Grill.
 
+## v0.6 Alpha, Pass 3 (built): Haenyeo reef dive, Casting Derby, Luxury Reef Garnish
+- **Haenyeo Reef Dive** (`ReefDiveScene`, `reefData.ts`, Phaser-free rules in `systems/ReefDive.ts`, art in `ui/reef/`): once a day, one 36 s breath. Hold to pry and let go on the gold; jellyfish stings cost air; blacking out loses the haul. The sorting card sells finds or keeps abalone and uni (`stockReef`, `state.reefLuxuryToppings`, no expiry). About $67 a typical dive.
+- **Casting Derby** (`CastingDerbyScene`, `derbyData.ts`, `systems/DerbyCast.ts`, art in `ui/derby/`): every 7th day (`DERBY_EVERY`), 5 casts at drifting rings in shifting wind. Bronze 500 / Silver 1,400 / Gold 2,750 points pay $75 / $160 / $300; best score in `state.derbyBestScore`. Other days (and after the derby) are free practice with no purse.
+- **Luxury Reef Garnish** (`REEF_GARNISH_TIP` 0.25): toggle in the grill tray (click or `G`), only on nights that start with abalone or uni, off by default. While on, each paid plate uses one (abalone first) and adds 25% of its base price as a separate piece, never multiplied by other tips. Burnt plates use none. Receipt line "Luxury Reef Garnish" (`ledger.reefGarnish`).
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -172,12 +177,12 @@ jeju-fishing/
     ├── state/       # GameState + SaveSystem (localStorage)
     ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
     │                # avatarData, boatCosmeticsData, journalData, coolerData, ordersData, trapData,
-    │                # detectorData, hallabongData, surfboardData
+    │                # detectorData, hallabongData, surfboardData, reefData, derbyData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
-    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, HallabongPressScene, SurfboardShopScene
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt
+    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, HallabongPressScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 

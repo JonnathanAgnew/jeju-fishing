@@ -136,7 +136,7 @@ export class NightSummaryScene extends Phaser.Scene {
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
     const count = () => {
-      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.adePairings.count ? 1 : 0);
+      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.adePairings.count ? 1 : 0);
       return 1 + Math.max(1, fishCap) + (L.accuracyAdjust ? 1 : 0) + (tips ? 1 + tips : 0) + (L.tightPackBonus ? 2 : 0)
         + (bountyCap ? 1 + bountyCap : 0);
     };
@@ -146,7 +146,7 @@ export class NightSummaryScene extends Phaser.Scene {
       else if (fishCap > 2) fishCap--;
       else break;
     }
-    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.adePairings.count ? 1 : 0);
+    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.adePairings.count ? 1 : 0);
     const fold = <T,>(items: T[], cap: number) => (items.length > cap ? { shown: items.slice(0, cap - 1), rest: items.slice(cap - 1) } : { shown: items, rest: [] as T[] });
 
     const rows: Row[] = [];
@@ -164,6 +164,7 @@ export class NightSummaryScene extends Phaser.Scene {
         rows.push(line(`Perfect plates, ${L.perfectTips.length} kinds (×${n})`, tip, GLASS.mint, tip ? undefined : 'full price'));
       } else for (const t of L.perfectTips) rows.push(line(`Perfect ${t.name} (×${t.count})`, t.tipEarned, GLASS.mint, t.tipEarned ? undefined : 'full price'));
       if (L.flipTips.count) rows.push(line(`Crispy flips (×${L.flipTips.count})`, L.flipTips.tipEarned, GLASS.mint));
+      if (L.reefGarnish.count) rows.push(line(`Luxury Reef Garnish (×${L.reefGarnish.count})`, L.reefGarnish.tipEarned, 0xff9ab0));
       if (L.adePairings.count) rows.push(line(`Hallabong Ade Pairings (×${L.adePairings.count})`, L.adePairings.tipEarned, 0xffa83c));
     }
     if (L.tightPackBonus) { rows.push(head('Tight-Pack freshness')); rows.push(line('Fresh-Packed tips (+10%)', L.tightPackBonus, INK_TEAL)); }
