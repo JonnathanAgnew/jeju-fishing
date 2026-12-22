@@ -282,7 +282,7 @@ export const MINIGAME = {
   shakeZoneJitter: 2.4, // green-zone displacement (px per shake px)
   shakeRetarget: 0.08, // s between new turbulence directions
   visualShake: 0.35, // fraction of the shake still drawn as bar wobble
-  // v0.4 "Tug Bubble" QTE: every so often while you hold the green zone, a bubble rides the zone.
+  // v0.4 "Tug Bubble" QTE: every so often while you hold the green zone, a bubble floats above the zone.
   // A ring shrinks onto its core; pop it (Space / click) as the ring crosses outer, middle or core
   // for a Good / Great / Perfect burst. Missing or ignoring it costs nothing: it just fades out.
   bubble: {
@@ -290,11 +290,17 @@ export const MINIGAME = {
     gap: [3.6, 6.2] as [number, number], // s between bubbles
     inZoneFor: 0.5, // s you must have held the green zone before one spawns
     shrinkTime: 1.25, // s for the ring to shrink from startR to nothing
-    // v0.5: the bubble is 1.8x bigger (was 12 / 7.5 / 4.8 / 2.4) so it reads mid-fight.
-    startR: 21.6, // px, shrinking ring's starting radius
-    outerR: 13.5, // px: ring inside this = Good
-    middleR: 8.6, // px: Great
-    coreR: 4.3, // px: Perfect
+    // v0.6: twice the v0.5 size (was 21.6 / 13.5 / 8.6 / 4.3). All four scale together, so the grade
+    // windows in seconds are unchanged; keep the ratios when retuning (they are the difficulty).
+    startR: 43, // px, shrinking ring's starting radius
+    outerR: 27, // px: ring inside this = Good
+    middleR: 17, // px: Great
+    coreR: 8.5, // px: Perfect
+    halo: 15, // px the soft glow reaches past outerR
+    // Bubble centre, px above the top of the catch bar. High enough that the target clears the panel and
+    // its glow stops short of the needle; the legendary value also clears the stamina plate over the bar.
+    floatY: 50,
+    floatYLegend: 84,
     mult: { good: 2.0, great: 2.5, perfect: 3.0 }, // reel-rate multiplier during the burst
     burstTime: 0.9, // s the burst lasts (no slip while it runs)
     popJolt: 0.015, // instant progress on a pop, times the multiplier

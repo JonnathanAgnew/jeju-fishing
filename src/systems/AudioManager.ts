@@ -370,6 +370,35 @@ class AudioManager {
     this.tone(220, 0.08, 'triangle', 0.14, { to: 90 });
   }
 
+  // ---------- v0.6 pier activities ----------
+
+  /** Rubber stamp hitting a pinned note: a woody thump with a papery slap. */
+  stamp(): void {
+    this.tone(150, 0.14, 'sine', 0.3, { to: 55 });
+    this.noise(0.06, 0.26, 'bandpass', 1500, { q: 1.2 });
+    this.noise(0.1, 0.06, 'highpass', 4200, { delay: 0.05 });
+  }
+
+  /** Crisp two-note shop-bell chime (order filled). */
+  chime(): void {
+    [1319, 1976].forEach((f, i) => {
+      this.tone(f, 0.6, 'triangle', 0.08, { delay: i * 0.09 });
+      this.tone(f * 2.01, 0.4, 'sine', 0.025, { delay: i * 0.09 });
+    });
+  }
+
+  /** Splash of something breaking the surface; size 0-1. */
+  splash(size = 0.5): void {
+    this.noise(0.25 + size * 0.3, 0.14 + size * 0.16, 'lowpass', 3200, { to: 350 });
+    this.tone(200 - size * 70, 0.18, 'sine', 0.1 + size * 0.1, { to: 60 });
+  }
+
+  /** Metal pot clanking onto the planks. */
+  clank(): void {
+    [410, 653, 1120].forEach((f, i) => this.tone(f, 0.16 - i * 0.03, 'square', 0.05 - i * 0.012));
+    this.noise(0.07, 0.2, 'bandpass', 2100, { q: 3 });
+  }
+
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
 
   // ---------- harbor cats (v0.4) ----------

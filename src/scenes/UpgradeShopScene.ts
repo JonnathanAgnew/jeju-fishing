@@ -8,11 +8,12 @@ import Phaser from 'phaser';
 import { BOATS, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+import { ensureOrders } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
-import { goTo, stopOverlays } from '../ui/widgets';
+import { goTo, onKey, stopOverlays } from '../ui/widgets';
 
 export class UpgradeShopScene extends Phaser.Scene {
   dock!: HarborDock;
@@ -20,11 +21,13 @@ export class UpgradeShopScene extends Phaser.Scene {
 
   constructor() { super('UpgradeShop'); }
 
-  create(): void {
+  /** `pier: true` reopens the Pier Activities sheet (coming back from a side game). */
+  create(data?: { pier?: boolean }): void {
     // Always come up live: input on, and Continue brings you back here if you quit from the Harbor.
     this.input.enabled = true;
     stopOverlays(this);
     state.resumeAt = 'harbor';
+    ensureOrders();
     SaveSystem.save();
     this.cameras.main.fadeIn(250, 23, 20, 28);
     audio.setAmbient('day');
@@ -42,6 +45,7 @@ export class UpgradeShopScene extends Phaser.Scene {
       boatLook: () => this.leave('BoatCustomize', { returnTo: 'UpgradeShop' }),
       cat: () => this.leave('CatCustomize', { returnTo: 'UpgradeShop' }),
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
+      play: (key) => this.leave(key, { from: 'harbor' }),
       headOut: () => {
         audio.click();
         state.resumeAt = 'morning';
@@ -49,6 +53,8 @@ export class UpgradeShopScene extends Phaser.Scene {
         goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
       },
     });
+    if (data?.pier) this.ui.pier.open();
+    onKey(this, (e) => { if (e.code === 'Escape') this.ui.pier.close(); });
   }
 
   /** Today's pier routine: `window.__catMode` (debug override) or day % 4. */

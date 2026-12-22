@@ -280,7 +280,7 @@
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .shop-ui .loc--open {
-  flex: 0 1 auto;
+  flex: none;
   background: linear-gradient(180deg, rgba(255, 196, 110, 0.2), rgba(255, 160, 80, 0.08));
   border-color: rgba(255, 206, 140, 0.45);
 }

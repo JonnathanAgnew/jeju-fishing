@@ -761,6 +761,11 @@ export class CookingScene extends Phaser.Scene {
     this.ui?.setCloseEnabled(false);
     audio.stopLoops();
     state.unserved = this.queue.length + this.seats.filter((s) => s).length;
+    // v0.6: fish that never reached the grill stay raw in the cooler until you head out again, so the
+    // Harbor's Special Orders board can take them. Everything else from today is gone.
+    const raw = [...this.seats.filter((s): s is Guest => !!s && s.status === 'waiting'), ...this.queue];
+    state.cooler = raw.map((g) => g.fish);
+    state.caught = [];
     goTo(this, 'NightSummary');
   }
 
