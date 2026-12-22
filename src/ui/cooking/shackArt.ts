@@ -10,6 +10,8 @@
 // Nothing here is interactive and everything sits below the gameplay depths, so clicks on guests and
 // grates are never blocked.
 import Phaser from 'phaser';
+import { state } from '../../state/GameState';
+import { addLeaningBoard } from '../surf/boardArt';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../art';
 
 const W = 480;
@@ -296,6 +298,8 @@ export class BeachShackArt {
     paintGlow(scene, NEON_GLOW_KEY, 46, 32, 0.55);
 
     scene.add.image(0, 0, BG_KEY).setOrigin(0).setDepth(-20);
+    // v0.6: your latest custom surfboard leans on the counter between the boombox and the grill.
+    if (state.lastSurfboard) addLeaningBoard(scene, state.lastSurfboard, { x: 103, footY: 184, len: 62, angle: 7, night: true }).setDepth(-16);
     this.fx = scene.add.graphics().setDepth(-15);
     // Embers draw above the grill body and smoke wisps, under the plated-fish FX.
     this.embers = scene.add.graphics().setDepth(4);

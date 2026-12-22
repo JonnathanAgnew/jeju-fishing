@@ -113,12 +113,18 @@
 - **Navigator's Logbook** (`FishJournalScene.ts`, Phaser canvas art, serif ink text): leather book on a walnut desk, aged parchment pages with worn edges, stitched spine, compass-rose watermark, crimson ribbon, brass Close plate. Leather side tabs (1-4): Species (4x4 card grid, uncaught = sepia "???" + depth hint; field-guide entry with depth gauge, flavor + fight note from `SPECIES_FLAVOR`, records, Bronze/Silver/Gold wax seals + progress), Legendaries (crimson-and-gold trophy plates, Legendary wax seal once landed), Records (totals, record holders, medal shelf with captions), Rivals. Still opens as an overlay from the Pause menu.
 
 ## v0.6 Alpha, Pass 1 (built): Pier Activities, Special Orders, crab pots, 2x Tug Bubble
-- **Save format v6:** `specialOrders`, `crabTraps` (also `deployedDay` and `shrimpLogged`), `sideActivityDays`, `hallabongStock`, `reefLuxuryToppings`, `lastSurfboard`, `derbyBestScore`. The last five are containers for later v0.6 passes; nothing reads them yet. All default safely in `fromSave()`.
+- **Save format v6:** `specialOrders`, `crabTraps` (also `deployedDay` and `shrimpLogged`), `sideActivityDays`, `hallabongStock`, `reefLuxuryToppings`, `lastSurfboard`, `derbyBestScore`. All default safely in `fromSave()`.
 - **Pier Activities hub** (`src/ui/dom/pierHub.ts` + `.css`): button on the Harbor's Locations strip with a live pill, opening one glass sheet. All rules (money, readiness, statuses, saving) live in `src/systems/PierActivities.ts`; add a side game by adding an entry to `pierActivities()`. Side scenes get `{ from: 'harbor' }` and return with `goTo(this, 'UpgradeShop', { pier: true })`.
 - **Special Orders** (`SpecialOrdersScene`, `ordersData.ts`, `src/ui/orders/boardArt.ts`, `ordersOverlay.ts`): 3 orders a day at 1.5-2x list price, tiers gated by day and rod (`TIER_ACCESS`). Read them at the Harbor; after fishing, the board opens by itself before Pack the Cooler when the catch matches an order. Each fish pays its share at once, so part deliveries count. Day hand-ins show on the Night Receipt. Fish that never reached the grill stay raw in `state.cooler` until you head out, and can be handed in at the Harbor.
 - **Crab & shrimp pots** (`TrapHaulScene`, `trapData.ts`, Phaser-free physics in `src/systems/TrapHaul.ts`, art in `src/ui/traps/`): up to 3 pots ($120 / $260 / $450), dropped free from the hub, ready the next morning. Hold or tap to crank; the green tension band reels fastest, swells yank the rope, a snap loses that pot's catch only. `beginHaul()` spends the haul on the first crank; `sellHaul()` runs exactly once. Average about $25 / $40 / $60 per pot.
 - **Tug Bubble** (`MINIGAME.bubble`): radii 43 / 27 / 17 / 8.5 with the same grade timing. It floats `floatY` (50) above the bar, or `floatYLegend` (84) above the legendary stamina plate, with a light tether down.
 - `goTo()` always passes start data: Phaser otherwise reuses a scene's previous data.
+
+## v0.6 Alpha, Pass 2 (built): metal detector, Hallabong Ade, custom surfboards
+- **Daily side games** share helpers in `PierActivities.ts`: `playedToday(key)`, `beginDaily(key)` (on the first real action, so quitting can't re-roll; leaving before it keeps today's go) and `payDaily(cash)` (once per game). The hub sheet is a two-column grid whose type is capped to fit every UI Scale.
+- **Beach Metal Detector** (`MetalDetectorScene`, `detectorData.ts`, Phaser-free rules in `systems/DetectorHunt.ts`, art in `ui/detector/`): 4-5 targets, 46 s battery (paused while digging), an empty hole costs 4 s. LED meter plus `audio.detectorBeep(signal)`. Median session about $57.
+- **Hallabong Press** (`HallabongPressScene`, `hallabongData.ts`, art in `ui/hallabong/`): 15 s of slicing and pumping for up to 8 glasses (`state.hallabongStock`, emptied by `advanceDay`). At the grill each paid plate takes a glass and adds a flat $6-$10 (`ADE_TIP`) after every multiplier. Burnt plates pay $0 and take no glass; best-plate records leave the drink out. Receipt line "Hallabong Ade Pairings" (`ledger.adePairings`).
+- **Surfboard Shop** (`SurfboardShopScene`, `surfboardData.ts`, `ui/surf/`): an order seeded by day, then sand, paint and polish. Pays $40-140 plus a $5-15 tip when every order detail matches (average about $79). `state.lastSurfboard` (also `decal`, `fins`) is drawn by `ui/surf/boardArt.ts` leaning in the Harbor and at the Beach Grill.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
@@ -165,12 +171,13 @@ jeju-fishing/
     ├── main.ts
     ├── state/       # GameState + SaveSystem (localStorage)
     ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
-    │                # avatarData, boatCosmeticsData, journalData, coolerData, ordersData, trapData
+    │                # avatarData, boatCosmeticsData, journalData, coolerData, ordersData, trapData,
+    │                # detectorData, hallabongData, surfboardData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
-    │                # SpecialOrdersScene, TrapHaulScene
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul
+    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, HallabongPressScene, SurfboardShopScene
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 

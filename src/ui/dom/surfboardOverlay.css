@@ -1,0 +1,145 @@
+/* Surfboard Shop (theme-boathouse). Scoped under .surf-ui. Type and controls are em (UI Scale);
+   anything lined up with the canvas uses calc(Npx * --k). */
+.surf-ui {
+  container-type: size;
+  --p: calc(1px * var(--k, 1));
+  --edge: calc(12 * var(--p));
+  --good: #8be0a8;
+  --miss: #ffab90;
+  --glass-bg: rgba(16, 44, 56, 0.74);
+}
+.surf-ui [hidden] { display: none; }
+.surf-ui h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; line-height: 1.1; }
+.surf-ui .sf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.surf-ui .sf-swatch {
+  display: inline-block; flex: none; width: 1.05em; height: 1.05em; border-radius: 0.3em;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 45%), var(--c);
+  box-shadow: inset 0 0 0 1px rgba(20, 24, 40, 0.45);
+}
+
+/* ---------- The order: a card pinned to the wall ---------- */
+.surf-ui .sf-ticket {
+  position: absolute; left: var(--edge); top: var(--edge);
+  width: min(13.6em, calc(302 * var(--p)));
+  padding: 0.85em 0.95em 0.75em; border-radius: 0.35em;
+  color: #2a2a3c; background: linear-gradient(170deg, #fffaf0, #f3e8d2);
+  box-shadow: 0 0.1em 0 #cbb891, 0 0.7em 1.4em -0.4em rgba(6, 20, 30, 0.75);
+}
+.surf-ui .sf-ticket::before {
+  content: ''; position: absolute; left: 50%; top: -0.35em; width: 0.8em; height: 0.8em; margin-left: -0.4em; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffc3a8, #e25a4c 55%, #a83430); box-shadow: 0 0.2em 0.3em rgba(40, 20, 20, 0.4);
+}
+.surf-ui .sf-ticket h2 { font-size: 1.12em; margin-bottom: 0.35em; }
+.surf-ui .sf-ticket dl { margin: 0; }
+.surf-ui .sf-ticket dl div { display: flex; align-items: center; gap: 0.5em; padding: 0.16em 0; border-top: 1px dashed rgba(70, 60, 60, 0.26); }
+.surf-ui .sf-ticket dt { width: 3.5em; flex: none; font-size: 0.86em; color: #6d6470; }
+.surf-ui .sf-ticket dd { margin: 0; display: flex; align-items: center; gap: 0.4em; font-weight: 700; white-space: nowrap; }
+
+/* ---------- Speech bubble, beside the surfer's head ---------- */
+.surf-ui .sf-bubble {
+  position: absolute; left: calc(462 * var(--p)); top: calc(62 * var(--p)); right: calc(100cqw - 716 * var(--p));
+  width: fit-content; max-width: 17em;
+  margin: 0; padding: 0.55em 0.95em; border-radius: 1.1em;
+  color: #24304a; background: #fffdf6; font-weight: 600; text-wrap: balance;
+  box-shadow: 0 0.4em 1em -0.3em rgba(10, 40, 60, 0.6);
+  transition: opacity 160ms ease;
+}
+.surf-ui .sf-bubble::after {
+  content: ''; position: absolute; left: -0.5em; bottom: 0.75em; border: 0.45em solid transparent; border-left: 0; border-right: 0.75em solid #fffdf6;
+}
+.surf-ui .sf-bubble.is-off { opacity: 0; }
+.surf-ui .sf-bubble[data-tone='good'] { color: #14624e; }
+.surf-ui .sf-bubble[data-tone='warn'] { color: #a4341f; }
+
+/* ---------- Current job ---------- */
+.surf-ui .sf-leave { position: absolute; right: var(--edge); top: var(--edge); font-size: 0.82em; padding: 0.42em 1.05em; }
+.surf-ui .sf-job {
+  position: absolute; right: var(--edge); top: calc(var(--edge) + 2.4em);
+  width: min(11.2em, calc(214 * var(--p))); padding: 0.7em 0.9em 0.8em; border-radius: 1em;
+}
+.surf-ui .sf-steps { display: flex; gap: 0.3em; margin-bottom: 0.45em; }
+.surf-ui .sf-step { flex: 1; height: 0.3em; border-radius: 1em; background: rgba(255, 246, 232, 0.22); }
+.surf-ui .sf-step.is-now { background: var(--accent); }
+.surf-ui .sf-step.is-done { background: var(--good); }
+.surf-ui .sf-job h2 { font-size: 1.12em; white-space: nowrap; }
+.surf-ui .sf-meterrow { display: flex; align-items: center; gap: 0.5em; margin: 0.4em 0 0.55em; }
+.surf-ui .sf-meter { flex: 1; height: 0.62em; border-radius: 1em; background: rgba(4, 18, 26, 0.6); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 246, 232, 0.2); }
+.surf-ui .sf-fill { display: block; height: 100%; width: 0; border-radius: 1em; background: linear-gradient(180deg, #ffe09a, #eeb04a); }
+.surf-ui .sf-meter.is-ready .sf-fill { background: linear-gradient(180deg, #b6f4c8, #58c48a); }
+.surf-ui .sf-pct { min-width: 2.7em; text-align: right; font-weight: 700; }
+.surf-ui .sf-next { width: 100%; padding: 0.42em 0.8em; }
+.surf-ui .sf-next:disabled { opacity: 0.45; filter: saturate(0.4); cursor: default; transform: none; }
+
+/* ---------- Parts and paint racks ---------- */
+.surf-ui .sf-rack {
+  position: absolute; left: 50%; bottom: calc(8 * var(--p)); transform: translateX(-50%);
+  max-width: calc(100cqw - 2 * var(--edge)); padding: 0.45em 0.95em 0.5em; border-radius: 1.1em;
+}
+.surf-ui .sf-groups { display: flex; justify-content: center; gap: 0.3em 1.3em; }
+.surf-ui .sf-group p { margin: 0 0 0.25em; font-size: 0.82em; color: var(--glass-text-soft); white-space: nowrap; }
+.surf-ui .sf-picked { margin-left: 0.5em; color: var(--accent); }
+.surf-ui .sf-opts { display: flex; gap: 0.35em; }
+.surf-ui .sf-opt {
+  font: inherit; font-size: 0.86em; font-weight: 700; color: var(--glass-text); cursor: pointer; white-space: nowrap;
+  display: flex; align-items: center; gap: 0.45em; padding: 0.3em 0.65em; border-radius: 0.7em;
+  background: rgba(255, 246, 232, 0.09); border: 1px solid rgba(255, 230, 190, 0.26);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.surf-ui .sf-opt canvas { image-rendering: pixelated; height: calc(18 * var(--p)); width: auto; }
+.surf-ui .sf-opt:hover { background: rgba(255, 246, 232, 0.2); }
+.surf-ui .sf-opt[aria-pressed='true'] { background: rgba(240, 192, 96, 0.26); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.surf-ui .sf-opt:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.surf-ui .sf-opt--paint { padding: 0.28em; }
+.surf-ui .sf-opt--paint .sf-swatch { width: 2em; height: 1.7em; border-radius: 0.45em; }
+.surf-ui .sf-decal { width: 1.8em; height: 1.1em; border-radius: 0.25em 0.8em 0.8em 0.25em; }
+.surf-ui .sf-decal.is-stripe { background: linear-gradient(180deg, #7fb8b0 36%, #fff6e0 36% 64%, #7fb8b0 64%); }
+.surf-ui .sf-decal.is-sunset { background: linear-gradient(90deg, transparent 20%, #fff6e0 20% 26%, transparent 26% 34%, #fff6e0 34% 42%, transparent 42% 48%), radial-gradient(circle at 48% 50%, #fff6e0 0 34%, transparent 35%), #7fb8b0; }
+.surf-ui .sf-help { margin: 0.4em 0 0; font-size: 0.82em; text-align: center; color: var(--glass-text-soft); text-wrap: balance; }
+.surf-ui [data-rack='none'] .sf-help { margin: 0; font-size: 0.95em; color: var(--glass-text); }
+
+/* ---------- Cards ---------- */
+.surf-ui .sf-card { position: absolute; left: 50%; transform: translateX(-50%); border-radius: 1.3em; --glass-bg: rgba(14, 38, 50, 0.88); animation: sf-card 300ms ease-out both; }
+@keyframes sf-card { from { opacity: 0; translate: 0 0.8em; } }
+.surf-ui .sf-card--ask { top: 50%; translate: 0 -50%; width: min(24em, 90cqw); padding: 1.2em 1.4em 1.3em; animation: none; }
+.surf-ui .sf-card--ask h2 { font-size: 1.5em; margin-bottom: 0.4em; }
+.surf-ui .sf-card--ask p { margin: 0 0 1em; }
+.surf-ui .sf-actions { display: flex; flex-wrap: wrap; gap: 0.5em; }
+.surf-ui .sf-actions .g-btn { flex: 1 1 auto; padding-inline: 1em; }
+.surf-ui .sf-card--result { bottom: calc(10 * var(--p)); width: min(41em, calc(100cqw - 2 * var(--edge))); padding: 1em 1.4em 1.1em; display: grid; grid-template-columns: 1fr 1.05fr; gap: 1.8em; }
+.surf-ui .sf-verdict h2 { font-size: 2.1em; color: var(--accent); }
+.surf-ui [data-grade='Perfect'] .sf-verdict h2 { color: #ffe9a8; text-shadow: 0 0 0.6em rgba(255, 208, 110, 0.75); }
+.surf-ui .sf-quote { margin: 0.25em 0 0.55em; font-size: 0.92em; color: var(--glass-text-soft); text-wrap: balance; }
+.surf-ui .sf-money { margin: 0 0 0.8em; }
+.surf-ui .sf-money div { display: flex; justify-content: space-between; gap: 1em; padding: 0.12em 0; }
+.surf-ui .sf-money dd { margin: 0; font-weight: 700; }
+.surf-ui .sf-money .is-none { color: var(--glass-text-soft); }
+.surf-ui .sf-verdict .sf-main { width: 100%; }
+.surf-ui .sf-report ul { list-style: none; margin: 0; padding: 0; }
+.surf-ui .sf-bars li { display: grid; grid-template-columns: 4.6em 1fr 2em; align-items: center; gap: 0.6em; padding: 0.1em 0; }
+.surf-ui .sf-bars b { text-align: right; }
+.surf-ui .sf-bar { height: 0.55em; border-radius: 1em; background: rgba(4, 18, 26, 0.6); overflow: hidden; }
+.surf-ui .sf-bar i { display: block; height: 100%; border-radius: 1em; background: linear-gradient(180deg, #ffe09a, #eeb04a); }
+.surf-ui .sf-report .sf-details { margin-top: 0.55em; padding-top: 0.5em; border-top: 1px solid rgba(255, 210, 140, 0.25); }
+.surf-ui .sf-details li { position: relative; display: flex; align-items: center; gap: 0.55em; padding: 0.06em 0; font-size: 0.92em; }
+.surf-ui .sf-details i { position: relative; flex: none; width: 1em; height: 1em; }
+.surf-ui .sf-details i::before { content: ''; position: absolute; }
+.surf-ui .sf-details .is-ok i::before { left: 0.32em; top: 0.02em; width: 0.32em; height: 0.66em; border: solid var(--good); border-width: 0 0.16em 0.16em 0; rotate: 42deg; }
+.surf-ui .sf-details .is-miss i::before { left: 0.1em; right: 0.1em; top: 0.44em; height: 0.16em; border-radius: 1em; background: var(--miss); rotate: 45deg; box-shadow: none; }
+.surf-ui .sf-details .is-miss i::after { content: ''; position: absolute; left: 0.1em; right: 0.1em; top: 0.44em; height: 0.16em; border-radius: 1em; background: var(--miss); rotate: -45deg; }
+.surf-ui .sf-details .is-miss { color: var(--miss); }
+
+/* Large UI Scales: keep the racks to one line each and the result clear of the board. */
+@container (max-width: 62em) {
+  .surf-ui .sf-opt { padding-inline: 0.45em; gap: 0.35em; }
+  .surf-ui .sf-groups { column-gap: 0.9em; }
+  .surf-ui .sf-opt canvas { height: calc(15 * var(--p)); }
+}
+@container (max-width: 50em) {
+  .surf-ui .sf-rack { padding: 0.35em 0.7em 0.4em; }
+  .surf-ui .sf-opt { font-size: 0.74em; padding-inline: 0.4em; }
+  .surf-ui .sf-group p, .surf-ui .sf-help { font-size: 0.76em; }
+  .surf-ui .sf-bubble { font-size: 0.86em; }
+  .surf-ui .sf-ticket { font-size: 0.86em; }
+  .surf-ui .sf-card--result { font-size: 0.86em; }
+}
+@media (prefers-reduced-motion: reduce) { .surf-ui .sf-card { animation: none; } }

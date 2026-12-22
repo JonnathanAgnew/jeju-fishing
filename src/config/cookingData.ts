@@ -80,6 +80,12 @@ export const FLIP = {
 /** Crisp-sear tip for a sweet-spot flip, on top of the plate (never on a Burnt plate). Shown on the receipt. */
 export const CRISPY_FLIP_TIP = 0.05;
 
+/**
+ * v0.6 Hallabong Ade pairing: while glasses from the Hallabong Press last, every paid plate goes out with
+ * one and earns a flat tip in whole dollars. It is added after every multiplier, so it never compounds.
+ */
+export const ADE_TIP = { min: 6, max: 10 };
+
 /** Bamboo charcoal fan: each wave adds a heat burst. */
 export const FAN = {
   heatC: 25, // °C added per wave (on the thermometer's scale)

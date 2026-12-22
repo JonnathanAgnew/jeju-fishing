@@ -4,7 +4,7 @@
 // and seasoning/topping trays are HTML "Moonlit Ember Glass" (src/ui/dom/cookingOverlay.ts).
 import Phaser from 'phaser';
 import {
-  AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
+  ADE_TIP, AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
   MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
@@ -19,6 +19,7 @@ import { accuracy, payout, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
+import { ADE_ICON, ensureAdeIcon } from '../ui/hallabong/glassArt';
 import { CookingOverlay, hexCss, mountEmptyNight, type TicketView } from '../ui/dom/cookingOverlay';
 
 interface Guest { name: string; order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
@@ -228,6 +229,8 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private makeUi() {
+    // Glasses of Hallabong Ade pressed today get their own pill on the top bar.
+    if (state.hallabongStock > 0) ensureAdeIcon(this);
     this.ui = new CookingOverlay(this, {
       pause: () => this.pause?.toggle(),
       closeUp: () => this.finish(),
@@ -236,7 +239,8 @@ export class CookingScene extends Phaser.Scene {
       season: (i) => this.applySeasoning(i),
       topping: (i) => this.applyTopping(i),
       ticket: (i) => this.clickSeat(i),
-    }, SEASONINGS.map((s) => hexCss(SEASONING_COLORS[s])), TOPPINGS.map((t) => hexCss(TOPPING_COLORS[t])));
+    }, SEASONINGS.map((s) => hexCss(SEASONING_COLORS[s])), TOPPINGS.map((t) => hexCss(TOPPING_COLORS[t])),
+      state.hallabongStock > 0 ? (this.textures.get(ADE_ICON).getSourceImage() as HTMLCanvasElement) : null);
 
     onKey(this, (e) => {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
@@ -381,10 +385,13 @@ export class CookingScene extends Phaser.Scene {
     const flipTip = slot.flip === 'crispy' && !burnt ? CRISPY_FLIP_TIP : 0;
     const base = payout(fish.species, acc, craving, done);
     const pay = Math.round(base * (1 + streakBonus + tip + flipTip));
-    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
-    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, perfect });
-    this.earnings += pay;
-    const awards = recordPlate(pay, perfect, fish.species);
+    // Hallabong Ade (v0.6): a glass goes out with every paid plate while they last. Flat tip on top, never multiplied.
+    const ade = !burnt && state.hallabongStock > 0 ? Phaser.Math.Between(ADE_TIP.min, ADE_TIP.max) : 0;
+    if (ade) state.hallabongStock -= 1;
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + ade, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, ade, perfect });
+    this.earnings += pay + ade;
+    const awards = recordPlate(pay, perfect, fish.species); // plate records leave the drink out
     this.grill.take(slotIdx);
     this.dressing[slotIdx] = emptyDressing();
     if (this.paint?.slot === slotIdx) this.paint = null;
@@ -414,6 +421,7 @@ export class CookingScene extends Phaser.Scene {
       onComplete: () => {
         plate.destroy();
         this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus });
+        if (ade) this.popAde(tx, ade);
         showAwards(this, awards);
       },
     });
@@ -446,6 +454,22 @@ export class CookingScene extends Phaser.Scene {
       targets: v.sprite, alpha: 0, x: v.sprite.x + 30, duration: 500, delay: burnt ? 700 : 500,
       onComplete: () => { v.sprite.setVisible(false).setX(this.seatCX(seat)); this.time.delayedCall(500, () => this.seatNext(seat)); },
     });
+  }
+
+  /** The paired drink: a little golden glass clinks down beside the plate with its tip. */
+  private popAde(x: number, tip: number) {
+    const icon = this.add.image(0, 0, ensureAdeIcon(this)).setOrigin(0, 0.5);
+    const label = text(this, icon.width + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
+    const w = icon.width + 3 + label.width;
+    const pop = this.add.container(Math.round(x - w / 2), 106).setDepth(47); // on the counter, in front of the guest
+    const bg = this.add.graphics();
+    glassPanel(bg, -6, -9, w + 13, 18, { tone: 'night', radius: 9, alpha: 1.2 });
+    pop.add([bg, icon, label]);
+    const s = this.tweens;
+    pop.setScale(0.3).setAlpha(0);
+    s.add({ targets: pop, scale: 1, alpha: 1, duration: 200, delay: 140, ease: 'Back.easeOut', onStart: () => audio.clink() });
+    s.add({ targets: icon, angle: { from: -14, to: 0 }, duration: 420, delay: 140, ease: 'Elastic.easeOut' });
+    s.add({ targets: pop, y: 88, alpha: 0, duration: 700, delay: 1150, ease: 'Sine.easeIn', onComplete: () => pop.destroy() });
   }
 
   /** "PERFECT!" stamp slams onto the screen with a coin burst from the guest. */
@@ -498,8 +522,8 @@ export class CookingScene extends Phaser.Scene {
   }
 
   // ---------- v0.5 receipt ----------
-  /** Split one plate's payout into receipt lines. The pieces always add up to `pay`. */
-  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; perfect: boolean }) {
+  /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the ade tip. */
+  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; ade: number; perfect: boolean }) {
     const list = speciesById(species).price;
     const atAccuracy = r.burnt ? 0 : Math.round(list * Math.max(MIN_PAYOUT_FRACTION, r.acc));
     let streak = Math.round(r.base * r.streakBonus);
@@ -512,7 +536,7 @@ export class CookingScene extends Phaser.Scene {
     }
     state.ledgerPlate({
       species, listPrice: list, accuracyAdjust: atAccuracy - list, craving: r.base - atAccuracy,
-      streak, flip, tight, perfect: r.perfect, missed: !r.perfect,
+      streak, flip, tight, ade: r.ade, perfect: r.perfect, missed: !r.perfect,
     });
   }
 
@@ -807,7 +831,7 @@ export class CookingScene extends Phaser.Scene {
     const servedCount = state.served.length;
     ui.setTop({
       night: state.day, rating: state.rating, earned: money(this.earnings), fishLeft: this.total - servedCount,
-      streak: this.streak, streakPct: Math.round(Math.max(0, this.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
+      ade: state.hallabongStock, streak: this.streak, streakPct: Math.round(Math.max(0, this.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
     });
     const allDone = servedCount === this.total;
     ui.setCloseLabel(allDone ? 'End the night' : 'Close up');

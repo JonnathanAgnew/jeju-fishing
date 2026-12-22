@@ -40,7 +40,7 @@ export interface TicketView {
   selected: boolean;
 }
 
-export interface TopView { night: number; rating: number; earned: string; fishLeft: number; streak: number; streakPct: number; }
+export interface TopView { night: number; rating: number; earned: string; fishLeft: number; ade: number; streak: number; streakPct: number; }
 
 const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 export { hexCss };
@@ -93,6 +93,8 @@ export class CookingOverlay {
   private setLeft: (s: string) => void;
   private setStreak: (s: string) => void;
   private streakOn: (b: boolean) => void;
+  private setAde: (s: string) => void = () => {};
+  private adeOut: (b: boolean) => void = () => {};
   private closeBtn: HTMLButtonElement;
   private setClose: (s: string) => void;
   private tickets: TicketEls[] = [];
@@ -110,7 +112,7 @@ export class CookingOverlay {
   private toast: HTMLElement;
   private toastTimer = 0;
 
-  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[]) {
+  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[], adeIcon: HTMLCanvasElement | null = null) {
     this.layer = mountSceneUi(scene, 'ember', 'cook-ui');
 
     // ---------- top bar ----------
@@ -125,6 +127,15 @@ export class CookingOverlay {
     this.setLeft = textSlot(left);
     this.setStreak = textSlot(streak);
     this.streakOn = classSlot(streak, 'is-on');
+    // v0.6: Hallabong Ade left tonight. Only there on nights that start with some.
+    let ade: HTMLElement | null = null;
+    if (adeIcon) {
+      const n = h('span', { class: 'cook-num' });
+      const img = h('img', { class: 'cook-ade__icon', src: adeIcon.toDataURL(), alt: '', draggable: 'false' });
+      ade = h('div', { class: 'glass glass-pill cook-stat cook-ade', title: 'Hallabong Ade: one goes out with every plate for a $6 to $10 tip', 'aria-label': 'Glasses of Hallabong Ade left' }, img, n, h('span', { class: 'cook-unit' }, 'ade'));
+      this.setAde = textSlot(n);
+      this.adeOut = classSlot(ade, 'is-out');
+    }
     this.closeBtn = glassButton('Close up', () => this.on.closeUp(), { class: 'cook-close' });
     this.setClose = textSlot(this.closeBtn);
     const pauseBtn = glassButton(pauseIcon(), () => this.on.pause(), { variant: 'icon', class: 'cook-pause', ariaLabel: 'Pause (Esc or P)' });
@@ -134,7 +145,7 @@ export class CookingOverlay {
         h('div', { class: 'glass glass-pill cook-stat cook-stat--rating', title: 'Your star rating' }, h('span', { class: 'cook-star', 'aria-hidden': 'true' }, '★'), rating),
         h('div', { class: 'glass glass-pill cook-stat cook-stat--earned' }, earned, h('span', { class: 'cook-unit' }, 'earned')),
         h('div', { class: 'glass glass-pill cook-stat' }, left, h('span', { class: 'cook-unit cook-unit--left' }, 'fish left')),
-        streak),
+        ade, streak),
       h('div', { class: 'cook-top__group cook-top__group--end' }, this.closeBtn, pauseBtn));
 
     // ---------- ticket rail ----------
@@ -191,6 +202,8 @@ export class CookingOverlay {
     this.setRating(v.rating.toFixed(1));
     this.setEarned(v.earned);
     this.setLeft(String(v.fishLeft));
+    this.setAde(String(v.ade));
+    this.adeOut(v.ade < 1);
     this.streakOn(v.streak >= 1);
     this.setStreak(v.streak >= 2 ? `Streak ×${v.streak} · +${v.streakPct}%` : v.streak === 1 ? 'Streak ×1' : '');
   }

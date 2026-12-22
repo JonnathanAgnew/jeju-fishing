@@ -1,5 +1,447 @@
+// Beach metal detector (v0.6), once a day: walk Hyeopjae at low tide, follow the beeps and the LEDs,
+// dig where they peak, then cash in the finds. A/D, arrows or the mouse to walk; Space, a click or the
+// Dig button to dig. Rules: systems/DetectorHunt.ts. Tuning and loot: config/detectorData.ts.
+// Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { SKIN_TONES } from '../config/avatarData';
+import { BEACH, HUNT } from '../config/detectorData';
+import { state } from '../state/GameState';
+import { audio } from '../systems/AudioManager';
+import { DetectorHunt, type Target } from '../systems/DetectorHunt';
+import { beginDaily, payDaily, playedToday } from '../systems/PierActivities';
+import { makeAvatar, playAvatar } from '../ui/avatarArt';
+import { Beach, LANE_Y } from '../ui/detector/beachArt';
+import { ensureLootSprites, findKey } from '../ui/detector/lootArt';
+import { DetectorOverlay } from '../ui/dom/detectorOverlay';
+import { goTo, onKey, onKeyUp } from '../ui/widgets';
+
+const INK = 0x17151f;
+const VIEW_W = 480;
+const BAND: [number, number] = [186, 294]; // the camera holds still while the walker is between these
+const HUD_BAND = 0.16; // the cursor up on the control box doesn't steer
+const SCOOP = 0.6; // seconds per dig
+const LOOT_HOLD = 1.15, RELIC_HOLD = 3.1;
+const SAND = [0x8a5e34, 0xb98a50, 0x9c6e40, 0xfdeebc];
+
+const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+type Phase = 'sweep' | 'dig' | 'loot' | 'packing' | 'summary';
+interface Bit { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: number; s: number; floor?: number; }
 
 export class MetalDetectorScene extends Phaser.Scene {
+  private ui!: DetectorOverlay;
+  private beach!: Beach;
+  private hunt!: DetectorHunt;
+  private me!: Phaser.GameObjects.Sprite;
+  private tool!: Phaser.GameObjects.Graphics;
+  private glow!: Phaser.GameObjects.Graphics;
+  private fx!: Phaser.GameObjects.Graphics;
+  private loot: Phaser.GameObjects.Image | null = null;
+  private phase: Phase = 'sweep';
+  private u = 0; // seconds in this phase
+  private t = 0;
+  private walked = 0; // seconds of actual sweeping
+  private keys = { left: false, right: false };
+  private steer: 'keys' | 'mouse' | 'none' = 'none';
+  private mouse = { x: 0, y: 0 }; // 0-1 across the canvas
+  private touching = false;
+  private begun = false;
+  private paid = false;
+  private leaving = false;
+  private digX = 0;
+  private scooped = false;
+  private hit: Target | null = null;
+  private tolds = new Set<string>();
+  private bits: Bit[] = [];
+  private lamp = 0; // LED on the detector's control box
+  private shownSignal = 0;
+  private count: { from: number; to: number; u: number; set: (n: number) => void } | null = null;
+  private still = false;
+  private why: 'all' | 'battery' | 'stopped' = 'stopped';
+
   constructor() { super('MetalDetector'); }
+
+  create(): void {
+    this.input.enabled = true;
+    this.phase = 'sweep'; this.u = this.t = this.walked = this.lamp = this.shownSignal = 0;
+    this.keys = { left: false, right: false }; this.steer = 'none'; this.touching = false;
+    this.begun = this.paid = this.leaving = this.scooped = false;
+    this.hit = null; this.loot = null; this.count = null; this.bits = []; this.tolds.clear(); this.why = 'stopped';
+    this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (playedToday('metalDetectorDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
+
+    this.cameras.main.fadeIn(300, 236, 248, 246);
+    this.cameras.main.scrollX = 0;
+    audio.setAmbient('day');
+    ensureLootSprites(this);
+    this.hunt = new DetectorHunt();
+    this.beach = new Beach(this);
+    this.glow = this.add.graphics().setDepth(12);
+    this.me = makeAvatar(this, this.hunt.x, LANE_Y).setDepth(14);
+    this.tool = this.add.graphics().setDepth(15);
+    this.fx = this.add.graphics().setDepth(18);
+
+    this.ui = new DetectorOverlay(this, this.hunt.targets.length, { onLeave: () => this.stop(), onDig: () => this.dig(), onMain: () => this.main() });
+    this.ui.signal(0);
+    this.ui.power(this.hunt.battery);
+    this.ui.message(window.matchMedia('(pointer: coarse)').matches ? 'Hold the sand to walk that way. Follow the beeps.' : 'Walk with A and D or the mouse. Follow the beeps.');
+    this.bindInput();
+  }
+
+  // ------------------------------------------------------------------ input
+
+  private bindInput(): void {
+    const release = () => { this.keys.left = this.keys.right = false; this.touching = false; if (this.steer !== 'keys') this.steer = 'none'; };
+    // Read the cursor from the window, so it keeps steering while it is over a DOM button.
+    const aim = (e: PointerEvent) => {
+      const r = this.game.canvas.getBoundingClientRect();
+      this.mouse = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    };
+    const move = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && !this.touching) return;
+      if (!e.movementX && !e.movementY && e.pointerType !== 'touch') return;
+      aim(e);
+      this.steer = 'mouse';
+    };
+    const down = (e: PointerEvent) => {
+      if (e.target !== this.game.canvas || !this.sys.isActive()) return;
+      if (e.pointerType === 'touch') { this.touching = true; aim(e); this.steer = 'mouse'; } else if (e.button === 0) this.dig();
+    };
+    const up = (e: PointerEvent) => { if (e.pointerType === 'touch') { this.touching = false; if (this.steer === 'mouse') this.steer = 'none'; } };
+    const out = (e: MouseEvent) => { if (!e.relatedTarget && this.steer === 'mouse') this.steer = 'none'; }; // the cursor left the window
+    const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    document.addEventListener('mouseout', out);
+    window.addEventListener('blur', release);
+    document.addEventListener('visibilitychange', release);
+    window.addEventListener('pagehide', pageHide);
+    const side = (c: string) => (c === 'KeyA' || c === 'ArrowLeft' ? 'left' : c === 'KeyD' || c === 'ArrowRight' ? 'right' : null);
+    onKey(this, (e) => {
+      if (e.code === 'Escape') { this.stop(); return; }
+      const s = side(e.code);
+      if (s) { this.keys[s] = true; this.steer = 'keys'; return; }
+      if (e.code !== 'Space') return;
+      if (this.phase === 'summary') { if (this.u > 0.35) this.ui.pressMain(); } else this.dig();
+    });
+    onKeyUp(this, (e) => {
+      const s = side(e.code);
+      if (s) this.keys[s] = false;
+      if (e.code === 'Space') e.preventDefault(); // the press was already handled; don't also click a focused button
+    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      document.removeEventListener('mouseout', out);
+      window.removeEventListener('blur', release);
+      document.removeEventListener('visibilitychange', release);
+      window.removeEventListener('pagehide', pageHide);
+      audio.stopLoops();
+      this.settle(); // whatever way we left, the finds are paid for
+    });
+  }
+
+  // ------------------------------------------------------------------ money and exits
+
+  private begin(): void {
+    if (this.begun) return;
+    this.begun = true;
+    beginDaily('metalDetectorDay');
+    this.ui.setStarted();
+  }
+
+  /** Pay for the finds, exactly once, however the scene ends. */
+  private settle(): boolean {
+    if (this.paid || !this.begun) return false;
+    this.paid = true;
+    if (this.hunt.total > 0) payDaily(this.hunt.total);
+    return true;
+  }
+
+  /** The card's one button: cash in, then (by itself, or on a second press) back to the harbor. */
+  private main(): void {
+    if (this.leaving || this.phase !== 'summary') return;
+    const from = state.money;
+    if (this.hunt.total <= 0 || !this.settle()) { this.exit(); return; }
+    audio.coin();
+    const set = this.ui.paid(this.hunt.total);
+    set(from);
+    this.count = { from, to: state.money, u: 0, set };
+  }
+
+  /** Escape / the corner button: before the sweep counts, today's go is kept; after it, cash out. */
+  private stop(): void {
+    if (this.leaving) return;
+    if (!this.begun || this.phase === 'summary') { this.exit(); return; }
+    audio.click();
+    this.showSummary();
+  }
+
+  private exit(): void {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.settle();
+    audio.click();
+    this.cameras.main.resetFX(); // a fade-out is ignored while the opening fade-in still runs
+    goTo(this, 'UpgradeShop', { pier: true });
+  }
+
+  private showSummary(): void {
+    if (this.phase === 'summary') return;
+    this.setPhase('summary');
+    this.hunt.stop();
+    this.loot?.destroy();
+    this.loot = null;
+    this.glow.clear();
+    this.ui.showSummary(this.hunt.finds, this.hunt.total, this.hunt.left, this.why);
+    if (this.hunt.total > 0) audio.chime();
+  }
+
+  // ------------------------------------------------------------------ loop
+
+  private setPhase(p: Phase): void { this.phase = p; this.u = 0; }
+  private tell(id: string, text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void {
+    if (this.tolds.has(id)) return;
+    this.tolds.add(id);
+    this.ui.message(text, tone);
+  }
+
+  update(_t: number, dms: number): void {
+    if (!this.beach || !this.hunt || !this.ui || !this.me?.active) return;
+    const dt = Math.min(dms / 1000, 0.05);
+    this.t += dt;
+    this.u += dt;
+    if (this.phase === 'sweep') this.runSweep(dt);
+    else if (this.phase === 'dig') this.runDig();
+    else if (this.phase === 'loot') this.runLoot(dt);
+    else if (this.phase === 'packing' && this.u > 0.9) this.showSummary();
+    if (this.count) {
+      const c = this.count;
+      c.u += dt / 0.8;
+      c.set(Math.round(mix(c.from, c.to, 1 - (1 - Math.min(1, c.u)) ** 3)));
+      if (c.u > 2.1) { this.count = null; this.exit(); }
+    }
+    this.moveCamera();
+    this.beach.update(this.t, dt, this.hunt.x, this.still);
+    this.paintWalker();
+    this.paintTool();
+    this.paintBits(dt);
+    this.ui.digAt(Math.round((this.hunt.coilX - this.cameras.main.scrollX) * 2) / 2, this.phase === 'sweep' && this.shownSignal >= 0.99, this.phase !== 'sweep');
+  }
+
+  private runSweep(dt: number): void {
+    const h = this.hunt, dir = (Number(this.keys.right) - Number(this.keys.left)) as -1 | 0 | 1;
+    if (this.steer === 'mouse' && !dir && this.mouse.y > HUD_BAND) h.walkTo(dt, this.cameras.main.scrollX + Math.max(0.02, Math.min(0.98, this.mouse.x)) * VIEW_W);
+    else h.walkKeys(dt, dir);
+    this.beach.step(h.x, h.face);
+    if (Math.abs(h.v) > 4) {
+      this.walked += dt;
+      if (this.walked > HUNT.commitAfter) this.begin();
+    }
+    if (this.walked > 0 || this.begun) h.battery = Math.max(0, h.battery - dt);
+    this.ui.power(h.battery);
+
+    // The needle has a little weight, so racing past a spot makes it peak late.
+    const s = h.signal();
+    this.shownSignal += (s - this.shownSignal) * Math.min(1, dt * 16);
+    if (Math.abs(s - this.shownSignal) < 0.006) this.shownSignal = s;
+    this.ui.signal(this.shownSignal);
+    audio.detectorBeep(this.shownSignal);
+    this.lamp = this.shownSignal < 0.03 ? 0 : (this.lamp + dt * (1.4 + this.shownSignal * 11)) % 1;
+
+    if (s > 0.12) this.tell('near', 'Something is down there. Keep going while the lights climb.');
+    if (this.shownSignal > 0.98) this.tell('hot', 'All red. Dig right here!', 'good');
+    if (h.battery <= HUNT.lowBattery) this.tell('low', 'The battery is nearly flat.', 'warn');
+    if (h.battery <= 0) { this.why = 'battery'; this.ui.message('Battery flat. Time to head in.'); this.setPhase('packing'); h.stop(); }
+  }
+
+  private dig(): void {
+    if (this.phase !== 'sweep' || this.leaving) return;
+    this.begin();
+    this.hunt.stop();
+    this.digX = Math.round(this.hunt.coilX);
+    this.scooped = false;
+    this.setPhase('dig');
+  }
+
+  private runDig(): void {
+    if (this.u > SCOOP * 0.42 && !this.scooped) {
+      this.scooped = true;
+      audio.dig();
+      const f = this.hunt.face;
+      for (let i = 0; i < 34; i++) this.bits.push({ x: this.digX + (Math.random() - 0.5) * 10, y: LANE_Y + 3, vx: -f * (10 + Math.random() * 60) + (Math.random() - 0.5) * 40, vy: -50 - Math.random() * 90, g: 330, life: 0.8, max: 0.8, c: SAND[i % 4], s: i % 3 ? 2 : 1, floor: LANE_Y + 4 + Math.random() * 8 });
+      const r = this.hunt.dig();
+      this.hit = r.result === 'hit' ? r.target : null;
+      const at = this.beach.holes.find((o) => Math.abs(o.x - this.digX) < HUNT.near + 2 && o.kind === 'loose');
+      const kind = r.result === 'hit' ? 'done' : r.result === 'near' ? 'loose' : 'empty';
+      if (at) { at.kind = kind; at.x = Math.round((at.x + this.digX) / 2); } else this.beach.holes.push({ x: this.digX, y: LANE_Y + 6, kind });
+      if (r.result === 'near') { audio.clank(); this.ui.message('The scoop clinked on something. Dig once more.', 'good'); this.sparkle(this.digX, LANE_Y + 4, 6); }
+      if (r.result === 'empty') {
+        this.ui.power(this.hunt.battery);
+        this.ui.drain(HUNT.emptyDigCost);
+        this.ui.message(this.shownSignal > 0.03 ? 'Only sand here. Follow the lights until they turn red.' : 'Only sand here. Dig when you hear beeps.', 'warn');
+      }
+    }
+    if (this.hit && this.u > SCOOP * 0.55) { this.popLoot(this.hit); return; }
+    if (this.u > SCOOP) this.setPhase('sweep');
+  }
+
+  private popLoot(f: Target): void {
+    this.hit = null;
+    this.shownSignal = 0;
+    this.ui.signal(0);
+    this.ui.message('');
+    this.loot = this.add.image(this.digX, LANE_Y, findKey(f)).setDepth(24);
+    this.loot.setData('find', f);
+    this.setPhase('loot');
+    if (f.kind === 'relic') { audio.perfect(); audio.chime(); if (!this.still) this.cameras.main.shake(160, 0.0016); } else if (f.kind === 'cap') audio.clank(); else audio.coin();
+    this.sparkle(this.digX, LANE_Y, f.kind === 'relic' ? 34 : f.kind === 'cap' ? 3 : 12);
+    if (f.kind === 'relic') this.ui.found(f, 0, 48);
+  }
+
+  private runLoot(dt: number): void {
+    const img = this.loot!, f = img.getData('find') as Target, relic = f.kind === 'relic';
+    const hold = relic ? RELIC_HOLD : LOOT_HOLD, cam = this.cameras.main.scrollX, rise = relic ? 0.7 : 0.42;
+    const topY = relic ? LANE_Y - 52 : LANE_Y - 50;
+    const x1 = this.digX + (relic ? 0 : -this.hunt.face * 6);
+    const k = Math.min(1, this.u / rise);
+    let x = mix(this.digX, x1, k), y = mix(LANE_Y + 2, topY, 1 - (1 - k) ** 2);
+    if (k < 1) y -= Math.sin(k * Math.PI) * 14;
+    if (k >= 1 && !relic && !this.tolds.has(`pop${f.x}`)) { this.tolds.add(`pop${f.x}`); this.ui.found(f, x1 - cam, topY - 15); }
+    if (relic && k >= 1) { y += Math.sin(this.t * 2.6) * 1.5; if (Math.random() < dt * 22) this.sparkle(x + (Math.random() - 0.5) * 34, y + (Math.random() - 0.5) * 34, 1); }
+    const out = this.u - (hold - 0.32);
+    if (out > 0) { // into the tray
+      if (!this.tolds.has(`tray${f.x}`)) { this.tolds.add(`tray${f.x}`); this.ui.clearFound(); }
+      const q = ease(out / 0.32), slot = 20 + (this.hunt.finds.length - 1) * 19;
+      x = mix(x, cam + slot, q); y = mix(y, 254, q);
+    }
+    img.setPosition(Math.round(x), Math.round(y));
+    this.paintGlow(relic ? Math.min(1, this.u / 0.6) * (out > 0 ? 1 - Math.min(1, out / 0.3) : 1) : 0, x, y);
+    if (this.u < hold) return;
+    this.glow.clear();
+    img.destroy();
+    this.loot = null;
+    this.ui.tray(this.inOrder(), this.hunt.total);
+    if (this.hunt.left) { this.setPhase('sweep'); this.tell('next', `${this.hunt.left} more out there. Keep sweeping.`); } else { this.why = 'all'; this.ui.message('That is everything. Nicely done!', 'good'); this.setPhase('packing'); }
+  }
+
+  /** Finds in the order they were dug up. */
+  private order: Target[] = [];
+  private inOrder(): Target[] {
+    if (!this.hunt.finds.length) this.order = [];
+    this.order = this.order.filter((t) => this.hunt.targets.includes(t));
+    for (const t of this.hunt.finds) if (!this.order.includes(t)) this.order.push(t);
+    return this.order;
+  }
+
+  private moveCamera(): void {
+    const cam = this.cameras.main, sx = this.hunt.x - cam.scrollX;
+    let to = cam.scrollX;
+    if (sx > BAND[1]) to = this.hunt.x - BAND[1];
+    if (sx < BAND[0]) to = this.hunt.x - BAND[0];
+    cam.scrollX = Math.max(0, Math.min(BEACH.width - VIEW_W, Math.round(to * 2) / 2));
+  }
+
+  // ------------------------------------------------------------------ drawing
+
+  private paintWalker(): void {
+    const h = this.hunt, moving = this.phase === 'sweep' && Math.abs(h.v) > 5;
+    playAvatar(this.me, moving ? 'walk' : 'idle');
+    this.me.anims.timeScale = moving ? 0.55 + Math.abs(h.v) / HUNT.speed * 0.6 : 1;
+    const lean = this.phase === 'dig' ? Math.round(Math.sin(Math.min(1, this.u / SCOOP) * Math.PI) * 2) : 0;
+    this.me.setFlipX(h.face < 0).setPosition(Math.round(h.x) + lean * h.face, LANE_Y + (lean ? 1 : 0));
+  }
+
+  private paintTool(): void {
+    const g = this.tool.clear(), h = this.hunt, f = h.face;
+    const px = (x: number, y: number, w: number, hh: number, c: number, a = 1) => g.fillStyle(c, a).fillRect(Math.round(x), Math.round(y), w, hh);
+    const line = (x0: number, y0: number, x1: number, y1: number, c: number, w = 1) => {
+      const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
+      for (let i = 0; i <= n; i++) px(Math.round(mix(x0, x1, i / n)) - (w > 2 ? 1 : 0), Math.round(mix(y0, y1, i / n)) - (w > 2 ? 1 : 0), w, w, c);
+    };
+    const mx = this.me.x, my = this.me.y, skin = SKIN_TONES[state.avatar.skin]?.color ?? SKIN_TONES[3].color;
+    px(mx - 9, LANE_Y - 1, 18, 2, 0x94693e, 0.45); px(mx - 6, LANE_Y + 1, 12, 1, 0x94693e, 0.35); // shadow
+    // Detector: at the ready while sweeping, laid back over the shoulder while the scoop works.
+    const digging = this.phase === 'dig';
+    const hand = { x: mx + h.aim * 7, y: my - 11 };
+    const sweep = this.phase === 'sweep' ? Math.sin(this.t * 4.2) : 0;
+    const coil = digging ? { x: mx - f * 17, y: my - 3 } : { x: h.coilX + sweep * 3.2, y: LANE_Y + 1 + (1 - Math.abs(h.aim)) * 7 + Math.cos(this.t * 4.2) * (this.phase === 'sweep' ? 0.8 : 0) };
+    if (!digging) {
+      const hot = this.phase === 'sweep' ? this.shownSignal : 0;
+      if (hot > 0.5) { // rings running out over the sand
+        const k = (this.t * (1 + hot * 1.6)) % 1, rx = 8 + k * 14;
+        for (let a = 0; a < 40; a++) px(coil.x + Math.cos((a / 40) * Math.PI * 2) * rx, coil.y + 1 + Math.sin((a / 40) * Math.PI * 2) * rx * 0.34, 1, 1, hot > 0.98 ? 0xff5a3c : 0xffb52e, (1 - k) * 0.95);
+      }
+      px(coil.x - 8, coil.y + 3, 16, 1, 0x94693e, 0.6);
+    }
+    // Shaft, arm cup behind the elbow, control box with its lamp.
+    const back = { x: hand.x - (coil.x - hand.x) * 0.3, y: hand.y - (coil.y - hand.y) * 0.3 };
+    line(back.x, back.y, coil.x, coil.y - 1, INK, 3); line(back.x, back.y, coil.x, coil.y - 1, 0xdfe8ea); line(mix(back.x, coil.x, 0.6), mix(back.y, coil.y - 1, 0.6), coil.x, coil.y - 1, 0xf0b63c);
+    px(back.x - 2, back.y - 1, 5, 4, INK); px(back.x - 1, back.y, 3, 2, 0x4c5a68);
+    for (let y = -3; y <= 3; y++) for (let x = -8; x <= 8; x++) { // the coil: a flat ring seen at an angle
+      const d = Math.hypot(x / 7.5, y / 2.6);
+      if (d > 1.12) continue;
+      px(coil.x + x, coil.y + y, 1, 1, d > 0.92 ? INK : d > 0.55 ? (y < 0 || x < -3 ? 0xffd66a : 0xe09a30) : 0x33404e);
+    }
+    const bx = mix(back.x, coil.x, 0.38), by = mix(back.y, coil.y, 0.38);
+    px(bx - 3, by - 6, 7, 6, INK); px(bx - 2, by - 5, 5, 4, 0x2f6f86); px(bx - 2, by - 5, 5, 1, 0x8fd4dc);
+    const on = this.phase === 'sweep' && this.shownSignal > 0.03 && this.lamp < 0.5;
+    px(bx, by - 4, 2, 2, on ? (this.shownSignal > 0.78 ? 0xff5a3c : this.shownSignal > 0.52 ? 0xffc23e : 0x6ff0a8) : 0x123c44);
+    // The arm that holds it.
+    const sh = { x: mx + h.aim * 5, y: my - 16 };
+    line(sh.x, sh.y, hand.x, hand.y, INK, 3); line(sh.x, sh.y, hand.x, hand.y, skin); px(hand.x - 1, hand.y - 1, 3, 3, INK); px(hand.x - 1, hand.y - 1, 2, 2, skin);
+    if (digging) this.paintScoop(px, line, mx, my, skin);
+  }
+
+  /** The long-handled sand scoop: stab, lever back, fling. */
+  private paintScoop(px: (x: number, y: number, w: number, h: number, c: number) => void, line: (x0: number, y0: number, x1: number, y1: number, c: number, w?: number) => void, mx: number, my: number, skin: number): void {
+    const f = this.hunt.face, k = this.u / SCOOP;
+    const stab = ease(k / 0.24), pull = ease((k - 0.38) / 0.3);
+    const tip = { x: this.digX - f * pull * 5, y: LANE_Y - 14 * (1 - stab) + 6 * stab * (1 - pull) - pull * 13 };
+    const grip = { x: mx + f * mix(9, 5, pull), y: my - 21 + stab * 5 + pull * 5 };
+    line(grip.x, grip.y, tip.x, tip.y, INK, 3); line(grip.x, grip.y, tip.x, tip.y, 0xc98a4c);
+    px(grip.x - 3, grip.y - 2, 7, 4, INK); px(grip.x - 2, grip.y - 1, 5, 2, 0xe4553e);
+    const buried = stab > 0.9 && pull < 0.2;
+    if (!buried) {
+      const rows = ['kkkkkkkkk', 'khhhaaabk', 'kaokoakbk', '.kaaaabk.', '..kkkkk..'], c: Record<string, number> = { k: INK, h: 0xf0f6f4, a: 0xa8bac2, b: 0x6c808c, o: 0x4c5a68 };
+      rows.forEach((r, y) => [...r].forEach((ch, x) => { if (c[ch] !== undefined) px(tip.x - 4 + x, tip.y - 1 + y, 1, 1, c[ch]); }));
+      if (pull > 0.1) { px(tip.x - 3, tip.y - 3, 7, 2, 0xe2b870); px(tip.x - 2, tip.y - 4, 5, 1, 0xfdeebc); }
+    }
+    const hx = mix(grip.x, tip.x, 0.36), hy = mix(grip.y, tip.y, 0.36);
+    line(mx + f * 4, my - 16, hx, hy, INK, 3); line(mx + f * 4, my - 16, hx, hy, skin); px(hx - 1, hy - 1, 3, 3, INK); px(hx - 1, hy - 1, 2, 2, skin);
+  }
+
+  /** A relic stops the world: the beach dims and slow gold rays turn behind it. */
+  private paintGlow(k: number, x: number, y: number): void {
+    const g = this.glow.clear();
+    if (k <= 0) return;
+    g.setDepth(20).fillStyle(0x0c2244, 0.6 * k).fillRect(this.cameras.main.scrollX - 4, -4, VIEW_W + 8, 280);
+    const spin = this.still ? 0 : this.t * 0.35;
+    for (let i = 0; i < 10; i++) {
+      const a = spin + (i * Math.PI) / 5, len = i % 2 ? 34 : 58;
+      for (let r = 17; r < 17 + len * k; r += 0.6) {
+        const f = (r - 17) / len, n = (1 - f) * (i % 2 ? 1.5 : 3);
+        for (let j = -n; j <= n; j += 0.6) g.fillStyle(Math.abs(j) < n * 0.4 ? 0xfff6cc : 0xffcf62, k).fillRect(Math.round(x + Math.cos(a) * r - Math.sin(a) * j), Math.round(y + Math.sin(a) * r + Math.cos(a) * j), 1, 1);
+      }
+    }
+  }
+
+  private sparkle(x: number, y: number, n: number): void {
+    for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, v = n > 1 ? 24 + Math.random() * 70 : 4; this.bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (n > 1 ? 30 : 6), g: n > 1 ? 70 : 0, life: 0.8, max: 0.8, c: i % 3 ? 0xffe28a : 0xffffff, s: i % 4 ? 1 : 2 }); }
+  }
+
+  private paintBits(dt: number): void {
+    const g = this.fx.clear().setDepth(this.phase === 'loot' ? 23 : 18);
+    for (const b of this.bits) {
+      b.life -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+      if (b.floor !== undefined && b.y > b.floor) { b.y = b.floor; b.vx = b.vy = 0; b.g = 0; }
+      if (b.life > 0) g.fillStyle(b.c, Math.min(1, (b.life / b.max) * 2)).fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s);
+    }
+    this.bits = this.bits.filter((b) => b.life > 0);
+  }
 }

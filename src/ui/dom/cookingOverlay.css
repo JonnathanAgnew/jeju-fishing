@@ -38,6 +38,16 @@
 .cook-ui .cook-unit { color: var(--glass-text-soft); font-weight: 600; font-size: 0.92em; }
 .cook-ui .cook-star { color: #ffd46a; text-shadow: 0 0 0.5em rgba(255, 196, 90, 0.6); }
 .cook-ui .cook-stat--earned .cook-num { color: #ffd46a; }
+/* Hallabong Ade: pixel glass icon at whole canvas pixels, golden count. */
+.cook-ui .cook-ade { align-items: center; }
+.cook-ui .cook-ade__icon { height: calc(28px * var(--k, 1)); width: auto; margin: calc(-7px * var(--k, 1)) 0; image-rendering: pixelated; }
+.cook-ui .cook-ade .cook-num { color: #ffc04a; }
+/* Large UI Scales: a long streak needs the room, so the ade pill keeps only its icon and count. */
+.cook-ui .cook-top { container: cook-top / inline-size; }
+@container cook-top (max-width: 55em) {
+  .cook-ui .cook-ade .cook-unit, .cook-ui .cook-top__group:has(.cook-ade) .cook-night__place { display: none; }
+}
+.cook-ui .cook-ade.is-out { opacity: 0.55; }
 .cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
 .cook-ui .cook-streak.is-on { display: inline-flex; }
 .cook-ui .cook-close { font-size: 0.88em; padding: 0.5em 1.1em; }
