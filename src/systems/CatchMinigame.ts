@@ -1,11 +1,12 @@
 // Skill-based catch: keep the needle in the green zone while reeling the fish up.
 // Higher tiers ramp speed, erratic darts and bar shake as progress nears the surface.
-// v0.4: "Tug Bubbles" now and then ride the green zone: pop one (Space / click) as its shrinking ring
+// v0.4: "Tug Bubbles" now and then ride above the green zone: pop one (Space / click) as its shrinking ring
 // crosses the outer ring, middle ring or core for a 2× / 2.5× / 3× reel burst. Ignoring or missing
 // one has no cost; it just fades. The panel is dark Liquid Glass to match the HTML HUD.
 // v0.5 Pass 2: Legendary fish fight in cycles over a Stamina bar. Fighting -> Diving (the zone turns
 // crimson: reeling inside it drains the line fast; rhythm bubbles pop one at a time to chunk stamina)
 // -> Tired at 0 stamina (wide calm emerald zone, boosted reel, the only time it can be landed) -> again.
+// v0.6: bubbles are twice as big and float clear above the bar (tethered to the zone), never over the needle.
 import Phaser from 'phaser';
 import { LEGENDARY, MINIGAME, fightStats, speciesById, type FightStats, type FishTier } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
@@ -20,7 +21,7 @@ interface RhythmBubble { x: number; age: number; done: null | 'popped' | 'missed
 interface CalmBubble { x: number; y: number; r: number; vy: number; age: number; }
 
 interface TugBubble { offset: number; age: number; done: null | 'popped' | 'missed'; fade: number; grade: TugGrade | null; }
-interface Ripple { x: number; age: number; color: number; max: number; width?: number; life?: number; }
+interface Ripple { x: number; y: number; age: number; color: number; max: number; width?: number; life?: number; }
 interface Drop { x: number; y: number; vx: number; vy: number; age: number; color?: number; size?: number; }
 
 /** pointerX: screen X of the mouse when it is steering (null while the keyboard has control). */
@@ -59,6 +60,7 @@ export class CatchMinigame {
   private readonly fx: Phaser.GameObjects.Graphics;
   private readonly callout: Phaser.GameObjects.Text;
   private calloutT = 0;
+  private readonly prompt: Phaser.GameObjects.Text; // "POP" inside a live bubble's core
   private lastBanner: Phaser.GameObjects.Text | null = null;
   private flashT = 0; // s left on the Perfect flash over the panel
   /** Popped bubbles this fight, by grade (read by the scene for juice / stats). */
@@ -119,7 +121,8 @@ export class CatchMinigame {
     const lineLbl = text(scene, this.barX, 41, 'Line strength', { color: GLASS.inkSoft, shadow: false });
     const reelLbl = text(scene, this.barX + bw, 41, 'Reeled to surface', { color: GLASS.inkSoft, origin: [1, 0], shadow: false });
     this.callout = text(scene, panelW / 2, 4, '', { origin: [0.5, 0], bold: true, shadow: false }).setAlpha(0);
-    this.root.add([bg, this.g, this.fx, name, chip, this.status, hint, lineLbl, reelLbl, this.callout]);
+    this.prompt = text(scene, 0, 0, 'POP', { color: 0x4a2a06, origin: [0.5, 0.5], bold: true, shadow: false, scale: 0.85 }).setAlpha(0);
+    this.root.add([bg, this.g, this.fx, name, chip, this.status, hint, lineLbl, reelLbl, this.callout, this.prompt]);
     if (this.legendary) {
       // Stamina strip directly above the catch bar, on its own dark-glass plate.
       const lbg = scene.add.graphics();
@@ -292,7 +295,7 @@ export class CatchMinigame {
       this.straining = false;
       audio.tired();
       this.say('TIRED — REEL NOW!', GLASS.mint, 1.4);
-      this.ripples.push({ x: this.barX + this.zoneCenter(), age: 0, color: 0x5ee8a6, max: 60, width: 2.5, life: 0.6 });
+      this.ripples.push({ x: this.barX + this.zoneCenter(), y: this.barY + 5, age: 0, color: 0x5ee8a6, max: 60, width: 2.5, life: 0.6 });
     }
   }
 
@@ -306,10 +309,8 @@ export class CatchMinigame {
     }
     this.rhythmIn -= dt;
     if (this.rhythmIn <= 0) {
-      // One at a time, somewhere along the bar (never right under the needle so it stays readable).
-      const bw = MINIGAME.barWidth;
-      let x = Phaser.Math.FloatBetween(26, bw - 26);
-      if (Math.abs(x - this.needleX) < 30) x = Phaser.Math.Clamp(x + (x < this.needleX ? -40 : 40), 26, bw - 26);
+      // One at a time, somewhere along the bar (it floats above it, so it never hides the needle).
+      const x = Phaser.Math.FloatBetween(26, MINIGAME.barWidth - 26);
       this.rhythm = { x, age: 0, done: null, fade: 0 };
       this.rhythmIn = Phaser.Math.FloatBetween(...L.rhythmGap);
       audio.rhythmCue();
@@ -328,7 +329,7 @@ export class CatchMinigame {
     const rb = this.rhythm;
     const r = this.rhythmR();
     if (!rb || r < 0) return null;
-    const bx = this.barX + rb.x;
+    const { x: bx, y: by } = this.bubbleAt(this.barX + rb.x);
     if (r > B.outerR) { rb.done = 'missed'; rb.fade = 0.25; this.say('Too early', GLASS.inkSoft, 0.5); return null; }
     const grade: TugGrade = r <= B.coreR ? 'perfect' : r <= B.middleR ? 'great' : 'good';
     rb.done = 'popped'; rb.fade = 0.3;
@@ -338,11 +339,11 @@ export class CatchMinigame {
     for (let i = 0; i < (grade === 'perfect' ? 22 : 12); i++) {
       const a = Phaser.Math.FloatBetween(-Math.PI * 0.95, -Math.PI * 0.05);
       const v = Phaser.Math.FloatBetween(60, grade === 'perfect' ? 230 : 150);
-      this.drops.push({ x: bx, y: this.barY + 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color: i % 3 ? color : 0xffffff, size: 1.5 });
+      this.drops.push({ x: bx, y: by, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color: i % 3 ? color : 0xffffff, size: 1.5 });
     }
-    this.ripples.push({ x: bx, age: 0, color, max: grade === 'perfect' ? 60 : 36, width: 2.5, life: 0.5 });
+    this.ripples.push({ x: bx, y: by, age: 0, color, max: grade === 'perfect' ? 84 : 58, width: 2.5, life: 0.5 });
     if (grade === 'perfect') this.flashT = 0.14;
-    this.banner(grade === 'perfect' ? 'PERFECT!! −Stamina' : grade === 'great' ? 'GREAT! −Stamina' : 'GOOD −Stamina', color, grade);
+    this.banner(grade === 'perfect' ? 'PERFECT!! −Stamina' : grade === 'great' ? 'GREAT! −Stamina' : 'GOOD −Stamina', color, grade, bx, by);
     audio.tugPop(grade);
     return grade;
   }
@@ -398,7 +399,7 @@ export class CatchMinigame {
     } else {
       this.bubbleIn -= dt;
       if (this.bubbleIn <= 0 && this.heldZone >= B.inZoneFor && this.progress < 0.92 && this.phase !== 'dive') {
-        // It rides the green zone, a little off-centre so it doesn't hide the needle.
+        // It follows the green zone from above, a little off-centre so its tether rarely meets the needle.
         const off = Phaser.Math.FloatBetween(-0.22, 0.22) * this.zoneW;
         this.bubble = { offset: off, age: 0, done: null, fade: 0, grade: null };
         this.bubbleIn = Phaser.Math.FloatBetween(...B.gap);
@@ -416,6 +417,20 @@ export class CatchMinigame {
     }
   }
 
+  /**
+   * Bubble centre (panel space) for a spot on the bar: floated above it, then clamped so the target,
+   * its halo and the approach ring stay on screen at every UI Scale.
+   */
+  private bubbleAt(x: number): { x: number; y: number } {
+    const B = MINIGAME.bubble;
+    const s = this.root.scaleX;
+    const m = Math.max(B.startR, B.outerR + B.halo) + 2;
+    return {
+      x: Phaser.Math.Clamp(x, m - this.root.x / s, (GAME_WIDTH - this.root.x) / s - m),
+      y: Math.max(this.barY - (this.legendary ? B.floatYLegend : B.floatY), m - this.root.y / s),
+    };
+  }
+
   /** Current radius of the shrinking ring, or -1 if no live bubble. */
   private ringR(): number {
     const b = this.bubble;
@@ -425,6 +440,7 @@ export class CatchMinigame {
 
   /**
    * Space / click during a fight. Pops a live bubble: the ring's radius picks Good / Great / Perfect.
+   * Timing is the whole test: any click counts, wherever the cursor is, since the mouse is busy steering.
    * Too early (ring still outside the outer ring) just bursts it with no bonus and no penalty.
    * Returns the grade, or null when nothing was popped.
    */
@@ -435,7 +451,7 @@ export class CatchMinigame {
     const b = this.bubble;
     const r = this.ringR();
     if (!b || r < 0 || this.result !== 'playing') return null;
-    const bx = this.barX + this.zoneCenter() + b.offset;
+    const { x: bx, y } = this.bubbleAt(this.barX + this.zoneCenter() + b.offset);
     if (r > B.outerR) {
       b.done = 'missed'; b.fade = 0.25; // fizzle
       this.say('Too early', GLASS.inkSoft, 0.6);
@@ -447,7 +463,6 @@ export class CatchMinigame {
     this.burstMult = B.mult[grade];
     this.burst = B.burstTime;
     this.progress = Math.min(0.999, this.progress + B.popJolt * this.burstMult);
-    const y = this.barY + 5;
     const spray = (n: number, color: number, speed: number, size = 1.5) => {
       for (let i = 0; i < n; i++) {
         const a = Phaser.Math.FloatBetween(-Math.PI * 0.95, -Math.PI * 0.05);
@@ -458,41 +473,43 @@ export class CatchMinigame {
     if (grade === 'good') {
       // Crisp water splash + a clean ripple.
       spray(14, 0x9fe6ff, 120);
-      this.ripples.push({ x: bx, age: 0, color: 0x9fe6ff, max: 22, width: 1.5 });
-      this.banner(`GOOD! ${B.mult.good}×`, 0x9fe6ff, grade);
+      this.ripples.push({ x: bx, y, age: 0, color: 0x9fe6ff, max: 46, width: 1.5 });
+      this.banner(`GOOD! ${B.mult.good}×`, 0x9fe6ff, grade, bx, y);
     } else if (grade === 'great') {
       // Golden radial shockwave, foam + spark burst.
       spray(12, 0xeaf8ff, 130);
       spray(12, 0xffcd5a, 170, 1.5);
-      this.ripples.push({ x: bx, age: 0, color: 0xffcd5a, max: 46, width: 2.5, life: 0.5 }, { x: bx, age: -0.08, color: 0xffe3a2, max: 30, width: 1.5 });
-      this.banner(`GREAT! ${B.mult.great}×`, GLASS.amber, grade);
+      this.ripples.push({ x: bx, y, age: 0, color: 0xffcd5a, max: 68, width: 2.5, life: 0.5 }, { x: bx, y, age: -0.08, color: 0xffe3a2, max: 52, width: 1.5 });
+      this.banner(`GREAT! ${B.mult.great}×`, GLASS.amber, grade, bx, y);
     } else {
       // Bright flash ring, large golden shockwave, dramatic water + spark spray.
       spray(18, 0xeaf8ff, 170, 2);
       spray(20, 0xffd66a, 220, 2);
       spray(8, 0xffffff, 260, 1.5);
       this.ripples.push(
-        { x: bx, age: 0, color: 0xffffff, max: 26, width: 4, life: 0.3 },
-        { x: bx, age: 0, color: 0xffcd5a, max: 78, width: 3, life: 0.6 },
-        { x: bx, age: -0.07, color: 0xffe3a2, max: 54, width: 2, life: 0.55 },
-        { x: bx, age: -0.14, color: 0x5ee8a6, max: 36, width: 1.5 });
+        { x: bx, y, age: 0, color: 0xffffff, max: 48, width: 4, life: 0.3 },
+        { x: bx, y, age: 0, color: 0xffcd5a, max: 100, width: 3, life: 0.6 },
+        { x: bx, y, age: -0.07, color: 0xffe3a2, max: 76, width: 2, life: 0.55 },
+        { x: bx, y, age: -0.14, color: 0x5ee8a6, max: 58, width: 1.5 });
       this.flashT = 0.18;
-      this.banner(`PERFECT!! ${B.mult.perfect}×`, 0xffd66a, grade);
+      this.banner(`PERFECT!! ${B.mult.perfect}×`, 0xffd66a, grade, bx, y);
     }
     audio.tugPop(grade);
     return grade;
   }
 
   /**
-   * Grade banner over the bar (v0.5): GOOD floats up, GREAT pops with a bounce, PERFECT slams in big
+   * Grade banner where the bubble popped (v0.5): GOOD floats up, GREAT pops with a bounce, PERFECT slams in big
    * with a wobble and a gold glow. Tweens run on the scene clock, so they keep moving through hitstop.
    */
-  private banner(msg: string, color: number, grade: TugGrade): void {
-    const panelW = MINIGAME.barWidth + 40;
+  private banner(msg: string, color: number, grade: TugGrade, x: number, y: number): void {
     const big = grade === 'perfect';
-    const t = text(this.scene, panelW / 2, -6, msg, { origin: [0.5, 0.5], bold: true, shadow: false, scale: big ? 2.4 : grade === 'great' ? 1.7 : 1.35 });
+    const t = text(this.scene, x, y, msg, { origin: [0.5, 0.5], bold: true, shadow: false, scale: big ? 2.4 : grade === 'great' ? 1.7 : 1.35 });
     t.setTint(color).setStroke('#2a1606', big ? 3 : 2);
     if (big) t.setShadow(0, 0, '#ffcd5a', 6, true, true);
+    // Keep the whole line on screen when the bubble popped near an end of the bar.
+    const s = this.root.scaleX, half = t.width * 0.6;
+    t.setX(Phaser.Math.Clamp(x, half - this.root.x / s, (GAME_WIDTH - this.root.x) / s - half));
     this.root.add(t);
     this.scene.tweens.killTweensOf(this.lastBanner ?? []);
     this.lastBanner?.destroy();
@@ -501,18 +518,18 @@ export class CatchMinigame {
       t.setAlpha(0).setScale(0.8 * t.scaleX);
       const s0 = t.scaleX / 0.8;
       this.scene.tweens.add({ targets: t, alpha: 1, scale: s0, duration: 90, ease: 'Quad.easeOut' });
-      this.scene.tweens.add({ targets: t, y: -20, alpha: 0, duration: 650, delay: 260, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+      this.scene.tweens.add({ targets: t, y: y - 14, alpha: 0, duration: 650, delay: 260, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
     } else if (grade === 'great') {
       const s0 = t.scaleX;
       t.setScale(s0 * 0.4);
       this.scene.tweens.add({ targets: t, scale: s0, duration: 220, ease: 'Back.easeOut' });
-      this.scene.tweens.add({ targets: t, y: -22, alpha: 0, duration: 600, delay: 520, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+      this.scene.tweens.add({ targets: t, y: y - 16, alpha: 0, duration: 600, delay: 520, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
     } else {
       const s0 = t.scaleX;
       t.setScale(s0 * 2.4).setAlpha(0).setAngle(-8);
       this.scene.tweens.add({ targets: t, scale: s0, alpha: 1, angle: -3, duration: 180, ease: 'Back.easeOut' });
       this.scene.tweens.add({ targets: t, angle: 3, duration: 90, yoyo: true, repeat: 3, delay: 180, ease: 'Sine.easeInOut' });
-      this.scene.tweens.add({ targets: t, y: -26, alpha: 0, scale: s0 * 1.15, duration: 500, delay: 900, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
+      this.scene.tweens.add({ targets: t, y: y - 20, alpha: 0, scale: s0 * 1.15, duration: 500, delay: 900, ease: 'Sine.easeIn', onComplete: () => t.destroy() });
     }
   }
 
@@ -521,71 +538,97 @@ export class CatchMinigame {
     this.calloutT = secs;
   }
 
-  private drawBubble(x: number, y: number): void {
+  /**
+   * Thread of light from a bubble down to the bar. Drawn under the needle and the panel text. On a
+   * legendary it passes behind the stamina plate; a rhythm bubble's stops there, at the bar it chips
+   * away at, so it never invites you into the crimson zone.
+   */
+  private drawTether(x: number, y: number): void {
+    const B = MINIGAME.bubble;
+    const g = this.g;
+    const b = this.bubble, rb = this.rhythm;
+    const beam = (bx: number, top: number, bottom: number, color: number, a: number) => {
+      if (bottom <= top) return;
+      g.fillStyle(color, 0.14 * a).fillRect(bx - 3, top, 6, bottom - top);
+      g.fillStyle(color, 0.6 * a).fillRect(bx - 0.5, top, 1, bottom - top);
+    };
+    const plateTop = -31; // stamina plate's top edge
+    if (b && !b.done) {
+      const a = Math.min(1, b.age / 0.15);
+      const p = this.bubbleAt(x + this.zoneCenter() + b.offset);
+      const top = p.y + B.outerR + 1.5;
+      if (this.legendary) beam(p.x, top, plateTop, 0x9fe6ff, a);
+      beam(p.x, this.legendary ? 0 : top, y, 0x9fe6ff, a);
+      // Vertical highlight where it lands on the zone.
+      g.fillStyle(0xffffff, 0.35 * a).fillRect(p.x - 3, y, 6, 10);
+    }
+    if (rb && !rb.done) {
+      const p = this.bubbleAt(x + rb.x);
+      beam(p.x, p.y + B.outerR + 1.5, plateTop, 0xff8a6a, Math.min(1, rb.age / 0.12));
+    }
+  }
+
+  /** The shared bubble target: halo, Good / Great rings, core, "POP" prompt and approach ring (radius r). */
+  private drawTarget(cx: number, cy: number, r: number, a: number, glow: number, pulse: number, c: { ring: number; halo: number; back: number }): void {
+    const B = MINIGAME.bubble;
+    const g = this.fx;
+    // Soft luminous halo behind the target, in two steps so it falls off.
+    g.fillStyle(c.halo, (0.06 + 0.06 * glow) * a).fillCircle(cx, cy, B.outerR + B.halo + glow * 2);
+    g.fillStyle(c.halo, (0.08 + 0.08 * glow) * a).fillCircle(cx, cy, B.outerR + B.halo / 2 + glow);
+    g.fillStyle(c.back, 0.55 * a).fillCircle(cx, cy, B.outerR + 1);
+    // Target: outer ring (Good), middle ring (Great), golden core (Perfect).
+    g.lineStyle(2.5, c.ring, 0.95 * a).strokeCircle(cx, cy, B.outerR);
+    g.lineStyle(2.5, 0xffcd5a, 0.95 * a).strokeCircle(cx, cy, B.middleR);
+    g.fillStyle(0xffcd5a, (0.25 + 0.2 * glow) * a).fillCircle(cx, cy, B.coreR * 1.7);
+    g.fillStyle(0xfff3c4, a).fillCircle(cx, cy, B.coreR * pulse);
+    if (r <= 0) return;
+    // The prompt clears once the ring reaches the core, so the Perfect moment reads cleanly.
+    if (r > B.coreR) this.prompt.setPosition(cx, cy).setAlpha(a);
+    // High-contrast contracting ring: dark outline, glowing color band, white hot inner edge.
+    const near = r <= B.coreR ? 0x5ee8a6 : r <= B.middleR ? 0xffcd5a : r <= B.outerR ? c.ring : 0xffffff;
+    g.lineStyle(6, near, 0.22 * a).strokeCircle(cx, cy, r);
+    g.lineStyle(4.5, 0x04101c, 0.75 * a).strokeCircle(cx, cy, r);
+    g.lineStyle(3, near, a).strokeCircle(cx, cy, r);
+    g.lineStyle(1, 0xffffff, 0.9 * a).strokeCircle(cx, cy, Math.max(0.5, r - 1.25));
+  }
+
+  /** Bubbles, ripples and spray. x is the bar's left edge this frame, including the visual shake. */
+  private drawBubble(x: number): void {
     const B = MINIGAME.bubble;
     const g = this.fx;
     g.clear();
+    this.prompt.setAlpha(0);
     const b = this.bubble;
-    const cy = y + 5;
     if (b) {
-      const bx = x + this.zoneCenter() + b.offset;
-      const a = b.done ? Math.max(0, b.fade / 0.35) : Math.min(1, b.age / 0.15);
-      const pulse = 1 + Math.sin(this.time * 18) * 0.08;
-      const glow = 0.5 + 0.5 * Math.sin(this.time * 9); // slow glow pulse so it's noticed mid-fight
-      if (!b.done || b.done === 'missed') {
-        // Soft luminous halo behind the target.
-        g.fillStyle(0x9fe6ff, (0.08 + 0.08 * glow) * a).fillCircle(bx, cy, B.outerR + 5 + glow * 2);
-        g.fillStyle(0x0e1c2e, 0.5 * a).fillCircle(bx, cy, B.outerR + 1);
-        // Target: outer ring (Good), middle ring (Great), golden core (Perfect).
-        g.lineStyle(1.5, 0x9fe6ff, 0.95 * a).strokeCircle(bx, cy, B.outerR);
-        g.lineStyle(1.5, 0xffcd5a, 0.95 * a).strokeCircle(bx, cy, B.middleR);
-        g.fillStyle(0xffcd5a, (0.25 + 0.2 * glow) * a).fillCircle(bx, cy, B.coreR * 1.7);
-        g.fillStyle(0xfff3c4, a).fillCircle(bx, cy, B.coreR * pulse);
-        g.fillStyle(0xffffff, 0.85 * a).fillCircle(bx - 1.2, cy - 1.2, 1.2);
-        const r = this.ringR();
-        if (r > 0) {
-          // High-contrast contracting ring: dark outline, glowing color band, white hot inner edge.
-          const near = r <= B.coreR ? 0x5ee8a6 : r <= B.middleR ? 0xffcd5a : r <= B.outerR ? 0x9fe6ff : 0xffffff;
-          g.lineStyle(5, near, 0.22 * a).strokeCircle(bx, cy, r);
-          g.lineStyle(3.5, 0x04101c, 0.75 * a).strokeCircle(bx, cy, r);
-          g.lineStyle(2.5, near, a).strokeCircle(bx, cy, r);
-          g.lineStyle(1, 0xffffff, 0.9 * a).strokeCircle(bx, cy, Math.max(0.5, r - 1));
-        }
+      const p = this.bubbleAt(x + this.zoneCenter() + b.offset);
+      if (b.done !== 'popped') {
+        const a = b.done ? Math.max(0, b.fade / 0.35) : Math.min(1, b.age / 0.15);
+        const glow = 0.5 + 0.5 * Math.sin(this.time * 9); // slow glow pulse so it's noticed mid-fight
+        this.drawTarget(p.x, p.y, this.ringR(), a, glow, 1 + Math.sin(this.time * 18) * 0.08, { ring: 0x9fe6ff, halo: 0x9fe6ff, back: 0x0e1c2e });
       } else {
         // Popped: the bubble bursts outward.
         const k = 1 - b.fade / 0.3;
-        g.lineStyle(2, 0xffffff, 1 - k).strokeCircle(bx, cy, B.outerR * (1 + k * 0.8));
+        g.lineStyle(2.5, 0xffffff, 1 - k).strokeCircle(p.x, p.y, B.outerR * (1 + k * 0.8));
       }
     }
     const rb = this.rhythm;
     if (rb) {
       // Rhythm bubble: crimson-and-gold target with an approach ring closing on it.
-      const bx = x + rb.x;
-      const a = rb.done ? Math.max(0, rb.fade / 0.3) : Math.min(1, rb.age / 0.12);
+      const p = this.bubbleAt(x + rb.x);
       if (rb.done !== 'popped') {
+        const a = rb.done ? Math.max(0, rb.fade / 0.3) : Math.min(1, rb.age / 0.12);
         const glow = 0.5 + 0.5 * Math.sin(this.time * 12);
-        g.fillStyle(0xff4a3a, (0.1 + 0.1 * glow) * a).fillCircle(bx, cy, B.outerR + 5 + glow * 2);
-        g.fillStyle(0x1a0810, 0.55 * a).fillCircle(bx, cy, B.outerR + 1);
-        g.lineStyle(1.5, 0xff8a6a, 0.95 * a).strokeCircle(bx, cy, B.outerR);
-        g.lineStyle(1.5, 0xffcd5a, 0.95 * a).strokeCircle(bx, cy, B.middleR);
-        g.fillStyle(0xfff3c4, a).fillCircle(bx, cy, B.coreR);
-        const r = this.rhythmR();
-        if (r > 0) {
-          const near = r <= B.coreR ? 0x5ee8a6 : r <= B.middleR ? 0xffcd5a : r <= B.outerR ? 0xff8a6a : 0xffffff;
-          g.lineStyle(3.5, 0x04101c, 0.75 * a).strokeCircle(bx, cy, r);
-          g.lineStyle(2.5, near, a).strokeCircle(bx, cy, r);
-          g.lineStyle(1, 0xffffff, 0.9 * a).strokeCircle(bx, cy, Math.max(0.5, r - 1));
-        }
+        this.drawTarget(p.x, p.y, this.rhythmR(), a, glow, 1, { ring: 0xff8a6a, halo: 0xff4a3a, back: 0x1a0810 });
       } else {
         const k = 1 - rb.fade / 0.3;
-        g.lineStyle(2, 0xffd66a, 1 - k).strokeCircle(bx, cy, B.outerR * (1 + k * 0.9));
+        g.lineStyle(2.5, 0xffd66a, 1 - k).strokeCircle(p.x, p.y, B.outerR * (1 + k * 0.9));
       }
     }
     for (const r of this.ripples) {
       if (r.age < 0) continue;
       const k = r.age / (r.life ?? 0.6);
       const e = 1 - Math.pow(1 - k, 3); // ease-out so shockwaves snap outward
-      g.lineStyle(r.width ?? 1.2, r.color, 1 - k).strokeCircle(r.x + (x - this.barX), cy, 3 + e * r.max);
+      g.lineStyle(r.width ?? 1.2, r.color, 1 - k).strokeCircle(r.x + (x - this.barX), r.y, 3 + e * r.max);
     }
     for (const d of this.drops) {
       const sz = d.size ?? 1.5;
@@ -628,6 +671,7 @@ export class CatchMinigame {
     const zc = this.phase === 'dive' ? (this.inZone ? 0xff5a4a : 0xc8343a) : this.phase === 'tired' ? (this.inZone ? 0x7af0b8 : 0x3ed08e) : this.inZone ? 0x5ee89a : 0x2fbf80;
     g.fillStyle(zc).fillRoundedRect(x + zl, y, zw, 10, 3);
     g.fillStyle(0xffffff, this.inZone ? 0.5 : 0.3).fillRoundedRect(x + zl + 1, y + 0.5, zw - 2, 3.5, { tl: 2.5, tr: 2.5, bl: 0, br: 0 });
+    this.drawTether(x, y);
     // Needle: a white glass capsule with a navy rim.
     const nx = Math.round(x + this.needleX);
     g.fillStyle(GLASS.shadow, 0.35).fillRoundedRect(nx - 2, y - 3, 5, 18, 2.5);
@@ -647,7 +691,7 @@ export class CatchMinigame {
       this.status.setText(this.burst > 0 ? `Tug ×${this.burstMult}` : this.inZone ? 'Reeling' : 'Slipping!');
       this.status.setTint(this.burst > 0 ? GLASS.amber : this.inZone ? GLASS.mint : GLASS.rose);
     }
-    this.drawBubble(x, y);
+    this.drawBubble(x);
     this.drawLegend();
   }
 

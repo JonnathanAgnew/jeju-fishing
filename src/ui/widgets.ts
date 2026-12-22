@@ -260,7 +260,8 @@ export function goTo(scene: Phaser.Scene, key: string, data?: object): void {
     leaving.delete(scene);
     scene.input.enabled = true;
     stopOverlays(scene);
-    scene.scene.start(key, data);
+    // Always pass data: Phaser hands a scene its previous start data again when given none.
+    scene.scene.start(key, data ?? {});
   });
 }
 

@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.5 Alpha`** (Option A demo + the v0.2, v0.3, v0.4 and v0.5 passes below, v0.5 Pass 2 included).
+**Current version: `v0.6 Alpha`** (Option A demo + the v0.2 to v0.6 passes below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -112,6 +112,14 @@
 - **Catch records:** every landed fish rolls a weight (`rollWeightKg`, `WEIGHT_KG` per tier) shown in the catch toast; fight time comes from `CatchMinigame.elapsed`; `recordPlate` now takes the species.
 - **Navigator's Logbook** (`FishJournalScene.ts`, Phaser canvas art, serif ink text): leather book on a walnut desk, aged parchment pages with worn edges, stitched spine, compass-rose watermark, crimson ribbon, brass Close plate. Leather side tabs (1-4): Species (4x4 card grid, uncaught = sepia "???" + depth hint; field-guide entry with depth gauge, flavor + fight note from `SPECIES_FLAVOR`, records, Bronze/Silver/Gold wax seals + progress), Legendaries (crimson-and-gold trophy plates, Legendary wax seal once landed), Records (totals, record holders, medal shelf with captions), Rivals. Still opens as an overlay from the Pause menu.
 
+## v0.6 Alpha, Pass 1 (built): Pier Activities, Special Orders, crab pots, 2x Tug Bubble
+- **Save format v6:** `specialOrders`, `crabTraps` (also `deployedDay` and `shrimpLogged`), `sideActivityDays`, `hallabongStock`, `reefLuxuryToppings`, `lastSurfboard`, `derbyBestScore`. The last five are containers for later v0.6 passes; nothing reads them yet. All default safely in `fromSave()`.
+- **Pier Activities hub** (`src/ui/dom/pierHub.ts` + `.css`): button on the Harbor's Locations strip with a live pill, opening one glass sheet. All rules (money, readiness, statuses, saving) live in `src/systems/PierActivities.ts`; add a side game by adding an entry to `pierActivities()`. Side scenes get `{ from: 'harbor' }` and return with `goTo(this, 'UpgradeShop', { pier: true })`.
+- **Special Orders** (`SpecialOrdersScene`, `ordersData.ts`, `src/ui/orders/boardArt.ts`, `ordersOverlay.ts`): 3 orders a day at 1.5-2x list price, tiers gated by day and rod (`TIER_ACCESS`). Read them at the Harbor; after fishing, the board opens by itself before Pack the Cooler when the catch matches an order. Each fish pays its share at once, so part deliveries count. Day hand-ins show on the Night Receipt. Fish that never reached the grill stay raw in `state.cooler` until you head out, and can be handed in at the Harbor.
+- **Crab & shrimp pots** (`TrapHaulScene`, `trapData.ts`, Phaser-free physics in `src/systems/TrapHaul.ts`, art in `src/ui/traps/`): up to 3 pots ($120 / $260 / $450), dropped free from the hub, ready the next morning. Hold or tap to crank; the green tension band reels fastest, swells yank the rope, a snap loses that pot's catch only. `beginHaul()` spends the haul on the first crank; `sellHaul()` runs exactly once. Average about $25 / $40 / $60 per pot.
+- **Tug Bubble** (`MINIGAME.bubble`): radii 43 / 27 / 17 / 8.5 with the same grade timing. It floats `floatY` (50) above the bar, or `floatYLegend` (84) above the legendary stamina plate, with a light tether down.
+- `goTo()` always passes start data: Phaser otherwise reuses a scene's previous data.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -157,11 +165,12 @@ jeju-fishing/
     ├── main.ts
     ├── state/       # GameState + SaveSystem (localStorage)
     ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
-    │                # avatarData, boatCosmeticsData, journalData, coolerData
+    │                # avatarData, boatCosmeticsData, journalData, coolerData, ordersData, trapData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
-    │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker
+    │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
+    │                # SpecialOrdersScene, TrapHaulScene
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 

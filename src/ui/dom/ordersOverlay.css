@@ -1,0 +1,106 @@
+/* Special Orders board (Harbor), v0.6. Scoped under .orders-ui.
+   Glass controls size with UI Scale like the rest of the Harbor. The handwriting has to stay on the
+   canvas-drawn paper, so it grows with UI Scale only as far as the note has room (--pen). */
+
+.orders-ui {
+  --brass-1: #ffe3a2;
+  --brass-2: #f0c060;
+  --brass-3: #c98f2e;
+  --ink: #1d2a4a;        /* ballpoint */
+  --ink-soft: #46506a;
+  --pay: #0d5a48;        /* the money line, bottle green */
+  --pen: calc(16px * var(--k, 1) * 0.78); /* fallback face; see .has-pen */
+  --edge: calc(16px * var(--k, 1));
+  container-type: size;
+}
+.orders-ui.has-pen { --pen: calc(16px * var(--k, 1) * clamp(0.96, var(--ui-scale, 0.85), 1.06)); }
+.orders-ui p, .orders-ui h1, .orders-ui h2 { margin: 0; }
+
+/* ---------- Header and leave button ---------- */
+.orders-ui .od-head {
+  position: absolute; top: calc(10px * var(--k, 1)); left: var(--edge); right: var(--edge);
+  display: flex; align-items: center; justify-content: space-between; gap: 1.1em;
+  padding: 0.35em 0.45em 0.35em 1.05em;
+  border-radius: 999px;
+  font-size: min(1em, 1.95cqw);
+}
+.orders-ui .od-title {
+  flex: none;
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700; font-size: 1.55em; line-height: 1.05; letter-spacing: 0.01em;
+  color: #fff3dc; white-space: nowrap;
+  text-shadow: 0 0.06em 0 rgba(120, 60, 20, 0.55), 0 0 0.6em rgba(255, 180, 90, 0.35);
+}
+.orders-ui .od-msg { flex: 1 1 auto; min-width: 0; font-size: 0.92em; line-height: 1.2; text-wrap: balance; }
+.orders-ui .od-msg.is-cleared { font-weight: 700; color: var(--brass-1); }
+.orders-ui .od-wallet {
+  flex: none;
+  display: inline-flex; align-items: center; gap: 0.45em;
+  padding: 0.34em 0.95em 0.34em 0.4em; border-radius: 999px;
+  font-weight: 800; font-size: 1.02em; color: var(--accent-ink); white-space: nowrap;
+  background: linear-gradient(180deg, var(--brass-1) 0%, var(--brass-2) 55%, var(--brass-3) 100%);
+  border: 1px solid rgba(255, 246, 220, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0.9em rgba(255, 196, 96, 0.5);
+}
+.orders-ui .od-coin {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.35em; height: 1.35em; border-radius: 50%;
+  font-size: 1em; line-height: 1; color: #8a5a10;
+  background: radial-gradient(circle at 35% 30%, #fff4c8 0%, #f6cf6a 55%, #d79a2c 100%);
+  box-shadow: inset 0 0 0 1px rgba(140, 90, 20, 0.45);
+}
+.orders-ui .od-leave { position: absolute; right: var(--edge); bottom: calc(12px * var(--k, 1)); }
+.orders-ui .od-leave.g-btn--glass { --glass-bg: rgba(18, 32, 46, 0.78); }
+
+/* ---------- Notes: words over the pixel-art paper ---------- */
+.orders-ui .od-board { position: absolute; inset: 0; }
+.orders-ui .od-note {
+  position: absolute;
+  font-size: var(--pen);
+  color: var(--ink);
+  font-family: 'Gaegu', 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-weight: 700;
+  text-align: center;
+}
+/* Anchored to the paper: words above the fish hang from the top, the rest starts under it. */
+.orders-ui .od-top {
+  position: absolute; left: 7%; right: 7%; top: 8.5%; height: 20%;
+  display: flex; flex-direction: column; align-items: center;
+}
+.orders-ui .od-client { font-size: 1.62em; line-height: 1; font-weight: 700; letter-spacing: -0.015em; white-space: nowrap; }
+.orders-ui .od-line { font-size: 1.04em; line-height: 1.02; color: var(--ink-soft); margin-top: 0.22em; text-wrap: balance; }
+.orders-ui .od-want { position: absolute; left: 6%; right: 6%; top: 53.5%; }
+.orders-ui .od-ask { font-size: 1.5em; line-height: 1; white-space: nowrap; }
+.orders-ui .od-reward { font-size: 1.5em; line-height: 1.05; color: var(--pay); white-space: nowrap; }
+.orders-ui .od-compare { font-size: 1em; line-height: 1.1; color: var(--ink-soft); white-space: nowrap; }
+.orders-ui .od-compare.is-hot { color: #9a2f12; }
+.orders-ui .od-foot { position: absolute; left: 7%; right: 7%; bottom: 5.2%; }
+.orders-ui .od-progress { display: flex; justify-content: center; gap: 0.9em; font-size: 1.06em; line-height: 1; margin-bottom: 0.4em; white-space: nowrap; }
+.orders-ui .od-missing { font-size: 1.12em; line-height: 1; color: var(--ink-soft); padding: 0.45em 0 0.75em; }
+
+.orders-ui .od-hand {
+  width: 100%;
+  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: calc(14.4px * var(--k, 1)); font-weight: 700;
+  padding: 0.36em 0.4em 0.36em 0.5em; gap: 0.45em;
+  justify-content: space-between;
+}
+.orders-ui .od-key {
+  font: inherit; font-size: 0.82em; line-height: 1.4;
+  min-width: 1.5em; border-radius: 0.4em; text-align: center;
+  background: rgba(0, 40, 44, 0.28); border: 1px solid rgba(210, 255, 240, 0.4);
+}
+.orders-ui .od-price {
+  padding: 0.12em 0.6em; border-radius: 999px; font-weight: 800;
+  color: var(--accent-ink); text-shadow: none;
+  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.orders-ui .od-cash {
+  position: absolute;
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 2em; line-height: 1;
+  color: #ffe08a; white-space: nowrap;
+  -webkit-text-stroke: 0.2em #3a2008; paint-order: stroke fill;
+  filter: drop-shadow(0 0.12em 0.15em rgba(40, 16, 4, 0.5));
+}
