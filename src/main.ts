@@ -17,6 +17,8 @@ import { TrapHaulScene } from './scenes/TrapHaulScene';
 import { MetalDetectorScene } from './scenes/MetalDetectorScene';
 import { HallabongPressScene } from './scenes/HallabongPressScene';
 import { SurfboardShopScene } from './scenes/SurfboardShopScene';
+import { ReefDiveScene } from './scenes/ReefDiveScene';
+import { CastingDerbyScene } from './scenes/CastingDerbyScene';
 import { state } from './state/GameState';
 import { SaveSystem } from './state/SaveSystem';
 import { audio } from './systems/AudioManager';
@@ -48,7 +50,7 @@ const game = new Phaser.Game({
   input: { activePointers: 1 },
   scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, NightSummaryScene, UpgradeShopScene,
     AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene, SpecialOrdersScene, TrapHaulScene,
-    MetalDetectorScene, HallabongPressScene, SurfboardShopScene],
+    MetalDetectorScene, HallabongPressScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene],
 });
 
 initUiOverlay(game);

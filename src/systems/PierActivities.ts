@@ -120,9 +120,28 @@ export function stockAde(glasses: number): void {
   SaveSystem.save();
 }
 
+/** Keep part of a dive's haul for the Beach Grill's Luxury Reef Garnish. Stays in the pantry until used. Saves. */
+export function stockReef(abalone: number, uni: number): void {
+  state.reefLuxuryToppings.abalone += abalone;
+  state.reefLuxuryToppings.uni += uni;
+  SaveSystem.save();
+}
+
+/** The Casting Derby runs every 7th day. */
+export const DERBY_EVERY = 7;
+export const isDerbyDay = (): boolean => state.day % DERBY_EVERY === 0;
+/** A scoring derby is waiting (otherwise the pier is open for free practice). */
+export const derbyOpen = (): boolean => isDerbyDay() && !playedToday('derbyDay');
+
+/** Record a finished derby: best score and purse. Call once. Saves. */
+export function finishDerby(score: number, purse: number): void {
+  state.derbyBestScore = Math.max(state.derbyBestScore, Math.round(score));
+  payDaily(purse);
+}
+
 // ---------- Harbor hub ----------
 
-export type PierTone = 'hot' | 'play' | 'wait' | 'done';
+export type PierTone = 'derby' | 'hot' | 'play' | 'wait' | 'done';
 export interface PierActivity {
   id: string;
   scene: string; // scene key to open
@@ -151,6 +170,8 @@ export function pierActivities(): PierActivity[] {
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
           : { status: 'POTS ON DECK', tone: 'play', blurb: 'Drop them now, haul them tomorrow morning.' };
+  const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
+  const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
   return [
     {
       id: 'orders', scene: 'SpecialOrders', name: 'Special Orders',
@@ -163,8 +184,12 @@ export function pierActivities(): PierActivity[] {
     daily('hallabong', 'HallabongPress', 'hallabongDay', 'Hallabong Press', "Press up to 8 glasses of ade. Tonight's guests tip extra.",
       state.hallabongStock ? `${state.hallabongStock} glass${state.hallabongStock === 1 ? '' : 'es'} on ice for tonight's grill.` : 'No glasses filled. Fresh fruit tomorrow.', 'Press'),
     daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'A Jungmun surfer wants a custom board. Shape, paint, polish.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
+    daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'One breath. Pry abalone, uni and pearls off the reef.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),
+    derbyOpen()
+      ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Five casts for a purse of up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
+      : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'PRACTICE', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Practice' },
   ];
 }
 
 /** Something on the pier wants attention (drives the Harbor button's badge). */
-export const pierHighlights = (): PierActivity[] => pierActivities().filter((a) => a.tone === 'hot');
+export const pierHighlights = (): PierActivity[] => pierActivities().filter((a) => a.tone === 'hot' || a.tone === 'derby').sort((a, b) => Number(b.tone === 'derby') - Number(a.tone === 'derby'));

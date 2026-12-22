@@ -10,6 +10,12 @@
 }
 .shop-ui .pier-pill[hidden] { display: none; }
 .shop-ui .pier-pill--hot { color: var(--accent-ink); background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); box-shadow: 0 0 0.8em rgba(255, 200, 100, 0.45); }
+.shop-ui .pier-pill--derby {
+  color: #fff8ea; background: linear-gradient(180deg, #ff8a5c, #e0483a);
+  box-shadow: 0 0 1em rgba(255, 120, 80, 0.75);
+  animation: pier-derby 1.6s ease-in-out infinite;
+}
+@keyframes pier-derby { 0%, 100% { box-shadow: 0 0 0.6em rgba(255, 120, 80, 0.55); } 50% { box-shadow: 0 0 1.5em rgba(255, 140, 90, 0.95); } }
 .shop-ui .pier-pill--play { color: #06302a; background: linear-gradient(180deg, #a8f5d6, var(--ink-next)); }
 .shop-ui .pier-pill--wait { color: var(--glass-text); background: rgba(255, 255, 255, 0.12); }
 .shop-ui .pier-pill--done { color: var(--ink-next); background: rgba(79, 224, 164, 0.14); }

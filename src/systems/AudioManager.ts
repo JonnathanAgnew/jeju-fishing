@@ -451,6 +451,48 @@ class AudioManager {
     else { this.noise(0.07, 0.03 + s * 0.03, 'bandpass', 1800, { q: 3 }); this.tone(1300 + s * 900 + Math.random() * 120, 0.05, 'sine', 0.012 + s * 0.012); }
   }
 
+  /** Underwater stroke: a soft low swish. */
+  swim(): void { this.noise(0.28, 0.07, 'lowpass', 520, { to: 180, attack: 0.05 }); }
+
+  /** Bubbles rising. */
+  bubbles(n = 4): void {
+    for (let i = 0; i < n; i++) this.tone(380 + Math.random() * 500, 0.07, 'sine', 0.035, { to: 900 + Math.random() * 500, delay: i * 0.06 });
+  }
+
+  /** Pry tool levering shell off rock; done = it pops free. */
+  pry(done: boolean): void {
+    this.noise(0.07, 0.14, 'bandpass', 1700, { q: 4 });
+    if (done) { this.tone(240, 0.12, 'triangle', 0.16, { to: 620 }); this.noise(0.1, 0.14, 'highpass', 2400, { delay: 0.03 }); }
+  }
+
+  /** Jellyfish sting. */
+  zap(): void {
+    this.tone(1500, 0.22, 'sawtooth', 0.06, { to: 180 });
+    this.noise(0.2, 0.12, 'highpass', 3800);
+    this.tone(90, 0.25, 'sine', 0.18, { to: 50 });
+  }
+
+  /** Low-air heartbeat: two soft thumps. */
+  heartbeat(): void {
+    this.tone(62, 0.12, 'sine', 0.24, { to: 44 });
+    this.tone(56, 0.14, 'sine', 0.18, { to: 40, delay: 0.17 });
+  }
+
+  /** Sumbisori: the haenyeo's whistling breath as she breaks the surface. */
+  sumbisori(): void {
+    this.noise(0.5, 0.1, 'bandpass', 2300, { to: 3100, q: 9, attack: 0.08 });
+    this.tone(2100, 0.55, 'sine', 0.05, { to: 2700, attack: 0.1 });
+  }
+
+  /** Rod whipping forward, power 0-1. */
+  whoosh(power = 0.5): void { this.noise(0.22 + power * 0.18, 0.12 + power * 0.1, 'bandpass', 700, { to: 2600 + power * 1600, q: 1.2 }); }
+
+  /** Pier crowd cheering, size 0-1. */
+  cheer(size = 0.5): void {
+    this.noise(0.9 + size * 0.7, 0.06 + size * 0.08, 'bandpass', 1100, { to: 1500, q: 0.7, attack: 0.18 });
+    for (let i = 0; i < 3 + size * 6; i++) this.tone(480 + Math.random() * 420, 0.25, 'triangle', 0.018, { to: 700 + Math.random() * 500, delay: Math.random() * 0.5, attack: 0.05 });
+  }
+
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
 
   // ---------- harbor cats (v0.4) ----------

@@ -141,12 +141,14 @@ export interface NightLedger {
   tightPackBonus: number;
   /** Hallabong Ade poured with a plate (v0.6): glasses and the citrus tips they earned. */
   adePairings: { count: number; tipEarned: number };
+  /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
+  reefGarnish: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
   milestoneBounties: { title: string; cash: number }[];
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, adePairings: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, adePairings: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 export interface SaveData {
@@ -300,7 +302,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; ade?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; ade?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -319,6 +321,7 @@ export class GameState {
     if (p.flip > 0) { L.flipTips.count += 1; L.flipTips.tipEarned += p.flip; }
     L.tightPackBonus += p.tight;
     if (p.ade) { L.adePairings.count += 1; L.adePairings.tipEarned += p.ade; }
+    if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
 
   static slotsOf(list: CaughtFish[]): number {
