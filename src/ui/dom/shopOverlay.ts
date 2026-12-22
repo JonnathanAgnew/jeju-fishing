@@ -12,6 +12,7 @@ import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
 import { money } from '../widgets';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
+import { createPierHub, type PierHub } from './pierHub';
 import './shopOverlay.css';
 
 export interface ShopActions {
@@ -23,6 +24,8 @@ export interface ShopActions {
   cat(): void;
   journal(): void;
   headOut(): void;
+  /** Open a Pier Activities scene. */
+  play(scene: string): void;
 }
 
 export interface ShopOverlay {
@@ -30,6 +33,8 @@ export interface ShopOverlay {
   refresh(): void;
   /** Wallet shimmer after a purchase. */
   celebrate(): void;
+  /** Pier Activities sheet (v0.6). close() returns true if it was open. */
+  pier: Pick<PierHub, 'open' | 'close'>;
 }
 
 interface StatRow { label: string; cur: number; next: number | null; max: number; fmt: (v: number) => string; }
@@ -100,6 +105,9 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   const row = h('div', { class: 'cards-row' });
   const cards = h('main', { class: 'shop-cards' }, row);
 
+  // ---- Pier Activities (v0.6): button on the boardwalk, sheet over the whole screen ----
+  const pier = createPierHub(layer, { play: act.play, bought: () => { refresh(); celebrate(); } });
+
   // ---- Locations boardwalk ----
   const locs = [
     { name: 'Beach Grill', dish: 'Grilled catch', open: true },
@@ -111,7 +119,8 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       l.open ? h('span', { class: 'loc__dot', 'aria-hidden': 'true' }) : h('span', { class: 'loc__lock' }, lockIcon()),
       h('span', { class: 'loc__text' },
         h('span', { class: 'loc__name' }, l.open ? l.name : `${l.name} · ${l.dish}`),
-        h('span', { class: 'loc__status' }, l.open ? 'Open now' : 'Coming soon')))));
+        h('span', { class: 'loc__status' }, l.open ? 'Open now' : 'Coming soon')))),
+    pier.button);
 
   // ---- Bottom nav ----
   const headOut = glassButton('', act.headOut, { variant: 'primary', class: 'head-out' });
@@ -226,15 +235,14 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     if (row.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     dropObservers();
     row.replaceChildren(boatCard(), rodCard());
+    pier.refresh();
+  };
+  const celebrate = () => {
+    wallet.classList.remove('is-spent');
+    void wallet.offsetWidth; // restart the animation
+    wallet.classList.add('is-spent');
   };
   refresh();
 
-  return {
-    refresh,
-    celebrate() {
-      wallet.classList.remove('is-spent');
-      void wallet.offsetWidth; // restart the animation
-      wallet.classList.add('is-spent');
-    },
-  };
+  return { refresh, celebrate, pier };
 }

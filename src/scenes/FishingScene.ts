@@ -4,6 +4,7 @@ import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, LEGENDARIES, LEGENDARY, MINIGAME,
 import { DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
+import { ensureOrders, hasOrderMatch } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { CatchMinigame, type TugGrade } from '../systems/CatchMinigame';
 import { recordCatch } from '../systems/JournalSystem';
@@ -100,6 +101,7 @@ export class FishingScene extends Phaser.Scene {
     this.day1Hint = false;
     this.day1HintLeft = 0;
     state.startDay();
+    ensureOrders();
   }
 
   create(): void {
@@ -626,7 +628,9 @@ export class FishingScene extends Phaser.Scene {
     this.hud.showEndCard(this.timeLeft > 0 ? 'Heading in early' : 'Sun is setting', `${state.caught.length} fish, ${slots} slot${slots === 1 ? '' : 's'} caught`);
     this.time.delayedCall(1600, () => {
       // v0.4: every catch gets packed into the cooler's ice grid (shapes may not fit even when slots do).
-      if (state.caught.length) goTo(this, 'CoolerSelect');
+      // v0.6: with a fish somebody ordered, stop at the pier's Special Orders board on the way in.
+      if (hasOrderMatch('day')) goTo(this, 'SpecialOrders', { from: 'day' });
+      else if (state.caught.length) goTo(this, 'CoolerSelect');
       else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
     });
   }

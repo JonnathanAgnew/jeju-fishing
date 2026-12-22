@@ -6,11 +6,13 @@ import { RIVALS } from '../config/rivalData';
 import { SEA_CONDITIONS, seaById } from '../config/seaData';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
 import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
+import { TRAP_COSTS } from '../config/trapData';
 import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
- *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records. */
-export const SAVE_VERSION = 5;
+ *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
+ *  v6 (v0.6 Pass 1) added the pier side activities. */
+export const SAVE_VERSION = 6;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
 export const CRAVINGS_UNLOCK_DAY = 6;
 
@@ -66,6 +68,38 @@ export interface JournalData {
 export const emptyJournal = (): JournalData => ({ caught: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }, species: {}, stats: {}, bestPlate: 0, perfectPlates: 0, badges: [] });
 export const defaultCosmetics = (): BoatCosmetics => ({ ownedPaints: [], paints: {}, decals: {} });
 
+// ---------- v0.6 pier side activities ----------
+
+export interface SpecialOrder {
+  id: string;
+  client: string;
+  speciesId: string;
+  needed: number;
+  delivered: number;
+  reward: number; // $ for the whole order; each fish handed in pays its share
+  completed: boolean;
+}
+/** Today's bounties on the pier corkboard. `day` is the day they were rolled for (0 = never). */
+export interface SpecialOrdersState { day: number; orders: SpecialOrder[]; }
+
+export interface CrabTrapsState {
+  owned: number; // 0-3 pots
+  deployed: boolean; // soaking on the seabed right now
+  lastHaulDay: number; // last day the pots were winched up (0 = never)
+  deployedDay: number; // day they were dropped: they're ready from the next morning on
+  shrimpLogged: number; // lifetime Jeju Shrimp hauled, kept for the future Food Truck
+}
+
+/** Last day each side activity was played (0 = never). */
+export interface SideActivityDays {
+  metalDetectorDay: number; surfboardDay: number; reefDiveDay: number; hallabongDay: number; derbyDay: number;
+}
+export interface ReefToppings { abalone: number; uni: number; }
+export interface SurfboardDesign { shape: string; baseColor: string; stripeColor: string; }
+
+export const emptyOrders = (): SpecialOrdersState => ({ day: 0, orders: [] });
+export const emptyTraps = (): CrabTrapsState => ({ owned: 0, deployed: false, lastHaulDay: 0, deployedDay: 0, shrimpLogged: 0 });
+export const emptyActivityDays = (): SideActivityDays => ({ metalDetectorDay: 0, surfboardDay: 0, reefDiveDay: 0, hallabongDay: 0, derbyDay: 0 });
 
 export interface CaughtFish { id: number; tier: FishTier; species: string; }
 
@@ -124,6 +158,14 @@ export interface SaveData {
   resumeAt?: 'morning' | 'harbor'; // where Continue picks up (v0.3)
   autoPackOnArrival?: boolean; // v0.4: Cooler packing runs Auto-Pack as soon as it opens (Boat Lv.3+)
   catCosmetics?: CatCosmetics; // v5: the dock cat's breed, size, pattern and colors
+  // v6 pier side activities
+  specialOrders?: SpecialOrdersState;
+  crabTraps?: CrabTrapsState;
+  sideActivityDays?: SideActivityDays;
+  hallabongStock?: number;
+  reefLuxuryToppings?: ReefToppings;
+  lastSurfboard?: SurfboardDesign | null;
+  derbyBestScore?: number;
 }
 
 let nextFishId = 1;
@@ -145,6 +187,15 @@ export class GameState {
   catCosmetics: CatCosmetics = { ...DEFAULT_CAT };
   resumeAt: 'morning' | 'harbor' = 'morning'; // Continue reopens the Harbor if you left from there
   rivalsPassed: number[] = []; // RIVALS indices whose rating you've passed (one-time milestone + cooler sticker)
+
+  // v0.6 pier side activities (saved). Rules live in systems/PierActivities.ts.
+  specialOrders: SpecialOrdersState = emptyOrders();
+  crabTraps: CrabTrapsState = emptyTraps();
+  sideActivityDays: SideActivityDays = emptyActivityDays();
+  hallabongStock = 0; // glasses of Hallabong Ade ready for tonight's Beach Grill
+  reefLuxuryToppings: ReefToppings = { abalone: 0, uni: 0 };
+  lastSurfboard: SurfboardDesign | null = null;
+  derbyBestScore = 0;
 
   // Per-day, not saved.
   caught: CaughtFish[] = [];
@@ -281,6 +332,9 @@ export class GameState {
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
       resumeAt: this.resumeAt, autoPackOnArrival: this.autoPackOnArrival, catCosmetics: this.catCosmetics,
+      specialOrders: this.specialOrders, crabTraps: this.crabTraps, sideActivityDays: this.sideActivityDays,
+      hallabongStock: this.hallabongStock, reefLuxuryToppings: this.reefLuxuryToppings,
+      lastSurfboard: this.lastSurfboard, derbyBestScore: this.derbyBestScore,
     };
   }
 
@@ -304,12 +358,44 @@ export class GameState {
     this.resumeAt = d.resumeAt === 'harbor' ? 'harbor' : 'morning';
     this.autoPackOnArrival = d.autoPackOnArrival === true;
     this.catCosmetics = sanitizeCat(d.catCosmetics);
+    this.specialOrders = sanitizeOrders(d.specialOrders);
+    this.crabTraps = sanitizeTraps(d.crabTraps);
+    const days = emptyActivityDays();
+    for (const k of Object.keys(days) as (keyof SideActivityDays)[]) days[k] = whole(d.sideActivityDays?.[k]);
+    this.sideActivityDays = days;
+    this.hallabongStock = whole(d.hallabongStock);
+    this.reefLuxuryToppings = { abalone: whole(d.reefLuxuryToppings?.abalone), uni: whole(d.reefLuxuryToppings?.uni) };
+    const sb = d.lastSurfboard;
+    this.lastSurfboard = sb && [sb.shape, sb.baseColor, sb.stripeColor].every((v) => typeof v === 'string')
+      ? { shape: sb.shape, baseColor: sb.baseColor, stripeColor: sb.stripeColor } : null;
+    this.derbyBestScore = whole(d.derbyBestScore);
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }
 }
 
 const idx = (v: unknown, len: number, fallback: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < len ? (v as number) : fallback);
+/** A non-negative whole number (0 for anything else). */
+const whole = (v: unknown, max = Number.MAX_SAFE_INTEGER) => { const n = Math.floor(Number(v)); return n > 0 ? Math.min(max, n) : 0; };
+
+function sanitizeOrders(o: Partial<SpecialOrdersState> | undefined): SpecialOrdersState {
+  if (!o || typeof o !== 'object' || !Array.isArray(o.orders)) return emptyOrders();
+  const orders = o.orders
+    .filter((x) => x && typeof x === 'object' && typeof x.id === 'string' && SPECIES.some((s) => s.id === x.speciesId))
+    .map((x) => {
+      const needed = Math.max(1, whole(x.needed));
+      const delivered = whole(x.delivered, needed);
+      return { id: x.id, client: String(x.client ?? ''), speciesId: x.speciesId, needed, delivered, reward: whole(x.reward), completed: delivered >= needed };
+    });
+  // A board with no usable orders re-rolls (day 0).
+  return orders.length ? { day: whole(o.day), orders } : emptyOrders();
+}
+
+function sanitizeTraps(t: Partial<CrabTrapsState> | undefined): CrabTrapsState {
+  if (!t || typeof t !== 'object') return emptyTraps();
+  const owned = whole(t.owned, TRAP_COSTS.length);
+  return { owned, deployed: owned > 0 && t.deployed === true, lastHaulDay: whole(t.lastHaulDay), deployedDay: whole(t.deployedDay), shrimpLogged: whole(t.shrimpLogged) };
+}
 
 function sanitizeAvatar(a: Partial<AvatarSettings> | undefined): AvatarSettings {
   const d = DEFAULT_AVATAR;
