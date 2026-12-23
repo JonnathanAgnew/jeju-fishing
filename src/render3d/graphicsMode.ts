@@ -1,8 +1,9 @@
 // Graphics setting: '3d' (HD-2D dioramas) or '2d' (Lite, the original pixel backdrops).
-// The choice is kept in localStorage. With no choice saved, a browser that can only draw WebGL in
+// The choice is saved on this device. With no choice saved, a browser that can only draw WebGL in
 // software (SwiftShader, llvmpipe...) starts in Lite, and one without WebGL 2 always uses Lite.
 // `?gfx=3d` or `?gfx=2d` in the address forces a mode for that visit without saving it.
 // This file must stay free of Three.js imports: Lite players never download the 3D code.
+import { readPref, writePref } from '../state/SaveSystem';
 
 export type GraphicsMode = '3d' | '2d';
 /** Why the game is in Lite when the player did not pick it. */
@@ -30,7 +31,8 @@ let saved: GraphicsMode | null = null;
 let dropped = false; // the watchdog (or a lost context) switched this visit to Lite
 const listeners = new Set<(m: GraphicsMode) => void>();
 
-try { const v = localStorage.getItem(KEY); if (isMode(v)) saved = v; } catch { /* default */ }
+const stored = readPref(KEY);
+if (isMode(stored)) saved = stored;
 const query = new URLSearchParams(location.search).get('gfx');
 let forced: GraphicsMode | null = isMode(query) ? query : null;
 
@@ -60,7 +62,7 @@ function change(before: GraphicsMode): void {
 export function setGraphicsMode(mode: GraphicsMode): void {
   const before = getGraphicsMode();
   saved = mode; forced = null; dropped = false;
-  try { localStorage.setItem(KEY, mode); } catch { /* ignore */ }
+  writePref(KEY, mode);
   change(before);
 }
 

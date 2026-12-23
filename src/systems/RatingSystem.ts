@@ -1,7 +1,7 @@
 // Order accuracy, payouts, nightly stars, reviews and the rival leaderboard.
 import Phaser from 'phaser';
 import {
-  ACCURACY_WEIGHTS, BURNT_PAYS_ZERO, DONENESS, DONENESS_ADJACENT_CREDIT, MIN_PAYOUT_FRACTION, type Doneness, type Seasoning, type Topping,
+  ACCURACY_WEIGHTS, BURNT_PAYS_ZERO, CRISPY_FLIP_TIP, DONENESS, DONENESS_ADJACENT_CREDIT, MIN_PAYOUT_FRACTION, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, type Doneness, type Seasoning, type Topping,
 } from '../config/cookingData';
 import { CRAVING_MULTIPLIER, speciesById, type FishTier } from '../config/fishData';
 import { RATING, REVIEWER_NAMES, REVIEWS, RIVALS } from '../config/rivalData';
@@ -28,6 +28,22 @@ export function accuracy(plate: Plate, order: Order): number {
 export function payout(species: string, acc: number, craving: boolean, doneness?: Doneness): number {
   if (doneness === 'Burnt' && BURNT_PAYS_ZERO) return 0;
   return Math.round(speciesById(species).price * (craving ? CRAVING_MULTIPLIER : 1) * Math.max(MIN_PAYOUT_FRACTION, acc));
+}
+
+export interface PlateFacts {
+  species: string; acc: number; craving: boolean; doneness: Doneness;
+  /** Consecutive perfect plates including this one, 0 when it isn't perfect. */
+  streak: number;
+  tightPack: boolean; crispy: boolean;
+}
+
+/** What a plate earns before flat tips (juice, reef garnish). Bonuses add up, then multiply the base once. */
+export function platePay(p: PlateFacts): { base: number; pay: number; streakBonus: number; flipTip: number } {
+  const base = payout(p.species, p.acc, p.craving, p.doneness);
+  const streakBonus = p.streak > 0 ? (p.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
+  const flipTip = p.crispy && p.doneness !== 'Burnt' ? CRISPY_FLIP_TIP : 0;
+  const tight = p.tightPack ? TIGHT_PACK_TIP : 0;
+  return { base, pay: Math.round(base * (1 + streakBonus + tight + flipTip)), streakBonus, flipTip };
 }
 
 export interface NightResult { earnings: number; avgSatisfaction: number; stars: number; newRating: number; }

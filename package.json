@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint --max-warnings 0 src tests && node scripts/check-repo.mjs",
+    "test": "vitest run",
+    "smoke": "node scripts/verify-smoke.mjs",
+    "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run smoke"
   },
   "dependencies": {
     "phaser": "3.90.0",
@@ -15,7 +19,12 @@
   },
   "devDependencies": {
     "@types/three": "0.188.0",
+    "@typescript-eslint/parser": "8.77.0",
+    "eslint": "10.17.0",
+    "happy-dom": "21.0.4",
+    "playwright": "1.63.0",
     "typescript": "5.9.3",
-    "vite": "7.3.8"
+    "vite": "7.3.8",
+    "vitest": "5.1.2"
   }
 }
