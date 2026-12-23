@@ -1,0 +1,67 @@
+# Temporary: squash-merges feature queue pull requests until MERGE_DEADLINE. Delete this file afterwards.
+name: Overnight auto-merge
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+concurrency:
+  group: overnight-automerge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # check-repo.mjs compares the locked invariants with origin/main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: verify-screenshots
+          path: artifacts/verify/
+          if-no-files-found: ignore
+
+  # A separate job, so code from the pull request never runs with a token that can write to the repository.
+  merge:
+    needs: verify
+    if: ${{ !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      MERGE_DEADLINE: '2026-12-24T06:00:00Z' # 10:00 in Dubai
+    steps:
+      - name: Squash-merge if this is a queue pull request and the deadline hasn't passed
+        run: |
+          files=$(gh api --paginate "repos/$GH_REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          if ! grep -Fxq 'docs/QUEUE.md' <<< "$files"; then
+            echo "::notice::Not merged: #$PR doesn't change docs/QUEUE.md."
+            exit 0
+          fi
+          if (( $(date -u +%s) >= $(date -u -d "$MERGE_DEADLINE" +%s) )); then
+            echo "::notice::Not merged: it is past $MERGE_DEADLINE."
+            exit 0
+          fi
+          gh pr merge "$PR" --squash --delete-branch --match-head-commit "$HEAD_SHA"
