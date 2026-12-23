@@ -16,6 +16,8 @@ import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmet
  *  v7 (v0.7 Pass 1) added the Beach Grill tier;
  *  v8 (v0.8 Pass 1) added the Fruit Juicer Stand, three saved surfboards and the pier unlock ladder. */
 export const SAVE_VERSION = 8;
+/** Three perfect far-ring casts (derbyData.ts). Older best scores are capped here so they can be beaten. */
+const DERBY_MAX_SCORE = 1950;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
 export const CRAVINGS_UNLOCK_DAY = 6;
 
@@ -414,7 +416,7 @@ export class GameState {
     this.sideActivityDays = days;
     this.reefLuxuryToppings = { abalone: whole(d.reefLuxuryToppings?.abalone), uni: whole(d.reefLuxuryToppings?.uni) };
     this.lastSurfboard = sanitizeBoard(d.lastSurfboard);
-    this.derbyBestScore = whole(d.derbyBestScore);
+    this.derbyBestScore = whole(d.derbyBestScore, DERBY_MAX_SCORE);
     this.hasJuicer = d.hasJuicer === true;
     const rack = Array.isArray(d.savedSurfboards) ? d.savedSurfboards : [];
     this.savedSurfboards = emptyRack().map((_, i) => sanitizeRackBoard(rack[i]));

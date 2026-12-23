@@ -1,4 +1,4 @@
-// Haenyeo reef dive: breath, swimming, prying, jellyfish, loot and reef shape. World units are 480x270
+// Haenyeo reef dive: air, the session clock, swimming, prying, jellyfish, loot and reef shape. World units are 480x270
 // px a screen, times seconds. The rules that use these live in systems/ReefDive.ts.
 import { REEF_GARNISH_TIP } from './cookingData';
 
@@ -15,12 +15,19 @@ export const REEF = {
   jitter: 13, // each column stands this much higher or lower
 };
 
+export const DIVE = {
+  seconds: 80, // the whole session: it runs on at the surface, and ends safely wherever the diver is
+  low: 10, // the clock turns warm for the last stretch
+};
+
 export const BREATH = {
-  seconds: 36,
+  seconds: 22,
   duck: 0.7, // the opening duck dive, before steering starts
   margin: 0.9, // spare seconds kept in the "air to get back" mark
-  warn: 2.5, // heartbeat starts this long before the mark
-  emptyRetry: 0.5, // back at the surface with an empty net and more air than this share: the dive goes on
+  warn: 3, // heartbeat starts this long before the mark: turn at once and even a sting on the way is survivable
+  refill: [0.35, 0.95] as [number, number], // seconds a breath at the surface takes, bar nearly full .. empty
+  sip: 0.1, // missing less than this share: topped up at once, without stopping for a breath
+  plunge: 55, // px/s of push when diving again
 };
 
 export const SWIM = {
@@ -47,24 +54,24 @@ export const PRY = {
 
 /** What each kind takes and pays. clean = let-gos on gold needed; slip = share from one untimed go round. */
 export const LOOT: Record<ReefKind, { name: string; clean: number; slip: number; cash: [number, number]; note: string }> = {
-  uni: { name: 'Sea urchin (uni)', clean: 1, slip: 0.5, cash: [8, 8], note: '' },
-  abalone: { name: 'Abalone', clean: 2, slip: 0.3, cash: [14, 14], note: '' },
-  pearl: { name: 'Oyster pearl', clean: 3, slip: 0.2, cash: [55, 130], note: 'Sold to the harbor jeweler' },
+  uni: { name: 'Sea urchin (uni)', clean: 1, slip: 0.5, cash: [4, 4], note: '' },
+  abalone: { name: 'Abalone', clean: 2, slip: 0.3, cash: [8, 8], note: '' },
+  pearl: { name: 'Oyster pearl', clean: 3, slip: 0.2, cash: [45, 100], note: 'Sold to the harbor jeweler' },
 };
 /** One dive in three hides an oyster, always down in the gully. Above 1 leans pearls to the cheap end. */
-export const PEARL_CHANCE = 0.34;
+export const PEARL_CHANCE = 0.33;
 export const PEARL_LEAN = 1.6;
 
-/** How many of each grow in each band (by rock height), and the least distance between two. */
+/** The deeper bands hold the abalone. How many of each grow in each band (by rock height), and the least distance between two. */
 export const BANDS: { from: number; to: number; uni: number; abalone: number }[] = [
-  { from: 170, to: 270, uni: 4, abalone: 1 },
-  { from: 270, to: 400, uni: 2, abalone: 3 },
-  { from: 400, to: 530, uni: 1, abalone: 3 },
+  { from: 170, to: 270, uni: 6, abalone: 1 },
+  { from: 270, to: 400, uni: 3, abalone: 4 },
+  { from: 400, to: 530, uni: 1, abalone: 5 },
 ];
-export const SPACING = 42;
+export const SPACING = 38;
 
 export const JELLY = {
-  cost: 4, // seconds of breath
+  cost: 3, // seconds of air
   radius: 10,
   knock: 165, // px/s
   daze: 0.35, // no steering for this long

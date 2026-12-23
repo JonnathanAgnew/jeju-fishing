@@ -225,9 +225,9 @@ export function pierActivities(): PierActivity[] {
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
   const derby: PierActivity = derbyOpen()
     ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Best 3 casts win up to $300. Cast as often as you like.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
-    : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'PRACTICE', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Practice' };
+    : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
   return [
-    daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Low tide. Sweep the sand for coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
+    daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Roam the beach and dig up coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
     derby,
     daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'Shape a board and paint it any way you like.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
     daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'Pry abalone, uni and pearls off the reef. Come up for air.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),

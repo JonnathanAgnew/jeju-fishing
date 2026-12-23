@@ -1,6 +1,6 @@
-// Beach metal detector (v0.6), once a day: walk Hyeopjae at low tide, follow the beeps and the LEDs,
-// dig where they peak, then cash in the finds. A/D, arrows or the mouse to walk; Space, a click or the
-// Dig button to dig. Rules: systems/DetectorHunt.ts. Tuning and loot: config/detectorData.ts.
+// Beach metal detector (v0.6, free roam since v0.8), once a day: wander a wide, busy beach, follow the
+// beeps and the LEDs, dig where they peak, then cash in the finds. WASD, arrows, or a click (or held
+// press) on the sand to walk; Space, the Dig button or a click on the coil to dig. Rules: systems/DetectorHunt.ts. Tuning and loot: config/detectorData.ts.
 // Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
@@ -9,19 +9,19 @@ import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { DetectorHunt, type Target } from '../systems/DetectorHunt';
 import { beginDaily, payDaily, playedToday } from '../systems/PierActivities';
-import { makeAvatar, playAvatar } from '../ui/avatarArt';
-import { Beach, LANE_Y } from '../ui/detector/beachArt';
+import { Beach, inPool } from '../ui/detector/beachArt';
+import { Crowd, LAYER } from '../ui/detector/crowd';
 import { ensureLootSprites, findKey } from '../ui/detector/lootArt';
+import { playerSheet, playMove } from '../ui/detector/people';
 import { DetectorOverlay } from '../ui/dom/detectorOverlay';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
 const INK = 0x17151f;
-const VIEW_W = 480;
-const BAND: [number, number] = [186, 294]; // the camera holds still while the walker is between these
-const HUD_BAND = 0.16; // the cursor up on the control box doesn't steer
+const VIEW_W = 480, VIEW_H = 270;
+const REPATH = 0.12; // seconds between looks at where a held press points
 const SCOOP = 0.6; // seconds per dig
 const LOOT_HOLD = 1.15, RELIC_HOLD = 3.1;
-const SAND = [0x8a5e34, 0xb98a50, 0x9c6e40, 0xfdeebc];
+const SAND = [0xa3774a, 0xc09460, 0xb0844f, 0xfff6d8], WATER = [0xffffff, 0xb8f2e2, 0x7be0d8, 0xe4fbf4];
 
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -32,8 +32,10 @@ interface Bit { x: number; y: number; vx: number; vy: number; g: number; life: n
 export class MetalDetectorScene extends Phaser.Scene {
   private ui!: DetectorOverlay;
   private beach!: Beach;
+  private crowd!: Crowd;
   private hunt!: DetectorHunt;
   private me!: Phaser.GameObjects.Sprite;
+  private look = '';
   private tool!: Phaser.GameObjects.Graphics;
   private glow!: Phaser.GameObjects.Graphics;
   private fx!: Phaser.GameObjects.Graphics;
@@ -42,14 +44,17 @@ export class MetalDetectorScene extends Phaser.Scene {
   private u = 0; // seconds in this phase
   private t = 0;
   private walked = 0; // seconds of actual sweeping
-  private keys = { left: false, right: false };
-  private steer: 'keys' | 'mouse' | 'none' = 'none';
-  private mouse = { x: 0, y: 0 }; // 0-1 across the canvas
-  private touching = false;
+  private keys = { left: false, right: false, up: false, down: false };
+  private press: { x: number; y: number; since: number } | null = null; // a held press on the sand, in canvas fractions
+  private repath = 0;
+  private flag = { x: 0, y: 0, u: 9 }; // where the last click sent us
+  private view = { x: 0, y: 0 }; // camera, before rounding
+  private left = false; // drawn facing left
   private begun = false;
   private paid = false;
   private leaving = false;
   private digX = 0;
+  private digY = 0;
   private scooped = false;
   private hit: Target | null = null;
   private tolds = new Set<string>();
@@ -65,65 +70,62 @@ export class MetalDetectorScene extends Phaser.Scene {
   create(): void {
     this.input.enabled = true;
     this.phase = 'sweep'; this.u = this.t = this.walked = this.lamp = this.shownSignal = 0;
-    this.keys = { left: false, right: false }; this.steer = 'none'; this.touching = false;
+    this.keys = { left: false, right: false, up: false, down: false }; this.press = null; this.flag.u = 9; this.left = false;
     this.begun = this.paid = this.leaving = this.scooped = false;
     this.hit = null; this.loot = null; this.count = null; this.bits = []; this.tolds.clear(); this.why = 'stopped';
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (playedToday('metalDetectorDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
 
     this.cameras.main.fadeIn(300, 236, 248, 246);
-    this.cameras.main.scrollX = 0;
     audio.setAmbient('day');
     ensureLootSprites(this);
     this.hunt = new DetectorHunt();
     this.beach = new Beach(this);
-    this.glow = this.add.graphics().setDepth(12);
-    this.me = makeAvatar(this, this.hunt.x, LANE_Y).setDepth(14);
-    this.tool = this.add.graphics().setDepth(15);
-    this.fx = this.add.graphics().setDepth(18);
+    this.look = playerSheet(this);
+    this.me = this.add.sprite(this.hunt.x, this.hunt.y, this.look, 0).setOrigin(0.5, 1);
+    this.tool = this.add.graphics();
+    this.glow = this.add.graphics().setDepth(3000);
+    this.fx = this.add.graphics().setDepth(2000);
+    this.view = this.camGoal();
 
     this.ui = new DetectorOverlay(this, this.hunt.targets.length, { onLeave: () => this.stop(), onDig: () => this.dig(), onMain: () => this.main() });
+    this.crowd = new Crowd(this, () => this.ui.covered());
     this.ui.signal(0);
     this.ui.power(this.hunt.battery);
-    this.ui.message(window.matchMedia('(pointer: coarse)').matches ? 'Hold the sand to walk that way. Follow the beeps.' : 'Walk with A and D or the mouse. Follow the beeps.');
+    this.ui.message(window.matchMedia('(pointer: coarse)').matches ? 'Tap the sand to walk there. Follow the beeps.' : 'Walk with WASD, or click the sand. Follow the beeps.');
     this.bindInput();
   }
 
   // ------------------------------------------------------------------ input
 
   private bindInput(): void {
-    const release = () => { this.keys.left = this.keys.right = false; this.touching = false; if (this.steer !== 'keys') this.steer = 'none'; };
-    // Read the cursor from the window, so it keeps steering while it is over a DOM button.
-    const aim = (e: PointerEvent) => {
-      const r = this.game.canvas.getBoundingClientRect();
-      this.mouse = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
-    };
-    const move = (e: PointerEvent) => {
-      if (e.pointerType === 'touch' && !this.touching) return;
-      if (!e.movementX && !e.movementY && e.pointerType !== 'touch') return;
-      aim(e);
-      this.steer = 'mouse';
-    };
+    const release = () => { this.keys = { left: false, right: false, up: false, down: false }; this.press = null; };
+    // Follow the press from the window, so it keeps leading while it passes over a DOM button.
+    const aim = (e: PointerEvent) => { const r = this.game.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
     const down = (e: PointerEvent) => {
-      if (e.target !== this.game.canvas || !this.sys.isActive()) return;
-      if (e.pointerType === 'touch') { this.touching = true; aim(e); this.steer = 'mouse'; } else if (e.button === 0) this.dig();
+      if (e.target !== this.game.canvas || e.button !== 0 || !this.sys.isActive()) return;
+      this.press = { ...aim(e), since: this.t };
+      const at = this.under(this.press), h = this.hunt;
+      if (this.phase === 'sweep' && Math.hypot(at.x - h.coilX, at.y - h.coilY) < 11) { this.press = null; this.dig(); return; }
+      this.repath = REPATH;
+      this.flag = { ...at, u: 0 };
+      if (this.phase === 'sweep') h.walkTo(at.x, at.y);
     };
-    const up = (e: PointerEvent) => { if (e.pointerType === 'touch') { this.touching = false; if (this.steer === 'mouse') this.steer = 'none'; } };
-    const out = (e: MouseEvent) => { if (!e.relatedTarget && this.steer === 'mouse') this.steer = 'none'; }; // the cursor left the window
+    const move = (e: PointerEvent) => { if (this.press) Object.assign(this.press, aim(e)); };
+    const up = () => { this.press = null; };
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
-    document.addEventListener('mouseout', out);
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', release);
     window.addEventListener('pagehide', pageHide);
-    const side = (c: string) => (c === 'KeyA' || c === 'ArrowLeft' ? 'left' : c === 'KeyD' || c === 'ArrowRight' ? 'right' : null);
+    const side = (c: string) => (c === 'KeyA' || c === 'ArrowLeft' ? 'left' : c === 'KeyD' || c === 'ArrowRight' ? 'right' : c === 'KeyW' || c === 'ArrowUp' ? 'up' : c === 'KeyS' || c === 'ArrowDown' ? 'down' : null);
     onKey(this, (e) => {
       if (e.code === 'Escape') { this.stop(); return; }
       const s = side(e.code);
-      if (s) { this.keys[s] = true; this.steer = 'keys'; return; }
+      if (s) { if (e.code.startsWith('Arrow') && this.phase !== 'summary') e.preventDefault(); this.keys[s] = true; this.press = null; return; }
       if (e.code !== 'Space') return;
       if (this.phase === 'summary') { if (this.u > 0.35) this.ui.pressMain(); } else this.dig();
     });
@@ -137,7 +139,6 @@ export class MetalDetectorScene extends Phaser.Scene {
       window.removeEventListener('pointerdown', down);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
-      document.removeEventListener('mouseout', out);
       window.removeEventListener('blur', release);
       document.removeEventListener('visibilitychange', release);
       window.removeEventListener('pagehide', pageHide);
@@ -145,6 +146,9 @@ export class MetalDetectorScene extends Phaser.Scene {
       this.settle(); // whatever way we left, the finds are paid for
     });
   }
+
+  /** The spot on the beach under a point of the canvas. */
+  private under(p: { x: number; y: number }): { x: number; y: number } { const c = this.cameras.main; return { x: c.scrollX + p.x * VIEW_W, y: c.scrollY + p.y * VIEW_H }; }
 
   // ------------------------------------------------------------------ money and exits
 
@@ -198,6 +202,7 @@ export class MetalDetectorScene extends Phaser.Scene {
     this.loot?.destroy();
     this.loot = null;
     this.glow.clear();
+    this.crowd.hush();
     this.ui.showSummary(this.hunt.finds, this.hunt.total, this.hunt.left, this.why);
     if (this.hunt.total > 0) audio.chime();
   }
@@ -216,6 +221,7 @@ export class MetalDetectorScene extends Phaser.Scene {
     const dt = Math.min(dms / 1000, 0.05);
     this.t += dt;
     this.u += dt;
+    this.flag.u += dt;
     if (this.phase === 'sweep') this.runSweep(dt);
     else if (this.phase === 'dig') this.runDig();
     else if (this.phase === 'loot') this.runLoot(dt);
@@ -226,20 +232,26 @@ export class MetalDetectorScene extends Phaser.Scene {
       c.set(Math.round(mix(c.from, c.to, 1 - (1 - Math.min(1, c.u)) ** 3)));
       if (c.u > 2.1) { this.count = null; this.exit(); }
     }
-    this.moveCamera();
-    this.beach.update(this.t, dt, this.hunt.x, this.still);
+    this.moveCamera(dt);
+    this.beach.update(this.t, dt, this.hunt, this.hunt.targets, this.view, this.still);
+    this.crowd.update(this.t, dt, this.hunt);
     this.paintWalker();
     this.paintTool();
     this.paintBits(dt);
-    this.ui.digAt(Math.round((this.hunt.coilX - this.cameras.main.scrollX) * 2) / 2, this.phase === 'sweep' && this.shownSignal >= 0.99, this.phase !== 'sweep');
+    this.ui.digState(this.phase === 'sweep' && this.shownSignal >= 0.99, this.phase !== 'sweep');
   }
 
   private runSweep(dt: number): void {
-    const h = this.hunt, dir = (Number(this.keys.right) - Number(this.keys.left)) as -1 | 0 | 1;
-    if (this.steer === 'mouse' && !dir && this.mouse.y > HUD_BAND) h.walkTo(dt, this.cameras.main.scrollX + Math.max(0.02, Math.min(0.98, this.mouse.x)) * VIEW_W);
-    else h.walkKeys(dt, dir);
-    this.beach.step(h.x, h.face);
-    if (Math.abs(h.v) > 4) {
+    const h = this.hunt, dx = Number(this.keys.right) - Number(this.keys.left), dy = Number(this.keys.down) - Number(this.keys.up);
+    // A click walks there by itself; holding the press keeps leading the way.
+    if (this.press && (this.repath -= dt) <= 0) {
+      this.repath = REPATH;
+      const at = this.under(this.press);
+      if (!h.goal || Math.hypot(at.x - h.goal.x, at.y - h.goal.y) > 5) { h.walkTo(at.x, at.y); if (this.t - this.press.since > 0.3) this.flag.u = 9; }
+    }
+    if (h.goal && !dx && !dy) h.follow(dt); else h.walkKeys(dt, dx, dy);
+    this.beach.step(h.x, h.y);
+    if (h.speed > 4) {
       this.walked += dt;
       if (this.walked > HUNT.commitAfter) this.begin();
     }
@@ -265,6 +277,7 @@ export class MetalDetectorScene extends Phaser.Scene {
     this.begin();
     this.hunt.stop();
     this.digX = Math.round(this.hunt.coilX);
+    this.digY = Math.round(this.hunt.coilY);
     this.scooped = false;
     this.setPhase('dig');
   }
@@ -273,17 +286,19 @@ export class MetalDetectorScene extends Phaser.Scene {
     if (this.u > SCOOP * 0.42 && !this.scooped) {
       this.scooped = true;
       audio.dig();
-      const f = this.hunt.face;
-      for (let i = 0; i < 34; i++) this.bits.push({ x: this.digX + (Math.random() - 0.5) * 10, y: LANE_Y + 3, vx: -f * (10 + Math.random() * 60) + (Math.random() - 0.5) * 40, vy: -50 - Math.random() * 90, g: 330, life: 0.8, max: 0.8, c: SAND[i % 4], s: i % 3 ? 2 : 1, floor: LANE_Y + 4 + Math.random() * 8 });
+      const f = this.side, wet = inPool(this.digX, this.digY);
+      if (wet) audio.splash(0.4);
+      for (let i = 0; i < 34; i++) this.bits.push({ x: this.digX + (Math.random() - 0.5) * 10, y: this.digY + 1, vx: -f * (10 + Math.random() * 60) + (Math.random() - 0.5) * 40, vy: -50 - Math.random() * 90, g: 330, life: 0.8, max: 0.8, c: (wet ? WATER : SAND)[i % 4], s: i % 3 ? 2 : 1, floor: this.digY + 2 + Math.random() * 8 });
       const r = this.hunt.dig();
       this.hit = r.result === 'hit' ? r.target : null;
-      const at = this.beach.holes.find((o) => Math.abs(o.x - this.digX) < HUNT.near + 2 && o.kind === 'loose');
+      const at = this.beach.holes.find((o) => Math.hypot(o.x - this.digX, o.y - this.digY) < HUNT.near + 2 && o.kind === 'loose');
       const kind = r.result === 'hit' ? 'done' : r.result === 'near' ? 'loose' : 'empty';
-      if (at) { at.kind = kind; at.x = Math.round((at.x + this.digX) / 2); } else this.beach.holes.push({ x: this.digX, y: LANE_Y + 6, kind });
-      if (r.result === 'near') { audio.clank(); this.ui.message('The scoop clinked on something. Dig once more.', 'good'); this.sparkle(this.digX, LANE_Y + 4, 6); }
+      if (at) { at.kind = kind; at.x = Math.round((at.x + this.digX) / 2); at.y = Math.round((at.y + this.digY) / 2); } else this.beach.holes.push({ x: this.digX, y: this.digY, kind });
+      if (r.result === 'near') { audio.clank(); this.ui.message('The scoop clinked on something. Dig once more.', 'good'); this.sparkle(this.digX, this.digY, 6); }
       if (r.result === 'empty') {
         this.ui.power(this.hunt.battery);
         this.ui.drain(HUNT.emptyDigCost);
+        this.crowd.react('dud', this.hunt);
         this.ui.message(this.shownSignal > 0.03 ? 'Only sand here. Follow the lights until they turn red.' : 'Only sand here. Dig when you hear beeps.', 'warn');
       }
     }
@@ -296,29 +311,30 @@ export class MetalDetectorScene extends Phaser.Scene {
     this.shownSignal = 0;
     this.ui.signal(0);
     this.ui.message('');
-    this.loot = this.add.image(this.digX, LANE_Y, findKey(f)).setDepth(24);
+    this.loot = this.add.image(this.digX, this.digY, findKey(f)).setDepth(3100);
     this.loot.setData('find', f);
     this.setPhase('loot');
     if (f.kind === 'relic') { audio.perfect(); audio.chime(); if (!this.still) this.cameras.main.shake(160, 0.0016); } else if (f.kind === 'cap') audio.clank(); else audio.coin();
-    this.sparkle(this.digX, LANE_Y, f.kind === 'relic' ? 34 : f.kind === 'cap' ? 3 : 12);
+    if (f.kind !== 'cap') this.crowd.react('cheer', this.hunt);
+    this.sparkle(this.digX, this.digY, f.kind === 'relic' ? 34 : f.kind === 'cap' ? 3 : 12);
     if (f.kind === 'relic') this.ui.found(f, 0, 48);
   }
 
   private runLoot(dt: number): void {
     const img = this.loot!, f = img.getData('find') as Target, relic = f.kind === 'relic';
-    const hold = relic ? RELIC_HOLD : LOOT_HOLD, cam = this.cameras.main.scrollX, rise = relic ? 0.7 : 0.42;
-    const topY = relic ? LANE_Y - 52 : LANE_Y - 50;
-    const x1 = this.digX + (relic ? 0 : -this.hunt.face * 6);
+    const hold = relic ? RELIC_HOLD : LOOT_HOLD, cam = this.view, rise = relic ? 0.7 : 0.42;
+    // Finds hop up over the walker's head; a relic floats to the middle of the screen, under its name.
+    const topY = relic ? cam.y + 145 : this.digY - 48, x1 = relic ? cam.x + VIEW_W / 2 : this.digX - this.side * 4;
     const k = Math.min(1, this.u / rise);
-    let x = mix(this.digX, x1, k), y = mix(LANE_Y + 2, topY, 1 - (1 - k) ** 2);
+    let x = mix(this.digX, x1, k), y = mix(this.digY, topY, 1 - (1 - k) ** 2);
     if (k < 1) y -= Math.sin(k * Math.PI) * 14;
-    if (k >= 1 && !relic && !this.tolds.has(`pop${f.x}`)) { this.tolds.add(`pop${f.x}`); this.ui.found(f, x1 - cam, topY - 15); }
+    if (k >= 1 && !relic && !this.tolds.has(`pop${f.x}`)) { this.tolds.add(`pop${f.x}`); this.ui.found(f, x1 - cam.x, topY - cam.y - 15); }
     if (relic && k >= 1) { y += Math.sin(this.t * 2.6) * 1.5; if (Math.random() < dt * 22) this.sparkle(x + (Math.random() - 0.5) * 34, y + (Math.random() - 0.5) * 34, 1); }
     const out = this.u - (hold - 0.32);
     if (out > 0) { // into the tray
       if (!this.tolds.has(`tray${f.x}`)) { this.tolds.add(`tray${f.x}`); this.ui.clearFound(); }
-      const q = ease(out / 0.32), slot = 20 + (this.hunt.finds.length - 1) * 19;
-      x = mix(x, cam + slot, q); y = mix(y, 254, q);
+      const q = ease(out / 0.32), slot = this.ui.slotAt(this.hunt.finds.length - 1);
+      x = mix(x, cam.x + slot.x, q); y = mix(y, cam.y + slot.y, q);
     }
     img.setPosition(Math.round(x), Math.round(y));
     this.paintGlow(relic ? Math.min(1, this.u / 0.6) * (out > 0 ? 1 - Math.min(1, out / 0.3) : 1) : 0, x, y);
@@ -339,45 +355,59 @@ export class MetalDetectorScene extends Phaser.Scene {
     return this.order;
   }
 
-  private moveCamera(): void {
-    const cam = this.cameras.main, sx = this.hunt.x - cam.scrollX;
-    let to = cam.scrollX;
-    if (sx > BAND[1]) to = this.hunt.x - BAND[1];
-    if (sx < BAND[0]) to = this.hunt.x - BAND[0];
-    cam.scrollX = Math.max(0, Math.min(BEACH.width - VIEW_W, Math.round(to * 2) / 2));
+  /** Look a little ahead of the walker, and never past the ends of the beach. */
+  private camGoal(): { x: number; y: number } {
+    const h = this.hunt, ahead = Math.min(1, h.speed / HUNT.speed);
+    return {
+      x: Math.max(0, Math.min(BEACH.width - VIEW_W, h.x - VIEW_W / 2 + Math.cos(h.aim) * (18 + ahead * 26))),
+      y: Math.max(0, Math.min(BEACH.height - VIEW_H, h.y - 150 + Math.sin(h.aim) * (8 + ahead * 16))),
+    };
+  }
+
+  private moveCamera(dt: number): void {
+    const cam = this.cameras.main, to = this.camGoal(), k = 1 - Math.exp(-dt * 4.5);
+    this.view.x += (to.x - this.view.x) * k;
+    this.view.y += (to.y - this.view.y) * k;
+    // Round the walker's place on screen, not the camera's in the world, so the two never jitter apart.
+    const snap = (at: number, view: number, max: number) => Math.max(0, Math.min(max, Math.round(at * 2) / 2 - Math.round((at - view) * 2) / 2));
+    cam.scrollX = snap(this.hunt.x, this.view.x, BEACH.width - VIEW_W);
+    cam.scrollY = snap(this.hunt.y, this.view.y, BEACH.height - VIEW_H);
   }
 
   // ------------------------------------------------------------------ drawing
 
+  private get side(): 1 | -1 { return this.left ? -1 : 1; }
+
   private paintWalker(): void {
-    const h = this.hunt, moving = this.phase === 'sweep' && Math.abs(h.v) > 5;
-    playAvatar(this.me, moving ? 'walk' : 'idle');
-    this.me.anims.timeScale = moving ? 0.55 + Math.abs(h.v) / HUNT.speed * 0.6 : 1;
+    const h = this.hunt, moving = this.phase === 'sweep' && h.speed > 6;
+    if (Math.abs(Math.cos(h.face)) > 0.25) this.left = Math.cos(h.face) < 0;
+    playMove(this.me, this.look, moving ? 'walk' : 'idle', Math.sin(h.face) < -0.5);
+    this.me.anims.timeScale = moving ? 0.55 + (h.speed / HUNT.speed) * 0.75 : 1;
     const lean = this.phase === 'dig' ? Math.round(Math.sin(Math.min(1, this.u / SCOOP) * Math.PI) * 2) : 0;
-    this.me.setFlipX(h.face < 0).setPosition(Math.round(h.x) + lean * h.face, LANE_Y + (lean ? 1 : 0));
+    this.me.setFlipX(this.left).setPosition(Math.round(h.x * 2) / 2 + lean * this.side, Math.round(h.y * 2) / 2 + (lean ? 1 : 0)).setDepth(LAYER(h.y));
   }
 
   private paintTool(): void {
-    const g = this.tool.clear(), h = this.hunt, f = h.face;
+    const h = this.hunt, f = this.side, ax = Math.cos(h.aim), ay = Math.sin(h.aim);
+    const g = this.tool.clear().setDepth(this.me.depth + (ay < -0.35 && this.phase !== 'dig' ? -0.1 : 0.1));
     const px = (x: number, y: number, w: number, hh: number, c: number, a = 1) => g.fillStyle(c, a).fillRect(Math.round(x), Math.round(y), w, hh);
     const line = (x0: number, y0: number, x1: number, y1: number, c: number, w = 1) => {
       const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))));
       for (let i = 0; i <= n; i++) px(Math.round(mix(x0, x1, i / n)) - (w > 2 ? 1 : 0), Math.round(mix(y0, y1, i / n)) - (w > 2 ? 1 : 0), w, w, c);
     };
     const mx = this.me.x, my = this.me.y, skin = SKIN_TONES[state.avatar.skin]?.color ?? SKIN_TONES[3].color;
-    px(mx - 9, LANE_Y - 1, 18, 2, 0x94693e, 0.45); px(mx - 6, LANE_Y + 1, 12, 1, 0x94693e, 0.35); // shadow
-    // Detector: at the ready while sweeping, laid back over the shoulder while the scoop works.
+        // Detector: at the ready while sweeping, laid back over the shoulder while the scoop works.
     const digging = this.phase === 'dig';
-    const hand = { x: mx + h.aim * 7, y: my - 11 };
+    const hand = { x: mx + ax * 7 + (1 - Math.abs(ax)) * f * 5, y: my - 11 + ay * 2 };
     const sweep = this.phase === 'sweep' ? Math.sin(this.t * 4.2) : 0;
-    const coil = digging ? { x: mx - f * 17, y: my - 3 } : { x: h.coilX + sweep * 3.2, y: LANE_Y + 1 + (1 - Math.abs(h.aim)) * 7 + Math.cos(this.t * 4.2) * (this.phase === 'sweep' ? 0.8 : 0) };
+    const coil = digging ? { x: mx - f * 17, y: my - 3 } : { x: h.coilX + sweep * (3.2 + Math.abs(ay) * 2), y: h.coilY + sweep * ax * 1.4 };
     if (!digging) {
       const hot = this.phase === 'sweep' ? this.shownSignal : 0;
       if (hot > 0.5) { // rings running out over the sand
         const k = (this.t * (1 + hot * 1.6)) % 1, rx = 8 + k * 14;
         for (let a = 0; a < 40; a++) px(coil.x + Math.cos((a / 40) * Math.PI * 2) * rx, coil.y + 1 + Math.sin((a / 40) * Math.PI * 2) * rx * 0.34, 1, 1, hot > 0.98 ? 0xff5a3c : 0xffb52e, (1 - k) * 0.95);
       }
-      px(coil.x - 8, coil.y + 3, 16, 1, 0x94693e, 0.6);
+      px(coil.x - 8, coil.y + 3, 16, 1, 0x9a6c58, 0.45);
     }
     // Shaft, arm cup behind the elbow, control box with its lamp.
     const back = { x: hand.x - (coil.x - hand.x) * 0.3, y: hand.y - (coil.y - hand.y) * 0.3 };
@@ -393,16 +423,20 @@ export class MetalDetectorScene extends Phaser.Scene {
     const on = this.phase === 'sweep' && this.shownSignal > 0.03 && this.lamp < 0.5;
     px(bx, by - 4, 2, 2, on ? (this.shownSignal > 0.78 ? 0xff5a3c : this.shownSignal > 0.52 ? 0xffc23e : 0x6ff0a8) : 0x123c44);
     // The arm that holds it.
-    const sh = { x: mx + h.aim * 5, y: my - 16 };
+    const sh = { x: mx + (Math.abs(ax) > 0.3 ? ax * 5 : f * 5), y: my - 16 };
     line(sh.x, sh.y, hand.x, hand.y, INK, 3); line(sh.x, sh.y, hand.x, hand.y, skin); px(hand.x - 1, hand.y - 1, 3, 3, INK); px(hand.x - 1, hand.y - 1, 2, 2, skin);
+    if (this.flag.u < 0.45) { // a small mark where the click landed
+      const k = this.flag.u / 0.45, r = 3 + k * 6;
+      for (let a = 0; a < 20; a++) px(this.flag.x + Math.cos(a * 0.314) * r, this.flag.y + Math.sin(a * 0.314) * r * 0.5, 1, 1, 0xffffff, 1 - k);
+    }
     if (digging) this.paintScoop(px, line, mx, my, skin);
   }
 
   /** The long-handled sand scoop: stab, lever back, fling. */
   private paintScoop(px: (x: number, y: number, w: number, h: number, c: number) => void, line: (x0: number, y0: number, x1: number, y1: number, c: number, w?: number) => void, mx: number, my: number, skin: number): void {
-    const f = this.hunt.face, k = this.u / SCOOP;
+    const f = this.side, k = this.u / SCOOP;
     const stab = ease(k / 0.24), pull = ease((k - 0.38) / 0.3);
-    const tip = { x: this.digX - f * pull * 5, y: LANE_Y - 14 * (1 - stab) + 6 * stab * (1 - pull) - pull * 13 };
+    const tip = { x: this.digX - f * pull * 5, y: this.digY - 5 - 14 * (1 - stab) + 6 * stab * (1 - pull) - pull * 13 };
     const grip = { x: mx + f * mix(9, 5, pull), y: my - 21 + stab * 5 + pull * 5 };
     line(grip.x, grip.y, tip.x, tip.y, INK, 3); line(grip.x, grip.y, tip.x, tip.y, 0xc98a4c);
     px(grip.x - 3, grip.y - 2, 7, 4, INK); px(grip.x - 2, grip.y - 1, 5, 2, 0xe4553e);
@@ -420,7 +454,7 @@ export class MetalDetectorScene extends Phaser.Scene {
   private paintGlow(k: number, x: number, y: number): void {
     const g = this.glow.clear();
     if (k <= 0) return;
-    g.setDepth(20).fillStyle(0x0c2244, 0.6 * k).fillRect(this.cameras.main.scrollX - 4, -4, VIEW_W + 8, 280);
+    g.fillStyle(0x0c2244, 0.6 * k).fillRect(this.view.x - 4, this.view.y - 4, VIEW_W + 8, VIEW_H + 8);
     const spin = this.still ? 0 : this.t * 0.35;
     for (let i = 0; i < 10; i++) {
       const a = spin + (i * Math.PI) / 5, len = i % 2 ? 34 : 58;
@@ -436,7 +470,7 @@ export class MetalDetectorScene extends Phaser.Scene {
   }
 
   private paintBits(dt: number): void {
-    const g = this.fx.clear().setDepth(this.phase === 'loot' ? 23 : 18);
+    const g = this.fx.clear().setDepth(this.phase === 'loot' ? 3050 : 2000);
     for (const b of this.bits) {
       b.life -= dt; b.vy += b.g * dt; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.floor !== undefined && b.y > b.floor) { b.y = b.floor; b.vx = b.vy = 0; b.g = 0; }

@@ -1,19 +1,21 @@
-// Crab & shrimp pots (v0.6): winch last night's wire pots up at dawn. Hold (or tap) Space or the mouse
+// Crab & shrimp pots. With pots on deck this scene is the placement game (ui/traps/potPlacement.ts);
+// with a haul waiting, you winch last night's wire pots up at dawn. Hold (or tap) Space or the mouse
 // to crank; tension climbs while you crank and falls when you ease off, and swells yank the rope. Keep
 // it in the sweet band to reel fast, let it max out and the rope snaps (the catch is lost, never the
 // pot). Then sell the haul. Physics: systems/TrapHaul.ts. Tuning and loot: config/trapData.ts.
 // Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
-import { HAUL, LOOT_KINDS, type LootKind } from '../config/trapData';
+import { HAUL, LOOT_KINDS, type LootKind, type SpotGrade } from '../config/trapData';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
-import { beginHaul, dropPots, sellHaul, trapsReady } from '../systems/PierActivities';
+import { beginHaul, canDropPots, dropPots, sellHaul, trapsReady } from '../systems/PierActivities';
 import { PotHaul, lootValue, noLoot, rollLoot, type Loot } from '../systems/TrapHaul';
 import { makeAvatar } from '../ui/avatarArt';
 import { TrapOverlay } from '../ui/dom/trapOverlay';
 import { CRITTER, MINI, POT_H, POT_W, ensureTrapSprites } from '../ui/traps/critters';
 import { BOOM_Y, DECK_Y, DawnSea, POT_SPOTS, SEA } from '../ui/traps/dawnArt';
+import { PotPlacement } from '../ui/traps/potPlacement';
 import { drawRope, drawSnappedRope } from '../ui/traps/ropeArt';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
@@ -24,6 +26,9 @@ const HANG_BASE = HOOK_Y + BRIDLE + POT_H + 2; // pot base y while it hangs unde
 const DECK_BASE = DECK_Y + 5;
 const DECK_SPOTS = [104, 146, 186];
 const WINCH = { x: 50, y: 62, r: 11 };
+// Landing beats, in seconds: up out of the water, across to the deck, down on the planks.
+const LAND = { up: 0.2, over: 0.52, down: 0.68 };
+const POP = { gap: 0.045, fly: 0.26, rest: 0.32 }; // the catch tumbling out, and the look at it after
 const HINT = 'Hold to crank. Ease off when the rope turns red.';
 
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
@@ -35,9 +40,10 @@ interface PotView {
   x: number; base: number; // centre x, base y
   img: Phaser.GameObjects.Image;
   inside: { img: Phaser.GameObjects.Image; kind: LootKind; ph: number; hx: number; hy: number; vx: number; vy: number }[];
+  grade: SpotGrade; // the ground it soaked on
   loot: Loot;
   bonus: number;
-  place: 'seabed' | 'rope' | 'deck' | 'afloat' | 'sinking';
+  place: 'seabed' | 'rope' | 'deck' | 'afloat';
 }
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: number; s: number; }
 interface Popped { img: Phaser.GameObjects.Image; kind: LootKind; x0: number; y0: number; x1: number; y1: number; at: number; done: boolean; }
@@ -45,6 +51,7 @@ interface Popped { img: Phaser.GameObjects.Image; kind: LootKind; x0: number; y0
 export class TrapHaulScene extends Phaser.Scene {
   private ui!: TrapOverlay;
   private sea!: DawnSea;
+  private placing: PotPlacement | null = null;
   private ropeG!: Phaser.GameObjects.Graphics;
   private rigG!: Phaser.GameObjects.Graphics;
   private fxG!: Phaser.GameObjects.Graphics;
@@ -87,7 +94,11 @@ export class TrapHaulScene extends Phaser.Scene {
     this.landed = noLoot(); this.shown = noLoot(); this.shownCash = 0; this.bonus = 0; this.snaps = 0;
     this.count = null; this.swellSeen = 0; this.wasSwell = 'calm';
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!trapsReady()) { this.leaving = true; goTo(this, 'UpgradeShop', { pots: true }); return; }
+    this.placing = null;
+    if (!trapsReady()) {
+      if (canDropPots()) this.startPlacing(); else { this.leaving = true; goTo(this, 'UpgradeShop', { pots: true }); }
+      return;
+    }
 
     this.cameras.main.fadeIn(300, 236, 232, 214);
     audio.setAmbient('day');
@@ -106,6 +117,17 @@ export class TrapHaulScene extends Phaser.Scene {
     this.ui.setPot(0, this.pots.length);
     this.ui.message(HINT);
     this.bindInput();
+  }
+
+  /** Pots on deck: find each one a spot. They only go down once all of them are placed and confirmed. */
+  private startPlacing(): void {
+    this.cameras.main.fadeIn(300, 23, 60, 72);
+    audio.setAmbient('day');
+    const back = () => { this.cameras.main.resetFX(); goTo(this, 'UpgradeShop', { pots: true }); };
+    this.placing = new PotPlacement(this, state.crabTraps.owned, {
+      onPlaced: (grades) => { dropPots(grades); back(); },
+      onLeave: () => { audio.click(); back(); },
+    }, this.still);
   }
 
   private bindInput(): void {
@@ -145,7 +167,8 @@ export class TrapHaulScene extends Phaser.Scene {
   }
 
   private makePot(i: number): PotView {
-    const loot = rollLoot(i);
+    const grade = state.crabTraps.spots[i] ?? 'good';
+    const loot = rollLoot(i, grade);
     const spot = POT_SPOTS[i];
     const potImg = this.add.image(0, 0, 'trap-pot').setOrigin(0).setDepth(11);
     const inside: PotView['inside'] = [];
@@ -153,7 +176,7 @@ export class TrapHaulScene extends Phaser.Scene {
       const img = this.add.image(0, 0, MINI[kind]).setDepth(10);
       inside.push({ img, kind, ph: Math.random() * 6, hx: 0, hy: 0, vx: 0, vy: 0 });
     }
-    return { x: spot.x, base: spot.y, img: potImg, inside, loot, bonus: 0, place: 'seabed' };
+    return { x: spot.x, base: spot.y, img: potImg, inside, grade, loot, bonus: 0, place: 'seabed' };
   }
 
   // ------------------------------------------------------------------ money and exits
@@ -177,28 +200,13 @@ export class TrapHaulScene extends Phaser.Scene {
     this.count = { from, to: state.money, u: 0, set: jar };
   }
 
+  /** Straight on to the placement game: the scene restarts and finds empty pots on deck. */
   private dropAgain(): void {
-    if (this.leaving || state.crabTraps.deployed) return;
+    if (this.leaving) return;
+    this.leaving = true;
     this.settle();
-    dropPots(Array(state.crabTraps.owned).fill('good'));
     audio.click();
-    this.ui.dropped();
-    this.pots.forEach((p, i) => {
-      const x0 = p.x, y0 = p.base, x1 = POT_SPOTS[i].x;
-      p.place = 'sinking';
-      p.inside.forEach((c) => c.img.setVisible(false));
-      let wet = false;
-      this.tweens.addCounter({
-        from: 0, to: 1, duration: 1500, delay: i * 260,
-        onUpdate: (tw) => {
-          const k = tw.getValue() ?? 0;
-          if (k < 0.32) { const f = k / 0.32; p.x = mix(x0, x1, f); p.base = mix(y0, SEA + 12, f) - Math.sin(f * Math.PI) * 26; return; }
-          if (!wet) { wet = true; this.splash(x1, 1); audio.splash(0.6); }
-          p.base = mix(SEA + 12, POT_SPOTS[i].y, ease((k - 0.32) / 0.68));
-        },
-        onComplete: () => { p.place = 'seabed'; this.puff(x1, p.base); },
-      });
-    });
+    goTo(this, 'TrapHaul', { from: 'harbor' });
   }
 
   /** Escape / the corner button: before the first crank the haul stays for later, after it we sum up. */
@@ -241,8 +249,9 @@ export class TrapHaulScene extends Phaser.Scene {
   private setPhase(p: Phase): void { this.phase = p; this.u = 0; }
 
   update(_t: number, dms: number): void {
-    if (!this.sea || !this.pots.length) return;
     const dt = Math.min(dms / 1000, 0.05);
+    if (this.placing) { this.placing.update(dt); return; }
+    if (!this.pots.length) return;
     this.t += dt;
     this.u += dt;
     const holding = this.held.key || this.held.mouse;
@@ -269,8 +278,8 @@ export class TrapHaulScene extends Phaser.Scene {
   /** The trolley rolls out over the next pot and its hook drops to the bridle. */
   private runHooking(): void {
     const p = this.pots[this.idx];
-    this.trolley = mix(this.trolleyFrom, p.x, ease(this.u / 0.45));
-    if (this.u < 0.75) return;
+    this.trolley = mix(this.trolleyFrom, p.x, ease(this.u / 0.3));
+    if (this.u < 0.5) return;
     this.haul = new PotHaul(this.idx);
     this.wasFree = false;
     p.place = 'rope';
@@ -322,25 +331,32 @@ export class TrapHaulScene extends Phaser.Scene {
     for (const k of LOOT_KINDS) this.landed[k] += p.loot[k];
     this.clanked = false;
     audio.splash(1);
-    this.splash(p.x, 1.6);
+    const prime = p.grade === 'perfect';
+    this.splash(p.x, prime ? 2.2 : 1.6);
+    this.ui.stamp(Math.min(p.x, 330), SEA + 44, p.grade); // clear of the tension gauge
+    if (prime) {
+      audio.tugPop('perfect');
+      this.glitter(p.x, SEA - 4, 44);
+      if (!this.still) this.cameras.main.shake(160, 0.0022);
+    } else if (p.grade === 'good') audio.tugPop('good');
     this.wasSwell = 'calm';
     this.ui.tension(0, 'idle', false);
-    this.ui.message(h.clean > 0.7 ? 'Smooth cranking!' : 'Up she comes.', 'good');
+    this.ui.message(prime ? 'A full pot! That was the spot.' : h.clean > 0.7 ? 'Smooth cranking!' : 'Up she comes.', 'good');
     this.setPhase('landing');
   }
 
   private runLanding(dt: number): void {
     const p = this.pots[this.idx], spot = POT_SPOTS[this.idx], deckX = DECK_SPOTS[this.idx];
     const u = this.u;
-    const travel = ease((u - 0.28) / 0.45);
+    const travel = ease((u - LAND.up) / (LAND.over - LAND.up));
     this.trolley = mix(spot.x, deckX, travel);
     // The pot trails the trolley, then swings to rest.
-    const lag = u < 0.28 ? 0 : u < 0.73 ? Math.sin(((u - 0.28) / 0.45) * Math.PI) * 9 : -Math.sin((u - 0.73) * 16) * 5 * Math.max(0, 1 - (u - 0.73) / 0.25);
+    const lag = u < LAND.up ? 0 : u < LAND.over ? Math.sin(((u - LAND.up) / (LAND.over - LAND.up)) * Math.PI) * 9 : -Math.sin((u - LAND.over) * 20) * 5 * Math.max(0, 1 - (u - LAND.over) / 0.2);
     p.x = this.trolley + lag;
-    p.base = u < 0.28 ? mix(SURFACED, HANG_BASE, ease(u / 0.28)) : mix(HANG_BASE, DECK_BASE, ease((u - 0.76) / 0.18) ** 2);
-    if (u < 0.28) this.crank += dt * 16;
-    if (u < 0.9 && Math.random() < dt * 60) this.bits.push({ x: p.x + (Math.random() - 0.5) * 34, y: p.base, vx: 0, vy: 20, g: 260, life: 0.5, max: 0.5, c: 0xd6f4ea, s: 1 });
-    if (u >= 0.94 && !this.clanked) {
+    p.base = u < LAND.up ? mix(SURFACED, HANG_BASE, ease(u / LAND.up)) : mix(HANG_BASE, DECK_BASE, ease((u - LAND.over - 0.02) / (LAND.down - LAND.over - 0.02)) ** 2);
+    if (u < LAND.up) this.crank += dt * 16;
+    if (u < LAND.down && Math.random() < dt * 60) this.bits.push({ x: p.x + (Math.random() - 0.5) * 34, y: p.base, vx: 0, vy: 20, g: 260, life: 0.5, max: 0.5, c: 0xd6f4ea, s: 1 });
+    if (u >= LAND.down && !this.clanked) {
       this.clanked = true;
       p.place = 'deck';
       audio.clank();
@@ -350,7 +366,7 @@ export class TrapHaulScene extends Phaser.Scene {
     if (!this.clanked) return;
     let resting = true;
     for (const c of this.popped) {
-      const f = (u - c.at) / 0.34;
+      const f = (u - c.at) / POP.fly;
       if (f < 1) resting = false;
       c.img.setVisible(f > 0);
       if (f <= 0) continue;
@@ -365,9 +381,9 @@ export class TrapHaulScene extends Phaser.Scene {
       }
     }
     if (!resting) return;
-    const end = Math.max(...this.popped.map((c) => c.at), 0.94) + 0.34;
+    const end = Math.max(...this.popped.map((c) => c.at), LAND.down) + POP.fly;
     if (p.bonus) { this.shownCash += p.bonus; p.bonus = 0; this.ui.tally(this.shown, this.shownCash); }
-    if (u > end + 0.55) this.nextPot();
+    if (u > end + POP.rest) this.nextPot();
   }
 
   /** The door drops open and the catch tumbles out along the front of the deck, side by side to count. */
@@ -379,10 +395,11 @@ export class TrapHaulScene extends Phaser.Scene {
     const squeeze = Math.min(1, 120 / total);
     const from = Math.max(82, Math.min(204 - total * squeeze, p.x - (total * squeeze) / 2));
     let x = from;
+    if (p.grade === 'perfect') this.glitter(p.x, p.base - 14, 26);
     kinds.forEach((kind, i) => {
       const w = widths[i] * squeeze;
       const img = this.add.image(p.x, p.base - 12, CRITTER[kind]).setDepth(30 + (i % 2)).setVisible(false);
-      this.popped.push({ img, kind, x0: p.x, y0: p.base - 12, x1: x + w / 2, y1: kind === 'shrimp' ? 93 - (i % 2) * 2 : 90, at: 0.98 + i * 0.075, done: false });
+      this.popped.push({ img, kind, x0: p.x, y0: p.base - 12, x1: x + w / 2, y1: kind === 'shrimp' ? 93 - (i % 2) * 2 : 90, at: LAND.down + 0.03 + i * POP.gap, done: false });
       x += w;
     });
   }
@@ -414,7 +431,7 @@ export class TrapHaulScene extends Phaser.Scene {
       p.place = 'afloat';
       if (p.base > SURFACED + 2 && Math.random() < dt * 24) this.bubble(p.x + (Math.random() - 0.5) * 24, p.base);
     }
-    if (this.u > 2.1) this.nextPot();
+    if (this.u > 1.5) this.nextPot();
   }
 
   private nextPot(): void {
@@ -473,7 +490,7 @@ export class TrapHaulScene extends Phaser.Scene {
       for (let k = 0; k <= BRIDLE; k++) for (const s of [-1, 1]) g.fillStyle(k % 3 === 0 ? 0x9c7a4c : 0xd8b87c, 1).fillRect(Math.round(px + s * k * 1.3), top - BRIDLE + k, 1.5, 1);
     };
     if (this.phase === 'hooking') {
-      const y1 = mix(HOOK_Y + 8, p.base - POT_H - BRIDLE, ease((this.u - 0.4) / 0.35));
+      const y1 = mix(HOOK_Y + 8, p.base - POT_H - BRIDLE, ease((this.u - 0.25) / 0.25));
       drawRope(g, { x0: x, y0: HOOK_Y, x1: x, y1, tension: 0.2, time: this.t, travel: 0, still: this.still });
       return;
     }
@@ -483,7 +500,7 @@ export class TrapHaulScene extends Phaser.Scene {
     }
     if (this.phase === 'summary' || !h) return;
     const top = p.base - POT_H;
-    if (this.phase === 'landing' && this.u > 1.05) { drawRope(g, { x0: x, y0: HOOK_Y, x1: x, y1: HOOK_Y + 7, tension: 0.2, time: this.t, travel: 0, still: true }); return; }
+    if (this.phase === 'landing' && this.u > LAND.down + 0.1) { drawRope(g, { x0: x, y0: HOOK_Y, x1: x, y1: HOOK_Y + 7, tension: 0.2, time: this.t, travel: 0, still: true }); return; }
     bridle(p.x, top);
     drawRope(g, { x0: x, y0: HOOK_Y, x1: p.x, y1: top - BRIDLE, tension: this.phase === 'crank' ? h.tension : 0.5, time: this.t, travel: -(top), still: this.still });
   }
@@ -535,6 +552,13 @@ export class TrapHaulScene extends Phaser.Scene {
   }
   private splash(x: number, size: number): void {
     for (let i = 0; i < 22 * size; i++) this.bits.push({ x: x + (Math.random() - 0.5) * 36, y: SEA - 1, vx: (Math.random() - 0.5) * 90 * size, vy: -40 - Math.random() * 90 * size, g: 300, life: 0.75, max: 0.75, c: i % 3 ? 0xeafbf0 : 0xa8dcc8, s: i % 4 === 0 ? 2 : 1 });
+  }
+  /** Gold flecks for a pot off Perfect ground. */
+  private glitter(x: number, y: number, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, v = 40 + Math.random() * 90;
+      this.bits.push({ x: x + Math.cos(a) * 10, y: y + Math.sin(a) * 6, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 50, g: 150, life: 0.9, max: 0.9, c: [0xffe9a0, 0xffc24a, 0xffffff][i % 3], s: i % 3 ? 1 : 2 });
+    }
   }
   private bubble(x: number, y: number): void { this.bits.push({ x, y, vx: 0, vy: -26 - Math.random() * 14, g: 0, life: 1.4, max: 1.4, c: 0xdff7ea, s: Math.random() < 0.3 ? 2 : 1 }); }
 

@@ -1,0 +1,76 @@
+/* Placing crab pots (theme-nautical). Scoped under .spot-ui. Type and controls are em (UI Scale);
+   anything lined up with the canvas uses calc(Npx * --k). */
+.spot-ui {
+  container-type: size;
+  --edge: calc(12px * var(--k, 1));
+  --low: #a9cfd8;
+  --good: #8df0b4;
+  --perfect: #ffd45e;
+}
+.spot-ui [hidden] { display: none; }
+.spot-ui .glass { --glass-bg: rgba(8, 42, 56, 0.7); }
+.spot-ui .sp-hud { transition: opacity 160ms ease; }
+.spot-ui .sp-hud.is-back { opacity: 0.35; }
+
+.spot-ui .sp-top { position: absolute; top: calc(9px * var(--k, 1)); left: var(--edge); right: var(--edge); display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8em; }
+.spot-ui .sp-leave { flex: none; margin-left: auto; font-size: 0.82em; padding: 0.45em 1.1em; }
+.spot-ui .sp-msg { margin: 0; max-width: 25em; padding: 0.4em 1em; border-radius: 1.1em; font-size: 0.88em; text-wrap: balance; transition: opacity 200ms ease; }
+.spot-ui .sp-msg.is-off { opacity: 0; }
+.spot-ui .sp-msg[data-tone='good'] { color: #d4ffe2; }
+.spot-ui .sp-msg[data-tone='warn'] { --glass-bg: rgba(112, 40, 32, 0.8); --glass-rim: rgba(255, 176, 150, 0.5); color: #ffe8de; }
+
+/* ---------- Bottom row ---------- */
+.spot-ui .sp-bottom { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(9px * var(--k, 1)); display: flex; align-items: stretch; gap: 0.6em; }
+.spot-ui .sp-pots, .spot-ui .sp-sonar { display: flex; align-items: center; border-radius: 0.9em; padding: 0.3em 0.8em; height: 2.3em; }
+.spot-ui .sp-pots { gap: 0.8em; }
+.spot-ui .sp-slot { display: inline-flex; align-items: center; gap: 0.35em; }
+.spot-ui .sp-pot { display: block; width: calc(36px * var(--k, 1)); height: calc(28px * var(--k, 1)); image-rendering: pixelated; }
+.spot-ui .sp-bottom .sp-pot { max-height: 1.6em; width: auto; }
+.spot-ui .sp-slot[data-grade='sinking'] .sp-pot { opacity: 0.4; }
+.spot-ui .sp-grade { font-size: 0.84em; font-weight: 700; }
+.spot-ui [data-grade='low'] .sp-grade, .spot-ui .sp-sonar[data-grade='low'] .sp-word { color: var(--low); }
+.spot-ui [data-grade='good'] .sp-grade, .spot-ui .sp-sonar[data-grade='good'] .sp-word { color: var(--good); }
+.spot-ui [data-grade='perfect'] .sp-grade, .spot-ui .sp-sonar[data-grade='perfect'] .sp-word { color: var(--perfect); }
+
+.spot-ui .sp-sonar { gap: 0.65em; }
+.spot-ui .sp-label { font-size: 0.84em; color: var(--glass-text-soft); }
+.spot-ui .sp-bar { position: relative; width: 7.5em; height: 0.6em; border-radius: 0.3em; background: rgba(2, 18, 26, 0.6); box-shadow: inset 0 0 0 1px rgba(190, 240, 236, 0.25); overflow: hidden; }
+.spot-ui .sp-fill { position: absolute; inset: 0 auto 0 0; background: var(--low); }
+.spot-ui .sp-sonar[data-grade='good'] .sp-fill { background: var(--good); }
+.spot-ui .sp-sonar[data-grade='perfect'] .sp-fill { background: var(--perfect); }
+.spot-ui .sp-mark { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(240, 255, 250, 0.6); }
+.spot-ui .sp-word { min-width: 4.8em; font-weight: 700; font-size: 0.9em; }
+.spot-ui .sp-undo { margin-left: auto; font-size: 0.82em; padding: 0 1.1em; }
+
+/* ---------- The verdict where a pot lands ---------- */
+.spot-ui .sp-stamp {
+  position: absolute; transform: translate(-50%, 0);
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.3em; line-height: 1;
+  color: var(--low); -webkit-text-stroke: 0.22em #0b2a38; paint-order: stroke fill;
+  animation: sp-stamp 1.25s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.spot-ui .sp-stamp[data-grade='good'] { color: var(--good); font-size: 1.6em; }
+.spot-ui .sp-stamp[data-grade='perfect'] { color: var(--perfect); font-size: 2.2em; }
+@keyframes sp-stamp { 0% { opacity: 0; scale: 1.9; } 16% { opacity: 1; scale: 1; } 78% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -0.5em; } }
+
+/* ---------- Cards ---------- */
+.spot-ui .sp-card {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(24em, 92cqw); max-height: 96cqh; overflow: auto; padding: 1.1em 1.3em 1.2em; border-radius: 1.3em;
+  --glass-bg: rgba(8, 38, 52, 0.86);
+}
+.spot-ui .sp-card h2 { margin: 0 0 0.45em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.55em; line-height: 1.1; }
+.spot-ui .sp-card p { margin: 0; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.spot-ui .sp-rows { list-style: none; margin: 0; padding: 0; }
+.spot-ui .sp-rows li { display: grid; grid-template-columns: auto 4.4em 1fr; align-items: center; gap: 0.7em; padding: 0.3em 0; }
+.spot-ui .sp-rows span { font-size: 0.88em; font-weight: 500; color: var(--glass-text-soft); }
+.spot-ui .sp-rows [data-grade='low'] b { color: var(--low); }
+.spot-ui .sp-rows [data-grade='good'] b { color: var(--good); }
+.spot-ui .sp-rows [data-grade='perfect'] b { color: var(--perfect); }
+.spot-ui .sp-actions { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1em; }
+.spot-ui .sp-actions .g-btn { flex: 1 1 auto; font-size: 0.9em; padding-inline: 0.9em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .spot-ui .sp-stamp { animation-name: sp-hold; animation-timing-function: linear; }
+  @keyframes sp-hold { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+}

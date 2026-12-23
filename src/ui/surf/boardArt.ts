@@ -15,7 +15,7 @@ const PROFILE: Record<ShapeId, [number, number][]> = {
   fish: [[0, 0.6], [0.05, 0.7], [0.22, 0.92], [0.45, 1], [0.66, 0.93], [0.83, 0.68], [0.94, 0.36], [1, 0.03]],
   longboard: [[0, 0.44], [0.03, 0.56], [0.2, 0.84], [0.5, 1], [0.78, 0.95], [0.9, 0.79], [0.96, 0.57], [0.99, 0.3], [1, 0.08]],
 };
-const NOTCH = 0.13; // the fish's swallow tail
+export const NOTCH = 0.13; // the fish's swallow tail
 
 /** Unknown ids (older or edited saves) fall back to something drawable. */
 export const shapeOf = (id: string) => SHAPES.find((s) => s.id === id) ?? SHAPES[0];
@@ -56,7 +56,8 @@ export function inDecal(decal: DecalId, u: number, v: number, aspect: number): b
   if (Math.hypot(d, v) > SUN_R) return false;
   return SUN_CUTS.every(([lo, hi]) => d <= lo || d >= hi);
 }
-export const SUN_U = 0.56, SUN_R = 0.76;
+export const SUN_U = 0.56;
+const SUN_R = 0.76;
 const SUN_CUTS = [[-0.16, -0.05], [-0.43, -0.29], [-0.72, -0.57]] as const;
 
 /** On a small sprite the bars would vanish, so the sun keeps two clear ones. */

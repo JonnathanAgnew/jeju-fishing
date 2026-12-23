@@ -1,8 +1,8 @@
-// Reef dive HUD in HTML glass (theme-nautical, tinted to shallow Jeju water): one breath bar whose coral
-// part is the air the swim home needs from right here, the net so far, one message line, and the start
+// Reef dive HUD in HTML glass (theme-nautical, tinted to shallow Jeju water): the air bar, whose coral
+// part is what the swim up needs from right here, the session clock, the net so far, one message line, and the start
 // and sorting cards. The scene owns all state; this only paints it and reports the buttons.
 import type Phaser from 'phaser';
-import { BREATH, GARNISH_PERCENT, LOOT, type ReefKind } from '../../config/reefData';
+import { BREATH, DIVE, GARNISH_PERCENT, LOOT, type ReefKind } from '../../config/reefData';
 import { critterImage } from '../reef/critterArt';
 import { money } from '../widgets';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
@@ -11,6 +11,8 @@ import './reefOverlay.css';
 export interface ReefUiHooks { onLeave(): void; onStart(): void; onMain(): void; onKeep(kind: 'abalone' | 'uni', n: number): void; }
 export interface Sorting { abalone: number; uni: number; pearls: number[]; keep: { abalone: number; uni: number }; pantry: { abalone: number; uni: number }; cash: number; }
 
+const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const CORNER = { up: 'Swim up', homing: 'Finish up top', finish: 'Finish the dive', skip: 'Skip' };
 const KINDS: ReefKind[] = ['uni', 'abalone', 'pearl'];
 
 export class ReefOverlay {
@@ -19,21 +21,25 @@ export class ReefOverlay {
   private fill: HTMLElement;
   private need: HTMLElement;
   private secs: HTMLElement;
+  private time: HTMLElement;
+  private timeText: HTMLElement;
   private counts = {} as Record<ReefKind, HTMLElement>;
   private chips = {} as Record<ReefKind, HTMLElement>;
   private hud: HTMLElement;
   private leaveBtn: HTMLButtonElement;
   private msg: HTMLElement;
   private card: HTMLElement | null = null;
-  private last = { secs: -1, fill: -1, need: -1, state: '', msg: '' };
+  private last = { secs: -1, fill: -1, need: -1, state: '', msg: '', left: -1, corner: '' };
 
   constructor(private scene: Phaser.Scene, private hooks: ReefUiHooks) {
     this.layer = mountSceneUi(scene, 'nautical', 'reef-ui');
     this.fill = h('i', { class: 'rf-fill' });
     this.need = h('i', { class: 'rf-need' });
     this.secs = h('b', { class: 'rf-secs' }, String(BREATH.seconds));
-    this.bar = h('div', { class: 'glass rf-breath', role: 'meter', 'aria-label': 'Breath, seconds left', 'aria-valuemin': '0', 'aria-valuemax': String(BREATH.seconds) },
-      h('span', { class: 'rf-label' }, 'Breath'), h('span', { class: 'rf-track' }, this.fill, this.need), this.secs);
+    this.bar = h('div', { class: 'glass rf-breath', role: 'meter', 'aria-label': 'Air, seconds left', 'aria-valuemin': '0', 'aria-valuemax': String(BREATH.seconds) },
+      h('span', { class: 'rf-label' }, 'Air'), h('span', { class: 'rf-track' }, this.fill, this.need), this.secs);
+    this.timeText = h('b', { class: 'rf-secs' }, mmss(DIVE.seconds));
+    this.time = h('div', { class: 'glass rf-time', role: 'timer', 'aria-label': 'Time left in the dive' }, h('span', { class: 'rf-label' }, 'Time'), h('i', { class: 'rf-clock' }), this.timeText);
     const net = h('div', { class: 'glass rf-net', 'aria-label': 'In your net' });
     for (const k of KINDS) {
       this.counts[k] = h('b', {}, '0');
@@ -41,7 +47,7 @@ export class ReefOverlay {
       net.append(this.chips[k]);
     }
     this.chips.pearl.hidden = true;
-    this.hud = h('div', { class: 'rf-hud is-off' }, net, this.bar);
+    this.hud = h('div', { class: 'rf-hud is-off' }, this.bar, this.time, net);
     this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'rf-leave' });
     this.msg = h('p', { class: 'rf-msg is-off', 'aria-live': 'polite' });
     this.layer.append(this.hud, this.leaveBtn, this.msg);
@@ -56,13 +62,14 @@ export class ReefOverlay {
   showStart(pantry: { abalone: number; uni: number }): void {
     const key = (k: string) => h('kbd', {}, k), touch = window.matchMedia('(pointer: coarse)').matches;
     this.setCard('Haenyeo reef dive', '', [
-      h('p', { class: 'rf-lead' }, 'One breath, no tank. Pry shells off the rock and swim back up before your air runs out.'),
+      h('p', { class: 'rf-lead' }, `No tank, just your breath. You have ${DIVE.seconds} seconds to fill the net, and you can come up for air whenever you like.`),
       h('dl', { class: 'rf-how' },
         h('dt', {}, 'Swim'), h('dd', {}, ...(touch ? ['Hold where you want to go'] : [key('W'), key('A'), key('S'), key('D'), ' or follow the mouse'])),
         h('dt', {}, 'Pry'), h('dd', {}, ...(touch ? ['Hold a shell, let go on the gold'] : ['Hold ', key('Space'), ' or click, let go on the gold'])),
-        h('dt', {}, 'Avoid'), h('dd', {}, 'Jellyfish. A sting costs air')),
+        h('dt', {}, 'Breathe'), h('dd', {}, 'Touch the surface to refill your air'),
+        h('dt', {}, 'Avoid'), h('dd', {}, 'Jellyfish cost air. Run out below and the net is lost')),
       this.pantry(pantry),
-      glassButton('Take a breath and dive', this.hooks.onStart, { variant: 'primary', class: 'rf-main' })]);
+      glassButton('Dive in', this.hooks.onStart, { variant: 'primary', class: 'rf-main' })]);
   }
   private pantry(p: { abalone: number; uni: number }): HTMLElement | null {
     if (!p.abalone && !p.uni) return null;
@@ -72,18 +79,31 @@ export class ReefOverlay {
   started(): void {
     this.card?.remove(); this.card = null;
     this.hud.classList.remove('is-off');
-    this.leaveBtn.textContent = 'Swim up now';
   }
-  homing(): void { this.leaveBtn.textContent = 'Skip the swim'; }
-  risen(): void { this.leaveBtn.hidden = true; this.message(''); }
-  pulled(): void { this.leaveBtn.textContent = 'Skip'; }
+  /** What the corner button does right now. */
+  corner(what: keyof typeof CORNER): void {
+    if (what === this.last.corner) return;
+    this.last.corner = what;
+    this.leaveBtn.textContent = CORNER[what];
+    this.leaveBtn.classList.toggle('is-finish', what === 'finish');
+  }
+  /** The dive is done; the way up to the card is short. */
+  over(): void { this.leaveBtn.hidden = true; this.message(''); }
 
-  breath(left: number, need: number, warn: boolean, late: boolean): void {
-    const f = Math.round((left / BREATH.seconds) * 400) / 4, n = Math.round((Math.min(BREATH.seconds, need) / BREATH.seconds) * 400) / 4, s = Math.ceil(left), st = late ? 'late' : warn ? 'warn' : '';
+  air(left: number, need: number, st: '' | 'fill' | 'warn' | 'late'): void {
+    const f = Math.round((left / BREATH.seconds) * 400) / 4, n = Math.round((Math.min(BREATH.seconds, need) / BREATH.seconds) * 400) / 4, s = Math.ceil(left);
     if (f !== this.last.fill) { this.last.fill = f; this.fill.style.width = `${f}%`; }
-    if (n !== this.last.need) { this.last.need = n; this.need.style.width = `${n}%`; }
+    if (n !== this.last.need) { this.last.need = n; this.need.style.width = `${n}%`; this.need.hidden = n <= 0; }
     if (s !== this.last.secs) { this.last.secs = s; this.secs.textContent = String(s); this.bar.setAttribute('aria-valuenow', String(s)); }
     if (st !== this.last.state) { this.last.state = st; this.bar.dataset.state = st; }
+  }
+  clock(left: number): void {
+    const s = Math.ceil(left);
+    if (s === this.last.left) return;
+    this.last.left = s;
+    this.timeText.textContent = mmss(s);
+    this.time.style.setProperty('--gone', `${(1 - s / DIVE.seconds) * 360}deg`);
+    this.time.classList.toggle('is-low', s <= DIVE.low);
   }
   /** A sting bites a chunk of air off. */
   sting(secs: number): void {
@@ -114,7 +134,7 @@ export class ReefOverlay {
     this.endHud();
     this.setCard('The float line pulled you in', left ? 'is-left' : '', [
       h('p', { class: 'rf-lead' }, lost ? `You ran out of air. You are safe, but the ${lost === 1 ? 'shell' : `${lost} shells`} in your net drifted back to the reef.` : 'You ran out of air, but you are safe.'),
-      h('p', { class: 'rf-note' }, 'Next time, head up before your air shrinks to the coral part of the bar.'),
+      h('p', { class: 'rf-note' }, 'Next time, go up for a breath before your air shrinks to the coral part of the bar.'),
       glassButton('Back to the harbor', this.hooks.onMain, { variant: 'primary', class: 'rf-main' })]);
   }
   showEmpty(left: boolean): void {

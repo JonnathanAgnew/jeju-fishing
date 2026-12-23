@@ -1,15 +1,15 @@
 // The crab pot winch, free of Phaser so it can be simulated. One PotHaul per pot: feed it the crank
 // input every frame, read tension / height / swell to draw it, and stop when it reports an outcome.
-import { CLEAN_BONUS, HAUL, LOOT, LOOT_KINDS, POTS, POT_LOOT, type LootKind } from '../config/trapData';
+import { CLEAN_BONUS, HAUL, LOOT, LOOT_KINDS, POTS, POT_LOOT, type LootKind, type SpotGrade } from '../config/trapData';
 
 export type Loot = Record<LootKind, number>;
 export const noLoot = (): Loot => ({ crab: 0, lobster: 0, shrimp: 0 });
 export const lootValue = (l: Loot): number => LOOT_KINDS.reduce((sum, k) => sum + l[k] * LOOT[k].price, 0);
 
-export function rollLoot(pot: number, rng: () => number = Math.random): Loot {
+export function rollLoot(pot: number, spot: SpotGrade = 'good', rng: () => number = Math.random): Loot {
   const out = noLoot();
   for (const kind of LOOT_KINDS) {
-    const weights = POT_LOOT[Math.min(pot, POT_LOOT.length - 1)][kind];
+    const weights = POT_LOOT[spot][Math.min(pot, POT_LOOT[spot].length - 1)][kind];
     let r = rng() * weights.reduce((a, b) => a + b, 0);
     out[kind] = Math.max(0, weights.findIndex((w) => (r -= w) < 0));
   }

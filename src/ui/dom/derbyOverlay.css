@@ -29,25 +29,28 @@
 /* ---------- Score ---------- */
 .derby-ui .cd-board {
   position: absolute; right: var(--edge); top: calc(10px * var(--k, 1));
-  display: grid; gap: 0.16em; padding: 0.6em 0.95em 0.6em; border-radius: 1.1em; min-width: 11.6em;
+  display: grid; gap: 0.16em; padding: 0.6em 0.95em 0.6em; border-radius: 1.1em; width: 14.5em;
 }
 .derby-ui .cd-boardtop { display: flex; align-items: center; justify-content: space-between; gap: 0.7em; }
-.derby-ui .cd-bobs { display: flex; gap: 0.3em; }
 .derby-ui .cd-bob {
   position: relative; display: block; width: 1.02em; height: 1.02em; border-radius: 50%; border: 0.11em solid #1c1a2c;
   background: linear-gradient(180deg, var(--coral) 0 44%, #2b2636 44% 54%, #fffaf0 54%); box-shadow: 0 0 0 1px rgba(210, 246, 250, 0.35);
 }
-.derby-ui .cd-bob.is-live { box-shadow: 0 0 0 0.16em var(--gold); }
 .derby-ui .cd-bob[data-zone='gold'] { background: radial-gradient(circle, #fff3a8 0 22%, var(--gold) 24%); }
 .derby-ui .cd-bob[data-zone='inner'] { background: radial-gradient(circle, var(--gold) 0 24%, var(--cream) 27%); }
 .derby-ui .cd-bob[data-zone='outer'] { background: radial-gradient(circle, var(--cream) 0 32%, var(--coral) 36%); }
-.derby-ui .cd-bob[data-zone='miss'] { background: rgba(120, 170, 190, 0.28); opacity: 0.75; }
-.derby-ui .cd-bob[data-zone='miss']::after { content: ''; position: absolute; left: 18%; right: 18%; top: 42%; height: 0.13em; background: #cfe6ee; }
-.derby-ui .cd-practice { font-size: 0.76em; font-weight: 700; color: #06283c; background: #a8ecdc; border-radius: 1em; padding: 0.12em 0.7em; }
+.derby-ui .cd-bob[data-zone='none'] { background: rgba(120, 170, 190, 0.28); opacity: 0.6; }
+.derby-ui .cd-slots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35em; margin-block: 0.2em 0.1em; }
+.derby-ui .cd-slot { display: flex; align-items: center; justify-content: center; gap: 0.32em; padding: 0.22em 0.4em; border-radius: 0.6em; background: rgba(2, 20, 34, 0.5); font-size: 0.92em; }
+.derby-ui .cd-slot b { min-width: 1.75em; }
+.derby-ui .cd-slot.is-last { box-shadow: inset 0 0 0 1px rgba(255, 210, 62, 0.6); }
+.derby-ui .cd-slot.is-new { background: rgba(255, 210, 62, 0.34); animation: cd-new 420ms cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes cd-new { from { scale: 1.3; } }
 .derby-ui .cd-scoreline { display: flex; align-items: baseline; justify-content: space-between; gap: 0.7em; }
 .derby-ui .cd-score { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.95em; line-height: 1.05; }
-.derby-ui .cd-combo { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; color: var(--gold); }
-.derby-ui .cd-legend { display: flex; gap: 0.8em; margin-top: 0.2em; font-size: 0.76em; font-weight: 700; }
+.derby-ui .cd-scoreline.is-tally { justify-content: flex-start; }
+.derby-ui .cd-goal { font-weight: 700; font-size: 0.86em; color: var(--gold); }
+.derby-ui .cd-legend { display: flex; gap: 0.9em; font-weight: 700; }
 .derby-ui .cd-legend span { display: flex; align-items: center; gap: 0.35em; }
 .derby-ui .cd-legend span::before { content: ''; width: 0.72em; height: 0.72em; border-radius: 50%; background: var(--c); }
 .derby-ui .z-outer { --c: var(--coral); } .derby-ui .z-inner { --c: var(--cream); } .derby-ui .z-gold { --c: var(--gold); }
@@ -86,14 +89,17 @@
 .derby-ui .cd-meter[data-step='arc'] .cd-arcdial { filter: drop-shadow(0 0 0.35em rgba(255, 210, 62, 0.95)); }
 
 .derby-ui .cd-leave { position: absolute; left: var(--edge); bottom: calc(10px * var(--k, 1)); font-size: 0.8em; padding: 0.45em 1.05em; }
+.derby-ui .cd-leave.is-finish { font-size: 0.95em; --glass-rim: var(--gold); }
+.derby-ui .cd-hud.is-card > :not(.cd-leave) { display: none; }
 
 /* ---------- Landing ---------- */
 .derby-ui .cd-pop {
   position: absolute; display: grid; justify-items: center; transform: translate(-50%, -100%); pointer-events: none; white-space: nowrap;
   font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; line-height: 1.05; color: #fff;
   text-shadow: 0 0 0.25em #052238, 0 0.08em 0 #052238, 0 0 0.6em rgba(5, 34, 56, 0.8);
-  animation: cd-pop 1.6s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+  animation: cd-pop 1.4s cubic-bezier(0.2, 1.4, 0.4, 1) both;
 }
+.derby-ui .cd-pop .cd-place { color: #fff; }
 .derby-ui .cd-pop b { font-size: 1.9em; } .derby-ui .cd-pop span { font-size: 0.95em; }
 .derby-ui .cd-pop.z-gold b { font-size: 2.8em; } .derby-ui .cd-pop.z-gold { color: #ffe36a; }
 .derby-ui .cd-pop.z-inner b { font-size: 2.2em; }
@@ -101,7 +107,7 @@
 .derby-ui .cd-pop.z-miss { color: #d3eef6; } .derby-ui .cd-pop.z-miss b { font-size: 1.35em; }
 @keyframes cd-pop { 0% { opacity: 0; scale: 0.4; } 14% { opacity: 1; scale: 1; } 78% { opacity: 1; translate: 0 -0.5em; } 100% { opacity: 0; translate: 0 -0.9em; } }
 
-/* ---------- Results ---------- */
+/* ---------- Start and results ---------- */
 .derby-ui .cd-card {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
   display: flex; align-items: center; gap: 1.2em; max-width: 97cqw; max-height: 97cqh; overflow: auto;
@@ -120,16 +126,24 @@
 .derby-ui .cd-total > :last-child:not(b) { margin-left: auto; }
 .derby-ui .cd-newbest { font-size: 0.86em; font-weight: 700; color: #3a2408; background: var(--gold); border-radius: 1em; padding: 0.12em 0.75em; align-self: center; }
 .derby-ui .cd-rows { list-style: none; margin: 0.3em 0 0; padding: 0.35em 0; border-top: 1px solid var(--glass-rim); border-bottom: 1px solid var(--glass-rim); }
-.derby-ui .cd-rows li { display: grid; grid-template-columns: 1.3em 1fr auto 3.1em; align-items: center; gap: 0.5em; padding: 0.13em 0; font-size: 0.92em; }
+.derby-ui .cd-rows li { display: grid; grid-template-columns: 1.3em 1fr 3.1em; align-items: center; gap: 0.5em; padding: 0.13em 0; font-size: 0.92em; }
 .derby-ui .cd-rows li b { text-align: right; } .derby-ui .cd-rows .z-gold b { color: var(--gold); }
-.derby-ui .cd-rows .z-miss .cd-where, .derby-ui .cd-rows .is-unused .cd-where { color: var(--glass-text-soft); }
+.derby-ui .cd-rows .is-unused .cd-where { color: var(--glass-text-soft); }
 .derby-ui .cd-rows .is-unused .cd-bob { opacity: 0.35; }
-.derby-ui .cd-mult { font-size: 0.86em; color: var(--glass-text-soft); }
 .derby-ui .cd-purse { display: flex; align-items: baseline; justify-content: space-between; margin: 0.4em 0 0; font-weight: 700; }
 .derby-ui .cd-purse b { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.55em; line-height: 1.1; color: var(--gold); }
 .derby-ui .cd-buttons { display: flex; gap: 0.6em; margin-top: 0.6em; }
 .derby-ui .cd-buttons .g-btn { flex: 1; padding-inline: 0.8em; }
-.derby-ui .cd-card.is-practice { padding-left: 1.4em; }
+.derby-ui .cd-card > .cd-result:first-child { margin-left: 0.3em; }
+.derby-ui .cd-start .cd-result { width: 27em; }
+.derby-ui .cd-how { display: grid; grid-template-columns: auto 1fr; gap: 0.4em 0.9em; margin: 0.7em 0 0; padding-top: 0.65em; border-top: 1px solid var(--glass-rim); font-size: 0.9em; line-height: 1.35; }
+.derby-ui .cd-how dt { color: var(--gold); font-weight: 700; }
+.derby-ui .cd-how dd { margin: 0; }
+.derby-ui kbd { font: inherit; font-weight: 700; padding: 0 0.42em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--glass-rim); }
+.derby-ui .cd-modes { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0.6em; margin-top: 0.95em; }
+.derby-ui .cd-mode { display: grid; align-content: center; gap: 0.15em; padding: 0.7em 0.9em; white-space: normal; text-align: center; }
+.derby-ui .cd-mode b { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.25em; line-height: 1.1; }
+.derby-ui .cd-mode span { font-size: 0.8em; font-weight: 600; line-height: 1.25; }
 
 @container (max-height: 30em) {
   .derby-ui .cd-card { padding-block: 0.6em 0.7em; gap: 0.8em; }
@@ -137,8 +151,8 @@
   .derby-ui .cd-podium canvas { width: calc(376px * var(--k, 1)); height: auto; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .derby-ui .cd-card { animation: none; }
-  .derby-ui .cd-pop { animation: cd-fade 1.6s linear both; }
+  .derby-ui .cd-card, .derby-ui .cd-slot.is-new { animation: none; }
+  .derby-ui .cd-pop { animation: cd-fade 1.4s linear both; }
   .derby-ui .cd-ptr { transition: none; }
 }
 @keyframes cd-fade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }

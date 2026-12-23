@@ -157,6 +157,14 @@ Where this section disagrees with an older one, this one is right.
 - **Fruit Juicer Stand** (`JUICER`, $100, replaces the Hallabong Press): `fruitStandData.ts` (10 fruits), `ui/fruit/` art, `ui/cooking/juicerStand.ts`, close-up `ui/dom/juicerOverlay.ts`. Click the stand or `J` at night: pick a fruit, cut 7, press them into one jug. The grill freezes meanwhile and nothing can fail. Then every paid plate adds a flat `JUICE_TIP` ($7-12) after all multipliers (`ledger.juiceTips`). Burnt plates take no glass.
 - **Surfboard rack:** rules in `systems/SurfboardRack.ts`, Harbor sheet `ui/SurfboardCustomizeModal.ts` (inspect, rename, put on show), painter `ui/surf/rackArt.ts`, 3D `render3d/surfRack3d.ts`. "On show" = `state.lastSurfboard`; in 2D it lies above the shop sign, in 3D it leans on the mast. Freehand paint is a 32x160 RGB565 snapshot in `SurfboardDesign.art` (`encodeBoardArt` / `sampleBoardArt`), drawn by `drawBoard` everywhere.
 
+## v0.8 Alpha, Pass 2 (built): five side games reworked
+Replaces the v0.6 descriptions of these games.
+- **Beach Metal Detector:** free-roam 1440x640 Miami-style beach (WASD, arrows, click or hold to walk). Rules in `DetectorHunt.ts` (burying, collision, path finding, signal), layout and tuning in `detectorData.ts` (`HUNT.battery` 48 s, 6-8 targets), art and crowd in `ui/detector/`. Median about $62.
+- **Surfboard Shop:** a free paint studio with no doneness, sanding, polishing or grading. Paint engine `ui/surf/workBoard.ts`, patterns `ui/surf/patterns.ts`, tools and pay in `surfboardData.ts`: flat $70, +$5 when shape and fins match the wish, +$5 when the wished color shows. Pays once at Finish (or on leaving after the first paint). The finish card saves into any of the 3 rack slots.
+- **Casting Derby:** Best of 3 (sum of the three best of unlimited casts, misses free) and Practice, offered every day; the purse is paid once, on derby days. Bronze 300 / Silver 900 / Gold 1,750, maximum 1,950 (`DERBY_MAX_SCORE` in `GameState.ts` must match `derbyData.ts`).
+- **Haenyeo Reef Dive:** separate Air (22 s) and Time (80 s) meters. Surfacing refills the air; the dive ends when time runs out (haul kept), on purpose at the surface, or by running out of air underwater (haul lost). About $73 a typical dive.
+- **Crab & Shrimp Pots:** `TrapHaulScene` opens the placement game (`ui/traps/potPlacement.ts`, rules `systems/PotSpots.ts`, map seeded by day) when pots are on deck, and the haul when they're ready. Clues meeting in one place grade a drop Low / Good / Perfect, saved by `dropPots(spots)` in `crabTraps.spots`, biggest pot on the best ground. Three pots average about $64 / $125 / $196.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -209,7 +217,7 @@ jeju-fishing/
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
     │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
     ├── render3d/    # Stage3D, backdrop contract, kit3d, WindowCamera, graphicsMode, Harbor/Fishing/Grill backdrops, art/
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast, SurfboardRack
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast, SurfboardRack, PotSpots
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 

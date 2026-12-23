@@ -1,9 +1,10 @@
-// Haenyeo reef dive (v0.6), once a day: one breath, a basalt reef, and a net to fill. WASD, arrows or
+// Haenyeo reef dive, once a day: a basalt reef, a net to fill and a clock to do it in. WASD, arrows or
 // the mouse to swim; hold Space or the mouse button by a shell and let go on the gold to pry it loose.
-// Surface before the air runs out and everything in the net is yours to sell or keep for the grill.
+// Come up for a breath as often as you like. The dive ends when the clock does (or when you finish at
+// the surface) and the net is yours to sell or keep for the grill; run out of air below and it is lost.
 // Rules: systems/ReefDive.ts. Tuning: config/reefData.ts. Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
-import { BREATH, JELLY, LOOT, PRY, REEF, SWIM, type ReefKind } from '../config/reefData';
+import { BREATH, DIVE, JELLY, LOOT, PRY, REEF, SWIM, type ReefKind } from '../config/reefData';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { beginDaily, payDaily, playedToday, stockReef } from '../systems/PierActivities';
@@ -41,6 +42,9 @@ export class ReefDiveScene extends Phaser.Scene {
   private mouse = { x: 0, y: 0 }; // 0-1 across the canvas
   private nudge = 0; // mouse travel since the keys were let go
   private held = { key: false, mouse: false };
+  private lift = 0; // 0 swimming .. 1 riding the swell, head out
+  private gasp = 9; // seconds since the last breath began
+  private quit = false; // finish as soon as the swim up arrives
   private begun = false;
   private paid = false;
   private leaving = false;
@@ -60,9 +64,9 @@ export class ReefDiveScene extends Phaser.Scene {
 
   create(): void {
     this.input.enabled = true;
-    this.phase = 'ready'; this.u = this.t = this.beat = this.ringOn = this.msgFor = 0; this.puffIn = 1;
+    this.phase = 'ready'; this.u = this.t = this.beat = this.ringOn = this.msgFor = this.lift = 0; this.puffIn = 1; this.gasp = 9;
     this.keys = { left: false, right: false, up: false, down: false }; this.held = { key: false, mouse: false }; this.steer = 'none';
-    this.begun = this.paid = this.leaving = false;
+    this.begun = this.paid = this.leaving = this.quit = false;
     this.keep = { abalone: 0, uni: 0 };
     this.items = new Map(); this.jellies = []; this.loose = []; this.pops = []; this.count = null; this.ringAt = null; this.tolds.clear();
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,7 +88,8 @@ export class ReefDiveScene extends Phaser.Scene {
 
     this.ui = new ReefOverlay(this, { onLeave: () => this.stop(), onStart: () => this.start(), onMain: () => this.main(), onKeep: (k, n) => this.setKeep(k, n) });
     this.ui.showStart(state.reefLuxuryToppings);
-    this.ui.breath(this.sim.breath, 0, false, false);
+    this.ui.air(this.sim.breath, 0, '');
+    this.ui.clock(this.sim.left);
     this.bindInput();
   }
 
@@ -160,7 +165,7 @@ export class ReefDiveScene extends Phaser.Scene {
     this.sim.x = this.pos.x; this.sim.y = FLOAT_Y;
     this.reef.puff(this.sim.x, this.sim.y + 14, 18);
     this.setPhase('dive');
-    this.say(window.matchMedia('(pointer: coarse)').matches ? 'Hold where you want to swim' : 'Swim down. Shells sit on the rock');
+    this.say(window.matchMedia('(pointer: coarse)').matches ? 'Hold where you want to swim' : 'Swim down. Come up for air any time', 'hint', 4);
   }
 
   private get n(): Record<ReefKind, number> { const c = { uni: 0, abalone: 0, pearl: 0 }; for (const i of this.sim.haul) c[i.kind]++; return c; }
@@ -168,8 +173,8 @@ export class ReefDiveScene extends Phaser.Scene {
     const { uni, abalone } = this.n;
     return this.sim.haul.reduce((s, i) => s + (i.kind === 'pearl' ? i.cash : 0), 0) + (uni - this.keep.uni) * LOOT.uni.cash[0] + (abalone - this.keep.abalone) * LOOT.abalone.cash[0];
   }
-  /** The net counts if the diver is up, or (when the game is closed mid-dive) had the air to get up. */
-  private get banked(): boolean { return this.sim.over ? this.sim.over === 'surfaced' : this.sim.canMakeIt; }
+  /** The net counts unless the air ran out. (Closed mid-dive: if there was air to get up, or until the clock ended.) */
+  private get banked(): boolean { return this.sim.over ? this.sim.over === 'safe' : this.sim.canMakeIt || this.sim.safeToStay; }
 
   /** Sell and stock the haul, exactly once, however the scene ends. */
   private settle(): boolean {
@@ -205,8 +210,8 @@ export class ReefDiveScene extends Phaser.Scene {
   }
 
   /**
-   * Escape / the corner button. Before the dive today's go is kept. During it, the diver turns and swims
-   * straight up on the air that is left (a second press skips to the outcome of that swim). After it, cash out.
+   * Escape / the corner button. Before the dive today's go is kept. Under water the diver swims straight
+   * up for a breath (a second press also finishes there); at the surface it ends the dive with the net kept.
    */
   private stop(): void {
     if (this.leaving) return;
@@ -214,13 +219,13 @@ export class ReefDiveScene extends Phaser.Scene {
     if (this.phase === 'blackout') { this.skipBlackout(); return; }
     if (this.phase !== 'dive') return;
     audio.click();
-    if (!this.sim.homing) { this.sim.homing = true; this.sim.unlatch(); this.ui.homing(); this.say('Swimming up'); return; }
-    this.sim.over = this.sim.canMakeIt ? 'surfaced' : 'blackout';
-    this.sim.y = REEF.water + 5;
-    if (this.sim.over === 'surfaced') this.surfaced(); else { this.blackout(); this.skipBlackout(); }
+    if (this.sim.top) this.finish();
+    else if (this.sim.homing) { this.quit = true; this.say('Finishing at the surface'); }
+    else { this.sim.homing = true; this.sim.unlatch(); this.say('Swimming up'); }
   }
   /** Steering again takes over from the swim up. */
-  private wake(): void { this.sim.homing = false; this.ui.started(); this.say(''); }
+  private wake(): void { this.sim.homing = this.quit = false; this.say(''); }
+  private finish(): void { this.sim.finish(); if (this.sim.over) this.home(); }
 
   private exit(): void {
     if (this.leaving) return;
@@ -254,7 +259,7 @@ export class ReefDiveScene extends Phaser.Scene {
       if (c.u > 2.4) { this.count = null; this.exit(); }
     }
     this.moveCamera(dt);
-    const up = this.phase === 'ready' || this.phase === 'summary' || this.phase === 'rise';
+    const up = this.phase === 'ready' || this.phase === 'summary' || (this.phase === 'rise' && this.pose.mode === 'float');
     this.reef.update(this.t, dt, this.pos, up, this.still);
     this.paintReefLife();
     this.paintDiver(dt);
@@ -273,20 +278,33 @@ export class ReefDiveScene extends Phaser.Scene {
     const had = s.latched;
     for (const e of s.step(dt, sx, sy, this.steer === 'keys', this.held.key || this.held.mouse)) this.onEvent(e);
     if (this.phase !== 'dive') return;
-    this.pos = { x: s.x, y: s.y };
+    this.ride(dt);
+    this.ui.corner(s.top ? 'finish' : s.homing ? 'homing' : 'up');
     if (!had && !s.latched && s.near()) this.tell('near', window.matchMedia('(pointer: coarse)').matches ? 'Hold, then let go on the gold' : 'Hold Space or the mouse button, let go on the gold', 'hint', 5);
 
-    // How the air is doing against the swim home.
-    const spare = s.breath - s.need, warn = spare < BREATH.warn, late = spare < 0;
-    this.ui.breath(s.breath, s.need, warn, late);
+    // How the air is doing against the swim up, unless the clock will end the dive first.
+    const spare = s.top || s.safeToStay ? Infinity : s.breath - s.need, warn = spare < BREATH.warn, late = spare < 0;
+    this.ui.air(s.breath, s.top || s.safeToStay ? 0 : s.need, s.breathing ? 'fill' : late ? 'late' : warn ? 'warn' : '');
+    this.ui.clock(s.left);
+    if (Math.ceil(s.left) !== Math.ceil(s.left + dt) && s.left < 5) audio.rhythmCue();
     if (warn) {
       this.beat -= dt;
       if (this.beat <= 0) { this.beat = late ? 0.6 : 0.95; audio.heartbeat(); }
-      if (!s.homing) { if (late) this.tell('late', 'Out of spare air. Straight up!', 'warn', 4); else this.tell('turn', 'Turn back now. That is just enough air', 'warn', 5); }
-    }
+      if (!s.homing) { if (late) this.tell('late', 'Out of spare air. Straight up!', 'warn', 4); else this.tell('turn', 'Go up for a breath now. That is just enough air', 'warn', 5); }
+    } else if (s.left < DIVE.low) this.tell('low', s.safeToStay ? 'Almost time. You have air to the end, so keep prying' : 'Almost time. The float line brings you up', 'hint', 4);
     const dark = warn ? Math.min(1, 0.3 + Math.max(0, BREATH.warn - spare) * 0.16) + (this.still ? 0 : Math.max(0, this.beat - 0.45) * 0.3) : 0;
     this.reef.vignette.setAlpha(this.reef.vignette.alpha + (dark - this.reef.vignette.alpha) * Math.min(1, dt * 5));
+    if (s.top) return;
     if ((this.puffIn -= dt) <= 0) { this.puffIn = 2.4 + Math.random() * 2; this.puffMouth(3); audio.bubbles(2); }
+  }
+
+  /** Where the diver shows: in the water, or up on the swell with a hop on the way through. */
+  private ride(dt: number): void {
+    const s = this.sim;
+    this.gasp += dt;
+    this.lift += ((s.top ? 1 : 0) - this.lift) * Math.min(1, dt * 12);
+    const hop = this.still ? 0 : Math.sin(Math.min(1, this.gasp / 0.45) * Math.PI) * 9;
+    this.pos = { x: s.x, y: mix(s.y, FLOAT_Y + this.reef.swell(s.x, this.t), this.lift) - hop * this.lift };
   }
 
   private puffMouth(n: number): void { const a = this.pose.heading; this.reef.puff(this.pos.x + Math.cos(a) * 17, this.pos.y + Math.sin(a) * 17, n); }
@@ -308,7 +326,7 @@ export class ReefDiveScene extends Phaser.Scene {
       this.loose.push({ img, u: 0, dur: 0.5, x: i.x, y: i.y, vx: 0, vy: 0, home: true });
       this.reef.puff(i.x, i.y, 10);
       this.ui.net(i.kind, this.n[i.kind]);
-      if (s.haul.length === 1) this.tell('first', 'In the net. The coral part of the bar is your swim home', 'good', 6);
+      if (s.haul.length === 1) this.tell('first', 'In the net. The coral part of the air bar is your swim up', 'good', 6);
       if (s.haul.length === 9) this.tell('full', 'Quite a net. Mind your air', 'good');
     }
     if (e.type === 'sting') {
@@ -317,36 +335,48 @@ export class ReefDiveScene extends Phaser.Scene {
       if (!this.still) this.cameras.main.shake(180, 0.0035);
       this.tell('sting', 'Stung! Keep clear of the glow', 'warn', 3);
     }
-    if (e.type === 'tooSoon') this.say('Your net is still empty. Dive down to the rock', 'hint', 4);
-    if (e.type === 'surfaced') this.surfaced();
+    if (e.type === 'breath') this.breathe();
+    if (e.type === 'timeup') this.home();
     if (e.type === 'blackout') this.blackout();
   }
 
-  private surfaced(): void {
-    this.from = { x: this.sim.x, y: this.sim.y };
-    this.pos = { ...this.from };
+  /** Head out of the water: the whistling sumbisori breath, and the air bar fills. */
+  private breathe(): void {
+    this.gasp = 0;
+    // The swim up is done: an old mouse position must not pull the diver straight back down.
+    if (this.steer === 'mouse') this.steer = 'none';
+    audio.splash(0.5); audio.sumbisori();
+    this.reef.splash(this.sim.x, this.still ? 8 : 34);
+    this.reef.puff(this.sim.x, this.sim.y + 16, 9);
+    if (this.quit) { this.finish(); return; }
+    this.tell('breath', 'Sumbisori, the diver\'s whistling breath. Dive again, or finish here', 'good', 5);
+  }
+
+  /** The dive is over with the net kept, from the surface or up the float line when the clock ends. */
+  private home(): void {
+    this.from = { ...this.pos };
     this.held = { key: false, mouse: false };
     this.ringAt = null;
     this.setPhase('rise');
-    audio.splash(0.5); audio.sumbisori();
-    this.ui.breath(this.sim.breath, 0, false, false);
-    this.ui.risen();
+    this.ui.over(); this.ui.air(this.sim.breath, 0, ''); this.ui.clock(this.sim.left);
+    if (this.sim.left <= 0 && !this.sim.top) { this.say('Time. The float line brings you up', 'good', 3); audio.bubbles(6); } else audio.chime();
   }
   private runRise(dt: number): void {
-    const k = ease(this.u / 0.9), x = this.reef.tewak.x + FLOAT_GAP;
-    this.pos = { x: mix(this.from.x, x, k), y: mix(this.from.y, FLOAT_Y + this.reef.swell(x, this.t), k) - Math.sin(Math.min(1, this.u / 0.5) * Math.PI) * 7 };
-    this.pose.mode = 'float';
+    const deep = Math.max(0, this.from.y - FLOAT_Y), dur = 0.9 + Math.min(1.1, deep / 300), k = ease(this.u / dur), x = this.reef.tewak.x + FLOAT_GAP, was = this.pose.mode;
+    this.pos = { x: mix(this.from.x, x, k), y: mix(this.from.y, FLOAT_Y + this.reef.swell(x, this.t), k) };
+    this.pose.mode = deep > 20 && k < 0.97 ? 'swim' : 'float';
+    if (was === 'swim' && this.pose.mode === 'float') { audio.splash(0.5); audio.sumbisori(); this.reef.splash(x, this.still ? 8 : 34); }
     this.reef.vignette.setAlpha(Math.max(0, this.reef.vignette.alpha - dt * 1.4));
-    if (this.u > 0.45) this.reef.setFill(this.sim.haul.length);
-    if (this.u > 1.25) this.showSummary();
+    if (this.u > dur * 0.6) this.reef.setFill(this.sim.haul.length);
+    if (this.u > dur + 0.35) this.showSummary();
   }
 
   private blackout(): void {
-    this.from = { x: this.sim.x, y: this.sim.y };
+    this.from = { ...this.pos };
     this.held = { key: false, mouse: false };
     this.ringAt = null;
     this.setPhase('blackout');
-    this.ui.breath(0, 0, true, true); this.ui.pulled();
+    this.ui.air(0, 0, 'late'); this.ui.corner('skip');
     this.say('The float line has you', 'hint', 3);
     audio.bubbles(8);
     this.sim.haul.forEach((i, k) => this.loose.push({ img: this.add.image(this.sim.x, this.sim.y, netKey(i.kind)).setDepth(15), u: 0, dur: 2.6, x: this.sim.x, y: this.sim.y + 6, vx: (k - this.sim.haul.length / 2) * 20 + (Math.random() - 0.5) * 16, vy: 14 + Math.random() * 16, home: false }));
@@ -391,7 +421,7 @@ export class ReefDiveScene extends Phaser.Scene {
   private get farSide(): boolean { return this.reef.tewak.x > REEF.width - VIEW_W + 92; }
   private camX = 0; private camY = 0;
   private moveCamera(dt: number): void {
-    const c = this.cameras.main, under = this.phase === 'dive' || this.phase === 'blackout';
+    const c = this.cameras.main, under = this.phase === 'dive' || this.phase === 'blackout' || (this.phase === 'rise' && this.pose.mode === 'swim');
     if (this.phase === 'ready') { this.camX = this.camHome(); this.camY = 0; } else {
       const v = this.sim, look = this.phase === 'dive' ? 0.55 : 0;
       const tx = under ? this.pos.x - VIEW_W / 2 + v.vx * look : this.camHome(), ty = under ? this.pos.y - VIEW_H * 0.5 + v.vy * look * 0.9 : 0, k = 1 - Math.exp(-dt * (under ? 3.4 : 2.6));
@@ -437,12 +467,15 @@ export class ReefDiveScene extends Phaser.Scene {
       p.lever = s.holding ? Math.min(1, s.sweep * 1.2) : 0;
       if (s.holding && !this.still) p.lever += Math.sin(this.t * 38) * 0.08 * s.sweep;
       look = head;
-    } else if (this.phase === 'dive') {
+    } else if (this.phase === 'dive' && !s.top) {
       p.mode = 'swim';
       if (Math.abs(s.vx) > 12) face = Math.sign(s.vx);
       head = speed > 13 ? Math.atan2(s.vy, s.vx) : face > 0 ? -0.3 : Math.PI + 0.3;
       look = head - face * 0.12;
-    } else { head = p.mode === 'limp' ? -Math.PI / 2 + 0.5 : -Math.PI / 2; face = 1; look = p.mode === 'limp' ? -0.9 : Math.sin(this.t * 0.7) * 0.08; }
+    } else if (p.mode === 'swim' && this.phase === 'rise') { head = look = -Math.PI / 2; } else {
+      if (this.phase === 'dive') p.mode = 'float';
+      head = p.mode === 'limp' ? -Math.PI / 2 + 0.5 : -Math.PI / 2; face = 1; look = p.mode === 'limp' ? -0.9 : Math.sin(this.t * 0.7) * 0.08;
+    }
     p.heading = turn(p.heading, head, Math.min(1, dt * (latched ? 10 : 7)));
     p.look = turn(p.look, look, Math.min(1, dt * 9));
     p.roll += Math.max(-dt * 6, Math.min(dt * 6, face - p.roll));

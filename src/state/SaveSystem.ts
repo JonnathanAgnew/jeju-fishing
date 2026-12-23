@@ -91,6 +91,8 @@ export function migrate(raw: unknown): SaveData {
     d.money = (Number(d.money) || 0) + glasses * 8;
     delete d.hallabongStock;
     d.unlocksSeenDay = Number(d.day) || 1;
+    // The derby now scores the best three casts, without a combo: gold went from 2,750 points to 1,750.
+    d.derbyBestScore = Math.round((Number(d.derbyBestScore) || 0) * (1750 / 2750));
   }
   d.version = SAVE_VERSION;
   return d;
