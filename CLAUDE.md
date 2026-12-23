@@ -64,7 +64,7 @@ docs/            QUEUE.md, specs/, BUILD-NOTES.md (how each scene was built, by 
 ```
 
 **Scene flow:** Boot -> Title -> Transition (morning) -> Fishing -> [Special Orders] -> Cooler Select -> Transition
-(evening) -> Cooking -> Night Summary -> Upgrade Shop (the Harbor) -> next morning. Pier side games open from the Harbor.
+(evening) -> Cooking or Food Truck (`state.nightScene`) -> Night Summary -> Upgrade Shop (the Harbor) -> next morning. Pier side games open from the Harbor.
 
 ## Patterns to follow
 
