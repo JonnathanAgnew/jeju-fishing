@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeju Fishing demo photos</title>
+<meta name="description" content="Screenshots of the 3D pixel-art look for Jeju Fishing: the harbor at sunset, the deep sea and the beach grill.">
+<meta property="og:title" content="Jeju Fishing demo photos">
+<meta property="og:description" content="The 3D pixel-art look: harbor at sunset, the deep sea and the beach grill.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://jeju-fishing-game.vercel.app/photos.html">
+<meta property="og:image" content="https://jeju-fishing-game.vercel.app/photos/harbor-cruiser-small.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Plus+Jakarta+Sans:wght@500;700&display=swap">
+<style>
+/* The page follows the game's day: sunset at the top, open water, then the night grill. */
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; color: #fff3df; background: #2b1c33; font: 500 17px/1.5 'Plus Jakarta Sans', system-ui, sans-serif; }
+img { display: block; width: 100%; height: 100%; object-fit: cover; background: #0006; }
+a { color: inherit; }
+h1, h2 { margin: 0; font: 600 clamp(38px, 6vw, 68px)/1.02 Fredoka, system-ui, sans-serif; text-wrap: balance; }
+h2 { font-size: clamp(28px, 3.6vw, 42px); }
+p { margin: 0; max-width: 56ch; }
+:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+
+header { position: relative; min-height: min(92vh, 56.25vw); display: grid; align-items: end; }
+header > .shot { position: absolute; inset: 0; border-radius: 0; }
+header > .words { position: relative; pointer-events: none; padding: 140px max(20px, 4vw) 40px; background: linear-gradient(transparent, #2b1c33e6 62%, #2b1c33); }
+header p { margin: 12px 0 22px; }
+.play { pointer-events: auto; display: inline-block; padding: 13px 26px; border-radius: 999px; color: #35200a; background: linear-gradient(#ffe2a0, #f7b84e); font-weight: 700; text-decoration: none; }
+.play:hover { background: #ffe9b8; }
+
+section { padding: 64px max(20px, 4vw); }
+section > * { max-width: 1500px; margin-inline: auto; }
+section p { margin: 8px 0 0; }
+.words2 { margin-bottom: 26px; }
+#harbor { background: linear-gradient(#2b1c33, #1d3f5c); }
+#sea { background: linear-gradient(#1d3f5c, #0a1230 80%, #170f20); }
+#grill { background: linear-gradient(#170f20, #4a1d14); }
+.set { display: grid; gap: 14px; grid-template-columns: 2fr 1fr; }
+.set .shot:first-child { grid-row: span 2; }
+#sea .set { grid-template-columns: 1fr 2fr; }
+#sea .set .shot:first-child { grid-area: 1 / 2 / span 2; }
+.shot { display: block; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; cursor: zoom-in; }
+header .shot { aspect-ratio: auto; }
+.set .shot:first-child { aspect-ratio: auto; }
+footer { padding: 48px max(20px, 4vw) 64px; background: #4a1d14; }
+footer p { margin-bottom: 18px; }
+
+dialog { width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: #fff3df; background: #0b0912; }
+dialog[open] { display: grid; grid-template-rows: minmax(0, 1fr) auto; }
+dialog img { object-fit: contain; background: none; }
+.bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; }
+.bar p { flex: 1; max-width: none; }
+.bar button { min-height: 44px; padding: 0 18px; border: 1px solid #fff3df55; border-radius: 999px; color: inherit; background: none; font: inherit; cursor: pointer; }
+.bar button:hover { background: #fff3df22; }
+
+@media (max-width: 760px) {
+  header { min-height: 0; display: block; }
+  header > .shot { position: static; aspect-ratio: 16 / 9; }
+  header > .words { padding: 24px 20px 8px; background: none; }
+  section { padding-block: 44px; }
+  .set, #sea .set { grid-template-columns: minmax(0, 1fr); }
+  .set .shot:first-child, #sea .set .shot:first-child { grid-area: auto; aspect-ratio: 16 / 9; }
+  .bar { flex-wrap: wrap; } .bar p { flex-basis: 100%; font-size: 15px; } .bar button { flex: 1; }
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="shot" href="photos/harbor-cruiser.jpg"><img src="photos/harbor-cruiser.jpg" alt="The biggest boat docked at the lantern-lit pier"></a>
+  <div class="words">
+    <h1>Jeju Fishing in 3D</h1>
+    <p>Photos from the playable demo. Click any photo to see it full size.</p>
+    <a class="play" href="demo.html?mode=b">Play the demo</a>
+  </div>
+</header>
+<main>
+<section id="harbor">
+  <div class="words2"><h2>The harbor at sunset</h2><p>Pick a boat and a rod, and say hello to the cats.</p></div>
+  <div class="set">
+    <a class="shot" href="photos/harbor-start.jpg"><img src="photos/harbor-start-small.jpg" alt="The pier and the starter raft at sunset"></a>
+    <a class="shot" href="photos/harbor-cats.jpg"><img src="photos/harbor-cats-small.jpg" alt="Hearts over both cats after petting them"></a>
+    <a class="shot" href="photos/harbor-ui.jpg"><img src="photos/harbor-ui-small.jpg" alt="Choosing a new boat and rod at the harbor"></a>
+  </div>
+</section>
+<section id="sea">
+  <div class="words2"><h2>Down to the Abyss</h2><p>Drop the hook past the reef, where something glows at the bottom.</p></div>
+  <div class="set">
+    <a class="shot" href="photos/fishing-abyss.jpg"><img loading="lazy" src="photos/fishing-abyss-small.jpg" alt="The glowing Abyss Lanternfish near the sea floor"></a>
+    <a class="shot" href="photos/fishing-surface.jpg"><img loading="lazy" src="photos/fishing-surface-small.jpg" alt="Fishing from the raft, with the water cut away below"></a>
+    <a class="shot" href="photos/fishing-reef.jpg"><img loading="lazy" src="photos/fishing-reef-small.jpg" alt="Sea bream, yellowtail and grouper at mid-depth"></a>
+  </div>
+</section>
+<section id="grill">
+  <div class="words2"><h2>The beach grill at night</h2><p>Sear the catch, shake on the seasoning and flip it at the right moment.</p></div>
+  <div class="set">
+    <a class="shot" href="photos/grill-cooking.jpg"><img loading="lazy" src="photos/grill-cooking-small.jpg" alt="A fillet in mid-flip over the coals"></a>
+    <a class="shot" href="photos/grill-open.jpg"><img loading="lazy" src="photos/grill-open-small.jpg" alt="The grill lit and ready, with guests waiting"></a>
+    <a class="shot" href="photos/grill-ui.jpg"><img loading="lazy" src="photos/grill-ui-small.jpg" alt="Picking a seasoning while the fish sears"></a>
+  </div>
+</section>
+</main>
+<footer>
+  <p>The demo runs in your browser, with nothing to install.</p>
+  <a class="play" href="demo.html?mode=b">Play the demo</a>
+</footer>
+<dialog aria-label="Photo viewer">
+  <img alt="">
+  <div class="bar"><p></p><button data-go="-1">Previous</button><button data-go="1">Next</button><button data-go="0">Close</button></div>
+</dialog>
+<script>
+// Without this script the photos are still plain links to the full-size files.
+const shots = [...document.querySelectorAll('.shot')], box = document.querySelector('dialog');
+let at = 0;
+function show(i) {
+  at = (i + shots.length) % shots.length;
+  const alt = shots[at].querySelector('img').alt, big = box.querySelector('img');
+  big.src = shots[at].href; big.alt = alt;
+  box.querySelector('p').textContent = alt;
+  if (!box.open) box.showModal();
+}
+shots.forEach((a, i) => a.addEventListener('click', (e) => {
+  if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault(); show(i);
+}));
+box.addEventListener('click', (e) => {
+  const go = e.target.dataset.go;
+  if (go === '0') box.close(); else if (go) show(at + +go);
+});
+box.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') show(at + 1);
+  if (e.key === 'ArrowLeft') show(at - 1);
+});
+</script>
+</body>
+</html>
