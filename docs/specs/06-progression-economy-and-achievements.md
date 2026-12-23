@@ -10,7 +10,7 @@ Needs specs 01 to 04. Spec 02's weather and rivals count toward two trophies.
 
 ## Part 1: Economy and unlock pacing
 
-Everything that can be bought adds up to about $22,400 (without the crab pots). A rough estimate puts today's prices at 32 to 42 days to own it
+Every upgrade, location and drink station together costs about $22,400, leaving out crab pots, paint and decals. A rough estimate puts today's prices at 32 to 42 days to own it
 all, with the longest waits at the very end. The targets below shorten that tail.
 
 **The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, shop. It reads
@@ -34,8 +34,9 @@ Accuracy varies by up to 8 points from night to night, so ratings rise and fall 
 | Everything needed for the ending | Day 45 at the latest | Day 30-38 | Day 24 at the earliest |
 | Longest wait between purchases | 5 days | 4 days | 3 days |
 
-- **What may change:** prices of boats, rods, grills, locations and drink stations; when they become available; side-game pay; drink tips.
-- **What may not:** fish list prices, the cooking and location pay factors, and every line in `tests/invariants.test.ts`.
+- **What may change:** prices of boats, rods, grills, locations and drink stations; when they become available; side-game pay;
+  smoothie and bar tips. If a price or tip from spec 01 or 03 moves, its spec and tests move with it in the same pull request.
+- **What may not:** fish list prices, the cooking and location pay factors, juice tips, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
 - **Every purchase shows.** The Harbor card says what gets better in one line, and the next night's receipt makes it visible.
 - **Rivals stay beatable.** Rival ratings wander at random every day and can drift up to 5.0, where nobody can pass them. Keep each within 0.2 of
@@ -68,18 +69,20 @@ Starts when the player sails home from the cove (spec 04). The save is the same 
 - **It looks different.** The Harbor keeps a long golden evening, and a small framed Polaroid hangs in the boathouse window. The title's Continue
   button shows a tiny gold sun.
 - **Slow tide:** a switch at the morning briefing that turns off the 90-second clock. The day ends when you say so. It holds at most 40 fish.
+  Weather runs on time spent at sea instead of time left: an event starts 30 to 60 seconds in, at most one a day. A rival boat packs up after
+  its usual 90 seconds, and the race counts only what you both caught by then.
 - **Postcards:** each morning one friend writes with a small wish, such as "Cook something from the reef tonight" or "Land a Sardine over 0.4 kg".
   Granting it adds the card to an album. Ignoring it does nothing, and none is ever lost.
-- **Legendaries** appear on 30% of days instead of 15%.
+- **Legendaries** appear on 30% of days instead of 15%. This is a deliberate gift of the mode, not a reward for watching the ending.
 - **Something to spend on:** gold hull trim ($5,000), a straw hat for the cat ($2,000), lanterns along the pier ($3,000). Looks only.
 - **Nothing gets harder**, nothing expires, and there's no second ending. The cove can be visited any evening.
-- All of its text lives with the ending's own lazily loaded files, so nothing in the ordinary game gives it away.
+- **Still a secret to everyone else.** Its text and art live with the ending's own lazily loaded files, and its save fields have plain names. The gold sun and the
+  Polaroid only ever appear on a save that has sailed.
 
 ## Save (next version)
 
 `trophies` (id to day earned), `trophyCounts` (flips, packed nights, rolls, pours, pet days, weather seen, locations starred), `starStreak`,
-`bestStarStreak`, `goldenRetirement`, `slowTide`, `postcards`. The migration sets `goldenRetirement` for saves whose `tackleBox` is
-already `'sailed'`.
+`bestStarStreak`, `slowTide`, `postcards`, `keepsakes` (gold trim, hat, lanterns). The mode itself has no field: it is on when `oldBox` is `'sailed'`.
 
 ## Where it goes
 
@@ -98,6 +101,7 @@ Unit, in `tests/economy.test.ts` (seeded, under 5 seconds in all):
 - [ ] Every cell of the targets table holds for the median of 200 runs.
 - [ ] In at least 90% of runs, every player's longest wait is no more than 2 days over its target.
 - [ ] Side games stay at or under 40% of a typical player's income in every ten-day window, and drink tips at or under 25%.
+- [ ] Every purchase has a one-line benefit for its Harbor card.
 - [ ] The simulator's pay for a given plate equals `platePay()`, and doubling a price in config delays that purchase.
 - [ ] After 1,000 days no rival is over 4.7 or more than 0.2 from its starting rating.
 - [ ] From a 4.0 rating, three 5.0-star nights in a row beat a rival at the 4.7 limit.
@@ -108,11 +112,16 @@ Unit, in `tests/trophies.test.ts`:
 - [ ] Star streak: 4.8 with 3 plates counts, 4.7 resets, and 5.0 with 2 plates leaves it unchanged.
 - [ ] Each trophy is awarded once, keeps its first day, and changes no money.
 - [ ] A save that owns both locations and has passed all rivals gets those trophies on its first load, in one note, and none on its second.
+- [ ] A trophy won during a fight or a flip is held back, and shown at the Night Summary with any others, one at a time.
 - [ ] No trophy name, hint or count contains "Palawan", "tackle", "retire", "Polaroid" or "golden years".
 
 Unit, in `tests/goldenRetirement.test.ts`:
 
 - [ ] It is off until the player has sailed home, and then stays on through save and load.
+- [ ] A Slow tide day has at most one weather event, starting 30 to 60 seconds in, and a rival catches nothing after 90 seconds.
+- [ ] Over 2,000 days Legendaries appear on 30% of them (within 3 points), and on 15% before sailing.
+- [ ] The title's gold sun shows for a save that has sailed, and for no other.
+- [ ] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
 - [ ] Turning it on changes no money, day, gear, rating or trophy.
 - [ ] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day is 90 seconds.
 - [ ] Three hundred days in a row each offer a postcard the player can grant with the gear they own.

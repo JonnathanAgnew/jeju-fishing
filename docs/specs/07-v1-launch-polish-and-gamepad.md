@@ -21,12 +21,17 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | The fight | Left stick moves the needle · **A** pops the Tug Bubble |
 | Pack the Cooler | Stick or D-pad moves the hand · **A** pick up and place · **X** rotate · **Y** Auto-Pack · **B** put back · hold **Menu** to leave |
 | Beach Grill | Left / right picks a guest · **A** starts their fish · **LB** next seasoning · **RB** next topping · **Y** lid · **X** flip · **LT** fan · **RT** serve · **D-pad up** reef garnish · **View** juicer |
-| Cutting board, sushi, juicer | Left stick moves the knife · hold **RT** to cut |
-| Food Truck and bar | Same as the grill where the job is the same: **Y** is the oven door, **RT** serves, hold **RT** to pour |
+| Cutting board, juicer | Left stick moves the knife or fruit · hold **RT** to cut or press |
+| Food Truck | Left / right picks a guest · **A** puts a roll in or takes it out · **Y** oven door · **X** filling · **LB** sauce · **RB** garnish · **RT** serve · **View** smoothies (hold **RT** to blend) |
+| Sushi: slicing | Left stick moves the knife, right stick turns it · hold **RT** to cut · **X** wipe the board · **A** done |
+| Sushi: assembling | D-pad picks a part · **A** adds it · **LB / RB** finish · **RT** serve |
+| Full Bar | D-pad picks a bottle · hold **RT** to pour · **X** shake · **Y** stir · **LB / RB** garnish · **A** hand it over |
 | Side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
 | Surfboard studio | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool · **X** undo |
 | Skipping scenes | **A** skips the morning and evening. The ending needs a two-second hold |
 
+- **One job at a time:** a button may do different things in different steps, such as slicing and serving, but never two in the same step. The
+  action table lists the step for every binding, and the prompts on screen show only the current one.
 - **Feel:** stick dead zone 0.18, rescaled so movement starts from zero. The needle obeys the same top speed and acceleration as the
   mouse and keys, so no device has an edge. Triggers press at 0.5 and release at 0.35.
 - **Moving around menus:** the focus ring goes to the nearest control in the direction pressed. It never gets lost, never lands under an
@@ -78,16 +83,24 @@ Unit, in `tests/gamepad.test.ts`:
 - [ ] A stick at 0.18 gives 0, at 1.0 gives 1, and rises smoothly between. A resting stick that wobbles by 0.1 never moves or swaps prompts.
 - [ ] A trigger wobbling between 0.4 and 0.45 after a press stays pressed. It releases at 0.35.
 - [ ] A press shorter than one frame at 30 fps, seen in a single poll, still fires exactly once.
-- [ ] Holding the D-pad for 1 second at 60 and at 144 fps moves the focus the same number of times.
+- [ ] Holding the D-pad for 0.95 s moves the focus 6 times (the press and 5 repeats) at 30, 60 and 144 fps.
 - [ ] A needle driven by a full stick never beats the top speed or acceleration of one driven by keys.
-- [ ] Unplugging mid-hold releases every action.
+- [ ] Unplugging the active pad mid-hold releases every action and pauses the game. Unplugging an idle one does neither.
+- [ ] With rumble off, nothing asks the pad to vibrate.
 
 Unit, in `tests/controls.test.ts`:
 
 - [ ] Every action has a key or mouse control, a pad control and a label.
-- [ ] No scene gives one button two jobs at once.
+- [ ] No step of any scene gives one button two jobs.
+- [ ] Every action in specs 01 and 03 (bake, fill, slice, wipe, assemble, pour, shake, stir, garnish, serve) has a pad binding in its step.
 - [ ] Every scene in `main.ts` is listed in the controls guide, so a new scene can't be forgotten.
+- [ ] From every control on a made-up page of cards, each direction moves to the nearest one, and never to one under an open sheet.
+- [ ] Closing a sheet puts the focus back where it was.
 - [ ] Prompts swap on a pad press, swap back on a key or 7 px of mouse movement, and ignore 5 px.
+
+Lint, with cases in `tests/pitfalls.test.ts`:
+
+- [ ] `navigator.getGamepads`, `e.code` and a hand-made `<kbd>` are each rejected outside their one file, with a root cause and a fix.
 
 Unit, in `tests/release.test.ts`:
 
@@ -102,6 +115,7 @@ Screenshots, using a pretend standard-layout pad in the smoke run:
 - [ ] `gamepad-cooking.png`: the grill with pad glyphs on Lid, Flip and Serve.
 - [ ] `controls-guide.png`: the guide opened from the pause menu, showing the pad.
 - [ ] `controls-guide-keyboard.png`: the same page after one key press.
+- [ ] In the Harbor and at the grill, every card has the same position and size before and after the prompts swap.
 - [ ] A smoke run plays Title to Night Summary to the next morning with the pad alone, no mouse or keyboard, and 0 errors.
 - [ ] `npm run verify:parity` passes, and saves one contact sheet for each UI Scale to `artifacts/parity/`.
 
