@@ -38,9 +38,15 @@ All are HD-2D, wordless apart from what's written on props, and skippable. Times
 - **The marketplace is made up:** "Tidepool Marketplace", with its own look. No real company's name, logo, colors or layout.
 - **The price is the real one.** The listing reads the truck's price from config, so a price change can't leave it wrong.
 
-**The ribbon (12 s).** Buying the Pier Sunset Restaurant plays it. Golden hour, a red ribbon across the door, the fisher with big scissors,
-the cat, and the four rival chefs clapping. The ribbon falls, the lamps come on, and the camera drifts to the truck and the old camping grill
-outside.
+**The ribbon (12 s).** Buying the Pier Sunset Restaurant plays it, at golden hour.
+
+| Time | What happens |
+| --- | --- |
+| 0-3 | A red ribbon across the restaurant's door. The fisher walks up with oversized scissors, the cat behind |
+| 3-5 | The four rival chefs wait at the side, one still in an apron |
+| 5-7 | Snip. The ribbon falls and the chefs clap |
+| 7-9 | The lamps inside come on, one after another |
+| 9-12 | The view drifts to the painted truck and the old camping grill parked outside, and rests there |
 
 ### Rules for scenes
 
@@ -137,6 +143,7 @@ Unit, in `tests/truckStudio.test.ts`:
 - [ ] A painted truck survives a save and load with the same picture and wear, and takes at most 24 KB of the save.
 - [ ] A missing, cut-off or wrong-sized picture loads as the weathered truck, with money, day and gear intact.
 - [ ] Opening, painting, saving and leaving change no money, day or side-game turn.
+- [ ] The Harbor card, the evening drive, the truck at night and the ribbon scene all draw the saved picture, in 3D and Lite.
 - [ ] The same strokes on a surfboard give the same board as before the painting rules moved.
 - [ ] A save from the version before loads with its progress intact and a weathered truck.
 

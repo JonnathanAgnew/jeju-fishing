@@ -58,7 +58,7 @@ Unit, in `tests/tackleBox.test.ts`:
 - [ ] It opens when all are met, and stays open after the rating drops to 1.
 - [ ] Opening, sailing, returning and sailing again change neither money, day, rating, journal nor gear.
 - [ ] No text in the Journal, reviews, pier unlocks or shop data contains a word on the secret list in `tests/secretWords.ts`: "Palawan",
-      "tackle", "retirement", "retire here" and "20 Feb 2020", in any case. Later specs test against the same list.
+      "tackle", "retirement", "20 Feb 2020" and "retire" as a whole word, in any case. ("Retired" is fine: spec 07 has a retired captain.) Later specs test against the same list.
 - [ ] A save from the version before loads with its progress intact and the box shut. One that already meets every condition finds it open.
 - [ ] The JSON of a new save, and of one with the box open, contains none of those words either.
 - [ ] Quitting during the voyage and continuing returns to the Harbor with the box open.

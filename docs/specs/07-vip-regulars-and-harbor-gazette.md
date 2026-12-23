@@ -37,12 +37,14 @@ Needs specs 01 to 03 for the locations, the drinks and the forecast, and spec 06
   Sora also comments on surfboards, and Captain Moon on the boat. Every line is kind. Baek's are kind in spite of themselves.
 - **Ha-neul plays.** After being served, a soft guitar layer joins the music until closing.
 - **Your wall:** a cork board beside the grill, a strip inside the truck and frames in the restaurant. All three show the same notes, Polaroids and
-  keepsakes. Click one to read it. The Logbook's Records tab shows each regular's rank and known favorites.
+  keepsakes. Click one to read it, or press **N** to step through them. The Logbook's Records tab shows each regular's rank and known favorites.
+- **At the restaurant,** a Tier 1 favorite such as Jeju Mackerel comes as spec 03's small plate. It earns the favorite point, but not the perfect
+  one, since nothing was sliced.
 - **Favorites are found, not given.** The Logbook fills one in once you've served it. From rank 1, the regular drops a hint for the others.
 
 ## Part 2: The Gazette
 
-A folded newspaper card opens each morning from Day 2, in place of today's briefing card. One press closes it. It holds:
+A folded newspaper card opens each morning from Day 2, in place of today's briefing card. One press on Go fishing closes it. It holds:
 
 - **Forecast:** today's sea condition, and the weather event from spec 02 if one is coming, without saying when. It is never wrong.
 - **Taste of the Day**, as the briefing shows it now.
@@ -51,7 +53,8 @@ A folded newspaper card opens each morning from Day 2, in place of today's brief
 - **A headline and a line of buzz** about you and your rivals, built from what really happened: last night's stars, a rival passed, a legendary
   landed, a new location, a repainted truck. Teasing is gentle, and always aimed at both sides.
 
-**How 1.5x is paid:** the plate pays as usual. A separate Trending line then adds half of its list price x location factor x accuracy. It comes after
+**How 1.5x is paid:** the plate pays as usual. A separate Trending line then adds half of its list price x location factor x accuracy.
+Spec 03's Tier 1 small plate has a factor and an accuracy of 1. It comes after
 every multiplier, like a tip, so it never stacks with streaks or Taste of the Day and the locked pay rule stays as it is. The trending species is never
 in a tier that Taste of the Day already doubles, and is never a Legendary.
 
@@ -60,8 +63,8 @@ in a tier that Taste of the Day already doubles, and is never a Legendary.
 - First regular Day 5, first Gazette Day 2, first Trending Fish Day 10. The points, ranks and tips are in the tables above.
 - Trending tiers by weight: Tier 1 30, Tier 2 35, Tier 3 25, Tier 4 10. Never Tier 5, and never the same species two days running.
 - At least 40 headlines. None repeats within 10 days.
-- **Save (next version):** `regulars` (id to points and favorites found), `regularRound` (who is left in this round), `gazette` (day, headline, buzz
-  and trending species), so reloading a morning shows the same paper.
+- **Save (next version):** `regulars` (id to points and favorites found), `regularRound` (who is left in this round), `gazette` (day, headline, buzz,
+  trending species, and the last 10 days' headline ids), so reloading a morning shows the same paper.
 
 ## Where it goes
 
@@ -78,6 +81,8 @@ Romance, dialogue choices, regulars who leave or get upset, bad press, missable 
 Unit, in `tests/regulars.test.ts`:
 
 - [ ] Nobody visits before Day 5. In any 6 visits that make up a round, all six appear once.
+- [ ] On Ha-neul's night, Ha-neul is the last guest.
+- [ ] At the restaurant, a Jeju Mackerel small plate gives Ha-neul 2 points: served and favorite.
 - [ ] The number of guests in a night is the same with and without a regular.
 - [ ] A favorite is ordered only if it's in the cooler, and the order can always be cooked.
 - [ ] Each of the four points counts once a visit, and ranks arrive at exactly 2, 5, 9, 13 and 18.
@@ -93,8 +98,10 @@ Unit, in `tests/gazette.test.ts`:
 - [ ] The forecast matches what spec 02's `Weather.ts` does that day, on 1,000 days.
 - [ ] The trending species is never Legendary, never in a doubled tier and never yesterday's, on 1,000 days.
 - [ ] A perfect $55 Sea Bream that is trending pays $55 on its plate line and $28 on the Trending line. Its streak bonus is worked out from the $55.
+- [ ] A trending Jeju Mackerel ($8) adds $4 at the grill and $4 as a small plate at the restaurant.
 - [ ] A Burnt trending plate pays $0 on both lines.
 - [ ] Every headline that names an event only runs when that event happened.
+- [ ] There are at least 40 headlines, and none repeats within 10 days over 1,000 days, with a save and load every morning.
 - [ ] Reloading the same morning shows the same paper.
 - [ ] No headline, rumor, note, story or line contains a word on the secret list in `tests/secretWords.ts`.
 

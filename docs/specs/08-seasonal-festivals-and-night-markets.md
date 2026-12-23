@@ -31,8 +31,8 @@ Needs specs 01 to 03, and spec 07 for the Gazette.
 | Thing | Value |
 | --- | --- |
 | Platters a night | Up to 3, as the cooler allows |
-| Platter bonus | Flat: 60% of the dishes' list prices for 2 dishes, 80% for 3, times their average accuracy |
-| Whole night | 1.5 to 2 times a normal night for the same player |
+| Platter bonus | Flat: 60% of the dishes' list prices for 2 dishes, 80% for 3, times their average accuracy and the location's price factor (grill 1, truck 1.2, restaurant 1.6) |
+| Whole night | 1.4 to 2 times a normal night for the same player, at any location, with one festival fish in the cooler |
 | Fireworks | At most 3 flashes a second, none covering more than a quarter of the screen |
 
 - **A platter is always possible.** It is made only from fish in tonight's cooler, and those fish are set aside for it.
@@ -70,7 +70,9 @@ Unit, in `tests/festivals.test.ts`:
 Unit, in `tests/platters.test.ts`:
 
 - [ ] Every platter can be made from the cooler, for 1,000 random coolers, and no fish is promised twice. A cooler with one fish gives none.
-- [ ] A perfect $55 and $8 pair pays $63 for its dishes and $38 on the platter line. With one dish at 50% the platter line is $28.
+- [ ] A perfect $55 and $8 pair at the grill pays $63 for its dishes and $38 on the platter line. With one dish at 50% the platter line is $28.
+- [ ] The same perfect pair adds $45 at the truck and $60 at the restaurant.
+- [ ] Over 1,000 seeded nights at each location, a typical player's median festival night with one festival fish earns 1.4 to 2 times a normal one.
 - [ ] A finished dish keeps its score through ten minutes of game time, and so do the waiting guests and their orders.
 - [ ] Closing early pays every finished dish and no bonus.
 - [ ] The bonus is worked out from list prices, so streaks, cravings and Trending never raise it.

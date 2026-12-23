@@ -38,7 +38,7 @@ Accuracy varies by up to 8 points from night to night, so ratings rise and fall 
   smoothie and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
 - **What may not:** fish list prices, the cooking and location pay factors, juice tips, the 1.5x Trending Fish, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
-- **Festivals are a treat, not a chore.** A festival night earns 1.5 to 2 times a normal one. A typical player who skips every festival and serves no regular
+- **Festivals are a treat, not a chore.** A festival night with a festival fish earns 1.4 to 2 times a normal one. A typical player who skips every festival and serves no regular
   still has everything for the ending by Day 42.
 - **Every purchase shows.** The Harbor card says what gets better in one line, and the next night's receipt makes it visible.
 - **Rivals stay beatable.** Rival ratings wander at random every day and can drift up to 5.0, where nobody can pass them. Keep each within 0.2 of
@@ -71,7 +71,7 @@ Starts when the player sails home from the cove (spec 04). The save is the same 
 
 - **It looks different.** The Harbor keeps a long golden evening, and a small framed Polaroid hangs in the boathouse window. The title's Continue
   button shows a tiny gold sun.
-- **Slow tide:** a switch on the morning Gazette that turns off the 90-second clock. The day ends when you say so. It holds at most 40 fish.
+- **Slow tide:** a switch on the morning Gazette that turns off the 90-second clock (key **T**). The day ends when you say so. It holds at most 40 fish.
   Weather runs on time spent at sea instead of time left: an event starts 30 to 60 seconds in, at most one a day. A rival boat packs up after
   its usual 90 seconds, and the race counts only what you both caught by then.
 - **Postcards:** each morning one of spec 07's regulars writes with a small wish, tucked into the Gazette, such as "Cook something from the reef tonight" or "Land a Sardine over 0.4 kg".
@@ -105,7 +105,7 @@ Unit, in `tests/economy.test.ts` (seeded, under 5 seconds in all):
 - [ ] Every cell of the targets table holds for the median of 200 runs.
 - [ ] In at least 90% of runs, every player's longest wait is no more than 2 days over its target.
 - [ ] Side games stay at or under 40% of a typical player's income in every ten-day window, and drink tips at or under 25%.
-- [ ] A festival night earns 1.5 to 2 times the same player's median normal night.
+- [ ] At each location, a festival night with a festival fish earns 1.4 to 2 times the same player's median normal night.
 - [ ] A typical player who skips festivals and regulars still has everything for the ending by Day 42.
 - [ ] Every purchase has a one-line benefit for its Harbor card.
 - [ ] The simulator's pay for a given plate equals `platePay()`, and doubling a price in config delays that purchase.

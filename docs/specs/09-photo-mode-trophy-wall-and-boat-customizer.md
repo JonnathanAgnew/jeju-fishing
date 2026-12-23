@@ -17,6 +17,7 @@ Needs spec 03 for the wall, and spec 06 for the shared painting rules.
 - **Album:** a fifth Logbook tab (key `5`) with 6 photos a page. Open one to see it large, **Save as PNG** in one click, reword it or delete it.
 - **Leaving** returns to the exact frame you froze. Taking photos earns nothing and uses no time.
 - **When the album is full** at 60, it asks which photo to replace. Nothing is ever deleted by itself.
+- **Photos of spec 04's scenes** stay out of the album on any save that hasn't sailed, with no gap or count. They come back once it has.
 - **If the browser won't store photos,** it says so, and Save as PNG still works.
 
 ## Part 2: Trophy Wall
@@ -73,7 +74,7 @@ Unit, in `tests/photoMode.test.ts`:
 - [ ] With storage refused, taking a photo and saving it as a PNG still work, and one clear message shows.
 - [ ] A caption is cut at 40 characters, and shown as plain text even if it contains HTML.
 - [ ] The file name is `jeju-day-12.png`, and a second one that day is `jeju-day-12-2.png`.
-- [ ] A new game leaves the album as it was.
+- [ ] A new game leaves the album as it was, except that photos from spec 04's scenes are hidden, and uncounted, until that save has sailed.
 
 Unit, in `tests/legendWall.test.ts`:
 
@@ -84,6 +85,7 @@ Unit, in `tests/legendWall.test.ts`:
 Unit, in `tests/boatPaint.test.ts`:
 
 - [ ] Each of the six boats keeps its own hull through save and load, and the flag follows to every boat.
+- [ ] The Harbor, the sea, the transitions, the customizer and spec 04's voyage all draw the same hull and flag, in 3D and Lite.
 - [ ] Paints and decals already bought are still owned and still show under a cleared hull.
 - [ ] Match picks the same four colors every time for the same truck or board, and works with a weathered truck.
 - [ ] Paint never lands on windows, rails or the waterline.
