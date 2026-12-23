@@ -127,7 +127,7 @@ export class TruckOverlay {
     // ---------- ticket rail ----------
     const rail = h('div', { class: 'truck-rail' });
     for (let i = 0; i < 3; i++) {
-      const root = h('div', { class: `truck-ticket seat-${i}`, role: 'button', tabindex: '-1', hidden: true });
+      const root = h('div', { class: `truck-ticket ui-interactive seat-${i}`, role: 'button', tabindex: '-1', hidden: true });
       root.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
