@@ -12,6 +12,8 @@ import { ensureOrders } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
+import { showUnlockNews } from '../ui/dom/unlockToast';
+import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
 import { goTo, onKey, stopOverlays } from '../ui/widgets';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
@@ -45,11 +47,13 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.dock = art.result;
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
-      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, cats: this.dock.cats }),
+      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats }),
       on3d: (on) => showArt(this, art.objects, !on),
     });
     this.pet3d();
+    const boards = createSurfboardModal(this, { changed: () => { this.dock.syncBoards(); this.set3d.sync(); } });
     this.ui = mountShopOverlay(this, {
+      surfboards: () => { audio.click(); boards.open(); },
       buyBoat: () => this.buy('boat'),
       buyRod: () => this.buy('rod'),
       buyGrill: () => this.buy('grill'),
@@ -67,7 +71,8 @@ export class UpgradeShopScene extends Phaser.Scene {
       },
     });
     if (data?.pier) this.ui.pier.open();
-    onKey(this, (e) => { if (e.code === 'Escape') this.ui.pier.close(); });
+    showUnlockNews(this);
+    onKey(this, (e) => { if (e.code === 'Escape') { if (!boards.close()) this.ui.pier.close(); } });
   }
 
   /** Today's pier routine: `window.__catMode` (debug override) or day % 4. */

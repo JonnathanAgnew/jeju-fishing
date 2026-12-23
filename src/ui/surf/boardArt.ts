@@ -92,6 +92,49 @@ export interface BoardPlace {
   half?: number;
 }
 
+// ---------- freehand paint snapshots (v0.8) ----------
+// A painted board is stored as a small RGB565 picture in board space: ART_ROWS rows from nose (u = 1) to
+// tail (u = 0), ART_COLS columns across (v = -1 to 1), base64. About 14 KB, and it decodes without waiting.
+export const ART_COLS = 32, ART_ROWS = 160;
+
+/** Take a snapshot. `at` returns the color at a point of the board (paint over foam, already blended). */
+export function encodeBoardArt(at: (u: number, v: number) => number): string {
+  let bin = '';
+  for (let r = 0; r < ART_ROWS; r++) for (let c = 0; c < ART_COLS; c++) {
+    const p = at(1 - (r + 0.5) / ART_ROWS, ((c + 0.5) / ART_COLS) * 2 - 1);
+    const v = ((p >> 8) & 0xf800) | ((p >> 5) & 0x7e0) | ((p >> 3) & 0x1f);
+    bin += String.fromCharCode(v >> 8, v & 255);
+  }
+  return btoa(bin);
+}
+const decoded = new Map<string, { px: Uint32Array | null; id: number }>();
+function artOf(art: string): { px: Uint32Array | null; id: number } {
+  let hit = decoded.get(art);
+  if (hit) return hit;
+  let px: Uint32Array | null = null;
+  try {
+    const bin = atob(art);
+    if (bin.length === ART_COLS * ART_ROWS * 2) {
+      px = new Uint32Array(ART_COLS * ART_ROWS);
+      for (let i = 0; i < px.length; i++) {
+        const v = (bin.charCodeAt(i * 2) << 8) | bin.charCodeAt(i * 2 + 1);
+        const r = (v >> 11) & 31, g = (v >> 5) & 63, b = v & 31;
+        px[i] = (((r << 3) | (r >> 2)) << 16) | (((g << 2) | (g >> 4)) << 8) | ((b << 3) | (b >> 2));
+      }
+    }
+  } catch { /* a damaged snapshot falls back to the base color and decal */ }
+  decoded.set(art, hit = { px, id: decoded.size + 1 });
+  return hit;
+}
+const artKey = (art: string) => `art${artOf(art).id}`;
+/** Color of a snapshot at a point of the board, or null if there is no usable snapshot. */
+export function sampleBoardArt(art: string | undefined, u: number, v: number): number | null {
+  const px = art ? artOf(art).px : null;
+  if (!px) return null;
+  const r = Math.max(0, Math.min(ART_ROWS - 1, Math.floor((1 - u) * ART_ROWS))), c = Math.max(0, Math.min(ART_COLS - 1, Math.floor(((v + 1) / 2) * ART_COLS)));
+  return px[r * ART_COLS + c];
+}
+
 /** Draw a finished board in crisp pixels. Works from about 16 px long. */
 export function drawBoard(ctx: CanvasRenderingContext2D, design: SurfboardDesign, at: BoardPlace, bare = false): void {
   const s = shapeOf(design.shape), decal = decalOf(design.decal);
@@ -116,7 +159,7 @@ export function drawBoard(ctx: CanvasRenderingContext2D, design: SurfboardDesign
     const onDecal = !bare && (tiny && decal === 'sunset' ? tinySun(u, v, aspect) : inDecal(decal, u, v, aspect));
     let k = rail > 0.62 ? -0.3 : rail < -0.66 ? 0.28 : 0;
     if (!bare && rail > -0.5 && rail < -0.5 + 2.2 / half && u > 0.2 && u < 0.86) k = 0.62; // wax shine
-    put(ox + x, oy + y, tone(onDecal ? stripe : base, k));
+    put(ox + x, oy + y, tone((bare ? null : sampleBoardArt(design.art, u, v)) ?? (onDecal ? stripe : base), k));
   }
   if (bare) return;
   // Fins stand proud of the tail as small dark blades.
@@ -129,7 +172,7 @@ export function drawBoard(ctx: CanvasRenderingContext2D, design: SurfboardDesign
   }
 }
 
-export const designKey = (d: SurfboardDesign) => [d.shape, d.baseColor, d.stripeColor, d.decal, d.fins].join('|');
+export const designKey = (d: SurfboardDesign) => [d.shape, d.baseColor, d.stripeColor, d.decal, d.fins, d.art ? artKey(d.art) : ''].join('|');
 
 /** The latest custom board as an image leaning at `angle`, its tail resting on (x, footY). */
 export function addLeaningBoard(scene: Phaser.Scene, d: SurfboardDesign, o: { x: number; footY: number; len: number; angle: number; night?: boolean }): Phaser.GameObjects.Image {

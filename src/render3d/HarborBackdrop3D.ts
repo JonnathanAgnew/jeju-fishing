@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { CatCosmetics } from '../config/catCosmeticsData';
-import type { AvatarSettings, SurfboardDesign } from '../state/GameState';
+import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../state/GameState';
 import type { BoatLook } from '../ui/boatArt';
 import type { CatKind, HarborCats } from '../ui/shop/harborArt';
 import { drawBoard, shapeOf } from '../ui/surf/boardArt';
@@ -18,7 +18,7 @@ import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Embers, flat, 
 import { disposeTree } from './RenderCore';
 import { toPhaser } from './windowCamera';
 
-interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null }
+interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
 export type HarborState = Common & (
   /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
   | { mode: 'harbor'; cats: HarborCats }

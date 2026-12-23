@@ -80,10 +80,10 @@ export const FLIP = {
 export const CRISPY_FLIP_TIP = 0.05;
 
 /**
- * v0.6 Hallabong Ade pairing: while glasses from the Hallabong Press last, every paid plate goes out with
- * one and earns a flat tip in whole dollars. It is added after every multiplier, so it never compounds.
+ * v0.8 fresh juice: once the squeezing stand's jug is full, every paid plate goes out with a glass for the
+ * rest of the night and earns a flat tip in whole dollars. It is added after every multiplier, so it never compounds.
  */
-export const ADE_TIP = { min: 6, max: 10 };
+export const JUICE_TIP = { min: 7, max: 12 };
 
 /**
  * v0.6 Luxury Reef Garnish: with the toggle on, each paid plate uses one abalone or uni kept from a reef dive

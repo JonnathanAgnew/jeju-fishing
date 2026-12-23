@@ -835,6 +835,8 @@ export interface HarborDock {
   readonly cats: HarborCats;
   /** The dock cat wakes, hops and sits up for a moment (after a purchase). */
   perkCat(): void;
+  /** v0.8: redraw the surfboard rack and the showcase board after they changed. */
+  syncBoards(): void;
 }
 
 export interface HarborDockOptions {
@@ -963,6 +965,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
     setBoatLook(look) { boat.setLook(look); placeBoat(); draw(); },
     cats,
     perkCat() { cats.perk(); draw(); },
+    syncBoards() { /* Wave 2 */ },
   };
 }
 

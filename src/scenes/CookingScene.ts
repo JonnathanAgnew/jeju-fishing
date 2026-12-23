@@ -6,8 +6,8 @@
 // and seasoning/topping trays are HTML "Moonlit Ember Glass" (src/ui/dom/cookingOverlay.ts).
 import Phaser from 'phaser';
 import {
-  ADE_TIP, AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
-  MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
+  JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
 import { GLASS, PALETTE } from '../config/gameConfig';
@@ -22,7 +22,7 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
 import { GRATE_Y, GRILL_LAYOUTS, makeGrillTierArt, type GrillLayout, type GrillTierArt } from '../ui/cooking/grillTierArt';
-import { ADE_ICON, ensureAdeIcon } from '../ui/hallabong/glassArt';
+import { ensureAdeIcon } from '../ui/hallabong/glassArt';
 import { critterImage, netKey } from '../ui/reef/critterArt';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { GrillBackdrop3D, GrillSetState } from '../render3d/GrillBackdrop3D';
@@ -94,6 +94,8 @@ export class CookingScene extends Phaser.Scene {
   private streak = 0;
   /** v0.6: Luxury Reef Garnish toggle. Off at the start of every night. */
   private garnishOn = false;
+  /** v0.8: the squeezing stand's jug was filled tonight. */
+  private jugFull = false;
   private ending = false;
   private finished = false;
   private grillReady = false; // false on an empty night (no grill objects are built)
@@ -137,6 +139,7 @@ export class CookingScene extends Phaser.Scene {
     this.elapsed = 0;
     this.streak = 0;
     this.garnishOn = false;
+    this.jugFull = false;
     this.ending = false;
     this.finished = false;
     this.grillReady = false;
@@ -215,7 +218,7 @@ export class CookingScene extends Phaser.Scene {
       module: GRILL_3D,
       state: () => ({
         level: state.grillLevel, lit: this.grillReady, lidClosed: this.grill.lidClosed, cat: state.catCosmetics, surfboard: state.lastSurfboard,
-        ade: state.hallabongStock, adeIcon: state.hallabongStock > 0 ? canvas(ensureAdeIcon(this)) : null, neon: canvas('shack-neon-v1'),
+        ade: 0, adeIcon: null, neon: canvas('shack-neon-v1'),
       }),
       on3d: (on) => {
         this.in3d = on;
@@ -279,8 +282,6 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private makeUi() {
-    // Glasses of Hallabong Ade pressed today get their own pill on the top bar.
-    if (state.hallabongStock > 0) ensureAdeIcon(this);
     this.ui = new CookingOverlay(this, {
       pause: () => this.pause?.toggle(),
       closeUp: () => this.finish(),
@@ -291,7 +292,7 @@ export class CookingScene extends Phaser.Scene {
       ticket: (i) => this.clickSeat(i),
       garnish: () => this.toggleGarnish(),
     }, SEASONINGS.map((s) => hexCss(SEASONING_COLORS[s])), TOPPINGS.map((t) => hexCss(TOPPING_COLORS[t])),
-      state.hallabongStock > 0 ? (this.textures.get(ADE_ICON).getSourceImage() as HTMLCanvasElement) : null,
+      null,
       this.reefLeft() > 0 ? { abalone: critterImage(this, 'abalone').src, uni: critterImage(this, 'uni').src } : null);
 
     onKey(this, (e) => {
@@ -437,9 +438,8 @@ export class CookingScene extends Phaser.Scene {
     const flipTip = slot.flip === 'crispy' && !burnt ? CRISPY_FLIP_TIP : 0;
     const base = payout(fish.species, acc, craving, done);
     const pay = Math.round(base * (1 + streakBonus + tip + flipTip));
-    // Hallabong Ade (v0.6): a glass goes out with every paid plate while they last. Flat tip on top, never multiplied.
-    const ade = !burnt && state.hallabongStock > 0 ? Phaser.Math.Between(ADE_TIP.min, ADE_TIP.max) : 0;
-    if (ade) { state.hallabongStock -= 1; this.set3d?.sync(); }
+    // Fresh juice (v0.8): once the jug is full, a glass goes out with every paid plate. Flat tip on top, never multiplied.
+    const ade = !burnt && this.jugFull ? Phaser.Math.Between(JUICE_TIP.min, JUICE_TIP.max) : 0;
     // Luxury Reef Garnish (v0.6): one abalone (then uni) per paid plate while the toggle is on. Its own line, never multiplied.
     const reef: 'abalone' | 'uni' | null = !this.garnishOn || burnt ? null : state.reefLuxuryToppings.abalone > 0 ? 'abalone' : state.reefLuxuryToppings.uni > 0 ? 'uni' : null;
     const garnish = reef ? Math.round(base * REEF_GARNISH_TIP) : 0;
@@ -607,7 +607,7 @@ export class CookingScene extends Phaser.Scene {
     }
     state.ledgerPlate({
       species, listPrice: list, accuracyAdjust: atAccuracy - list, craving: r.base - atAccuracy,
-      streak, flip, tight, ade: r.ade, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect,
+      streak, flip, tight, juice: r.ade, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect,
     });
   }
 
@@ -910,7 +910,7 @@ export class CookingScene extends Phaser.Scene {
     const servedCount = state.served.length;
     ui.setTop({
       night: state.day, rating: state.rating, earned: money(this.earnings), fishLeft: this.total - servedCount,
-      ade: state.hallabongStock, streak: this.streak, streakPct: Math.round(Math.max(0, this.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
+      ade: 0, streak: this.streak, streakPct: Math.round(Math.max(0, this.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
     });
     const allDone = servedCount === this.total;
     ui.setCloseLabel(allDone ? 'End the night' : 'Close up');

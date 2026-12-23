@@ -26,6 +26,7 @@ export interface ShopActions {
   fisher(): void;
   boatLook(): void;
   cat(): void;
+  surfboards(): void;
   journal(): void;
   headOut(): void;
   /** Open a Pier Activities scene. */
@@ -176,6 +177,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       glassButton('Your Fisher', act.fisher),
       glassButton('Boat Look', act.boatLook),
       glassButton('Your Cat', act.cat),
+      glassButton('Surfboards', act.surfboards),
       glassButton('Journal', act.journal)),
     headOut);
 

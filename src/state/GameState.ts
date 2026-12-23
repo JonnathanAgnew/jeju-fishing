@@ -7,13 +7,15 @@ import { SEA_CONDITIONS, seaById } from '../config/seaData';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
 import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
 import { TRAP_COSTS } from '../config/trapData';
+import { DEFAULT_FRUIT, isFruit } from '../config/fruitStandData';
 import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
  *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
  *  v6 (v0.6 Pass 1) added the pier side activities;
- *  v7 (v0.7 Pass 1) added the Beach Grill tier. */
-export const SAVE_VERSION = 7;
+ *  v7 (v0.7 Pass 1) added the Beach Grill tier;
+ *  v8 (v0.8 Pass 1) added the Fruit Juicer Stand, three saved surfboards and the pier unlock ladder. */
+export const SAVE_VERSION = 8;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
 export const CRAVINGS_UNLOCK_DAY = 6;
 
@@ -89,11 +91,14 @@ export interface CrabTrapsState {
   lastHaulDay: number; // last day the pots were winched up (0 = never)
   deployedDay: number; // day they were dropped: they're ready from the next morning on
   shrimpLogged: number; // lifetime Jeju Shrimp hauled, kept for the future Food Truck
+  /** v0.8: how good a seabed spot each soaking pot was dropped on, in pot order. Missing = 'good'. */
+  spots: TrapSpot[];
 }
+export type TrapSpot = 'low' | 'good' | 'perfect';
 
 /** Last day each side activity was played (0 = never). */
 export interface SideActivityDays {
-  metalDetectorDay: number; surfboardDay: number; reefDiveDay: number; hallabongDay: number; derbyDay: number;
+  metalDetectorDay: number; surfboardDay: number; reefDiveDay: number; derbyDay: number;
 }
 export interface ReefToppings { abalone: number; uni: number; }
 /** The last custom board you built (v0.6 Pass 2). Ids and CSS hex colors, see config/surfboardData.ts. */
@@ -103,11 +108,22 @@ export interface SurfboardDesign {
   stripeColor: string;
   decal: string; // 'stripe' (racing stripe) or 'sunset'
   fins: string;
+  /** v0.8: a compact snapshot of freehand paint (encodeBoardArt in ui/surf/boardArt.ts). Replaces the base color and decal. */
+  art?: string;
 }
+/** v0.8: a board kept on one of the three rack slots. Rules live in systems/SurfboardRack.ts. */
+export interface CustomSurfboardData {
+  name: string;
+  design: SurfboardDesign;
+  day: number; // the day it was put on the rack
+}
+export const RACK_SLOTS = 3;
+export const BOARD_NAME_MAX = 18;
+const emptyRack = (): (CustomSurfboardData | null)[] => Array(RACK_SLOTS).fill(null);
 
 export const emptyOrders = (): SpecialOrdersState => ({ day: 0, orders: [] });
-export const emptyTraps = (): CrabTrapsState => ({ owned: 0, deployed: false, lastHaulDay: 0, deployedDay: 0, shrimpLogged: 0 });
-export const emptyActivityDays = (): SideActivityDays => ({ metalDetectorDay: 0, surfboardDay: 0, reefDiveDay: 0, hallabongDay: 0, derbyDay: 0 });
+export const emptyTraps = (): CrabTrapsState => ({ owned: 0, deployed: false, lastHaulDay: 0, deployedDay: 0, shrimpLogged: 0, spots: [] });
+export const emptyActivityDays = (): SideActivityDays => ({ metalDetectorDay: 0, surfboardDay: 0, reefDiveDay: 0, derbyDay: 0 });
 
 export interface CaughtFish { id: number; tier: FishTier; species: string; }
 
@@ -140,8 +156,8 @@ export interface NightLedger {
   flipTips: { count: number; tipEarned: number };
   /** Fresh-Packed (+10%) tight-pack tips. */
   tightPackBonus: number;
-  /** Hallabong Ade poured with a plate (v0.6): glasses and the citrus tips they earned. */
-  adePairings: { count: number; tipEarned: number };
+  /** Fresh juice from the Fruit Squeezing Stand's jug (v0.8): glasses and the tips they earned. */
+  juiceTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
   reefGarnish: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
@@ -149,7 +165,7 @@ export interface NightLedger {
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, adePairings: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 export interface SaveData {
@@ -174,11 +190,15 @@ export interface SaveData {
   specialOrders?: SpecialOrdersState;
   crabTraps?: CrabTrapsState;
   sideActivityDays?: SideActivityDays;
-  hallabongStock?: number;
   reefLuxuryToppings?: ReefToppings;
   lastSurfboard?: SurfboardDesign | null;
   derbyBestScore?: number;
   grillLevel?: GrillLevel; // v7: Beach Grill tier (GRILL_UPGRADES)
+  // v8
+  hasJuicer?: boolean;
+  savedSurfboards?: (CustomSurfboardData | null)[];
+  selectedFruitId?: string;
+  unlocksSeenDay?: number;
 }
 
 let nextFishId = 1;
@@ -207,10 +227,19 @@ export class GameState {
   specialOrders: SpecialOrdersState = emptyOrders();
   crabTraps: CrabTrapsState = emptyTraps();
   sideActivityDays: SideActivityDays = emptyActivityDays();
-  hallabongStock = 0; // glasses of Hallabong Ade ready for tonight's Beach Grill
   reefLuxuryToppings: ReefToppings = { abalone: 0, uni: 0 };
   lastSurfboard: SurfboardDesign | null = null;
   derbyBestScore = 0;
+
+  // v0.8 (saved)
+  /** Owns the Fruit Juicer Stand (JUICER in upgradeData), which adds the squeezing stand to the Beach Grill. */
+  hasJuicer = false;
+  /** Boards on the Harbor rack. */
+  savedSurfboards: (CustomSurfboardData | null)[] = emptyRack();
+  /** The fruit last picked at the squeezing stand (FRUITS in fruitStandData). */
+  selectedFruitId: string = DEFAULT_FRUIT;
+  /** Last day whose pier unlock was announced, so its toast shows once. */
+  unlocksSeenDay = 0;
 
   // Per-day, not saved.
   caught: CaughtFish[] = [];
@@ -307,7 +336,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; ade?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -325,7 +354,7 @@ export class GameState {
     }
     if (p.flip > 0) { L.flipTips.count += 1; L.flipTips.tipEarned += p.flip; }
     L.tightPackBonus += p.tight;
-    if (p.ade) { L.adePairings.count += 1; L.adePairings.tipEarned += p.ade; }
+    if (p.juice) { L.juiceTips.count += 1; L.juiceTips.tipEarned += p.juice; }
     if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
 
@@ -335,7 +364,6 @@ export class GameState {
 
   advanceDay(): void {
     this.day += 1;
-    this.hallabongStock = 0; // fresh juice doesn't keep: unpoured glasses are gone by morning
     this.rollCravings();
     this.rollSea();
     // Rivals drift a little each day.
@@ -352,8 +380,9 @@ export class GameState {
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
       resumeAt: this.resumeAt, autoPackOnArrival: this.autoPackOnArrival, catCosmetics: this.catCosmetics,
       specialOrders: this.specialOrders, crabTraps: this.crabTraps, sideActivityDays: this.sideActivityDays,
-      hallabongStock: this.hallabongStock, reefLuxuryToppings: this.reefLuxuryToppings,
+      reefLuxuryToppings: this.reefLuxuryToppings,
       lastSurfboard: this.lastSurfboard, derbyBestScore: this.derbyBestScore,
+      hasJuicer: this.hasJuicer, savedSurfboards: this.savedSurfboards, selectedFruitId: this.selectedFruitId, unlocksSeenDay: this.unlocksSeenDay,
     };
   }
 
@@ -383,15 +412,14 @@ export class GameState {
     const days = emptyActivityDays();
     for (const k of Object.keys(days) as (keyof SideActivityDays)[]) days[k] = whole(d.sideActivityDays?.[k]);
     this.sideActivityDays = days;
-    this.hallabongStock = whole(d.hallabongStock);
     this.reefLuxuryToppings = { abalone: whole(d.reefLuxuryToppings?.abalone), uni: whole(d.reefLuxuryToppings?.uni) };
-    const sb = d.lastSurfboard;
-    this.lastSurfboard = sb && [sb.shape, sb.baseColor, sb.stripeColor].every((v) => typeof v === 'string')
-      ? {
-        shape: sb.shape, baseColor: sb.baseColor, stripeColor: sb.stripeColor,
-        decal: typeof sb.decal === 'string' ? sb.decal : 'stripe', fins: typeof sb.fins === 'string' ? sb.fins : 'thruster',
-      } : null;
+    this.lastSurfboard = sanitizeBoard(d.lastSurfboard);
     this.derbyBestScore = whole(d.derbyBestScore);
+    this.hasJuicer = d.hasJuicer === true;
+    const rack = Array.isArray(d.savedSurfboards) ? d.savedSurfboards : [];
+    this.savedSurfboards = emptyRack().map((_, i) => sanitizeRackBoard(rack[i]));
+    this.selectedFruitId = isFruit(d.selectedFruitId) ? d.selectedFruitId : DEFAULT_FRUIT;
+    this.unlocksSeenDay = whole(d.unlocksSeenDay);
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }
@@ -414,10 +442,28 @@ function sanitizeOrders(o: Partial<SpecialOrdersState> | undefined): SpecialOrde
   return orders.length ? { day: whole(o.day), orders } : emptyOrders();
 }
 
+function sanitizeBoard(b: Partial<SurfboardDesign> | null | undefined): SurfboardDesign | null {
+  if (!b || ![b.shape, b.baseColor, b.stripeColor].every((v) => typeof v === 'string')) return null;
+  const out: SurfboardDesign = {
+    shape: b.shape!, baseColor: b.baseColor!, stripeColor: b.stripeColor!,
+    decal: typeof b.decal === 'string' ? b.decal : 'stripe', fins: typeof b.fins === 'string' ? b.fins : 'thruster',
+  };
+  if (typeof b.art === 'string' && b.art) out.art = b.art;
+  return out;
+}
+
+function sanitizeRackBoard(c: Partial<CustomSurfboardData> | null | undefined): CustomSurfboardData | null {
+  const design = c && typeof c === 'object' ? sanitizeBoard(c.design) : null;
+  if (!c || !design) return null;
+  const name = typeof c.name === 'string' ? c.name.trim().slice(0, BOARD_NAME_MAX) : '';
+  return { name: name || 'My board', design, day: whole(c.day) };
+}
+
 function sanitizeTraps(t: Partial<CrabTrapsState> | undefined): CrabTrapsState {
   if (!t || typeof t !== 'object') return emptyTraps();
   const owned = whole(t.owned, TRAP_COSTS.length);
-  return { owned, deployed: owned > 0 && t.deployed === true, lastHaulDay: whole(t.lastHaulDay), deployedDay: whole(t.deployedDay), shrimpLogged: whole(t.shrimpLogged) };
+  return { owned, deployed: owned > 0 && t.deployed === true, lastHaulDay: whole(t.lastHaulDay), deployedDay: whole(t.deployedDay), shrimpLogged: whole(t.shrimpLogged),
+    spots: Array.isArray(t.spots) ? t.spots.slice(0, owned).map((s) => (s === 'low' || s === 'perfect' ? s : 'good')) : [] };
 }
 
 function sanitizeAvatar(a: Partial<AvatarSettings> | undefined): AvatarSettings {

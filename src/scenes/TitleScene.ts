@@ -73,7 +73,7 @@ export class TitleScene extends Phaser.Scene {
     attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: TITLE_3D,
       state: () => ({
-        mode: 'title', rodLevel: you.rodLevel, avatar: you.avatar, cat: you.catCosmetics, surfboard: you.lastSurfboard,
+        mode: 'title', rodLevel: you.rodLevel, avatar: you.avatar, cat: you.catCosmetics, surfboard: you.lastSurfboard, boards: you.savedSurfboards,
         boat: { level: you.boatLevel, cosmetics: you.boatCosmetics, stickers: [...you.rivalsPassed] },
       }),
       on3d: (on) => {
@@ -111,7 +111,7 @@ export class TitleScene extends Phaser.Scene {
       settings.hidden = !open;
       gear.setAttribute('aria-expanded', String(open));
     };
-    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.7 Alpha')), settings);
+    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.8 Alpha')), settings);
     // Click anywhere else closes the popover.
     const outside = (e: PointerEvent) => {
       if (!settings.hidden && !settings.contains(e.target as Node) && !gear.contains(e.target as Node)) toggleSettings(false);

@@ -39,6 +39,11 @@ export const GRILL_UPGRADES: GrillDef[] = [
   { level: 3, name: 'Beachfront Charcoal Station', blurb: 'The full-size beach grill', slots: 3, cost: 300 },
 ];
 
+/** v0.8: one-off add-on for Location 1. Puts the optional Fruit Squeezing Stand beside the Beach Grill. */
+export const JUICER = {
+  name: 'Fruit Juicer Stand', blurb: "Squeeze a jug of juice at night. Every guest who's served tips for a glass.", cost: 100, location: 1,
+};
+
 /** v0.4 added one level at the bottom of BOATS and RODS: older saves shift up by this much. */
 export const GEAR_LEVEL_SHIFT_V04 = 1;
 
