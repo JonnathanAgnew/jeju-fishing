@@ -43,6 +43,7 @@ Po'Boy, and hand it through the window. It finally gives the shrimp from the cra
 - `src/config/truckData.ts`, `src/systems/FoodTruck.ts` (oven, orders, scoring, pay), `src/scenes/FoodTruckScene.ts`,
   `src/ui/truck/` (art), `src/ui/dom/truckOverlay.ts` (tickets, trays), a 3D set in `src/render3d/`.
 - `LOCKED_LOCATIONS` keeps only the Pier Sunset Restaurant.
+- Draw the truck's service side from one replaceable picture, in 2D and 3D. Spec 06 lets the player paint it.
 - Reuse `platePay()`, the Night Receipt ledger and the juicer's jug. Don't copy them.
 
 ## Out of scope

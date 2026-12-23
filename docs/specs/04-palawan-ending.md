@@ -2,7 +2,7 @@
 
 ## Goal
 
-A quiet ending for someone who has done everything. A weathered tackle box has been on your boat since Day 1. When there's nothing
+A quiet ending for someone who has done everything. A weathered tackle box has been by the dock since Day 1. When there's nothing
 left to prove, it opens. This is the heart of the game, so it gets time, silence and care rather than rewards.
 
 Needs specs 01 and 03.
@@ -11,6 +11,7 @@ Needs specs 01 and 03.
 
 1. **From Day 1** an old tackle box sits by the dock at the Harbor. It looks like scenery. Clicking it gives one short line and a small
    rattle: "Rusted shut. Something slides around inside." It has no glow, no badge and no tooltip.
+   Spec 06 also leaves it in plain sight in the opening scene.
 2. **When the last condition is met**, the next visit to the Harbor finds the latch hanging open. Nothing announces it.
 3. **Opening it** dims the Harbor and stops the music. Two things lie on faded cloth, and each can be picked up:
    - a **necklace**
@@ -32,7 +33,7 @@ Needs specs 01 and 03.
   the day it's checked. Once open, it stays open.
 - **It stays secret until the player has sailed.** Before that, the Journal, Harbor, pause menu, title, reviews and patch notes never mention it, and there's no "???" entry.
 - **It gives nothing:** seeing the ending adds no money, medals, bonuses or stats. It costs nothing, and no day passes. What life is like
-  afterwards, including more frequent Legendaries, belongs to spec 06.
+  afterwards, including more frequent Legendaries, belongs to spec 10.
 - **It can't be spoiled by accident or lost.** Skipping needs a two-second hold. Quitting partway puts you back at the open box.
 - **The inscription is fixed.** Keep the exact words, curly apostrophe, capital R, ellipsis and date. It is never reworded or translated.
 - **Save (next version):** `oldBox: 'shut' | 'open' | 'sailed'`, and `resumeAt` gains `'shore'`. The names are plain because players can read their save.
@@ -56,7 +57,8 @@ Unit, in `tests/tackleBox.test.ts`:
 - [ ] The box is shut on Day 1, and stays shut when any single condition is missing (one case for each).
 - [ ] It opens when all are met, and stays open after the rating drops to 1.
 - [ ] Opening, sailing, returning and sailing again change neither money, day, rating, journal nor gear.
-- [ ] No text in the Journal, reviews, pier unlocks or shop data contains "Palawan", "tackle", "retire" or "Polaroid".
+- [ ] No text in the Journal, reviews, pier unlocks or shop data contains a word on the secret list in `tests/secretWords.ts`: "Palawan",
+      "tackle", "retirement", "retire here" and "20 Feb 2020", in any case. Later specs test against the same list.
 - [ ] A save from the version before loads with its progress intact and the box shut. One that already meets every condition finds it open.
 - [ ] The JSON of a new save, and of one with the box open, contains none of those words either.
 - [ ] Quitting during the voyage and continuing returns to the Harbor with the box open.

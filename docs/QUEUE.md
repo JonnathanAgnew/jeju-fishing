@@ -8,8 +8,12 @@ request can open. Tick the box in the same pull request: `npm run lint` rejects 
 - [ ] `docs/specs/03-location3-sushi-bar.md` — Location 3: Pier Sunset Restaurant (Sushi slicing/assembly + Full Bar cocktail station)
 - [ ] `docs/specs/04-palawan-ending.md` — Secret Endgame: Palawan Retirement Cove (weathered Day-1 tackle box, necklace, Polaroid: "Let’s Retire here together… 20 Feb 2020")
 - [ ] `docs/specs/05-audio-overhaul.md` — Cozy Soundtrack & Reactive Soundscape Overhaul
-- [ ] `docs/specs/06-progression-economy-and-achievements.md` — Progression, Economy & Achievements (full pacing pass across Locations 1-3, Trophy Log in the Navigator's Logbook, endless "Golden Retirement" mode)
-- [ ] `docs/specs/07-v1-launch-polish-and-gamepad.md` — v1.0 Launch Polish & Gamepad (full controller support for handhelds like the ROG Ally X, auto-swapping prompts, controls guide, 3D + 2D Lite parity, `v1.0.0`)
+- [ ] `docs/specs/06-storyline-cutscenes-and-truck-studio.md` — Storyline Cutscenes & Food Truck Paint Studio (resignation intro, Marketplace truck, ribbon cutting, your painted truck and first grill outside Location 3, Replay Cutscenes)
+- [ ] `docs/specs/07-vip-regulars-and-harbor-gazette.md` — VIP Regular Customers & Harbor Morning Gazette (six locals with favorites, friendship ranks and framed notes; forecast, 1.5x Trending Fish and headlines)
+- [ ] `docs/specs/08-seasonal-festivals-and-night-markets.md` — Seasonal Festivals & Night Markets (lanterns and fireworks every 7-10 days, festival fish, combo platters)
+- [ ] `docs/specs/09-photo-mode-trophy-wall-and-boat-customizer.md` — Cozy Polaroid Photo Mode, Trophy Wall & Boat Customization (Logbook album with PNG export, mounted Legendaries, hull and flag painting)
+- [ ] `docs/specs/10-progression-economy-and-achievements.md` — Economy Balance, Trophy Log & Endless Retirement (pacing pass over locations, festivals, regulars and upgrades; Trophies in the Navigator's Logbook; "Golden Retirement" mode)
+- [ ] `docs/specs/11-v1-launch-polish-and-gamepad.md` — v1.0.0 Launch Polish & ROG Ally X Gamepad Support (auto-swapping prompts, controls guide, 3D + 2D Lite parity, `v1.0.0`)
 
 ## True for every spec
 
