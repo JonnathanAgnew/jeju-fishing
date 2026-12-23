@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
-import { SAVE_KEY } from '../config/gameConfig';
-import { migrate, SaveSystem } from '../state/SaveSystem';
+import { SaveSystem } from '../state/SaveSystem';
 import { GameState, state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { goTo, money, onKey } from '../ui/widgets';
@@ -31,17 +30,6 @@ function gearIcon(): SVGSVGElement {
 
 const depthOf = (o: Phaser.GameObjects.GameObject): number => (o as Phaser.GameObjects.Image).depth ?? 0;
 
-/** The saved run as a throwaway state (the live one is only loaded by Continue), or null. */
-function savedGame(): GameState | null {
-  if (!SaveSystem.hasSave()) return null;
-  const probe = new GameState();
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (raw) probe.fromSave(migrate(JSON.parse(raw)));
-    return probe;
-  } catch { return null; }
-}
-
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
 
@@ -67,7 +55,7 @@ export class TitleScene extends Phaser.Scene {
    * after the first screen, so then a still of the lake fades out on top of the new set.
    */
   private attach3d(lake: Phaser.GameObjects.GameObject[]): void {
-    const you = savedGame() ?? Object.assign(new GameState(), { avatar: state.avatar });
+    const you = SaveSystem.peek() ?? Object.assign(new GameState(), { avatar: state.avatar });
     let opening = true;
     let still: Phaser.GameObjects.RenderTexture | null = null;
     attachBackdrop<HarborState, HarborBackdrop3D>(this, {
@@ -121,7 +109,7 @@ export class TitleScene extends Phaser.Scene {
 
     // Left: floating pills, no card behind them.
     const hasSave = SaveSystem.hasSave();
-    const probe = savedGame();
+    const probe = SaveSystem.peek();
     const summary = probe && `Day ${probe.day} · ${money(probe.money)} in the jar`;
     const menu = h('nav', { class: 'menu', 'aria-label': 'Main menu' });
     if (hasSave) {

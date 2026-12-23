@@ -1,9 +1,10 @@
 // UI Scale setting (Pause menu): Mini 50%, Normal 100%, Large 120%, Extra large 150%.
 // The percentages are relative to Normal; uiScale() returns the raw layout factor (Normal = 0.85).
-// Persisted in localStorage and applied live: scenes subscribe with onUiScale() and re-lay out
+// Persisted on this device and applied live: scenes subscribe with onUiScale() and re-lay out
 // their HUD groups. Where a group would run off screen or into the play area at the chosen size,
 // it is capped at the largest size that still fits (see fitScale).
 import Phaser from 'phaser';
+import { readPref, writePref } from '../state/SaveSystem';
 
 // v3 (v0.8): the old Compact 85% is the new Normal 100%, and Mini 50% was added. Both keys store an index.
 const KEY = 'jeju-fishing-ui-scale-v3';
@@ -21,12 +22,10 @@ export const UI_SCALES = [
 const events = new Phaser.Events.EventEmitter();
 const NORMAL = 1;
 let index = NORMAL;
-try {
-  const raw = localStorage.getItem(KEY);
-  const old = localStorage.getItem(KEY_V2);
-  const v = raw !== null ? Number(raw) : old !== null ? FROM_V2[Number(old)] : NORMAL;
-  if (UI_SCALES[v]) index = v;
-} catch { /* default */ }
+const raw = readPref(KEY);
+const old = readPref(KEY_V2);
+const start = raw !== null ? Number(raw) : old !== null ? FROM_V2[Number(old)] : NORMAL;
+if (UI_SCALES[start]) index = start;
 
 export function uiScaleIndex(): number { return index; }
 export function uiScale(): number { return UI_SCALES[index].value; }
@@ -34,7 +33,7 @@ export function uiScaleLabel(): string { return `${UI_SCALES[index].label} ${Mat
 
 export function setUiScaleIndex(i: number): void {
   index = ((i % UI_SCALES.length) + UI_SCALES.length) % UI_SCALES.length;
-  try { localStorage.setItem(KEY, String(index)); } catch { /* ignore */ }
+  writePref(KEY, String(index));
   events.emit('change', uiScale());
 }
 

@@ -1,0 +1,53 @@
+// Lint rules for mistakes this project has already made. Each message says why it breaks and what to write
+// instead, so whoever hits it can fix it without digging. Add one whenever a review catches a new kind of bug.
+import parser from '@typescript-eslint/parser';
+
+const storage = {
+  selector: "Identifier[name=/^(localStorage|sessionStorage)$/], Literal[value=/^(localStorage|sessionStorage)$/]",
+  message: 'Direct browser storage. ROOT CAUSE: storage throws when blocked, and progress written here skips migrate() and the clamps in GameState. FIX: put progress in GameState (toSave / fromSave) and call SaveSystem.save(); for a device setting use readPref() / writePref() from src/state/SaveSystem.ts.',
+};
+const three = {
+  selector: "ImportDeclaration[importKind!='type'][source.value=/^three(\\u002F|$)/]",
+  message: "Three.js imported at runtime. ROOT CAUSE: it lands in the main bundle, so 2D Lite players download the 3D engine. FIX: use `import type`, and keep runtime 3D code in a src/render3d/ set loaded through backdropModule(() => import(...)).",
+};
+const set3d = {
+  selector: "ImportDeclaration[importKind!='type'][source.value=/render3d\\u002F(?!(backdrop|graphicsMode)$)/]",
+  message: 'A 3D set imported at runtime. ROOT CAUSE: it pulls Three.js into the main bundle for 2D Lite players. FIX: `import type` for its types, and backdropModule(() => import(...)) for the code. Only render3d/backdrop and render3d/graphicsMode are safe to import directly.',
+};
+const CAMERA = 'callee.object.property.name=/^main$|cam(era)?$/i';
+const camera = [
+  {
+    selector: `CallExpression[callee.property.name='setVisible'][arguments.0.value=false][${CAMERA}]`,
+    message: 'Camera hidden with setVisible(false). ROOT CAUSE: a hidden camera stops running its fades, so goTo() waits forever and the game locks. FIX: hide the art with showArt(), or give the camera alpha 0 and a clear background.',
+  },
+  {
+    selector: `CallExpression[callee.property.name='setBounds'][${CAMERA}]`,
+    message: 'Camera setBounds(). ROOT CAUSE: it assumes a centered origin, but every camera here is zoomed 2x from the top-left (src/main.ts), so scrolling clamps in the wrong place. FIX: clamp scrollX / scrollY by hand, as FishingScene does.',
+  },
+];
+const sceneStart = {
+  selector: "CallExpression[callee.property.name='start'][callee.object.property.name='scene']",
+  message: 'Direct scene.start(). ROOT CAUSE: it skips the double-navigation guard (two scenes can start and soft-lock), and without data Phaser reuses the previous start data. FIX: goTo(this, key, data) from src/ui/widgets.ts.',
+};
+const patience = {
+  selector: 'Identifier[name=/patience|impatient|(guest|customer|order)(Timer|Countdown|Timeout)/i]',
+  message: 'Looks like a customer patience timer. ROOT CAUSE: cooking is about precision, and guests never leave or lose satisfaction with time. FIX: remove the timer and put the challenge in doneness, seasoning or topping.',
+};
+const skipped = {
+  selector: "MemberExpression[object.name=/^(it|test|describe)$/][property.name=/^(skip|only|todo|fails|skipIf|runIf)$/]",
+  message: 'Test switched off. ROOT CAUSE: a skipped or focused test makes npm run verify pass without checking the rule. FIX: fix the code under test, or delete the test in a PR that says why the behavior is gone.',
+};
+
+const only = (files, ...rules) => ({ files, rules: { 'no-restricted-syntax': ['error', ...rules.flat(2)] } });
+const everywhere = [camera, patience];
+
+export default [
+  { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },
+  // Later entries replace earlier ones for the same file, so each lists everything that applies to it.
+  only(['src/**/*.ts'], storage, three, set3d, sceneStart, everywhere),
+  only(['src/render3d/**/*.ts', 'src/demo/**/*.ts'], storage, everywhere),
+  only(['src/render3d/{backdrop,graphicsMode}.ts'], storage, three, everywhere),
+  only(['src/state/SaveSystem.ts'], three, set3d, sceneStart, everywhere),
+  only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], storage, three, set3d, everywhere),
+  only(['tests/**/*.ts'], skipped),
+];

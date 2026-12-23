@@ -6,8 +6,8 @@
 // and seasoning/topping trays are HTML "Moonlit Ember Glass" (src/ui/dom/cookingOverlay.ts).
 import Phaser from 'phaser';
 import {
-  AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
-  JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
+  JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
 import { fruitById } from '../config/fruitStandData';
@@ -18,7 +18,7 @@ import { GrillMinigame, donenessOf, type FlipGrade } from '../systems/GrillMinig
 import { recordPlate } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { showAwards } from '../ui/milestonePopup';
-import { accuracy, payout, type Order } from '../systems/RatingSystem';
+import { accuracy, platePay, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
@@ -454,13 +454,9 @@ export class CookingScene extends Phaser.Scene {
     // Perfect-plate streak: plate 2 of a streak earns +10%, plate 3 +20%, and so on. Any miss resets it.
     const perfect = acc >= PERFECT_ACCURACY;
     this.streak = perfect ? this.streak + 1 : 0;
-    const streakBonus = perfect ? (this.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
-    // Fresh-Packed tip (v0.4): a 100%-filled cooler adds +10% to every plate tonight (a Burnt plate still pays $0).
-    const tip = state.tightPack ? TIGHT_PACK_TIP : 0;
-    // Crispy Flip (v0.5): a sweet-spot flip adds a small sear tip on top.
-    const flipTip = slot.flip === 'crispy' && !burnt ? CRISPY_FLIP_TIP : 0;
-    const base = payout(fish.species, acc, craving, done);
-    const pay = Math.round(base * (1 + streakBonus + tip + flipTip));
+    const { base, pay, streakBonus, flipTip } = platePay({
+      species: fish.species, acc, craving, doneness: done, streak: this.streak, tightPack: state.tightPack, crispy: slot.flip === 'crispy',
+    });
     // Fresh juice (v0.8): once the jug is full, a glass goes out with every paid plate. Flat tip on top, never multiplied.
     const juice = !burnt && this.jug && jugFull(this.jug) ? Phaser.Math.Between(JUICE_TIP.min, JUICE_TIP.max) : 0;
     // Luxury Reef Garnish (v0.6): one abalone (then uni) per paid plate while the toggle is on. Its own line, never multiplied.

@@ -1,6 +1,8 @@
 // Procedural retro Web Audio: every sound is synthesized at runtime, no audio files needed.
 // SFX and ambience run on separate buses so each can be muted from the pause menu.
 
+import { readPref, writePref } from '../state/SaveSystem';
+
 const PREFS_KEY = 'jeju-fishing-audio-v1';
 
 type Ambient = 'day' | 'night' | null;
@@ -28,7 +30,7 @@ class AudioManager {
 
   constructor() {
     try {
-      const p = JSON.parse(localStorage.getItem(PREFS_KEY) ?? '{}') as { sfx?: boolean; music?: boolean };
+      const p = JSON.parse(readPref(PREFS_KEY) ?? '{}') as { sfx?: boolean; music?: boolean };
       this.sfxMuted = !!p.sfx;
       this.musicMuted = !!p.music;
     } catch { /* defaults */ }
@@ -72,7 +74,7 @@ class AudioManager {
   }
 
   private savePrefs() {
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify({ sfx: this.sfxMuted, music: this.musicMuted })); } catch { /* ignore */ }
+    writePref(PREFS_KEY, JSON.stringify({ sfx: this.sfxMuted, music: this.musicMuted }));
   }
 
   setSfxMuted(v: boolean): void {

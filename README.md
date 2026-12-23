@@ -10,7 +10,11 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # tsc --noEmit + production build into dist/
 npm run typecheck
+npm run verify     # every check: types, lint, unit tests, build and a headless playthrough
 ```
+
+`npm run verify` needs a browser for the playthrough. Run `npx playwright install chromium` once on a new computer.
+It saves screenshots to `artifacts/verify/`. What's being built next is in `docs/QUEUE.md`.
 
 ## Controls
 

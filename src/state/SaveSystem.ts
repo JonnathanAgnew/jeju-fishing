@@ -1,10 +1,20 @@
 // localStorage persistence. The run saves each morning, after night results and after every purchase
 // or cosmetic change. The avatar is also kept under its own key so a New Game starts from your last look.
+// This is the only file that touches localStorage (enforced by eslint.config.js): device settings such as
+// UI scale, mutes and graphics mode go through readPref() / writePref().
 import { SAVE_KEY } from '../config/gameConfig';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
-import { SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
+import { GameState, SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
 
 const AVATAR_KEY = 'jeju-fishing-avatar-v1';
+
+/** A device setting, or null when it was never saved or storage is unavailable. */
+export function readPref(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+export function writePref(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* storage unavailable */ }
+}
 
 export const SaveSystem = {
   hasSave(): boolean {
@@ -25,6 +35,16 @@ export const SaveSystem = {
     } catch {
       return false;
     }
+  },
+  /** The saved run as a throwaway state, leaving the live one alone. Null without a readable save. */
+  peek(): GameState | null {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const probe = new GameState();
+      probe.fromSave(migrate(JSON.parse(raw)));
+      return probe;
+    } catch { return null; }
   },
   /** Restore the last-used avatar (call once at boot, before any save is loaded). */
   loadAvatar(): void {
