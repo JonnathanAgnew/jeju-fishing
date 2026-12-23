@@ -94,5 +94,5 @@ kbd { font: inherit; font-size: 12px; color: var(--soft); border: 1px solid var(
   .hint { bottom: 62px; border-radius: 18px; width: max-content; }
 }
 @media (max-height: 620px) { .card .pic { height: 58px; } .card canvas { zoom: 1.35; } .card [data-gear='rod'] canvas { zoom: 1.7; } }
-@media (max-height: 480px) { .card .pic, .card h2 { display: none; } .hint { width: max-content; } }
+@media (max-height: 480px) { .card .pic, .card h2 { display: none; } .hint { width: max-content; } body:not([data-scene='harbor']) .hint { left: 12px; transform: none; text-align: left; border-radius: 18px; max-width: calc(100vw - 230px); } }
 @media (prefers-reduced-motion: reduce) { .toast { animation-timing-function: steps(1); } #stage { transition: none; } }
