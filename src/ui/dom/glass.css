@@ -192,6 +192,9 @@
 }
 .g-cycle:hover { background: rgba(255, 255, 255, 0.14); }
 .g-cycle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.g-cycle:disabled { opacity: 0.55; cursor: default; }
+.g-note { margin: 0 0.2em 0.3em; max-width: 19em; font-size: 0.82em; font-weight: 500; line-height: 1.35; color: var(--glass-text); opacity: 0.8; }
+.g-note[hidden] { display: none; }
 .g-divider { height: 1px; margin: 0.45em 0; background: linear-gradient(90deg, transparent, var(--glass-rim), transparent); border: 0; }
 
 @media (prefers-reduced-motion: reduce) {

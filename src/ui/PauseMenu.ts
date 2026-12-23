@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { audio } from '../systems/AudioManager';
 import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { goTo } from './widgets';
+import { graphicsRow } from './dom/graphicsRow';
 import { glassButton, glassSwitch, h, mountSceneUi, type GlassTheme } from './dom/UiOverlay';
 
 function pauseIcon(): SVGSVGElement {
@@ -65,6 +66,7 @@ export class PauseMenu {
       glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
       glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
+      graphicsRow(),
       h('div', { class: 'g-divider' }),
       glassButton('Return to Title', () => { this.resume(); audio.stopLoops(); goTo(this.scene, 'Title'); }, { variant: 'danger' }),
       h('div', { class: 'foot' }, h('b', {}, 'Esc'), ' or ', h('b', {}, 'P'), ' to resume'));
