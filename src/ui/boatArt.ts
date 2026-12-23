@@ -3,8 +3,8 @@
 import Phaser from 'phaser';
 import { DECAL_COLORS, FIRST_DECAL_LEVEL, PAINTS } from '../config/boatCosmeticsData';
 import { state, type BoatCosmetics } from '../state/GameState';
-import { stickerTexture } from './stickers';
-import { BOAT_MODELS, paintBoat, waterlineSpan } from './boat/boatModels';
+import { stickerColors } from './stickers';
+import { type BoatLayers, BOAT_MODELS, paintBoat, waterlineSpan } from './boat/boatModels';
 
 export interface BoatLook {
   level: number; // 1-6 (BOATS index + 1)
@@ -59,11 +59,11 @@ function decalOf(look: BoatLook): [number, number] | null {
   return [d.active, DECAL_COLORS[d.color]?.color ?? DECAL_COLORS[0].color];
 }
 
-function stickerColors(scene: Phaser.Scene, rival: number): [number, number] {
-  const key = stickerTexture(scene, rival);
-  const rim = scene.textures.getPixel(1, 4, key);
-  const mid = scene.textures.getPixel(4, 4, key);
-  return [rim ? rim.color : 0xf5d94a, mid ? mid.color : 0xe0402a];
+const stickersOf = (look: BoatLook): number[] => [...new Set(look.stickers)].filter((r) => r >= 0).sort((a, b) => a - b).slice(0, 4);
+
+/** The painted pixel layers of a look (paint, decal, stickers), without any texture. */
+export function boatLayers(look: BoatLook): BoatLayers {
+  return paintBoat(clampLevel(look.level), hullColorOf(look), decalOf(look), stickersOf(look).map(stickerColors));
 }
 
 /** Build (or reuse) the back/front textures for a look. */
@@ -71,11 +71,11 @@ function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string
   const level = clampLevel(look.level);
   const hull = hullColorOf(look);
   const decal = decalOf(look);
-  const stickers = [...new Set(look.stickers)].filter((r) => r >= 0).sort((a, b) => a - b).slice(0, 4);
+  const stickers = stickersOf(look);
   const id = `boat2-${level}-${hull.toString(16)}-${decal ? decal.join('.') : 'x'}-${stickers.join('') || 'x'}`;
   const keys = { back: `${id}-back`, front: `${id}-front` };
   if (scene.textures.exists(keys.front)) return keys;
-  const layers = paintBoat(level, hull, decal, stickers.map((r) => stickerColors(scene, r)));
+  const layers = boatLayers(look);
   for (const [key, grid] of [[keys.back, layers.back], [keys.front, layers.front]] as const) {
     const tex = scene.textures.createCanvas(key, grid.w, grid.h)!;
     grid.paint(tex.getContext(), 2);

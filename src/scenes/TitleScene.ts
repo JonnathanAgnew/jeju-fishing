@@ -1,12 +1,17 @@
 import Phaser from 'phaser';
 import { SAVE_KEY } from '../config/gameConfig';
-import { SaveSystem } from '../state/SaveSystem';
+import { migrate, SaveSystem } from '../state/SaveSystem';
 import { GameState, state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { goTo, money, onKey } from '../ui/widgets';
 import { createFloridaLake } from '../ui/lake/lakeArt';
+import { graphicsRow } from '../ui/dom/graphicsRow';
 import { glassButton, glassSwitch, h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from '../ui/uiScale';
+import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
+import type { HarborBackdrop3D, HarborState } from '../render3d/HarborBackdrop3D';
+
+const TITLE_3D = backdropModule<HarborState>(() => import('../render3d/HarborBackdrop3D').then((m) => m.HarborBackdrop3D));
 
 /** Gear icon (inline SVG, so it stays sharp at any DPI). */
 function gearIcon(): SVGSVGElement {
@@ -24,6 +29,19 @@ function gearIcon(): SVGSVGElement {
   return svg;
 }
 
+const depthOf = (o: Phaser.GameObjects.GameObject): number => (o as Phaser.GameObjects.Image).depth ?? 0;
+
+/** The saved run as a throwaway state (the live one is only loaded by Continue), or null. */
+function savedGame(): GameState | null {
+  if (!SaveSystem.hasSave()) return null;
+  const probe = new GameState();
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) probe.fromSave(migrate(JSON.parse(raw)));
+    return probe;
+  } catch { return null; }
+}
+
 export class TitleScene extends Phaser.Scene {
   constructor() { super('Title'); }
 
@@ -37,11 +55,39 @@ export class TitleScene extends Phaser.Scene {
       if (st >= Phaser.Scenes.START && st < Phaser.Scenes.SHUTDOWN) this.scene.stop(key);
     }
     this.cameras.main.fadeIn(500, 12, 42, 68);
-    createFloridaLake(this);
+    this.attach3d(captureArt(this, () => createFloridaLake(this)).objects);
     audio.setAmbient(null);
     audio.stopLoops();
 
     this.buildUi();
+  }
+
+  /**
+   * The 3D harbor with your own boat, fisher and cat, over the 2D lake. The 3D code arrives a moment
+   * after the first screen, so then a still of the lake fades out on top of the new set.
+   */
+  private attach3d(lake: Phaser.GameObjects.GameObject[]): void {
+    const you = savedGame() ?? Object.assign(new GameState(), { avatar: state.avatar });
+    let opening = true;
+    let still: Phaser.GameObjects.RenderTexture | null = null;
+    attachBackdrop<HarborState, HarborBackdrop3D>(this, {
+      module: TITLE_3D,
+      state: () => ({
+        mode: 'title', rodLevel: you.rodLevel, avatar: you.avatar, cat: you.catCosmetics, surfboard: you.lastSurfboard, boards: you.savedSurfboards,
+        boat: { level: you.boatLevel, cosmetics: you.boatCosmetics, stickers: [...you.rivalsPassed] },
+      }),
+      on3d: (on) => {
+        if (still) { this.tweens.killTweensOf(still); still.destroy(); still = null; }
+        if (on && !opening) {
+          const rt = still = this.add.renderTexture(0, 0, 480, 270).setOrigin(0).setDepth(100);
+          rt.draw([...lake].sort((a, b) => depthOf(a) - depthOf(b)));
+          // The delay lets the first 3D frames compile their shaders behind the still.
+          this.tweens.add({ targets: rt, alpha: 0, delay: 250, duration: 900, ease: 'Sine.easeInOut', onComplete: () => { rt.destroy(); if (still === rt) still = null; } });
+        }
+        showArt(this, lake, !on);
+      },
+    });
+    opening = false;
   }
 
   /**
@@ -65,7 +111,7 @@ export class TitleScene extends Phaser.Scene {
       settings.hidden = !open;
       gear.setAttribute('aria-expanded', String(open));
     };
-    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.6 Alpha')), settings);
+    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.8 Alpha')), settings);
     // Click anywhere else closes the popover.
     const outside = (e: PointerEvent) => {
       if (!settings.hidden && !settings.contains(e.target as Node) && !gear.contains(e.target as Node)) toggleSettings(false);
@@ -75,15 +121,8 @@ export class TitleScene extends Phaser.Scene {
 
     // Left: floating pills, no card behind them.
     const hasSave = SaveSystem.hasSave();
-    let summary: string | null = null;
-    if (hasSave) {
-      const probe = new GameState();
-      try {
-        const raw = localStorage.getItem(SAVE_KEY);
-        if (raw) probe.fromSave(JSON.parse(raw));
-        summary = `Day ${probe.day} · ${money(probe.money)} in the jar`;
-      } catch { /* ignore */ }
-    }
+    const probe = savedGame();
+    const summary = probe && `Day ${probe.day} · ${money(probe.money)} in the jar`;
     const menu = h('nav', { class: 'menu', 'aria-label': 'Main menu' });
     if (hasSave) {
       menu.append(glassButton([h('span', { class: 'tri', 'aria-hidden': 'true' }, '▶'), 'Continue'], () => this.continueGame(), { variant: 'primary' }));
@@ -118,7 +157,8 @@ export class TitleScene extends Phaser.Scene {
       glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
       glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
       h('div', { class: 'g-divider' }),
-      h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn));
+      h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
+      graphicsRow());
     panel.hidden = true;
     return panel;
   }

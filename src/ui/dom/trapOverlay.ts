@@ -3,7 +3,7 @@
 // the summary card. The scene owns all state; this only paints it. Only buttons take the pointer, so
 // holding the mouse anywhere on the water cranks the winch.
 import type Phaser from 'phaser';
-import { HAUL, LOOT, LOOT_KINDS, type LootKind } from '../../config/trapData';
+import { GRADE_NAME, HAUL, LOOT, LOOT_KINDS, type LootKind, type SpotGrade } from '../../config/trapData';
 import type { Loot } from '../../systems/TrapHaul';
 import { money } from '../widgets';
 import { critterImage } from '../traps/critters';
@@ -128,6 +128,16 @@ export class TrapOverlay {
     }
   }
 
+  /** What kind of ground this pot soaked on, called out beside it as it surfaces (world units). */
+  stamp(x: number, y: number, grade: SpotGrade): void {
+    const el = h('span', { class: 'tr-stamp', role: 'status' }, `${GRADE_NAME[grade]} spot`);
+    el.dataset.grade = grade;
+    el.style.left = pct(x / 480);
+    el.style.top = pct(y / 270);
+    el.addEventListener('animationend', () => el.remove());
+    this.layer.append(el);
+  }
+
   // ------------------------------------------------------------------ summary
 
   showSummary(s: HaulSummary): void {
@@ -152,7 +162,7 @@ export class TrapOverlay {
     const card = this.card = h('section', { class: 'glass tr-card', role: 'dialog', 'aria-label': 'Haul summary' },
       h('h2', {}, empty ? 'Nothing this morning' : 'Morning haul'), body, actions);
     this.layer.append(card);
-    if (empty) this.actions(actions, false);
+    if (empty) this.nextSteps(actions);
     else actions.append(glassButton(`Sell the haul for ${money(s.total)}`, this.hooks.onSell, { variant: 'primary', class: 'tr-main' }));
     this.focusMain();
   }
@@ -164,22 +174,13 @@ export class TrapOverlay {
     const jar = h('span', {}, '');
     card.querySelector('.tr-total')!.replaceChildren(h('span', {}, 'In your jar'), jar);
     card.classList.add('is-sold');
-    this.actions(card.querySelector('.tr-actions')!, false);
+    this.nextSteps(card.querySelector('.tr-actions')!);
     this.focusMain();
     return { jar: (n) => { jar.textContent = money(n); } };
   }
 
-  /** The pots are back in the water. */
-  dropped(): void {
-    const card = this.card!;
-    this.actions(card.querySelector('.tr-actions')!, true);
-    this.focusMain();
-  }
-
-  private actions(el: HTMLElement, soaking: boolean): void {
-    el.replaceChildren(...(soaking
-      ? [h('p', { class: 'tr-soak', role: 'status' }, 'Soaking now. Haul them tomorrow.'), glassButton('Back to the harbor', this.hooks.onHarbor, { variant: 'primary', class: 'tr-main' })]
-      : [glassButton('Drop the pots again', this.hooks.onDrop, { variant: 'primary', class: 'tr-main' }), glassButton('Back to the harbor', this.hooks.onHarbor, { class: 'tr-second' })]));
+  private nextSteps(el: HTMLElement): void {
+    el.replaceChildren(glassButton('Drop the pots again', this.hooks.onDrop, { variant: 'primary', class: 'tr-main' }), glassButton('Back to the harbor', this.hooks.onHarbor, { class: 'tr-second' }));
   }
 
   private focusMain(): void { this.card?.querySelector<HTMLButtonElement>('.tr-main')?.focus({ preventScroll: true }); }

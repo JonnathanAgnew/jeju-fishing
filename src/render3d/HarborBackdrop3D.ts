@@ -1,0 +1,366 @@
+// The Harbor Shop and Title set: a pier, a shack and a basalt headland at sunset, with the player's own
+// boat, fisher, cat and surfboard. One world, two camera framings (FRAMES).
+//
+// Harbor: the glass cards leave a clear column of about 200 canvas px in the middle and a strip above the
+// Locations bar, so the fisher and the cats stand in the column with the
+// surfboard rack behind them, and the boat floats in the strip below.
+import * as THREE from 'three';
+import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
+import type { CatCosmetics } from '../config/catCosmeticsData';
+import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../state/GameState';
+import type { BoatLook } from '../ui/boatArt';
+import type { CatKind, HarborCats } from '../ui/shop/harborArt';
+import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops';
+import { playerBoat, playerCat } from './art/gameArt';
+import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
+import type { Backdrop3D, PhaserView } from './backdrop';
+import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, makeWater, piling, pixTex, shack, skyDome, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { disposeTree } from './RenderCore';
+import { SurfRack3D } from './surfRack3d';
+import { toPhaser } from './windowCamera';
+
+interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
+export type HarborState = Common & (
+  /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
+  | { mode: 'harbor'; cats: HarborCats }
+  | { mode: 'title'; cat: CatCosmetics });
+
+const DECK_Y = 1.8;
+const BOAT_Z = 4.1;
+/** Eye position, look-at point and lens per screen. Parallax orbits the eye around the look-at point. */
+const FRAMES = {
+  harbor: { eye: new THREE.Vector3(0, 8.2, 26), at: new THREE.Vector3(0, 3.7, 0), fov: 38, sway: 0.07, nod: 0.03, focus: 0.35 },
+  title: { eye: new THREE.Vector3(-4.6, 7.4, 24.5), at: new THREE.Vector3(0.7, 4.0, 0), fov: 40, sway: 0.09, nod: 0.03, focus: 0.33 },
+};
+
+// The cats are painted by the Harbor's own 2D painter into one small canvas that stands on the pier's
+// front edge, so every pose, heart, note and the fishing line match the 2D dock exactly.
+const CATS = { x: 226, y: 116, w: 116, h: 92, deck: 176, mid: 281, scale: 1.3 };
+const CATS_X = 0.75, CATS_Z = 2.02;
+
+const css = new Map<number, string>();
+const rgba = (c: number, a: number): string => {
+  const k = c * 256 + Math.round(a * 255);
+  let s = css.get(k);
+  if (!s) css.set(k, s = `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${a})`);
+  return s;
+};
+
+function chalkSign(): Canvas {
+  const lines = ["JAY'S BAIT", '& TACKLE'], w = labelWidth(lines[0]) + 10;
+  return makeCanvas(w, 21, (ctx) => {
+    ctx.fillStyle = '#1c1218'; ctx.fillRect(0, 0, w, 21);
+    ctx.fillStyle = '#9a6440'; ctx.fillRect(1, 1, w - 2, 19);
+    ctx.fillStyle = '#21353a'; ctx.fillRect(3, 3, w - 6, 15);
+    lines.forEach((s, i) => label(ctx, s, Math.round((w - labelWidth(s)) / 2), 5 + i * 7, '#ffe9a8'));
+  });
+}
+const GULL = ['..ww.....', '.wkww....', 'ooww.....', '..wwwwgg.', '..wwggggk', '...wwwww.', '....o.o..'];
+const GULL_PAL = { w: 0xf4f0f4, k: 0x1a1a22, o: 0xf0a030, g: 0x8a90a8 };
+const FLOWER = ['.y.y.', 'yYyYy', '.gyg.', '..g..', '.gg..'];
+
+export class HarborBackdrop3D implements Backdrop3D<HarborState> {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 420);
+  readonly grade: Grade = { focus: 0.35, blur: 1, exposure: 1.0, sat: 1.18, bloom: 0.42, tint: 0xfff4ec };
+
+  private frame: typeof FRAMES.harbor = FRAMES.harbor;
+  private arm = new THREE.Vector3();
+  private aim = new THREE.Spherical();
+  private view: PhaserView | null = null;
+  private t = 0;
+
+  private water!: Reflector;
+  private lamps: Lantern[] = [];
+  private embers!: Embers;
+  private smoke = new Smoke(18);
+  private bits = new Bits(90);
+  private faces: THREE.Object3D[] = [];
+  private player!: Billboard;
+  private diver = new THREE.Group();
+  private gulls: { b: Billboard; phase: number }[] = [];
+
+  /** The rack stands at the back of the pier; the board on show leans on the mid mast, tail on the planks. */
+  private surf = new SurfRack3D(new THREE.Vector3(0.82, DECK_Y, -1.05), new THREE.Vector3(2.5, DECK_Y - 0.05, 1.0), -0.16);
+  private boatG = new THREE.Group();
+  private rodG = new THREE.Group();
+  private boatKey = '';
+  private hop = 0;
+  private bow = new THREE.Vector3();
+  private rope!: THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+
+  private cats: HarborCats | null = null;
+  private catG = new THREE.Group();
+  private catCtx: CanvasRenderingContext2D | null = null;
+  private catTex: THREE.CanvasTexture | null = null;
+  private catStep = -1;
+  private catPen: Parameters<HarborCats['draw']>[0] | null = null;
+  private titleCat: Billboard | null = null;
+
+  mount(s: HarborState): void {
+    this.frame = FRAMES[s.mode];
+    this.camera.fov = this.frame.fov;
+    this.grade.focus = this.frame.focus;
+    this.buildLight();
+    this.buildLand();
+    this.buildPier();
+    this.buildProps(s);
+    this.rodG.position.set(-2.72, DECK_Y + 0.1, 1.42);
+    this.scene.add(this.boatG, this.rodG, this.surf, this.bits);
+    this.refit(s);
+    if (s.mode === 'harbor') this.buildCats(s.cats);
+    else {
+      this.titleCat = this.stand(playerCat(s.cat), 0.55, 1.35, DECK_Y, 1.35, 0.45);
+      this.titleCat.add2('sit', playerCat(s.cat)).add2('swish', playerCat(s.cat, { t: 0.5 })).add2('blink', playerCat(s.cat, { blink: true }));
+      this.haenyeo();
+    }
+  }
+
+  syncState(s: HarborState): void {
+    const boats = JSON.stringify(s.boat), same = this.boatKey.startsWith(boats, 1);
+    this.refit(s);
+    if (same) return;
+    this.hop = 1;
+    for (let i = 0; i < 44; i++) this.bits.emit((Math.random() - 0.5) * 5, 0.1, BOAT_Z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3, 2 + Math.random() * 4, (Math.random() - 0.5) * 3, { g: 11, life: 0.9, size: 1 + Math.random(), color: i % 3 ? 0xffe6b0 : 0xa8f0f0, power: 1.4 });
+  }
+
+  // ---------- the set ----------
+  private buildLight(): void {
+    const s = this.scene, sun = new THREE.Vector3(6.3, 3.6, -68);
+    s.fog = new THREE.Fog(0xe08a80, 52, 210);
+    s.add(skyDome([0xffcf8a, 0xf89a68, 0xd86a78, 0x8c4c86, 0x453a7e, 0x2a2a5e], sun, 0xffd890, 0.0011, 0.5));
+    s.add(new THREE.HemisphereLight(0xc8a8e0, 0x86505c, 1.45));
+    const key = new THREE.DirectionalLight(0xffa468, 3.3);
+    key.position.set(11, 12, -20); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
+    Object.assign(key.shadow.camera, { left: -22, right: 22, top: 20, bottom: -20, near: 1, far: 70 });
+    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.05; key.shadow.radius = 3;
+    const fill = new THREE.DirectionalLight(0xdcd2ee, 1.45); fill.position.set(-6, 7, 18);
+    s.add(key, key.target, fill);
+    this.water = makeWater({ w: 300, d: 230, x: 0, z: -70, deep: 0x1c3a5c, shallow: 0x2f7a88, sun: new THREE.Vector3(6.3, 5.6, -68), sunColor: 0xc8804e, alpha: 0.82, posts: POSTS, sky: 0xf0a080 });
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(110, 70), flat(0x1a3044, 1)); bed.rotation.x = -Math.PI / 2; bed.position.set(0, -3, -10);
+    s.add(this.water, bed);
+    this.embers = new Embers(70, { x: [-13, 15], y: [0.4, 9], z: [-12, 8] }, [0xffa040, 0xffd27a, 0xff7a3a], 0.045, 0.08);
+    s.add(this.embers);
+  }
+
+  private stand(c: Canvas, x: number, z: number, y: number, scale = 1, self = 0.34): Billboard {
+    const b = new Billboard(c, x, y, z, self, scale);
+    this.faces.push(b); this.scene.add(b);
+    return b;
+  }
+
+  private buildLand(): void {
+    const s = this.scene;
+    // Headland: grass and tangerine trees on hexagonal basalt columns.
+    const CX = -7.4, CZ = -13.4;
+    const inland = (x: number, z: number) => Math.hypot((x - CX) / 9.4, (z - CZ) / 6.8);
+    const hills = (x: number, z: number) => 1.7 + Math.max(0, 1 - inland(x, z)) * 2.5 + Math.sin(x * 0.8) * 0.12 + Math.sin(z * 1.1) * 0.12;
+    s.add(ground(21, 16, CX, CZ, (x, z) => (inland(x, z) < 1 ? hills(x, z) : -2.5), grassTex(), 2.2));
+    s.add(columns(hexGrid(CX - 12.5, CX + 12.5, CZ - 9, CZ + 9, (x, z) => {
+      const d = inland(x, z);
+      if (d < 0.86 || d > 1.27) return null;
+      return { top: Math.max(-0.4, (1.27 - d) * 5.6 + Math.sin(x * 7.1 + z * 3.7) * 0.4), bottom: -3, tint: 0xf0e4ee };
+    })));
+    s.add(columns(hexGrid(14, 28, -16, 1, (x, z) => { const d = Math.hypot((x - 21) / 7, (z + 8) / 7); return d > 1 ? null : { top: 0.4 + (1 - d) * 3.4 + Math.sin(x * 5 + z * 9) * 0.35, bottom: -3 }; })));
+    const plant = (c: Canvas, x: number, z: number, k: number, self = 0.34) => this.stand(c, x, z, hills(x, z) - 0.12, k, self);
+    plant(pineTree(), -9.6, -17.6, 1.35); plant(pineTree(7), -14, -14, 1.25);
+    plant(citrusTree(2), -2.9, -13.0, 1.15); plant(citrusTree(5), -6.2, -11.6, 1.05); plant(citrusTree(9), -0.6, -15.4, 0.95); plant(citrusTree(4), -10.8, -10.8, 1.05);
+    plant(stoneGrandfather(), -0.7, -11.4, 1.3, 0.42);
+    this.stand(pineTree(12), 18.5, -9, 2.8, 1.3); this.stand(citrusTree(3), 21.5, -6.5, 3.2, 1.05);
+    const r = rng(12), flower = fromRows(FLOWER, { y: 0xf5d94a, Y: 0xfff0a0, g: 0x3f7a40 });
+    for (let i = 0; i < 44; i++) { const a = r() * 6.28, d = 0.2 + r() * 0.66; plant(flower, CX + Math.cos(a) * 9.4 * d, CZ + Math.sin(a) * 6.8 * d, 1.1, 0.45).castShadow = false; }
+    // Batdam: a low dry-stone wall.
+    const stones = new THREE.InstancedMesh(new THREE.BoxGeometry(0.56, 0.36, 0.42), flat(0x6a6276, 1), 44), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1);
+    for (let i = 0; i < 44; i++) {
+      const u = i % 22, x = -13.8 + u * 0.55 + r() * 0.1, z = -8.9 - Math.sin(u * 0.3) * 0.5;
+      stones.setMatrixAt(i, m.compose(new THREE.Vector3(x, hills(x, z) + (i > 21 ? 0.46 : 0.12), z), q.setFromAxisAngle(up, r() * 0.5), one));
+    }
+    stones.castShadow = stones.receiveShadow = true; s.add(stones);
+
+    // Distant Hallasan and Seongsan, left soft by the tilt-shift.
+    const far = (f: (x: number) => number, w: number, d: number, x: number, z: number, color: number) => {
+      const g = new THREE.PlaneGeometry(w, d, 72, 24).rotateX(-Math.PI / 2), p = g.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < p.count; i++) { const e = 1 - Math.pow(Math.abs(p.getZ(i)) / (d / 2), 2); p.setY(i, f(p.getX(i)) * Math.max(0, e) - 0.3 + Math.sin(p.getX(i) * 2.1 + p.getZ(i) * 1.7) * 0.25 * e); }
+      g.computeVertexNormals();
+      const o = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, flatShading: true, fog: false })); o.position.set(x, 0, z); s.add(o);
+    };
+    far((x) => hallasan(x, 0, 38, 15), 76, 26, -12.5, -84, 0xb27a86);
+    far((x) => seongsan(x, 0, 9, 5), 19, 12, 25, -62, 0x9a6678);
+  }
+
+  private buildPier(): void {
+    const s = this.scene;
+    s.add(deck(-3.5, 16, -1.6, 1.9, DECK_Y, 3), deck(4.4, 16, -8.6, -1.6, DECK_Y - 0.01, 5));
+    const slip = deck(-3.4, 3.4, -1.05, 1.05, DECK_Y - 0.35, 8); slip.rotation.y = -Math.PI / 2; slip.position.set(7.4, 0, 5.0); s.add(slip);
+    for (const [x, z, , top] of PILES) s.add(piling(x, z, top));
+
+    const house = shack(); house.position.set(9.6, DECK_Y, -5.6); s.add(house);
+    this.smoke.position.set(12.7, DECK_Y + 5.4, -6.9);
+    s.add(box(0.7, 1.5, 0.7, flat(0x6a6070), 12.7, DECK_Y + 4.8, -6.9), this.smoke);
+
+    // Lantern line: pier end to the mid mast, on to the shack and out along the slip.
+    const post = darkWood([0.2, 1]);
+    const mast = (x: number, z: number, h: number) => { s.add(box(0.2, h, 0.2, post, x, DECK_Y + h / 2, z), box(0.34, 0.12, 0.34, post, x, DECK_Y + h, z)); return new THREE.Vector3(x, DECK_Y + h, z); };
+    const a = mast(-3.15, 1.2, 5.3), b = mast(3.25, 1.2, 5.3), c = new THREE.Vector3(5.6, DECK_Y + 4.2, -2.8), e = mast(8.5, 8.0, 3.7);
+    const runs: [THREE.Vector3, THREE.Vector3, number[], number][] = [[a, b, [16, 0, 0, 18], 0.75], [b, c, [], 0.2], [b, e, [0, 14], 0.7]];
+    for (const [p, q, power, sag] of runs) {
+      const w = wire(p, q, sag); s.add(w.mesh);
+      power.forEach((lum, i) => { const at = w.at((i + 0.42) / power.length); this.lamp(at.x, at.y, at.z, lum); });
+    }
+    for (let i = 0; i < 5; i++) this.lamp(5.7 + i * 1.95, DECK_Y + 3.05, -2.05);
+  }
+  private lamp(x: number, y: number, z: number, power = 0): void { const l = new Lantern(x, y, z, power); this.lamps.push(l); this.scene.add(l); }
+
+  private buildProps(st: HarborState): void {
+    const s = this.scene, crate = wood([0.5, 0.25]);
+    s.add(box(1, 0.9, 1, crate, 12.4, DECK_Y + 0.45, -0.6), box(0.8, 0.7, 0.8, crate, 12.2, DECK_Y + 1.25, -0.7), box(1, 0.9, 1, crate, 13.5, DECK_Y + 0.45, -0.3), box(0.9, 0.8, 0.9, crate, 4.7, DECK_Y + 0.4, -0.7));
+    for (const [x, z, c] of [[-3.0, -0.9, 0xf39a2b], [-2.45, -1.2, 0xe0402a], [-2.6, -0.6, 0xf5d94a], [5.5, -0.9, 0xe0402a], [5.9, -0.5, 0xf39a2b]]) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), flat(c)); b.position.set(x, DECK_Y + 0.3, z); b.castShadow = true; s.add(b); }
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, color: 0xd8c8a0, map: tex(makeCanvas(32, 32, (c) => { c.fillStyle = '#fff'; for (let i = 0; i < 32; i += 8) { c.fillRect(i, 0, 1, 32); c.fillRect(0, i, 32, 1); } }), { repeat: [1, 1] }) }));
+    net.position.set(-2.1, DECK_Y + 0.6, -1.65); net.castShadow = true; s.add(net);
+    // Mooring rope coil and cleat at the pier's edge.
+    const hemp = flat(0xd8b478);
+    for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.34 - i * 0.05, 0.06, 6, 14), hemp); o.rotation.x = Math.PI / 2; o.position.set(-2.75, DECK_Y + 0.07 + i * 0.1, 1.45); o.castShadow = true; s.add(o); }
+    s.add(box(0.5, 0.12, 0.14, flat(0x3a3444), CLEAT.x, DECK_Y + 0.18, CLEAT.z), box(0.16, 0.16, 0.12, flat(0x3a3444), CLEAT.x, DECK_Y + 0.08, CLEAT.z));
+
+    const sign = chalkSign(), sm = pixTex(sign), dark = flat(0x3a2424);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(sign.width * U * 0.95, sign.height * U * 0.95, 0.12), [0, 0, 0, 0, 1, 0].map((f) => (f ? new THREE.MeshStandardMaterial({ map: sm, emissiveMap: sm, emissive: 0xffffff, emissiveIntensity: 0.5 }) : dark)));
+    board.position.set(4.75, DECK_Y + 2.1, 1.2); board.castShadow = true; s.add(board);
+    s.add(box(0.12, 2.9, 0.12, dark, 6.1, DECK_Y + 1.45, 1.12), box(2.9, 0.12, 0.12, dark, 4.7, DECK_Y + 2.85, 1.12));
+
+    const pose = (p: string) => person(st.avatar, p);
+    this.player = this.stand(pose('idle0'), -1.75, 0.95, DECK_Y, 1.3, 0.42).add2('idle0', pose('idle0')).add2('idle1', pose('idle1')).add2('blink', pose('blink'));
+
+    const gull = fromRows(GULL, GULL_PAL);
+    for (const [x, y, z] of [[-3.15, DECK_Y + 5.36, 1.25], [8.5, DECK_Y + 3.76, 8.0]]) this.gulls.push({ b: this.stand(gull, x, z, y, 1.15, 0.4), phase: x });
+  }
+
+  /** Title only (the Harbor's cards would cut her in half): a haenyeo resting on her tewak float. */
+  private haenyeo(): void {
+    this.diver.position.set(-8.6, 0, 4.4);
+    const her = new Billboard(person(DIVER, 'idle0'), 0, -1.0, 0, 0.42, 0.95); her.castShadow = false; this.faces.push(her);
+    const float = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), new THREE.MeshStandardMaterial({ color: 0xff7a2a, emissive: 0x7a2a08, flatShading: true })); float.position.set(0.8, 0.1, 0.25);
+    this.diver.add(her, float); this.scene.add(this.diver);
+  }
+
+  /** Rebuild what changed: the surfboards, or the moored boat and the rod. */
+  private refit(s: Common): void {
+    this.surf.sync(s.boards, s.surfboard);
+    const key = JSON.stringify([s.boat, s.rodLevel]); // boat first: syncState compares that part
+    if (key === this.boatKey) return;
+    this.boatKey = key;
+    disposeTree(this.boatG); this.boatG.clear();
+    const art: BoatArt = playerBoat(s.boat), hull = boatHull(art);
+    this.boatG.add(hull);
+    // The rod leans on the lantern mast beside the fisher, line reeled in.
+    if (this.rodG.children.length === 0) this.faces.push(this.rodG);
+    disposeTree(this.rodG); this.rodG.clear();
+    const c = rod(s.rodLevel); c.getContext('2d')!.clearRect(55, 0, 9, 26);
+    const m = pixTex(c), g = new THREE.PlaneGeometry(c.width * U, c.height * U); g.translate((c.width / 2 - 4) * U, (22 - c.height / 2) * U, 0);
+    const pole = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: m, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: m, emissiveIntensity: 0.4 }));
+    pole.scale.setScalar(1.05); pole.rotation.z = 1.42; pole.castShadow = true;
+    this.rodG.add(pole);
+    this.bow.set((art.w / 2 - 4) * U, 0.55, 0);
+    if (!this.rope) {
+      this.rope = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(13 * 3), 3)), new THREE.LineBasicMaterial({ color: 0xe8c88c }));
+      this.rope.frustumCulled = false; this.scene.add(this.rope);
+    }
+  }
+
+  // ---------- cats ----------
+  private buildCats(cats: HarborCats): void {
+    this.cats = cats;
+    const c = makeCanvas(CATS.w, CATS.h), ctx = this.catCtx = c.getContext('2d')!, k = U * CATS.scale;
+    const pen = {
+      fillStyle(col: number, a = 1) { ctx.fillStyle = rgba(col, a); return pen; },
+      fillRect(x: number, y: number, w: number, h: number) { ctx.fillRect(x - CATS.x, y - CATS.y, w, h); return pen; },
+    };
+    this.catPen = pen as unknown as typeof this.catPen;
+    const map = this.catTex = pixTex(c);
+    const g = new THREE.PlaneGeometry(CATS.w * k, CATS.h * k);
+    g.translate((CATS.x + CATS.w / 2 - CATS.mid) * k, (CATS.deck - CATS.y - CATS.h / 2) * k, 0);
+    const plane = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.55 }));
+    plane.castShadow = true;
+    // The painter draws the cooler's front; a solid box behind it gives it a lid and sides.
+    const at = ((cats.mode === 1 || cats.mode === 3 ? 296 : 273) + 8 - CATS.mid) * k;
+    const chest = box(15.6 * k, 8 * k, 0.8, flat(0xdfe6ea), at, 4 * k, -0.43), lid = box(15.8 * k, 2.6 * k, 0.86, flat(0x3aa6b0), at, 9.2 * k, -0.45);
+    this.catG.add(plane, chest, lid);
+    this.catG.position.set(CATS_X, DECK_Y, CATS_Z);
+    // On fishing days he fishes off the side the boat leaves open.
+    if (cats.mode === 2) this.catG.scale.x = -1;
+    this.scene.add(this.catG); this.faces.push(this.catG);
+    this.paintCats();
+  }
+  private paintCats(): void {
+    this.catCtx!.clearRect(0, 0, CATS.w, CATS.h);
+    this.cats!.draw(this.catPen!, this.t);
+    this.catTex!.needsUpdate = true;
+  }
+
+  /** The cat under a Phaser world point, if any (with a little slack for small paws). */
+  catAt(px: number, py: number): CatKind | null {
+    if (!this.cats || !this.view) return null;
+    const boxes = this.cats.info().hitboxes, k = U * CATS.scale;
+    for (const kind of ['queen', 'tom'] as const) {
+      const r = boxes[kind];
+      if (!r) continue;
+      const corner = (x: number, y: number) => toPhaser(this.catG.localToWorld(new THREE.Vector3((x - CATS.mid) * k, (CATS.deck - y) * k, 0)), this.camera, this.view!);
+      const a = corner(r.x, r.y), b = corner(r.x + r.w, r.y + r.h);
+      if (px >= Math.min(a.x, b.x) - 1 && px <= Math.max(a.x, b.x) + 1 && py >= a.y - 1 && py <= b.y + 1) return kind;
+    }
+    return null;
+  }
+
+  // ---------- every frame ----------
+  update(dt: number, v: PhaserView): void {
+    this.view = v;
+    this.t += dt;
+    const t = this.t, f = this.frame, cam = this.camera;
+    const drift = v.reducedMotion ? 0 : Math.sin(t * 0.16) * 0.012;
+    this.aim.setFromVector3(this.arm.subVectors(f.eye, f.at));
+    this.aim.theta += v.look.x * f.sway + drift; this.aim.phi += v.look.y * f.nod;
+    cam.position.setFromSpherical(this.aim).add(f.at);
+    cam.lookAt(f.at);
+    const aspect = v.w / v.h;
+    if (cam.aspect !== aspect) { cam.aspect = aspect; cam.updateProjectionMatrix(); }
+    cam.updateMatrixWorld();
+
+    const yaw = Math.atan2(cam.position.x - f.at.x, cam.position.z - f.at.z);
+    for (const o of this.faces) o.rotation.y = yaw;
+    this.player.frame(t % 3.7 < 0.13 ? 'blink' : Math.floor(t * 1.8) % 2 ? 'idle1' : 'idle0');
+    this.titleCat?.frame(t % 4.9 < 0.14 ? 'blink' : t % 5.3 > 3 && t % 1 < 0.5 ? 'swish' : 'sit');
+    const step = Math.floor(t * 12);
+    if (this.cats && step !== this.catStep) { this.catStep = step; this.paintCats(); }
+    for (const g of this.gulls) g.b.scale.x = Math.sin(t * 0.31 + g.phase * 2) > 0.2 ? -1 : 1;
+
+    this.diver.position.y = Math.sin(t * 1.2 + 2) * 0.09;
+
+    this.hop = Math.max(0, this.hop - dt * 1.6);
+    const b = this.boatG;
+    b.position.set(-0.55 + Math.sin(t * 0.5) * 0.1, Math.sin(t * 1.4) * 0.07 + Math.sin(this.hop * Math.PI) * 0.6, BOAT_Z);
+    b.rotation.set(Math.sin(t * 0.9) * 0.03, 0.06, Math.sin(t * 1.1) * 0.025);
+    b.updateMatrixWorld();
+    this.moor();
+
+    for (let i = 0; i < this.lamps.length; i++) this.lamps[i].tick(t, i);
+    if (Math.random() < dt * 2.4) this.smoke.puff(0, 0, 0, 0.32, 0.6);
+    this.smoke.tick(dt, t); this.bits.tick(dt);
+    waterTime(this.water, t);
+  }
+  private tie = new THREE.Vector3();
+  private moor(): void {
+    const from = this.boatG.localToWorld(this.tie.copy(this.bow)), p = this.rope.geometry.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i <= 12; i++) { const k = i / 12; p.setXYZ(i, from.x + (CLEAT.x - from.x) * k, from.y + (DECK_Y + 0.22 - from.y) * k - Math.sin(k * Math.PI) * 0.3, from.z + (CLEAT.z - from.z) * k); }
+    p.needsUpdate = true;
+  }
+  tickPoints(px: number): void { this.embers.tick(this.t, px); }
+  dispose(): void { this.cats = null; }
+}
+
+const CLEAT = new THREE.Vector3(2.5, 0, 1.6);
+/** Pier pilings: x, z, radius, top. The first ones also ring with foam. */
+const PILES: [number, number, number, number][] = [
+  ...[-3.2, 0.9, 5.2, 9.7, 14.2].flatMap((x): [number, number, number, number][] => [[x, 1.95, 0.24, DECK_Y + (x < 0 ? 0.75 : -0.1)], [x, -1.65, 0.24, DECK_Y + 0.25]]),
+  [6.2, 8.4, 0.24, DECK_Y + 0.2], [8.6, 8.4, 0.24, DECK_Y + 0.2], [6.2, 5.0, 0.24, DECK_Y + 0.2], [8.6, 5.0, 0.24, DECK_Y + 0.2],
+  [4.8, -8.5, 0.24, DECK_Y], [10, -8.5, 0.24, DECK_Y], [15.6, -8.5, 0.24, DECK_Y],
+];
+const POSTS = PILES.map(([x, z, r]): [number, number, number] => [x, z, r]);

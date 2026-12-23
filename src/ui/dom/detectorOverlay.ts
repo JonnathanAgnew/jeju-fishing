@@ -1,6 +1,6 @@
 // Metal detector HUD in HTML glass (theme-nautical): the detector's own control box on top (battery and
-// a bank of LEDs that climbs green, amber, red), a Dig button that rides under the coil so the mouse is
-// already on it, the finds tray, one message line, and the cash-out card. The scene owns all state.
+// a bank of LEDs that climbs green, amber, red), the finds tray, one message line, a Dig button in the
+// corner, and the cash-out card. The scene owns all state.
 import type Phaser from 'phaser';
 import { FIND_KINDS, FINDS, HUNT, RELICS } from '../../config/detectorData';
 import type { Find } from '../../systems/DetectorHunt';
@@ -30,7 +30,7 @@ export class DetectorOverlay {
   private msg: HTMLElement;
   private pop: HTMLElement | null = null;
   private card: HTMLElement | null = null;
-  private last = { lit: -1, word: '', cells: -1, secs: -1, msg: '', x: -1, hot: false, busy: false };
+  private last = { lit: -1, word: '', cells: -1, secs: -1, msg: '', hot: false, busy: false };
 
   constructor(private scene: Phaser.Scene, targets: number, private hooks: DetectorUiHooks) {
     this.layer = mountSceneUi(scene, 'nautical', 'detector-ui');
@@ -53,8 +53,8 @@ export class DetectorOverlay {
     this.hud = h('div', { class: 'md-hud' },
       h('div', { class: 'glass md-console' }, this.battery, this.meter,
         h('div', { class: 'md-read' }, h('span', { class: 'md-label' }, 'Signal'), this.word)),
-      this.leaveBtn, this.digBtn,
-      h('div', { class: 'md-bottom' }, h('div', { class: 'glass md-tray', 'aria-label': 'Finds so far' }, ...this.slots, this.cashEl), this.msg));
+      this.leaveBtn,
+      h('div', { class: 'md-bottom' }, h('div', { class: 'glass md-tray', 'aria-label': 'Finds so far' }, ...this.slots, this.cashEl), this.msg, this.digBtn));
     this.layer.append(this.hud);
   }
 
@@ -97,9 +97,19 @@ export class DetectorOverlay {
     setTimeout(() => el.remove(), 1200);
   }
 
-  /** Keep the Dig button under the coil (screen x in world px). */
-  digAt(x: number, hot: boolean, busy: boolean): void {
-    if (x !== this.last.x) { this.last.x = x; this.digBtn.style.left = `${((Math.max(30, Math.min(450, x)) / 480) * 100).toFixed(2)}%`; }
+  /** Where an element sits on the screen, in world units. */
+  private box(el: Element): { x: number; y: number; w: number; h: number } {
+    const o = this.layer.getBoundingClientRect(), r = el.getBoundingClientRect(), k = 480 / (o.width || 1);
+    return { x: (r.left - o.left) * k, y: (r.top - o.top) * k, w: r.width * k, h: r.height * k };
+  }
+  /** The parts of the screen the HUD covers right now. */
+  covered(): { x: number; y: number; w: number; h: number }[] {
+    return [this.hud.querySelector('.md-console')!, this.leaveBtn, this.hud.querySelector('.md-bottom')!].map((e) => this.box(e));
+  }
+  slotAt(i: number): { x: number; y: number } { const b = this.box(this.slots[Math.min(i, this.slots.length - 1)]); return { x: b.x + b.w / 2, y: b.y + b.h / 2 }; }
+
+  /** The Dig button glows when the coil is right on top of something. */
+  digState(hot: boolean, busy: boolean): void {
     if (hot !== this.last.hot) { this.last.hot = hot; this.digBtn.classList.toggle('is-hot', hot); }
     if (busy !== this.last.busy) { this.last.busy = busy; this.digBtn.classList.toggle('is-busy', busy); }
   }
@@ -143,7 +153,7 @@ export class DetectorOverlay {
     this.hud.hidden = true;
     this.pop?.remove();
     const empty = !finds.length;
-    const rows = FIND_KINDS.flatMap((k) => finds.filter((f) => f.kind === k));
+    const rows = FIND_KINDS.map((k) => finds.filter((f) => f.kind === k)).filter((r) => r.length);
     const things = `${left === 1 ? 'One thing is' : `${left} things are`} still down there. The tide buries more by tomorrow.`;
     this.card = h('section', { class: 'glass md-card', role: 'dialog', 'aria-label': 'Beach finds' },
       h('h2', {}, empty ? 'Empty pockets today' : why === 'all' ? 'You cleared the beach' : 'Today\u2019s finds'),
@@ -152,10 +162,10 @@ export class DetectorOverlay {
           h('p', {}, why === 'stopped' ? 'You packed up before anything turned up.' : 'The battery ran out before anything turned up.'),
           h('p', {}, 'Next time, walk until the lights turn red. If they drop back, take a step the other way, then dig.'))
         : h('div', {},
-          h('ul', { class: 'md-rows' }, ...rows.map((f) => h('li', { class: f.relic ? 'is-relic' : '' },
-            h('span', { class: 'md-spritebox' }, this.sprite(f)),
-            h('span', { class: 'md-what' }, h('b', {}, findName(f)), h('small', {}, f.relic ? RELICS[f.relic].note : FINDS[f.kind].note)),
-            h('span', { class: 'md-amt' }, money(f.cash))))),
+          h('ul', { class: 'md-rows' }, ...rows.map((same) => h('li', { class: same[0].relic ? 'is-relic' : '' },
+            h('span', { class: 'md-spritebox' }, this.sprite(same[0])),
+            h('span', { class: 'md-what' }, h('b', {}, same.length > 1 ? `${findName(same[0])} \u00d7${same.length}` : findName(same[0])), h('small', {}, same[0].relic ? RELICS[same[0].relic].note : FINDS[same[0].kind].note)),
+            h('span', { class: 'md-amt' }, money(same.reduce((n, f) => n + f.cash, 0)))))),
           h('p', { class: 'md-total' }, h('span', {}, 'Total'), h('span', {}, money(total)))),
       !empty && left ? h('p', { class: 'md-note' }, things) : null,
       glassButton(empty ? 'Back to the harbor' : `Cash in for ${money(total)}`, this.hooks.onMain, { variant: 'primary', class: 'md-main' }));

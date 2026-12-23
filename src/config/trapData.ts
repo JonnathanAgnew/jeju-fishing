@@ -42,12 +42,49 @@ export const LOOT: Record<LootKind, { name: string; plural: string; price: numbe
   shrimp: { name: 'Jeju Shrimp', plural: 'shrimp', price: 3 },
 };
 
-/** Weights for how many of each kind a pot holds: [chance of 0, of 1, of 2, ...]. */
-export const POT_LOOT: Record<LootKind, number[]>[] = [
-  { crab: [34, 48, 18], lobster: [87, 13], shrimp: [0, 0, 30, 40, 30] }, // about $23 before the bonus
-  { crab: [12, 52, 36], lobster: [66, 34], shrimp: [0, 0, 0, 30, 40, 30] }, // about $36
-  { crab: [0, 36, 48, 16], lobster: [40, 52, 8], shrimp: [0, 0, 0, 0, 30, 40, 30] }, // about $56
-];
+/** How good a seabed spot a pot soaked on. Matches TrapSpot in GameState. */
+export type SpotGrade = 'low' | 'good' | 'perfect';
+export const GRADE_NAME: Record<SpotGrade, string> = { low: 'Low', good: 'Good', perfect: 'Perfect' };
+/** Weights for how many of each kind a pot holds, per ground and pot: [chance of 0, of 1, of 2, ...]. */
+export const POT_LOOT: Record<SpotGrade, Record<LootKind, number[]>[]> = {
+  low: [
+    { crab: [62, 38], lobster: [97, 3], shrimp: [0, 30, 40, 30] }, // about $11 before the bonus
+    { crab: [42, 50, 8], lobster: [93, 7], shrimp: [0, 15, 35, 50] }, // about $17
+    { crab: [18, 54, 28], lobster: [82, 18], shrimp: [0, 0, 0, 30, 40, 30] }, // about $30
+  ],
+  good: [
+    { crab: [34, 48, 18], lobster: [87, 13], shrimp: [0, 0, 30, 40, 30] }, // about $23
+    { crab: [12, 52, 36], lobster: [66, 34], shrimp: [0, 0, 0, 30, 40, 30] }, // about $36
+    { crab: [0, 36, 48, 16], lobster: [40, 52, 8], shrimp: [0, 0, 0, 0, 30, 40, 30] }, // about $56
+  ],
+  perfect: [
+    { crab: [8, 58, 34], lobster: [66, 34], shrimp: [0, 0, 0, 30, 40, 30] }, // about $37
+    { crab: [0, 24, 52, 24], lobster: [44, 48, 8], shrimp: [0, 0, 0, 0, 30, 40, 30] }, // about $57
+    { crab: [0, 6, 50, 34, 10], lobster: [8, 60, 32], shrimp: [0, 0, 0, 0, 0, 0, 30, 40, 30] }, // about $86
+  ],
+};
 
 /** Extra cash on a pot hauled entirely inside the sweet band; scales down with a rougher haul. */
 export const CLEAN_BONUS = 0.12;
+
+// ---------- Finding a spot (the placement game) ----------
+
+/** Signs of life on the seafloor. Each is worth CLUE_YIELD at its heart; different kinds add up. */
+export type ClueKind = 'kelp' | 'trail' | 'bubbles' | 'shrimp' | 'wreck';
+export const CLUE_KINDS: ClueKind[] = ['kelp', 'trail', 'bubbles', 'shrimp', 'wreck'];
+/** One sign alone is Low ground, two together are Good, three or more are Perfect. */
+export const CLUE_YIELD: Record<ClueKind, number> = { kelp: 0.36, trail: 0.36, bubbles: 0.29, shrimp: 0.31, wreck: 0.3 };
+
+export const SPOT = {
+  sand: 0.05, // yield of bare sand, 0-1
+  good: 0.46, // yield where Good ground starts
+  perfect: 0.8, // and Perfect ground
+  reach: 46, // how far a sign is felt, in world units
+  heart: 22, // full strength inside this
+  spent: 46, // a pot eats the yield around it out to here
+  spentCore: 24, // nothing left inside this, and no second pot fits
+  primes: 3, goods: 3, decoys: 4, // sites per map
+  // The skiff: top speed, and how quickly it gets there (it drifts to a stop at the same rate).
+  speed: 118, glide: 4.2,
+  ping: [2.3, 1.0] as [number, number], // seconds between sonar pings, on dead ground and on a hot spot
+};

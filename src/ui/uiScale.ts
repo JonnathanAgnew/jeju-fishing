@@ -1,30 +1,36 @@
-// UI Scale setting (Pause menu): Compact 85%, Normal 100%, Large 115%, Extra Large 130%.
+// UI Scale setting (Pause menu): Mini 50%, Normal 100%, Large 120%, Extra large 150%.
+// The percentages are relative to Normal; uiScale() returns the raw layout factor (Normal = 0.85).
 // Persisted in localStorage and applied live: scenes subscribe with onUiScale() and re-lay out
 // their HUD groups. Where a group would run off screen or into the play area at the chosen size,
 // it is capped at the largest size that still fits (see fitScale).
 import Phaser from 'phaser';
 
-// v2: Compact 85% became the default, so the key was bumped to give every browser the new default once.
-const KEY = 'jeju-fishing-ui-scale-v2';
+// v3 (v0.8): the old Compact 85% is the new Normal 100%, and Mini 50% was added. Both keys store an index.
+const KEY = 'jeju-fishing-ui-scale-v3';
+const KEY_V2 = 'jeju-fishing-ui-scale-v2';
+/** v2 index (Compact, Normal, Large, Extra large) to v3 index. */
+const FROM_V2 = [1, 2, 2, 3];
 
 export const UI_SCALES = [
-  { label: 'Compact', value: 0.85 },
-  { label: 'Normal', value: 1 },
-  { label: 'Large', value: 1.15 },
-  { label: 'Extra large', value: 1.3 },
+  { label: 'Mini', value: 0.425 },
+  { label: 'Normal', value: 0.85 },
+  { label: 'Large', value: 1.02 },
+  { label: 'Extra large', value: 1.275 },
 ] as const;
 
 const events = new Phaser.Events.EventEmitter();
-let index = 0;
+const NORMAL = 1;
+let index = NORMAL;
 try {
   const raw = localStorage.getItem(KEY);
-  const v = raw === null ? NaN : Number(raw);
-  if (Number.isInteger(v) && v >= 0 && v < UI_SCALES.length) index = v;
+  const old = localStorage.getItem(KEY_V2);
+  const v = raw !== null ? Number(raw) : old !== null ? FROM_V2[Number(old)] : NORMAL;
+  if (UI_SCALES[v]) index = v;
 } catch { /* default */ }
 
 export function uiScaleIndex(): number { return index; }
 export function uiScale(): number { return UI_SCALES[index].value; }
-export function uiScaleLabel(): string { return `${UI_SCALES[index].label} ${Math.round(uiScale() * 100)}%`; }
+export function uiScaleLabel(): string { return `${UI_SCALES[index].label} ${Math.round((uiScale() / UI_SCALES[NORMAL].value) * 100)}%`; }
 
 export function setUiScaleIndex(i: number): void {
   index = ((i % UI_SCALES.length) + UI_SCALES.length) % UI_SCALES.length;

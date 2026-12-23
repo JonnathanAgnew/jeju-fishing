@@ -1,13 +1,16 @@
-// Night cycle, Location 1: Beach Grill. Three grill slots, up to three seated guests, no patience timers.
-// The moonlit charcoal shack is pixel art on the canvas (src/ui/cooking/shackArt.ts); guests, grates,
+// Night cycle, Location 1: Beach Grill. One to three grill slots by grill tier
+// (state.grillLevel), up to three seated guests at every tier, no patience timers.
+// The moonlit charcoal shack is pixel art on the canvas (src/ui/cooking/shackArt.ts), each tier's
+// grill and slot positions come from src/ui/cooking/grillTierArt.ts; guests,
 // fish, cook bars and plate FX stay in Phaser. The HUD, order tickets, temperature gauge, lid toggle
 // and seasoning/topping trays are HTML "Moonlit Ember Glass" (src/ui/dom/cookingOverlay.ts).
 import Phaser from 'phaser';
 import {
-  ADE_TIP, AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
-  MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  AUTO_END_NIGHT_DELAY, CRISPY_FLIP_TIP, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
+  JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TIGHT_PACK_TIP, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
+import { fruitById } from '../config/fruitStandData';
 import { GLASS, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
@@ -19,9 +22,16 @@ import { accuracy, payout, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
-import { ADE_ICON, ensureAdeIcon } from '../ui/hallabong/glassArt';
+import { GRATE_Y, GRILL_LAYOUTS, makeGrillTierArt, type GrillLayout, type GrillTierArt } from '../ui/cooking/grillTierArt';
+import { jugFull, jugLevel, JuicerStand, newJug, STAND_AT, type Jug } from '../ui/cooking/juicerStand';
+import { ensureJuiceIcon } from '../ui/hallabong/glassArt';
 import { critterImage, netKey } from '../ui/reef/critterArt';
+import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
+import type { GrillBackdrop3D, GrillSetState } from '../render3d/GrillBackdrop3D';
 import { CookingOverlay, hexCss, mountEmptyNight, type TicketView } from '../ui/dom/cookingOverlay';
+import { JuicerOverlay } from '../ui/dom/juicerOverlay';
+
+const GRILL_3D = backdropModule<GrillSetState>(() => import('../render3d/GrillBackdrop3D').then((m) => m.GrillBackdrop3D));
 
 interface Guest { name: string; order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
 interface SeatView { sprite: Phaser.GameObjects.Image; }
@@ -49,12 +59,6 @@ interface Prep {
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
 const GUEST_NAMES = ['Mina', 'Jun', 'Soo-ah', 'Dae-ho', 'Hana', 'Kai', 'Lena', 'Omar', 'Yuki', 'Marco', 'Bo-ra', 'Tae', 'Priya', 'Sam', 'Ji-woo', 'Rosa',
   'Eun-ji', 'Theo', 'Ana', 'Min-jun', 'Grace', 'Haru', 'Nia', 'Seo-yeon'];
-const SLOT_X = [166, 248, 330];
-const FAN_X = 392; // bamboo fan pivot (bottom of its handle)
-const FAN_Y = 206;
-const GRATE_Y = 146;
-const GRILL_LEFT = 124;
-const GRILL_RIGHT = 372;
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
   Raw: 0xe89aa0, 'Light Sear': 0xf0c070, Medium: 0xc8803a, 'Well-Blackened': 0x6a3a20, Burnt: 0x201818,
 };
@@ -76,6 +80,8 @@ function weighted<T>(items: readonly T[], weights: number[]): T {
 
 export class CookingScene extends Phaser.Scene {
   private grill!: GrillMinigame;
+  private layout!: GrillLayout; // slot and prop positions for the owned grill
+  private grillArt!: GrillTierArt;
   private queue: Guest[] = [];
   private seats: (Guest | null)[] = [];
   private seatViews: SeatView[] = [];
@@ -86,16 +92,24 @@ export class CookingScene extends Phaser.Scene {
   private fishOnGrill: (Phaser.GameObjects.Image | null)[] = [];
   private flames: Phaser.GameObjects.Image[] = [];
   private puffs: Puff[] = [];
-  private emitAcc = [0, 0, 0];
+  private emitAcc: number[] = [];
   private pause: PauseMenu | null = null;
   private streak = 0;
   /** v0.6: Luxury Reef Garnish toggle. Off at the start of every night. */
   private garnishOn = false;
+  /** v0.8 Fruit Squeezing Stand: tonight's jug, null without the stand. */
+  private jug: Jug | null = null;
+  private stand: JuicerStand | null = null;
+  private juicer: JuicerOverlay | null = null;
   private ending = false;
   private finished = false;
   private grillReady = false; // false on an empty night (no grill objects are built)
   private coinFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private art!: BeachShackArt;
+  /** 2D scenery and grill art, hidden while the 3D set is up. */
+  private flatArt: Phaser.GameObjects.GameObject[] = [];
+  private in3d = false;
+  private set3d: BackdropHandle<GrillSetState, GrillBackdrop3D> | null = null;
   private ui: CookingOverlay | null = null;
   private elapsed = 0;
   private lidRattle = 0; // s left on the "open the lid first" rattle
@@ -115,26 +129,34 @@ export class CookingScene extends Phaser.Scene {
   constructor() { super('Cooking'); }
 
   init(): void {
-    this.grill = new GrillMinigame();
+    const slots = state.grill.slots;
+    this.grill = new GrillMinigame(slots);
+    this.layout = GRILL_LAYOUTS[state.grillLevel];
     this.queue = [];
     this.seats = Array(MAX_SEATED_CUSTOMERS).fill(null);
     this.seatViews = [];
     this.selected = -1;
     this.earnings = 0;
-    this.fishOnGrill = [null, null, null];
+    this.fishOnGrill = Array(slots).fill(null);
     this.flames = [];
     this.puffs = [];
-    this.emitAcc = [0, 0, 0];
+    this.emitAcc = Array(slots).fill(0);
     this.elapsed = 0;
     this.streak = 0;
     this.garnishOn = false;
+    this.jug = state.hasJuicer ? newJug(fruitById(state.selectedFruitId).id) : null;
+    this.stand = null;
+    this.juicer = null;
     this.ending = false;
     this.finished = false;
     this.grillReady = false;
     this.pause = null;
     this.ui = null;
+    this.flatArt = [];
+    this.set3d = null;
+    this.in3d = false;
     this.lastTap = { key: '', at: -1e9 };
-    this.dressing = [emptyDressing(), emptyDressing(), emptyDressing()];
+    this.dressing = Array.from({ length: slots }, emptyDressing);
     this.paint = null;
     this.fanBusyUntil = 0;
     this.prep = null;
@@ -149,11 +171,14 @@ export class CookingScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
 
     if (!state.cooler.length) {
-      this.art = new BeachShackArt(this, null);
+      this.art = this.scenery(() => new BeachShackArt(this, null, !!this.jug));
+      this.makeStand();
+      this.attach3d();
       mountEmptyNight(this, () => this.finish());
       return;
     }
-    this.art = new BeachShackArt(this, { left: GRILL_LEFT, right: GRILL_RIGHT, grateY: GRATE_Y, slotX: SLOT_X });
+    this.art = this.scenery(() => new BeachShackArt(this, { left: this.layout.left, right: this.layout.right, grateY: GRATE_Y, slotX: this.layout.slotX }, !!this.jug));
+    this.makeStand();
     // The player's avatar runs the grill from behind the counter, between the first two guests.
     makeAvatar(this, 162, 116, { anim: 'idle' });
 
@@ -184,10 +209,47 @@ export class CookingScene extends Phaser.Scene {
     }).setDepth(40);
     this.pause = new PauseMenu(this, () => !this.ending);
     this.grillReady = true;
+    this.attach3d();
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(300 + i * 450, () => this.seatNext(i));
   }
 
+  // ---------- 3D set ----------
+  /** Build 2D art that the 3D set replaces. */
+  private scenery<T>(build: () => T): T {
+    const { result, objects } = captureArt(this, build);
+    this.flatArt.push(...objects);
+    return result;
+  }
+
+  private attach3d() {
+    const canvas = (key: string) => this.textures.get(key).getSourceImage() as HTMLCanvasElement;
+    this.set3d = attachBackdrop<GrillSetState, GrillBackdrop3D>(this, {
+      module: GRILL_3D,
+      state: () => ({
+        level: state.grillLevel, lit: this.grillReady, lidClosed: this.grill.lidClosed, cat: state.catCosmetics, surfboard: state.lastSurfboard,
+        juicer: this.jug && { fruit: this.jug.fruit, level: jugLevel(this.jug) }, neon: canvas('shack-neon-v1'),
+      }),
+      on3d: (on) => {
+        this.in3d = on;
+        // The shack also adds charcoal wisps as it runs; take the ones in flight along.
+        const wisps = this.children.list.filter((o) => (o as Phaser.GameObjects.Image).texture?.key === 'smoke' && (o as Phaser.GameObjects.Image).depth === 3);
+        showArt(this, [...this.flatArt, ...wisps], !on);
+        if (!on) this.art.update(0, this.grillReady ? this.heat01() : 0, this.grill.lidClosed);
+        // Redraw now: the switch can come while the game is paused.
+        if (this.grillReady) this.drawGrill();
+      },
+    });
+  }
+
+  private heat01() { return (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin); }
+
   // ---------- setup ----------
+  /** The stand is scenery like the rest of the deck; what you click is the zone from makeUi. */
+  private makeStand() {
+    const jug = this.jug;
+    if (jug) this.stand = this.scenery(() => new JuicerStand(this, jug));
+  }
+
   private makeSeats() {
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       const cx = this.seatCX(i);
@@ -202,12 +264,13 @@ export class CookingScene extends Phaser.Scene {
   private seatCX(i: number) { return 84 + i * 156; }
 
   private makeGrill() {
-    for (let i = 0; i < 9; i++) this.flames.push(this.add.image(140 + i * 27, GRATE_Y + 14, 'flame').setOrigin(0.5, 1));
+    for (const x of this.layout.flameX) this.flames.push(this.scenery(() => this.add.image(x, GRATE_Y + 14, 'flame').setOrigin(0.5, 1)));
+    this.grillArt = this.scenery(() => makeGrillTierArt(this, state.grillLevel));
     this.grillG = this.add.graphics();
     this.marksG = this.add.graphics().setDepth(2);
     this.ringG = this.add.graphics().setDepth(7);
-    for (let i = 0; i < 3; i++) {
-      const zone = this.add.zone(SLOT_X[i], GRATE_Y, 78, 52).setInteractive({ useHandCursor: true });
+    for (let i = 0; i < this.grill.slots.length; i++) {
+      const zone = this.add.zone(this.layout.slotX[i], GRATE_Y, 78, 52).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
         if (!ptr.leftButtonDown()) return;
         this.clickSlot(i);
@@ -223,8 +286,9 @@ export class CookingScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => this.prepPointer(ptr, true));
 
     // Bamboo coal fan, leaning by the right side of the grill.
-    this.fan = makeBambooFan(this, FAN_X, FAN_Y).setDepth(8).setAngle(-12);
-    const fz = this.add.zone(FAN_X, FAN_Y - 16, 26, 34).setInteractive({ useHandCursor: true });
+    const { x: fanX, y: fanY } = this.layout.fan;
+    this.fan = makeBambooFan(this, fanX, fanY).setDepth(8).setAngle(-12);
+    const fz = this.add.zone(fanX, fanY - 16, 26, 34).setInteractive({ useHandCursor: true });
     fz.on('pointerdown', () => this.fanCoals());
     this.emberFx = this.add.particles(0, 0, 'px', {
       speed: { min: 50, max: 150 }, angle: { min: 245, max: 295 }, gravityY: -20, lifespan: { min: 600, max: 1100 },
@@ -233,8 +297,6 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private makeUi() {
-    // Glasses of Hallabong Ade pressed today get their own pill on the top bar.
-    if (state.hallabongStock > 0) ensureAdeIcon(this);
     this.ui = new CookingOverlay(this, {
       pause: () => this.pause?.toggle(),
       closeUp: () => this.finish(),
@@ -244,20 +306,27 @@ export class CookingScene extends Phaser.Scene {
       topping: (i) => this.applyTopping(i),
       ticket: (i) => this.clickSeat(i),
       garnish: () => this.toggleGarnish(),
+      juicer: () => this.openJuicer(),
     }, SEASONINGS.map((s) => hexCss(SEASONING_COLORS[s])), TOPPINGS.map((t) => hexCss(TOPPING_COLORS[t])),
-      state.hallabongStock > 0 ? (this.textures.get(ADE_ICON).getSourceImage() as HTMLCanvasElement) : null,
-      this.reefLeft() > 0 ? { abalone: critterImage(this, 'abalone').src, uni: critterImage(this, 'uni').src } : null);
+      this.reefLeft() > 0 ? { abalone: critterImage(this, 'abalone').src, uni: critterImage(this, 'uni').src } : null, !!this.jug);
+    if (this.jug) {
+      const { x, y, w, h } = STAND_AT;
+      const zone = this.add.zone(x + w / 2 + 1, y + h / 2, w - 4, h).setInteractive({ useHandCursor: true });
+      zone.on('pointerdown', () => this.openJuicer());
+      this.showJug();
+    }
 
     onKey(this, (e) => {
+      if (this.juicer?.open) { this.juicer.key(e.code); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
       if (this.pause?.paused || this.prep) return;
+      const digit = Number(/^Digit(\d)$/.exec(e.code)?.[1] ?? 0); // 1..n picks a grill slot
       if (e.code === 'Space' || e.code === 'KeyL') this.toggleLid();
-      else if (e.code === 'Digit1') this.select(0);
-      else if (e.code === 'Digit2') this.select(1);
-      else if (e.code === 'Digit3') this.select(2);
+      else if (digit > 0 && digit <= this.grill.slots.length) this.select(digit - 1);
       else if (e.code === 'Enter' && this.selected >= 0) this.serve(this.selected);
       else if (e.code === 'KeyF') this.flipKey();
       else if (e.code === 'KeyG') this.toggleGarnish();
+      else if (e.code === 'KeyJ') this.openJuicer();
     });
   }
 
@@ -354,7 +423,7 @@ export class CookingScene extends Phaser.Scene {
     if (placed < 0) { this.flash('The grill is full. Serve a fish first.', 'warn'); return; }
     this.dressing[placed] = emptyDressing();
     guest.status = 'cooking';
-    const img = this.add.image(SLOT_X[placed], GRATE_Y - 2, fishTexture(guest.fish.species)).setScale(guest.fish.tier >= 4 ? 0.9 : 1.2);
+    const img = this.add.image(this.layout.slotX[placed], GRATE_Y - 2, fishTexture(guest.fish.species)).setScale(guest.fish.tier >= 4 ? 0.9 : 1.2);
     this.fishOnGrill[placed] = img;
     this.grillG.setDepth(0); img.setDepth(1);
     this.select(placed);
@@ -392,9 +461,8 @@ export class CookingScene extends Phaser.Scene {
     const flipTip = slot.flip === 'crispy' && !burnt ? CRISPY_FLIP_TIP : 0;
     const base = payout(fish.species, acc, craving, done);
     const pay = Math.round(base * (1 + streakBonus + tip + flipTip));
-    // Hallabong Ade (v0.6): a glass goes out with every paid plate while they last. Flat tip on top, never multiplied.
-    const ade = !burnt && state.hallabongStock > 0 ? Phaser.Math.Between(ADE_TIP.min, ADE_TIP.max) : 0;
-    if (ade) state.hallabongStock -= 1;
+    // Fresh juice (v0.8): once the jug is full, a glass goes out with every paid plate. Flat tip on top, never multiplied.
+    const juice = !burnt && this.jug && jugFull(this.jug) ? Phaser.Math.Between(JUICE_TIP.min, JUICE_TIP.max) : 0;
     // Luxury Reef Garnish (v0.6): one abalone (then uni) per paid plate while the toggle is on. Its own line, never multiplied.
     const reef: 'abalone' | 'uni' | null = !this.garnishOn || burnt ? null : state.reefLuxuryToppings.abalone > 0 ? 'abalone' : state.reefLuxuryToppings.uni > 0 ? 'uni' : null;
     const garnish = reef ? Math.round(base * REEF_GARNISH_TIP) : 0;
@@ -402,9 +470,10 @@ export class CookingScene extends Phaser.Scene {
       state.reefLuxuryToppings[reef] -= 1;
       if (this.reefLeft() < 1) this.garnishOn = false;
     }
-    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + ade, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
-    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, ade, garnish, perfect });
-    this.earnings += pay + garnish + ade;
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, perfect });
+    this.earnings += pay + garnish + juice;
+    if (juice) { this.jug!.poured += 1; this.showJug(); }
     const awards = recordPlate(pay + garnish, perfect, fish.species); // plate records leave the drink out
     this.grill.take(slotIdx);
     this.dressing[slotIdx] = emptyDressing();
@@ -418,7 +487,7 @@ export class CookingScene extends Phaser.Scene {
     const v = this.seatViews[seat];
 
     // Plate it: the fish flies from the grill to its guest, then the rating pops.
-    const plate = this.add.container(SLOT_X[slotIdx], GRATE_Y - 2).setDepth(35);
+    const plate = this.add.container(this.layout.slotX[slotIdx], GRATE_Y - 2).setDepth(35);
     const pg = this.add.graphics();
     pg.fillStyle(PALETTE.basaltDark).fillEllipse(0, 4, 30, 9);
     pg.fillStyle(0xf4ecd8).fillEllipse(0, 3, 28, 7);
@@ -435,8 +504,8 @@ export class CookingScene extends Phaser.Scene {
       onComplete: () => {
         plate.destroy();
         this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus });
-        if (reef) this.popTip(tx, garnish, netKey(reef), ade ? 126 : 106);
-        if (ade) this.popTip(tx, ade, ensureAdeIcon(this), 106);
+        if (reef) this.popTip(tx, garnish, netKey(reef), juice ? 126 : 106);
+        if (juice) this.popTip(tx, juice, ensureJuiceIcon(this, this.jug!.fruit), 106);
         showAwards(this, awards);
       },
     });
@@ -471,6 +540,29 @@ export class CookingScene extends Phaser.Scene {
     });
   }
 
+  // ---------- v0.8 fruit squeezing stand ----------
+  /** Up close at the stand. The grill waits, like it does for the cutting board. */
+  private openJuicer() {
+    if (!this.jug || !this.grillReady || this.ending || this.pause?.paused || this.prep || this.juicer?.open) return;
+    if (jugFull(this.jug)) { this.flash('The jug is full. Every guest you serve gets a glass.', 'info'); return; }
+    this.juicer ??= new JuicerOverlay(this, {
+      picked: (id) => { state.selectedFruitId = id; },
+      squeezed: () => this.showJug(),
+      closed: () => { this.showJug(); this.ui?.setPrepping(false); },
+    });
+    this.paint = null;
+    this.ui?.setPrepping(true);
+    this.juicer.show(this.jug);
+  }
+
+  /** Bring the stand, its label and the HUD pill in line with the jug. */
+  private showJug() {
+    const jug = this.jug!;
+    this.stand?.show(jug);
+    this.set3d?.sync();
+    this.ui?.setJuice(jugFull(jug) ? { icon: this.textures.getBase64(ensureJuiceIcon(this, jug.fruit)), name: fruitById(jug.fruit).juice } : null, jug.pressed);
+  }
+
   // ---------- v0.6 luxury reef garnish ----------
   private reefLeft(): number { return state.reefLuxuryToppings.abalone + state.reefLuxuryToppings.uni; }
 
@@ -481,7 +573,7 @@ export class CookingScene extends Phaser.Scene {
     this.flash(this.garnishOn ? 'Reef garnish on: each plate you serve uses one' : 'Reef garnish off', 'info', 1400);
   }
 
-  /** A paired extra (glass of ade, reef garnish) lands on the counter beside the plate with its tip. */
+  /** A paired extra (glass of juice, reef garnish) lands on the counter beside the plate with its tip. */
   private popTip(x: number, tip: number, key: string, y: number) {
     const icon = this.add.image(0, 0, key).setOrigin(0, 0.5);
     if (icon.height > 18) icon.setScale(18 / icon.height);
@@ -548,8 +640,8 @@ export class CookingScene extends Phaser.Scene {
   }
 
   // ---------- v0.5 receipt ----------
-  /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the garnish and ade tips. */
-  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; ade: number; garnish: number; perfect: boolean }) {
+  /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the garnish and juice tips. */
+  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; perfect: boolean }) {
     const list = speciesById(species).price;
     const atAccuracy = r.burnt ? 0 : Math.round(list * Math.max(MIN_PAYOUT_FRACTION, r.acc));
     let streak = Math.round(r.base * r.streakBonus);
@@ -562,7 +654,7 @@ export class CookingScene extends Phaser.Scene {
     }
     state.ledgerPlate({
       species, listPrice: list, accuracyAdjust: atAccuracy - list, craving: r.base - atAccuracy,
-      streak, flip, tight, ade: r.ade, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect,
+      streak, flip, tight, juice: r.juice, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect,
     });
   }
 
@@ -587,13 +679,13 @@ export class CookingScene extends Phaser.Scene {
   private shakeSeasoning(i: number, sea: (typeof SEASONINGS)[number]) {
     const d = this.dressing[i];
     d.specks = [];
-    if (sea === 'Plain') { this.popText(SLOT_X[i], GRATE_Y - 24, 'Plain', GLASS.inkSoft); return; }
+    if (sea === 'Plain') { this.popText(this.layout.slotX[i], GRATE_Y - 24, 'Plain', GLASS.inkSoft); return; }
     const color = SEASONING_COLORS[sea];
     const fishId = this.grill.slots[i].fish?.id;
     const { hw, hh } = this.filletHalf(i);
-    const shaker = makeShaker(this, color).setDepth(44).setPosition(SLOT_X[i] - 8, GRATE_Y - 34).setAngle(0);
+    const shaker = makeShaker(this, color).setDepth(44).setPosition(this.layout.slotX[i] - 8, GRATE_Y - 34).setAngle(0);
     shaker.setAlpha(0);
-    this.tweens.add({ targets: shaker, alpha: 1, x: SLOT_X[i] - 4, y: GRATE_Y - 26, angle: 150, duration: 140, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: shaker, alpha: 1, x: this.layout.slotX[i] - 4, y: GRATE_Y - 26, angle: 150, duration: 140, ease: 'Back.easeOut' });
     this.tweens.add({ targets: shaker, angle: { from: 135, to: 165 }, x: '+=6', duration: 75, yoyo: true, repeat: 4, delay: 140 });
     this.tweens.add({ targets: shaker, alpha: 0, y: GRATE_Y - 36, duration: 160, delay: 900, onComplete: () => shaker.destroy() });
     audio.shaker();
@@ -603,12 +695,12 @@ export class CookingScene extends Phaser.Scene {
         const fx = Phaser.Math.FloatBetween(-hw * 0.8, hw * 0.8), fy = Phaser.Math.FloatBetween(-hh * 0.6, hh * 0.6);
         const flake = this.add.image(shaker.x, shaker.y + 2, 'px').setTint(k % 4 === 0 ? shadeColor(color, 0.4) : color).setDepth(43);
         this.tweens.add({
-          targets: flake, x: SLOT_X[i] + fx, y: GRATE_Y + 3 + fy, duration: 220, ease: 'Quad.easeIn',
+          targets: flake, x: this.layout.slotX[i] + fx, y: GRATE_Y + 3 + fy, duration: 220, ease: 'Quad.easeIn',
           onComplete: () => { flake.destroy(); if (this.grill.slots[i].fish?.id === fishId) d.specks.push({ x: fx, y: fy, c: k % 4 === 0 ? shadeColor(color, 0.4) : color }); },
         });
       });
     }
-    this.time.delayedCall(880, () => this.popText(SLOT_X[i], GRATE_Y - 24, 'EVEN COAT!', 0xfff0c0));
+    this.time.delayedCall(880, () => this.popText(this.layout.slotX[i], GRATE_Y - 24, 'EVEN COAT!', 0xfff0c0));
   }
 
   /** Squeeze bottle glides across the fillet drawing a zigzag ribbon of sauce. */
@@ -624,13 +716,13 @@ export class CookingScene extends Phaser.Scene {
     const n = 9;
     for (let k = 0; k < n; k++) path.push({ x: -hw * 0.75 + (k / (n - 1)) * hw * 1.5, y: (k % 2 ? 1 : -1) * hh * 0.45 });
     d.drizzleAnim = { path, t: 0 };
-    const bottle = makeSauceBottle(this, color).setDepth(44).setPosition(SLOT_X[i] + path[0].x, GRATE_Y - 6).setAngle(160).setAlpha(0);
+    const bottle = makeSauceBottle(this, color).setDepth(44).setPosition(this.layout.slotX[i] + path[0].x, GRATE_Y - 6).setAngle(160).setAlpha(0);
     this.tweens.add({ targets: bottle, alpha: 1, duration: 100 });
-    this.tweens.add({ targets: bottle, x: SLOT_X[i] + path[n - 1].x, duration: 480, ease: 'Sine.easeInOut', delay: 60 });
+    this.tweens.add({ targets: bottle, x: this.layout.slotX[i] + path[n - 1].x, duration: 480, ease: 'Sine.easeInOut', delay: 60 });
     this.tweens.add({ targets: bottle, y: { from: GRATE_Y - 7, to: GRATE_Y - 3 }, duration: 55, yoyo: true, repeat: 4, delay: 60 });
     this.tweens.add({ targets: bottle, alpha: 0, y: GRATE_Y - 16, duration: 150, delay: 600, onComplete: () => bottle.destroy() });
     audio.drizzle();
-    this.time.delayedCall(560, () => this.popText(SLOT_X[i], GRATE_Y - 24, 'DRIZZLED!', 0xfff0c0));
+    this.time.delayedCall(560, () => this.popText(this.layout.slotX[i], GRATE_Y - 24, 'DRIZZLED!', 0xfff0c0));
   }
 
   /** Drag across a sauced fillet to paint more drizzle on it; also drives the cutting board. */
@@ -641,7 +733,7 @@ export class CookingScene extends Phaser.Scene {
     const sl = this.grill.slots[p.slot];
     if (!sl.fish || sl.topping === 'None' || this.grill.lidClosed) { this.paint = null; return; }
     const { hw, hh } = this.filletHalf(p.slot);
-    const lx = ptr.worldX - SLOT_X[p.slot], ly = ptr.worldY - (GRATE_Y + 3);
+    const lx = ptr.worldX - this.layout.slotX[p.slot], ly = ptr.worldY - (GRATE_Y + 3);
     if (Math.abs(lx) > hw + 4 || Math.abs(ly) > hh + 6) return;
     const pt = { x: Phaser.Math.Clamp(lx, -hw, hw), y: Phaser.Math.Clamp(ly, -hh, hh) };
     const d = this.dressing[p.slot];
@@ -659,7 +751,8 @@ export class CookingScene extends Phaser.Scene {
   /** F: flip the selected fillet, or else the first one whose ring is showing. */
   private flipKey() {
     if (!this.grillReady || this.prep) return;
-    const order = this.selected >= 0 ? [this.selected, 0, 1, 2] : [0, 1, 2];
+    const all = this.grill.slots.map((_, k) => k);
+    const order = this.selected >= 0 ? [this.selected, ...all] : all;
     const i = order.find((k) => this.grill.flipRing(k) !== null);
     if (i === undefined) {
       if (this.grill.lidClosed && this.grill.slots.some((sl) => sl.fish && !sl.flip)) this.flash('Open the lid to flip', 'info', 900);
@@ -678,15 +771,15 @@ export class CookingScene extends Phaser.Scene {
     this.time.delayedCall(FLIP.arcMs * 0.85, () => {
       if (!this.grill.slots[i].fish) return;
       for (let k = 0; k < (crispy ? 10 : 6); k++) {
-        const p = this.add.image(SLOT_X[i] + Phaser.Math.Between(-12, 12), GRATE_Y, 'smoke').setTint(0xf0ece8).setAlpha(0.7).setDepth(5).setScale(0.6);
+        const p = this.add.image(this.layout.slotX[i] + Phaser.Math.Between(-12, 12), GRATE_Y, 'smoke').setTint(0xf0ece8).setAlpha(0.7).setDepth(5).setScale(0.6);
         this.puffs.push({ s: p, vx: Phaser.Math.FloatBetween(-14, 14), vy: Phaser.Math.FloatBetween(-34, -16), life: 0, max: Phaser.Math.FloatBetween(0.7, 1.2) });
       }
       for (let k = 0; k < (crispy ? 14 : 7); k++) {
-        const sp = this.add.image(SLOT_X[i] + Phaser.Math.Between(-14, 14), GRATE_Y + 4, 'px').setTint(k % 2 ? PALETTE.canola : PALETTE.tangerine).setDepth(6);
+        const sp = this.add.image(this.layout.slotX[i] + Phaser.Math.Between(-14, 14), GRATE_Y + 4, 'px').setTint(k % 2 ? PALETTE.canola : PALETTE.tangerine).setDepth(6);
         this.puffs.push({ s: sp, vx: Phaser.Math.FloatBetween(-50, 50), vy: Phaser.Math.FloatBetween(-70, -30), life: 0, max: 0.45 });
       }
       if (crispy) this.cameras.main.shake(70, 0.003);
-      this.popText(SLOT_X[i], GRATE_Y - 24, crispy ? 'CRISPY FLIP!' : 'NICE FLIP!', crispy ? 0xffd66a : 0xbff6ff, crispy);
+      this.popText(this.layout.slotX[i], GRATE_Y - 24, crispy ? 'CRISPY FLIP!' : 'NICE FLIP!', crispy ? 0xffd66a : 0xbff6ff, crispy);
     });
   }
 
@@ -698,11 +791,12 @@ export class CookingScene extends Phaser.Scene {
     this.fanBusyUntil = now + FAN.cooldownMs;
     this.grill.fan();
     audio.fan();
+    this.set3d?.current?.fanned();
     this.tweens.killTweensOf(this.fan);
     this.fan.setAngle(-12);
     this.tweens.add({ targets: this.fan, angle: { from: -12, to: -48 }, duration: 90, yoyo: true, repeat: 1, ease: 'Sine.easeInOut', onComplete: () => this.fan.setAngle(-12) });
-    for (let k = 0; k < 3; k++) this.emberFx.explode(14, GRILL_RIGHT - 30 - k * 70 + Phaser.Math.Between(-10, 10), GRATE_Y + 12);
-    this.popText(FAN_X - 4, FAN_Y - 36, `+${FAN.heatC}°C`, 0xffb060);
+    for (const x of this.layout.emberX) this.emberFx.explode(14, x + Phaser.Math.Between(-10, 10), GRATE_Y + 12);
+    this.popText(this.layout.fan.x - 4, this.layout.fan.y - 36, `+${FAN.heatC}°C`, 0xffb060);
   }
 
   // ---------- v0.5 trophy prep ----------
@@ -824,11 +918,17 @@ export class CookingScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, 0.05);
     if (this.lidRattle > 0) this.lidRattle = Math.max(0, this.lidRattle - dt);
     const frozen = !!this.pause?.paused;
-    const heat = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
-    this.art.update(frozen ? 0 : dt, this.grillReady ? heat : 0, this.grill.lidClosed);
+    const set3d = this.set3d?.current;
+    if (set3d) {
+      set3d.setLive({
+        heat: this.heat01(), lidClosed: this.grill.lidClosed, rattle: this.lidRattle, loaded: this.grill.slots.map((s) => !!s.fish),
+        guests: this.seatViews.map((v) => (v.sprite.visible ? v.sprite.alpha : 0)),
+      });
+    } else this.art.update(frozen ? 0 : dt, this.grillReady ? this.heat01() : 0, this.grill.lidClosed);
     if (!this.grillReady || frozen) return;
     this.elapsed += dt;
     if (this.prep) { this.drawPrepLines(); this.updateSmoke(dt); return; } // the grill waits while you fillet
+    if (this.juicer?.open) { this.juicer.update(dt); return; } // and while you squeeze juice
     this.grill.update(dt);
     for (const d of this.dressing) {
       if (d.flipT > 0) d.flipT = Math.max(0, d.flipT - dt);
@@ -858,7 +958,7 @@ export class CookingScene extends Phaser.Scene {
     const servedCount = state.served.length;
     ui.setTop({
       night: state.day, rating: state.rating, earned: money(this.earnings), fishLeft: this.total - servedCount,
-      ade: state.hallabongStock, streak: this.streak, streakPct: Math.round(Math.max(0, this.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
+      streak: this.streak, streakPct: Math.round(Math.max(0, this.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
     });
     const allDone = servedCount === this.total;
     ui.setCloseLabel(allDone ? 'End the night' : 'Close up');
@@ -873,27 +973,17 @@ export class CookingScene extends Phaser.Scene {
   private drawGrill() {
     const g = this.grillG;
     g.clear();
-    const left = GRILL_LEFT, right = GRILL_RIGHT;
-    // Kettle body (basalt black). It starts below the coal bed so the charcoal glows through the gap.
-    g.fillStyle(0x0c080c).fillRect(left + 6, GRATE_Y + 12, 4, 7).fillRect(right - 10, GRATE_Y + 12, 4, 7);
-    g.fillStyle(0x1a161e).fillRect(left + 10, GRATE_Y + 18, right - left - 20, 36);
-    g.fillStyle(0x3a3440).fillRect(left + 10, GRATE_Y + 18, right - left - 20, 2);
-    g.fillStyle(0x100c12).fillRect(left + 10, GRATE_Y + 52, right - left - 20, 2);
-    g.fillStyle(0x1a161e).fillRect(left + 20, GRATE_Y + 54, 4, 6).fillRect(right - 24, GRATE_Y + 54, 4, 6);
-    // Air vents under each grate glow with the coals.
+    const closed = this.grill.lidClosed;
     const vent = this.art.ventColor();
-    for (const cx of SLOT_X) for (let k = -1; k <= 1; k++) {
-      g.fillStyle(0x08060a).fillRect(cx + k * 10 - 3, GRATE_Y + 31, 6, 4);
-      g.fillStyle(vent, 0.9).fillRect(cx + k * 10 - 2, GRATE_Y + 32, 4, 2);
-    }
-    // Grate
-    g.fillStyle(0x4a4352).fillRect(left, GRATE_Y + 8, right - left, 4);
-    for (let x = left; x < right; x += 6) g.fillStyle(0x6a6372).fillRect(x, GRATE_Y + 8, 2, 4);
+    // In 3D the grill body and lid are behind this layer, so only the fish UI is drawn here.
+    const flat = !this.in3d;
+    const frames = !closed || (flat && this.grillArt.lidCoversFrames);
+    if (flat) this.grillArt.body(g, vent, closed);
 
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.grill.slots.length; i++) {
       const s = this.grill.slots[i];
       const img = this.fishOnGrill[i];
-      const cx = SLOT_X[i];
+      const cx = this.layout.slotX[i];
       if (img && s.fish) {
         const d = donenessOf(s.cook);
         img.setTint(DONENESS_TINT[d]).setVisible(!this.grill.lidClosed);
@@ -907,7 +997,7 @@ export class CookingScene extends Phaser.Scene {
           img.setScale(base, base * Math.max(0.08, Math.abs(Math.cos(k * Math.PI))));
           img.setAngle(Math.sin(k * Math.PI) * 14);
         } else img.setScale(base).setAngle(0);
-        g.fillStyle(SEAT_COLORS[s.seat]).fillRect(cx - 36, GRATE_Y - 18, 3, 6);
+        if (frames) g.fillStyle(SEAT_COLORS[s.seat]).fillRect(cx - 36, GRATE_Y - 18, 3, 6);
         if (!this.grill.lidClosed) {
           // Exact cook bar, segmented by doneness thresholds (hidden entirely under the lid).
           const bw = 64, bx = cx - bw / 2, by = GRATE_Y + 22;
@@ -922,7 +1012,7 @@ export class CookingScene extends Phaser.Scene {
           g.fillStyle(GLASS.navy).fillRoundedRect(mx - 2, by - 3.5, 4, 11, 2);
           g.fillStyle(0xffffff).fillRoundedRect(mx - 1, by - 2.5, 2, 9, 1);
         }
-        if (this.selected === i) {
+        if (this.selected === i && frames) {
           g.lineStyle(1, GLASS.tealHi, 1);
           g.strokeRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
           g.fillStyle(GLASS.tealHi, 0.12).fillRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
@@ -933,31 +1023,14 @@ export class CookingScene extends Phaser.Scene {
     this.drawDressing();
     this.drawFlipRings();
 
-    if (this.grill.lidClosed) {
-      // Domed lid: hides fish and bars entirely. It rattles when you try to serve under it.
-      const rx = this.lidRattle > 0 ? Math.round(Math.sin(this.lidRattle * 70) * 1.5) : 0;
-      const top = GRATE_Y - 28 - (this.lidRattle > 0 && Math.sin(this.lidRattle * 55) > 0.4 ? 1 : 0);
-      const left = GRILL_LEFT + rx, right = GRILL_RIGHT + rx;
-      g.fillStyle(0x141018).fillRect(left - 1, top - 1, right - left + 2, 40);
-      g.fillStyle(PALETTE.tangerineDark).fillRect(left, top + 4, right - left, 34);
-      g.fillStyle(PALETTE.tangerineDark).fillRect(left + 6, top, right - left - 12, 4);
-      g.fillStyle(PALETTE.tangerine).fillRect(left + 6, top, right - left - 12, 2);
-      g.fillStyle(0xffc070).fillRect(left + 10, top + 6, right - left - 20, 1);
-      for (const cx0 of SLOT_X) { const cx = cx0 + rx; g.fillStyle(0x141018).fillRect(cx - 6, top + 10, 12, 2).fillRect(cx - 6, top + 14, 12, 2); }
-      g.fillStyle(0x141018).fillRect(232 + rx, top - 5, 32, 4);
-      g.fillStyle(0x8a5a34).fillRect(234 + rx, top - 4, 28, 2);
-    } else {
-      // Lid propped open at the back.
-      g.fillStyle(0x141018).fillRect(left - 1, GRATE_Y - 30, right - left + 2, 5);
-      g.fillStyle(PALETTE.tangerineDark).fillRect(left, GRATE_Y - 29, right - left, 3);
-    }
+    if (flat) this.grillArt.lid(g, vent, closed, this.lidRattle);
   }
 
   /** Grill marks after a flip, spice flakes and sauce ribbons, drawn over each fillet (lid open only). */
   private drawDressing() {
     const g = this.marksG.clear();
     if (this.grill.lidClosed) return;
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.grill.slots.length; i++) {
       const s = this.grill.slots[i];
       const img = this.fishOnGrill[i];
       const d = this.dressing[i];
@@ -1002,10 +1075,10 @@ export class CookingScene extends Phaser.Scene {
   /** Golden flip ring tightening over a fillet as side 1 finishes, with a little spatula icon. */
   private drawFlipRings() {
     const g = this.ringG.clear();
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.grill.slots.length; i++) {
       const k = this.grill.flipRing(i);
       if (k === null) continue;
-      const cx = SLOT_X[i], cy = GRATE_Y + 3;
+      const cx = this.layout.slotX[i], cy = GRATE_Y + 3;
       const cook = this.grill.slots[i].cook;
       const late = cook > FLIP.sweet + FLIP.sweetWindow;
       const sweet = Math.abs(cook - FLIP.sweet) <= FLIP.sweetWindow;
@@ -1030,7 +1103,7 @@ export class CookingScene extends Phaser.Scene {
   private updateSmoke(dt: number) {
     const closed = this.grill.lidClosed;
     const heat = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < this.grill.slots.length; i++) {
       const s = this.grill.slots[i];
       if (!s.fish) continue;
       const d = donenessOf(s.cook);
@@ -1042,10 +1115,11 @@ export class CookingScene extends Phaser.Scene {
         this.emitAcc[i] -= 1;
         const shade = [0xffffff, 0xe8e8e8, 0xb8b4b0, 0x6a6668, 0x2a2628][stageIdx];
         const y = closed ? GRATE_Y - 18 : GRATE_Y - 2;
-        const p = this.add.image(SLOT_X[i] + Phaser.Math.Between(-8, 8), y, 'smoke').setTint(shade).setAlpha(0.6).setDepth(5).setScale(0.6);
+        const p = this.add.image(this.layout.slotX[i] + Phaser.Math.Between(-8, 8), y, 'smoke').setTint(shade).setAlpha(0.6).setDepth(5).setScale(0.6);
         this.puffs.push({ s: p, vx: Phaser.Math.FloatBetween(-5, 5), vy: Phaser.Math.FloatBetween(-22, -12), life: 0, max: Phaser.Math.FloatBetween(1.2, 2) });
+        this.set3d?.current?.cue(p.x, p.y, shade);
         if (heat > 0.5 && Math.random() < heat * 0.6) {
-          const sp = this.add.image(SLOT_X[i] + Phaser.Math.Between(-12, 12), y + 4, 'px').setTint(Math.random() < 0.5 ? PALETTE.canola : PALETTE.tangerine).setDepth(6);
+          const sp = this.add.image(this.layout.slotX[i] + Phaser.Math.Between(-12, 12), y + 4, 'px').setTint(Math.random() < 0.5 ? PALETTE.canola : PALETTE.tangerine).setDepth(6);
           this.puffs.push({ s: sp, vx: Phaser.Math.FloatBetween(-20, 20), vy: Phaser.Math.FloatBetween(-40, -20), life: 0, max: 0.4 });
         }
       }

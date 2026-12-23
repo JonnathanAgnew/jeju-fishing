@@ -3,8 +3,9 @@
 // #ui-root is kept exactly on top of the canvas (same CSS rect), whatever the window size, aspect
 // ratio or OS display scaling. Inside it:
 //   --k         canvas CSS width / 960 (so 1em tracks the canvas the way world units do)
-//   --ui-scale  the UI Scale setting (0.85 / 1 / 1.15 / 1.3), updated live
-// and the root font-size is 16px × --k × --ui-scale, so every DOM control sized in em scales crisply.
+//   --ui-scale  the UI Scale setting's factor (0.425 / 0.85 / 1.02 / 1.275), updated live
+// and the root font-size is 16px × --k × --ui-scale, so every DOM control sized in em scales crisply
+// (with a small floor so Mini stays readable, see glass.css).
 //
 // The root ignores the pointer; only cards and buttons take clicks, so canvas play passes through.
 // Scenes mount their DOM with mountSceneUi(): it is removed on the scene's shutdown/destroy, hidden
@@ -25,6 +26,9 @@ export function uiRoot(): HTMLElement {
   if (!root.isConnected) document.body.appendChild(root);
   root.style.setProperty('--ui-scale', String(uiScale()));
   onUiScaleChange((s) => root?.style.setProperty('--ui-scale', String(s)));
+  // Phaser also listens on the window, so a press on a card or the pause scrim would reach the canvas
+  // objects underneath it (e.g. pet a cat behind the menu). Releases still pass, so holds always end.
+  for (const type of ['mousedown', 'touchstart']) root.addEventListener(type, (e) => e.stopPropagation(), { passive: true });
   return root;
 }
 

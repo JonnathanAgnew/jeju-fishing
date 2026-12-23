@@ -20,7 +20,7 @@ npm run typecheck
 | Fishing | Hold Space or the left mouse button to drop the hook, let go to reel it up, hold again to drop back down. The hook snags the first fish it touches on the way down or up. A/D, arrows or the mouse steer. "End day early" finishes the morning |
 | Catch fight | Hold A/D (or hold the mouse button and drag) to keep the yellow needle in the green zone |
 | Cooler | Click fish to keep or release. "Pack best value" picks the most valuable set that fits |
-| Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve once it reaches at least Light Sear. Space or L toggles the lid, 1-3 select a grill slot, the bottom rows season and top the selected fish. The night ends by itself once every fish is served |
+| Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve once it reaches at least Light Sear. Space or L toggles the lid, 1-3 select a grill slot (as many as your grill has), the bottom rows season and top the selected fish. The night ends by itself once every fish is served |
 | Day and night | Esc, P or the II button pauses: resume, Fish Journal, sound, music, UI scale (85/100/115/130%), return to title |
 | Harbor | Upgrades, plus Your fisher (avatar), Boat look (paints and decals) and Journal |
 | Vignettes | Click, Space or Enter skips the morning and evening transitions |
@@ -34,7 +34,7 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 | --- | --- |
 | `gameConfig.ts` | Day length (90 s), resolution, palette, save key |
 | `fishData.ts` | Fish prices/slots, craving weights, ocean layout, per-tier catch difficulty, needle physics |
-| `upgradeData.ts` | Boats/coolers, rods Lv.1-5, locked locations |
+| `upgradeData.ts` | Boats/coolers, rods, Beach Grill tiers (1-3 slots), locked locations |
 | `cookingData.ts` | Grill heat rates, doneness thresholds, seasonings/toppings, accuracy weights |
 | `rivalData.ts` | Rival restaurants, star-rating blend, review text |
 | `avatarData.ts` | Hairstyles, hair colors, skin tones, outfits, clothing colors |
@@ -75,6 +75,11 @@ Gradients are banded with Bayer dithering for the 16-bit look.
 `BootScene` makes textures with these keys: `fish-1`..`fish-5`, `kayak`, `hook`, `cust-0`..`cust-5`, `ocean`, `cliffs`, `night`, `title-bg`, `kelp`, `smoke`, `flame`.
 Load an Aseprite/LDtk export under the same key in a `preload()` and skip its generator.
 
+## Graphics modes
+The Title, Harbor, Fishing and Beach Grill scenes run over 3D HD-2D dioramas (Three.js behind the Phaser canvas).
+**Graphics: 3D HD-2D / 2D Lite** is in the pause menu and the title settings. Machines without a graphics card start in
+2D Lite, and the game switches to it by itself if 3D runs too slowly. `?gfx=3d` or `?gfx=2d` forces a mode.
+
 ## HD-2D style showcase (demo)
 
 A playable side-by-side of three visual directions, separate from the game and its save. Run `npm run dev`, then open
@@ -85,4 +90,4 @@ A playable side-by-side of three visual directions, separate from the game and i
 - **Option C, Hybrid**: B for the harbor, A for Fishing and the Beach Grill.
 
 Both renderers share the same rules and sprites (`src/demo/shared/`). Link straight to a view with
-`demo.html?mode=a|b|c&scene=harbor|fishing|grill`. `three` is a dev dependency and only loads on the demo page.
+`demo.html?mode=a|b|c&scene=harbor|fishing|grill`. The 3D kit lives in `src/render3d/`, shared with the game.

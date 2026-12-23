@@ -1,5 +1,6 @@
 /* Jeju Fishing: Liquid Glass HTML UI, drawn at native DPI over the pixel-art canvas.
-   Sizes are in em: #ui-root's font-size is 16px x --k (canvas width / 960) x --ui-scale. */
+   Sizes are in em: #ui-root's font-size is 16px x --k (canvas width / 960) x --ui-scale.
+   Stacking: a scene's layers (auto) < toasts and scene modals (5, 6) < an open pause menu (50). */
 
 #ui-root {
   position: fixed;
@@ -7,7 +8,8 @@
   pointer-events: none;
   overflow: hidden;
   z-index: 10;
-  font-size: calc(16px * var(--k, 1) * var(--ui-scale, 0.85));
+  /* Mini never drops below 10.5px on small windows (but never grows past Normal either). */
+  font-size: max(calc(16px * var(--k, 1) * var(--ui-scale, 0.85)), min(10.5px, calc(16px * var(--k, 1) * 0.85)));
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -192,6 +194,9 @@
 }
 .g-cycle:hover { background: rgba(255, 255, 255, 0.14); }
 .g-cycle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.g-cycle:disabled { opacity: 0.55; cursor: default; }
+.g-note { margin: 0 0.2em 0.3em; max-width: 19em; font-size: 0.82em; font-weight: 500; line-height: 1.35; color: var(--glass-text); opacity: 0.8; }
+.g-note[hidden] { display: none; }
 .g-divider { height: 1px; margin: 0.45em 0; background: linear-gradient(90deg, transparent, var(--glass-rim), transparent); border: 0; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -287,8 +292,10 @@
 @keyframes pop-in { from { opacity: 0; transform: scale(0.96) translateY(-0.2em); } to { opacity: 1; transform: none; } }
 
 /* ===================================================================================================
-   Pause menu (theme follows the scene: nautical by day, ember at the grill)
+   Pause menu (theme follows the scene: nautical by day, ember at the grill, boathouse at the Harbor)
    =================================================================================================== */
+/* While the menu is open its layer covers every other one, whatever order they mounted in. */
+.ui-layer.pause-ui.is-open { z-index: 50; }
 .pause-ui .pause-hud { position: absolute; left: 0.55em; bottom: 0.55em; }
 .pause-ui .scrim {
   position: absolute; inset: 0;
@@ -297,10 +304,13 @@
   -webkit-backdrop-filter: blur(3px) saturate(120%);
   backdrop-filter: blur(3px) saturate(120%);
   display: flex; align-items: center; justify-content: center;
+  container-type: size;
   animation: fade-in 180ms ease-out both;
 }
 .pause-ui .scrim[hidden] { display: none; }
 .pause-ui .sheet {
+  /* Capped so the whole menu fits at every UI Scale; Mini keeps comfortable buttons. */
+  font-size: min(max(1em, 12px), 3cqh);
   width: 18em;
   max-height: calc(100% - 1.5em);
   overflow: auto;

@@ -1,9 +1,11 @@
 // The shaping bay: a sea-bleached beach shack at Jungmun with its shutter propped open. Outside are the
 // bright surf and the basalt columns; inside, weathered teal planks, paint tins, templates on the wall
 // and foam dust hanging in the light over the shaping stands. Static art is painted once; the sea, light
-// shafts, dust and the tools are live.
+// shafts, dust, the rack of saved boards and the tools are live.
 import Phaser from 'phaser';
+import type { SurfboardDesign } from '../../state/GameState';
 import { drawBoard } from './boardArt';
+import { paintRack, rackSpot, type RackPlace } from './rackArt';
 import { bayer, css, ditherGradient, lerpRGB, rgb } from '../art';
 
 const W = 480, H = 270;
@@ -11,6 +13,8 @@ export const WIN = { x: 164, y: 22, w: 204, h: 92 };
 const SEA_Y = 62, SAND_Y = 98;
 export const BOARD = { x: 240, y: 160 }; // where the board rests on the stands
 const FLOOR = 208;
+/** Your three saved boards, by the right wall. */
+const RACK: RackPlace = { x: 399, y: 58, w: 76, h: 152, len: 126, half: 9.5 };
 
 const hash = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 const num = (c: readonly number[]) => (c[0] << 16) | (c[1] << 8) | c[2];
@@ -92,15 +96,8 @@ function paintShack(c: Ctx): void {
   ([[64, 0x8a5a34, 0xf4ead2], [68, 0xc89048, 0x2fb0a6], [72, 0x6a4028, 0xe67aa4]] as const).forEach(([x, h, t], i) => { rect(c, x, 62 - i * 3, 2, 20 + i * 2, h); rect(c, x - 1, 57 - i * 3, 4, 6, t); });
   rect(c, 84, 91, 14, 5, 0x1a2834); rect(c, 85, 91, 12, 4, 0xf0e2ae); rect(c, 85, 91, 12, 1, 0xfffbe2);
 
-  // Right wall: finished boards on pegs, nose up.
-  const wall = [
-    { shape: 'longboard', baseColor: '#e9dfc6', stripeColor: '#d9443c', decal: 'stripe', fins: 'none' },
-    { shape: 'fish', baseColor: '#54b8ae', stripeColor: '#f8f4e6', decal: 'sunset', fins: 'none' },
-  ];
-  drawBoard(c, wall[0], { cx: 452, cy: 120, len: 150, half: 12, angle: -2 });
-  drawBoard(c, wall[1], { cx: 416, cy: 134, len: 116, half: 13, angle: 3 });
-  for (const [x, y] of [[404, 158], [426, 158], [441, 150], [463, 150]]) { rect(c, x, y, 3, 4, 0x1a2834); rect(c, x, y, 2, 3, 0xd8b478); }
-  drawBoard(c, { shape: 'shortboard', baseColor: '#b98a58', stripeColor: '#8a6038', decal: 'stripe', fins: 'none' }, { cx: 38, cy: 156, len: 92, half: 8, angle: 4 }); // plywood template
+  // Left wall, under the shelf: a plywood template.
+  drawBoard(c, { shape: 'shortboard', baseColor: '#b98a58', stripeColor: '#8a6038', decal: 'stripe', fins: 'none' }, { cx: 38, cy: 156, len: 92, half: 8, angle: 4 });
   rect(c, 41, 111, 2, 3, 0xd8b478);
 }
 
@@ -128,16 +125,31 @@ export class ShapingBay {
   private sea: Phaser.GameObjects.Graphics;
   private light: Phaser.GameObjects.Graphics;
   private motes: Mote[] = [];
-  /** Extra foam dust in the air, 0-1; rises while sanding. */
-  dust = 0;
+  private rack: Phaser.Textures.CanvasTexture;
 
   constructor(scene: Phaser.Scene, private still: boolean) {
     scene.add.image(0, 0, texture(scene, 'surf-view', paintView)).setOrigin(0).setDepth(0);
     this.sea = scene.add.graphics().setDepth(1);
     scene.add.image(0, 0, texture(scene, 'surf-shack', paintShack)).setOrigin(0).setDepth(4);
     scene.add.image(0, 0, texture(scene, 'surf-stands', paintStands)).setOrigin(0).setDepth(6);
+    if (scene.textures.exists('surf-rack')) scene.textures.remove('surf-rack');
+    this.rack = scene.textures.createCanvas('surf-rack', RACK.w + 4, RACK.h + 4)!;
+    scene.add.image(RACK.x - 2, RACK.y - 2, 'surf-rack').setOrigin(0).setDepth(7);
     this.light = scene.add.graphics().setDepth(12);
-    for (let i = 0; i < 46; i++) this.motes.push({ x: 120 + Math.random() * 300, y: 60 + Math.random() * 150, vx: 2 + Math.random() * 4, vy: 1 + Math.random() * 3, ph: Math.random() * 6 });
+    for (let i = 0; i < 14; i++) this.motes.push({ x: 120 + Math.random() * 300, y: 60 + Math.random() * 150, vx: 2 + Math.random() * 4, vy: 1 + Math.random() * 3, ph: Math.random() * 6 });
+  }
+
+  setRack(boards: (SurfboardDesign | null)[]): void {
+    const c = this.rack.getContext();
+    c.clearRect(0, 0, RACK.w + 4, RACK.h + 4);
+    paintRack(c, { ...RACK, x: 2, y: 2 }, boards);
+    this.rack.refresh();
+  }
+
+  /** Which place of the rack is at this point, or -1. */
+  rackAt(x: number, y: number): number {
+    if (x < RACK.x || x >= RACK.x + RACK.w || y < RACK.y || y >= RACK.y + RACK.h) return -1;
+    return [0, 1, 2].reduce((best, s) => (Math.abs(rackSpot(RACK, s).x - x) < Math.abs(rackSpot(RACK, best).x - x) ? s : best), 0);
   }
 
   update(t: number, dt: number): void {
@@ -165,10 +177,7 @@ export class ShapingBay {
       const bx = WIN.x + 26 + b * 62, a = 0.05 + 0.012 * Math.sin(tt * 0.5 + b * 2);
       for (let y = 0; y < 100; y += 2) l.fillStyle(0xfff3cc, a * (1 - y / 100)).fillRect(Math.round(bx - y * 0.42), WIN.y + WIN.h + y, 40, 2);
     }
-    this.dust = Math.max(0, this.dust - dt * 0.18);
-    const n = this.still ? 0 : 14 + Math.round(this.dust * 32);
-    for (let i = 0; i < n; i++) {
-      const m = this.motes[i];
+    if (!this.still) for (const m of this.motes) {
       m.x += (m.vx + Math.sin(t * 0.7 + m.ph) * 3) * dt; m.y += (Math.sin(t * 0.5 + m.ph) * 2.4 + m.vy * 0.4) * dt;
       if (m.y > 212 || m.x > 440) { m.x = 110 + Math.random() * 250; m.y = 100 + Math.random() * 40; }
       l.fillStyle(0xfff9e4, 0.35 + 0.3 * Math.sin(t * 1.3 + m.ph)).fillRect(Math.round(m.x), Math.round(m.y), 1, 1);
@@ -176,32 +185,35 @@ export class ShapingBay {
   }
 }
 
-// ---------- hand tools (drawn into a Graphics at the tool's working point)
+// ---------- hand tools (drawn into a Graphics, held up and to the right so the paint under them stays visible)
 
-export type Tool = 'sand' | 'brush' | 'detail' | 'polish';
+export type Tool = 'brush' | 'spray' | 'eraser';
 
-export function drawTool(g: Phaser.GameObjects.Graphics, tool: Tool, x0: number, y0: number, color: number, down: boolean, tilt = 0): void {
-  const x = Math.round(x0), y = Math.round(y0) - (down ? 0 : 3), ink = 0x1b1e30;
-  const r = (dx: number, dy: number, w: number, h: number, c: number, a = 1) => g.fillStyle(c, a).fillRect(x + dx, y + dy, w, h);
-  if (tool === 'sand') {
-    if (!down) r(-11, 8, 24, 3, 0x10141c, 0.25);
-    r(-13, -8, 26, 15, ink); r(-12, -7, 24, 9, 0xd99a54); r(-12, -7, 24, 2, 0xf6c986); r(-12, 0, 24, 2, 0xa86a36);
-    r(-12, 2, 24, 4, 0x8c4a3a); for (let i = 0; i < 11; i++) r(-11 + i * 2 + (i % 2), 3 + (i % 3), 1, 1, 0xd08a70);
-    r(-5, -5, 10, 3, 0xb87840); r(-5, -5, 10, 1, 0x8e5a2e);
-  } else if (tool === 'polish') {
-    const w = Math.round(tilt);
-    g.fillStyle(ink).fillEllipse(x, y - 2, 34, 23); g.fillStyle(0xf7f0dc).fillEllipse(x, y - 3, 31, 20);
-    g.fillStyle(0xdccfb4).fillEllipse(x + 2, y, 25, 12); g.fillStyle(0xfffdf2).fillEllipse(x - 3, y - 6, 19, 8);
-    r(-9 + w, -6, 8, 1, 0xc3b493); r(0 + w, -2, 9, 1, 0xc3b493); r(-6, 2, 10, 1, 0xc3b493);
-    r(11, 3, 3, 3, 0x7ad0c4); r(-14, -4, 3, 2, 0x7ad0c4);
+/** `r` is the working radius. */
+export function drawTool(g: Phaser.GameObjects.Graphics, tool: Tool, x0: number, y0: number, r: number, color: number, down: boolean): void {
+  const x = Math.floor(x0), y = Math.floor(y0), ink = 0x1b1e30;
+  // The reach of the tool, as a dashed ring that shows on any color.
+  const n = Math.max(8, Math.round(r * 7)), seen = new Set<string>();
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2, px = Math.round(x + Math.cos(a) * (r + 1)), py = Math.round(y + Math.sin(a) * (r + 1)), k = `${px},${py}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    g.fillStyle((px + py) % 4 < 2 ? 0xffffff : ink, tool === 'spray' ? 0.6 : 0.95).fillRect(px, py, 1, 1);
+  }
+  const lift = down ? 0 : 2, ox = x + Math.round(r * 0.72) + 1, oy = y - Math.round(r * 0.72) - 1 - lift;
+  const box = (dx: number, dy: number, w: number, h: number, c: number) => g.fillStyle(c).fillRect(ox + dx, oy + dy, w, h);
+  if (tool === 'brush') {
+    // Bristles, ferrule and a long handle, on the diagonal.
+    const w = r > 6 ? 5 : r > 3 ? 4 : 3, len = 22;
+    for (let i = 0; i < len; i++) box(i - 1, -i - w + 1 - 1, w + 2, w + 2, ink);
+    for (let i = 0; i < len; i++) box(i, -i - w + 1, w, w, i < 5 ? color : i < 9 ? 0xb9c4cc : 0xd08a48);
+    for (let i = 5; i < len; i++) box(i, -i - w + 1, 1, 1, i < 9 ? 0xf4fafa : 0xf6c986);
+  } else if (tool === 'spray') {
+    box(1, -20, 11, 22, ink); box(2, -13, 9, 14, 0xe8ecea); box(2, -13, 2, 14, 0xffffff); box(9, -13, 2, 14, 0xa4b0b8);
+    box(2, -9, 9, 6, color); box(3, -16, 7, 3, 0xb9c4cc); box(4, -19, 5, 3, down ? 0xc8d2d4 : 0xf4f6f2); box(0, -18, 2, 2, ink);
   } else {
-    // A flat brush held by the handle, bristles on the board.
-    const big = tool === 'brush', h = big ? 13 : 7, bw = big ? 9 : 7;
-    r(-bw / 2 - 1, -h - 1, bw + 2, h * 2 + 2, ink);
-    r(-bw / 2, -h, bw, h * 2, 0xe8d3a0);
-    r(-bw / 2, -h, down ? bw - 2 : 4, h * 2, color);
-    for (let i = -h; i < h; i += 3) r(-bw / 2 + 1, i, bw - 2, 1, mixHex(color, 0x1c2250, 0.25));
-    r(bw / 2 + 1, -h + 1, 5, h * 2 - 2, ink); r(bw / 2 + 1, -h + 2, 4, h * 2 - 4, 0xb9c4cc); r(bw / 2 + 1, -h + 2, 4, 2, 0xeef6f8);
-    for (let i = 0; i < (big ? 30 : 24); i++) { const w = big ? 7 : 5, yy = Math.round(-w / 2 - i * 0.45); r(bw / 2 + 6 + i, yy - 1, 1, w + 2, ink); r(bw / 2 + 6 + i, yy, 1, w, i < 4 ? 0x8a5c30 : 0xd08a48); r(bw / 2 + 6 + i, yy, 1, 2, 0xf0b878); }
+    // A small sanding block takes paint back to foam.
+    box(-1, -11, 20, 13, ink); box(0, -10, 18, 7, 0xd99a54); box(0, -10, 18, 2, 0xf6c986); box(0, -4, 18, 1, 0xa86a36);
+    box(0, -3, 18, 4, 0x8c4a3a); for (let i = 0; i < 8; i++) box(1 + i * 2, -2 + (i % 3), 1, 1, 0xd08a70);
   }
 }

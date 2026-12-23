@@ -17,6 +17,7 @@ import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../art';
 const W = 480;
 const H = 270;
 const BG_KEY = 'shack-bg-v1';
+const BG_JUICER_KEY = 'shack-bg-juicer-v1';
 const GLOW_KEY = 'shack-glow-v1';
 const COALGLOW_KEY = 'shack-coalglow-v1';
 const NEON_KEY = 'shack-neon-v1';
@@ -69,9 +70,29 @@ const WIRES = [{ base: 11, sag: 7 }, { base: 15, sag: 9 }];
 
 // ---------- static textures ----------
 
-function paintBackground(scene: Phaser.Scene) {
-  if (scene.textures.exists(BG_KEY)) return;
-  const tex = scene.textures.createCanvas(BG_KEY, W, H)!;
+/** Squeeze bottles and a lemon on the lower prep shelf. */
+function paintBottles(ctx: CanvasRenderingContext2D, sx: number) {
+  const bottles = [[0x4a2a18, 0xd03a2a], [0xfff0c0, 0xf0c030], [0xe6e6b4, 0x5ab06a], [0xffa830, 0x2a8a50]];
+  bottles.forEach(([body, cap], i) => {
+    const x = sx + 6 + i * 16, y = 162;
+    rect(ctx, x - 1, y - 1, 9, 17, 0x0c0a12);
+    rect(ctx, x, y + 3, 7, 13, body);
+    rect(ctx, x + 1, y + 4, 1, 10, 0xffffff, 0.45);
+    rect(ctx, x + 5, y + 4, 1, 11, 0x000000, 0.25);
+    rect(ctx, x + 1, y, 5, 3, cap);
+    rect(ctx, x + 3, y - 3, 1, 3, cap);
+  });
+  // A lemon by the bottles.
+  rect(ctx, sx + 72, 172, 7, 6, 0x0c0a12);
+  rect(ctx, sx + 73, 173, 5, 4, 0xf5d94a);
+  rect(ctx, sx + 74, 173, 2, 1, 0xfff6b0);
+}
+
+/** With the juicer stand (v0.8) on the right of the deck, the spice jars move to a shelf over the cooler. */
+function paintBackground(scene: Phaser.Scene, juicer: boolean): string {
+  const key = juicer ? BG_JUICER_KEY : BG_KEY;
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, W, H)!;
   const ctx = tex.getContext();
   const rnd = mulberry(1312);
 
@@ -152,8 +173,8 @@ function paintBackground(scene: Phaser.Scene) {
   rect(ctx, NEON.x + 25, 6, 1, NEON.y - 6, 0x2a2430);
 
   // Prep shelf with spice jars (top) and squeeze bottles (bottom).
-  const sx = SHELF_X, sw = W - 4 - sx;
-  for (const y of [150, 178]) {
+  const sx = juicer ? 3 : SHELF_X, sw = 94, jarY = juicer ? 126 : 138;
+  for (const y of juicer ? [138] : [150, 178]) {
     rect(ctx, sx, y, sw, 3, 0x8a5a30);
     rect(ctx, sx, y, sw, 1, 0xc08850);
     rect(ctx, sx, y + 3, sw, 1, 0x1a0e0a);
@@ -161,7 +182,7 @@ function paintBackground(scene: Phaser.Scene) {
     rect(ctx, sx + sw - 6, y + 3, 2, 5, 0x5a3a20);
   }
   SEASON_JAR_COLORS.forEach((c, i) => {
-    const x = sx + 5 + i * 18, y = 138;
+    const x = sx + 5 + i * 18, y = jarY;
     rect(ctx, x - 1, y - 1, 12, 13, 0x0c0a12);
     rect(ctx, x, y + 2, 10, 10, 0xcfe6f0, 0.55);        // glass
     rect(ctx, x + 1, y + 5, 8, 7, c);                    // spice
@@ -171,20 +192,7 @@ function paintBackground(scene: Phaser.Scene) {
     rect(ctx, x + 2, y + 7, 6, 3, 0xf2ead0);             // label
     rect(ctx, x + 3, y + 8, 4, 1, c === 0xeeeeee ? 0x8a8a8a : c);
   });
-  const bottles = [[0x4a2a18, 0xd03a2a], [0xfff0c0, 0xf0c030], [0xe6e6b4, 0x5ab06a], [0xffa830, 0x2a8a50]];
-  bottles.forEach(([body, cap], i) => {
-    const x = sx + 6 + i * 16, y = 162;
-    rect(ctx, x - 1, y - 1, 9, 17, 0x0c0a12);
-    rect(ctx, x, y + 3, 7, 13, body);
-    rect(ctx, x + 1, y + 4, 1, 10, 0xffffff, 0.45);
-    rect(ctx, x + 5, y + 4, 1, 11, 0x000000, 0.25);
-    rect(ctx, x + 1, y, 5, 3, cap);
-    rect(ctx, x + 3, y - 3, 1, 3, cap);
-  });
-  // A lemon by the bottles.
-  rect(ctx, sx + 72, 172, 7, 6, 0x0c0a12);
-  rect(ctx, sx + 73, 173, 5, 4, 0xf5d94a);
-  rect(ctx, sx + 74, 173, 2, 1, 0xfff6b0);
+  if (!juicer) paintBottles(ctx, sx);
 
   // Yeti-style cooler (left) and a boombox.
   const cx = COOLER.x, cy = COOLER.y;
@@ -209,6 +217,7 @@ function paintBackground(scene: Phaser.Scene) {
   rect(ctx, bx + 13, by + 11, 8, 2, 0x1a1620);
 
   tex.refresh();
+  return key;
 }
 
 function lerpHex(a: number, b: number, t: number): number {
@@ -290,14 +299,14 @@ export class BeachShackArt {
   private heat = 0.4;
   private lidClosed = false;
 
-  constructor(private scene: Phaser.Scene, private grill: GrillGeom | null) {
-    paintBackground(scene);
+  constructor(private scene: Phaser.Scene, private grill: GrillGeom | null, juicer: boolean) {
+    const bg = paintBackground(scene, juicer);
     paintGlow(scene, GLOW_KEY, 15, 15, 0.9);
     paintGlow(scene, COALGLOW_KEY, 260, 56, 0.8);
     paintNeon(scene);
     paintGlow(scene, NEON_GLOW_KEY, 46, 32, 0.55);
 
-    scene.add.image(0, 0, BG_KEY).setOrigin(0).setDepth(-20);
+    scene.add.image(0, 0, bg).setOrigin(0).setDepth(-20);
     // v0.6: your latest custom surfboard leans on the counter between the boombox and the grill.
     if (state.lastSurfboard) addLeaningBoard(scene, state.lastSurfboard, { x: 103, footY: 184, len: 62, angle: 7, night: true }).setDepth(-16);
     this.fx = scene.add.graphics().setDepth(-15);

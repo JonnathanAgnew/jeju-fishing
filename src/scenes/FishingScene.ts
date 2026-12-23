@@ -16,6 +16,10 @@ import { onUiScale, uiScale } from '../ui/uiScale';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 import { FishingHud } from '../ui/dom/fishingHud';
 import { createJejuCoast, type JejuCoast } from '../ui/fishing/coastArt';
+import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
+import type { FishingBackdrop3D, FishingState } from '../render3d/FishingBackdrop3D';
+
+const SEA_3D = backdropModule<FishingState>(() => import('../render3d/FishingBackdrop3D').then((m) => m.FishingBackdrop3D));
 
 type HookState = 'briefing' | 'ready' | 'sinking' | 'reeling' | 'fighting' | 'landing' | 'over';
 
@@ -54,6 +58,7 @@ export class FishingScene extends Phaser.Scene {
   private day1HintLeft = 0;
   private hud!: FishingHud;
   private coast!: JejuCoast;
+  private backdrop!: BackdropHandle<FishingState, FishingBackdrop3D>;
   private pause!: PauseMenu;
   private holdSpace = false;
   private holdMouse = false;
@@ -109,7 +114,8 @@ export class FishingScene extends Phaser.Scene {
     this.cameras.main.scrollY = 0;
 
     // Sunlit Jeju coast and depth biomes (all below the fish, never interactive).
-    this.coast = createJejuCoast(this, OCEAN.worldHeight, { boatX: () => this.boat?.x ?? GAME_WIDTH / 2, seaId: state.sea.id });
+    const coast = captureArt(this, () => createJejuCoast(this, OCEAN.worldHeight, { boatX: () => this.boat?.x ?? GAME_WIDTH / 2, seaId: state.sea.id }));
+    this.coast = coast.result;
     this.makePlankton();
     this.spawnAllFish();
     this.maybeSpawnLegendary();
@@ -164,6 +170,14 @@ export class FishingScene extends Phaser.Scene {
     this.updateHud();
     audio.setAmbient('day');
     this.showBriefing();
+
+    // HD-2D: the 3D sea replaces only the painted coast. The coast keeps running, since its passing
+    // haenyeo, turtle and dolphin swim on the game plane in both looks.
+    this.backdrop = attachBackdrop<FishingState, FishingBackdrop3D>(this, {
+      module: SEA_3D,
+      state: () => ({ seaId: state.sea.id, boatX: this.boat.x }),
+      on3d: (on) => showArt(this, coast.objects, !on),
+    });
   }
 
   /** World position of the rod tip (the fishing line hangs from here). */
@@ -474,6 +488,7 @@ export class FishingScene extends Phaser.Scene {
   // ---------- loop ----------
   update(_time: number, deltaMs: number): void {
     if (this.pause.paused) return;
+    this.follow3d();
     const dt = Math.min(deltaMs / 1000, 0.05);
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
     this.elapsed += dt;
@@ -587,6 +602,14 @@ export class FishingScene extends Phaser.Scene {
     cam.scrollX = (GAME_WIDTH - GAME_WIDTH / z) / 2;
     cam.scrollY = Math.max(0, this.camY - this.camKick) + (GAME_HEIGHT - GAME_HEIGHT / z) / 2;
     this.updateHud();
+  }
+
+  /** The 3D hull rides the same wave as the boat, and a legendary's glow lights the rocks around it. */
+  private follow3d() {
+    const b = this.backdrop.current;
+    if (!b) return;
+    const f = this.fish.find((o) => o.legendary);
+    b.follow(this.boat.bobY, f?.legendary?.aura.active ? { x: f.sprite.x, y: f.sprite.y, color: f.legendary.color } : null);
   }
 
   /** Legendary fight visuals: amber / crimson flashing while it dives, red sparks when you strain. */

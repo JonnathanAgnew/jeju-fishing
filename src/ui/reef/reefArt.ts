@@ -263,6 +263,7 @@ function paintVignette(): Px {
 // ---------------------------------------------------------------- the living reef
 
 interface School { img: Phaser.GameObjects.Image[]; kind: string; cx: number; cy: number; rx: number; ry: number; w: number; ph: number; off: { x: number; y: number; dx: number; dy: number }[]; }
+interface Drop { x: number; y: number; vx: number; vy: number; s: number; }
 interface Bubble { x: number; y: number; r: number; v: number; ph: number; }
 
 export class Reef {
@@ -277,6 +278,8 @@ export class Reef {
   private fans: { img: Phaser.GameObjects.Image; ph: number }[] = [];
   private schools: School[] = [];
   private bubbles: Bubble[] = [];
+  private drops: Drop[] = [];
+  private foam: { x: number; u: number }[] = [];
   private fill = 0;
   private tx = REEF.startX - 40;
 
@@ -313,6 +316,11 @@ export class Reef {
 
   /** Seen from the diver: puff n bubbles out here. */
   puff(x: number, y: number, n: number): void { for (let i = 0; i < n; i++) this.bubbles.push({ x: x + (Math.random() - 0.5) * 5, y: y - Math.random() * 6, r: Math.random() < 0.3 ? 2 : 1, v: 26 + Math.random() * 26, ph: Math.random() * 6 }); }
+  /** Someone breaks the surface: a crown of n drops, a spreading ring of foam and a puff of breath. */
+  splash(x: number, n: number): void {
+    this.foam.push({ x, u: 0 });
+    for (let i = 0; i < n; i++) { const a = (i / (n - 1) - 0.5) * 2; this.drops.push({ x: x + a * 12, y: SEA, vx: a * 62 + (Math.random() - 0.5) * 22, vy: -(80 + Math.random() * 95) * (1.1 - Math.abs(a) * 0.4), s: Math.random() < 0.45 ? 3 : 2 }); }
+  }
   setFill(n: number): void { const f = n ? Math.min(3, 1 + Math.floor((n - 1) / 3)) : 0; if (f !== this.fill) { this.fill = f; this.tewak.setTexture(`reef-tewak-${f}`); } }
   /** Height of the swell at x. */
   swell(x: number, t: number): number { return Math.sin(x * 0.045 + t * 1.5) * 1.6 + Math.sin(x * 0.11 - t * 2.1) * 0.8; }
@@ -332,6 +340,7 @@ export class Reef {
 
     this.drawCaustics(clock, sx, sy);
     this.drawSurface(t, sx, sy);
+    this.drawSplash(dt);
 
     for (const s of this.schools) {
       const a = s.ph + t * s.w, lx = s.cx + Math.sin(a) * s.rx, ly = s.cy + Math.sin(a * 2.3) * s.ry, right = Math.cos(a) > 0;
@@ -375,6 +384,25 @@ export class Reef {
         }
       }
     }
+  }
+
+  private drawSplash(dt: number): void {
+    const g = this.top;
+    for (const f of this.foam) {
+      f.u += dt * 1.3;
+      const w = 12 + f.u * 34, a = Math.max(0, 1 - f.u);
+      for (let i = -w; i < w; i += 3) if (Math.abs(i) > w * 0.55 || f.u < 0.35) g.fillStyle(0xffffff, a).fillRect(Math.round(f.x + i), SEA - 1 + Math.round(Math.sin(i * 1.7)), 3, 2);
+      for (let i = 0; i < 6; i++) { // the whistled breath, drifting off
+        const k = f.u - 0.12 - i * 0.05;
+        if (k > 0 && k < 0.7) g.fillStyle(0xffffff, 0.75 * (1 - k / 0.7)).fillRect(Math.round(f.x + 11 + k * (34 + i * 5)), Math.round(SEA - 17 - k * 14 - (i % 3) * 3), 2 + Math.round(k * 5), 2);
+      }
+    }
+    this.foam = this.foam.filter((f) => f.u < 1);
+    for (const q of this.drops) {
+      q.vy += 270 * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      g.fillStyle(q.s > 2 ? 0xffffff : 0xd2fff2, 1).fillRect(Math.round(q.x), Math.round(q.y), q.s - 1, q.s);
+    }
+    this.drops = this.drops.filter((q) => q.y <= SEA + 1);
   }
 
   private drawSurface(t: number, sx: number, sy: number): void {

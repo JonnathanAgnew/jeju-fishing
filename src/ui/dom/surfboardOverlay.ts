@@ -1,227 +1,247 @@
-// Surfboard Shop HUD in HTML glass (theme-boathouse): the surfer's order pinned up on the left, their
-// speech bubble by the window, the current job with its meter on the right, and the part and paint racks
-// along the bottom. The scene owns all state; this only paints it and reports picks.
+// Surfboard Shop HUD in HTML glass (theme-boathouse): the surfer's wish pinned up on the left, their speech
+// bubble by the window, and one toolbox along the bottom with two trays (Board: blank and fins; Paint: every
+// color, brush, pattern and stamp). The scene owns all state; this only paints it and reports picks.
 import type Phaser from 'phaser';
 import {
-  BASE_COLORS, DECALS, FINS, SHAPES, STRIPE_COLORS, type BoardOrder, type BoardResult, type DecalId, type FinId, type OrderMatch, type ShapeId,
+  BRUSHES, FINS, OPACITIES, PAINTS, PATTERNS, PAY, SHAPES, STAMPS, shapeName,
+  type BoardSale, type BoardWish, type BrushId, type FinId, type PatternId, type ShapeId, type StampId,
 } from '../../config/surfboardData';
-import type { SurfboardDesign } from '../../state/GameState';
+import { BOARD_NAME_MAX, RACK_SLOTS, type SurfboardDesign } from '../../state/GameState';
+import { rackBoard } from '../../systems/SurfboardRack';
 import { boardThumb, finThumb } from '../surf/boardArt';
+import { patternThumb, stampThumb } from '../surf/patterns';
 import { money } from '../widgets';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './surfboardOverlay.css';
 
-export type Tone = 'talk' | 'hint' | 'good' | 'warn';
 export interface SurfUiHooks {
-  onShape(s: ShapeId): void; onFins(f: FinId): void; onBase(hex: string): void; onDecal(d: DecalId): void; onStripe(hex: string): void;
-  onNext(): void; onLeave(): void; onKeep(): void; onStop(): void; onPay(): void;
+  onShape(s: ShapeId): void; onFins(f: FinId): void;
+  onPaint(i: number): void; onBrush(b: BrushId): void; onEraser(): void; onOpacity(o: number): void;
+  onPattern(p: PatternId): void; onStamp(s: StampId): void; onUndo(): void; onClear(): void;
+  onFinish(): void; onLeave(): void; onKeep(): void; onSell(): void; onSave(slot: number, name: string): void;
 }
-export type RackId = 'parts' | 'base' | 'decal' | 'none';
+interface Start { shape: ShapeId; fins: FinId; paint: number; brush: BrushId; opacity: number; }
 
-const nameOf = <T extends { name: string }>(l: T[], f: (t: T) => boolean) => l.find(f)?.name ?? '';
-const baseName = (hex: string) => nameOf(BASE_COLORS, (c) => c.hex === hex);
-const stripeName = (hex: string) => nameOf(STRIPE_COLORS, (c) => c.hex === hex);
 const swatch = (hex: string) => { const s = h('i', { class: 'sf-swatch' }); s.style.setProperty('--c', hex); return s; };
+const press = (list: HTMLElement[], on: number) => list.forEach((b, i) => b.setAttribute('aria-pressed', String(i === on)));
 
 export class SurfboardOverlay {
   private layer: HTMLElement;
   private hud: HTMLElement;
   private bubble: HTMLElement;
-  private steps: HTMLElement[];
-  private jobEl: HTMLElement;
-  private pctEl: HTMLElement;
-  private fill: HTMLElement;
-  private meterEl: HTMLElement;
-  private nextBtn: HTMLButtonElement;
+  private wishes: HTMLElement[];
   private leaveBtn: HTMLButtonElement;
-  private rack: HTMLElement;
-  private help: HTMLElement;
+  private toolbox: HTMLElement;
+  private tag: HTMLElement;
+  private shapes: HTMLButtonElement[];
+  private finOpts: HTMLButtonElement[];
+  private paints: HTMLButtonElement[];
+  private brushes: HTMLButtonElement[];
+  private stamps: HTMLButtonElement[];
+  private eraser: HTMLButtonElement;
+  private slider: HTMLInputElement;
+  private undoBtn: HTMLButtonElement;
+  private clearBtn: HTMLButtonElement;
+  private names = { paint: h('b', {}), brush: h('b', {}), opacity: h('b', {}) };
   private card: HTMLElement | null = null;
-  private last = { pct: -1, said: '', next: '' };
+  private places: HTMLElement | null = null;
+  private replacing = false;
 
-  constructor(scene: Phaser.Scene, private order: BoardOrder, private hooks: SurfUiHooks) {
+  constructor(scene: Phaser.Scene, private wish: BoardWish, start: Start, private hooks: SurfUiHooks) {
     this.layer = mountSceneUi(scene, 'boathouse', 'surf-ui');
     this.bubble = h('p', { class: 'sf-bubble', 'aria-live': 'polite' });
-    this.steps = [1, 2, 3].map(() => h('i', { class: 'sf-step' }));
-    this.jobEl = h('h2', {});
-    this.pctEl = h('b', { class: 'sf-pct' });
-    this.fill = h('span', { class: 'sf-fill' });
-    this.meterEl = h('div', { class: 'sf-meter', role: 'meter', 'aria-valuemin': '0', 'aria-valuemax': '100' }, this.fill);
-    this.nextBtn = glassButton('Next', () => hooks.onNext(), { variant: 'primary', class: 'sf-next' });
     this.leaveBtn = glassButton('Back to the harbor', () => hooks.onLeave(), { class: 'sf-leave' });
-    this.rack = h('div', { class: 'sf-groups' });
-    this.help = h('p', { class: 'sf-help' });
-    this.hud = h('div', { class: 'sf-hud' },
-      this.ticket(),
-      this.bubble,
-      this.leaveBtn,
-      h('section', { class: 'glass sf-job', 'aria-label': 'Current job' },
-        h('div', { class: 'sf-steps', 'aria-hidden': 'true' }, ...this.steps), this.jobEl,
-        h('div', { class: 'sf-meterrow' }, this.meterEl, this.pctEl), this.nextBtn),
-      h('section', { class: 'glass sf-rack' }, this.rack, this.help));
-    this.layer.append(this.hud);
-  }
+    this.tag = h('p', { class: 'sf-tag', hidden: true });
 
-  /** The order, on a card pinned to the shack wall. Stays up for the whole build. */
-  private ticket(): HTMLElement {
-    const d = this.order.design;
-    const row = (k: string, ...v: (Node | string)[]) => h('div', {}, h('dt', {}, k), h('dd', {}, ...v));
-    const shape = SHAPES.find((s) => s.id === d.shape)!;
-    return h('section', { class: 'sf-ticket', 'aria-label': 'Order' },
-      h('h2', {}, `${this.order.surfer.name}'s board`),
-      h('dl', {},
-        row('Shape', shape.name),
-        row('Fins', nameOf(FINS, (f) => f.id === d.fins)),
-        row('Base', swatch(d.baseColor), baseName(d.baseColor)),
-        row('Design', nameOf(DECALS, (x) => x.id === d.decal)),
-        row('Color', swatch(d.stripeColor), stripeName(d.stripeColor))));
-  }
+    const wishRow = (k: string, ...v: (Node | string)[]) => h('div', {}, h('dt', {}, k), h('dd', {}, ...v), h('i', { class: 'sf-tick', 'aria-hidden': 'true' }));
+    this.wishes = [wishRow('Shape', shapeName(wish.shape)), wishRow('Fins', FINS.find((f) => f.id === wish.fins)!.name), wishRow('Color', swatch(wish.color.hex), wish.color.name)];
+    const ticket = h('section', { class: 'sf-ticket', 'aria-label': 'Wish' },
+      h('h2', {}, `${wish.surfer.name}'s wish`), h('dl', {}, ...this.wishes), h('p', {}, 'The rest is up to you.'));
 
-  say(text: string, tone: Tone = 'hint'): void {
-    if (text === this.last.said) return;
-    this.last.said = text;
-    this.bubble.textContent = text;
-    this.bubble.dataset.tone = tone;
-    this.bubble.classList.toggle('is-off', !text);
-  }
+    // Board tray
+    this.shapes = SHAPES.map((s, i) => this.option(s.name, boardThumb({ shape: s.id, baseColor: '', stripeColor: '', decal: '', fins: '' }, Math.round(s.len / 6), true), () => { press(this.shapes, i); hooks.onShape(s.id); }, true));
+    this.finOpts = FINS.map((f, i) => this.option(f.name, finThumb(f.id), () => { press(this.finOpts, i); hooks.onFins(f.id); }, true));
+    press(this.shapes, SHAPES.findIndex((s) => s.id === start.shape));
+    press(this.finOpts, FINS.findIndex((f) => f.id === start.fins));
+    const boardTray = h('div', { class: 'sf-tray sf-tray--board' },
+      this.group('Foam blank', ...this.shapes), this.group('Fins', ...this.finOpts),
+      h('p', { class: 'sf-help' }, 'Swap them anytime. Your paint stays on.'));
 
-  job(step: number, title: string, meterLabel: string, help: string): void {
-    this.steps.forEach((el, i) => { el.className = `sf-step${i < step ? ' is-done' : i === step ? ' is-now' : ''}`; });
-    this.jobEl.textContent = title;
-    this.meterEl.setAttribute('aria-label', meterLabel);
-    this.help.textContent = help;
-    this.last.pct = -1;
-    this.meter(0);
-  }
+    // Paint tray
+    this.paints = PAINTS.map((p, i) => this.option(p.name, swatch(p.hex), () => hooks.onPaint(i)));
+    this.brushes = BRUSHES.map((b, i) => this.option(`${b.name} (key ${i + 1})`, h('i', { class: `sf-dab is-${b.id}` }), () => hooks.onBrush(b.id)));
+    this.eraser = this.option('Eraser (key E)', h('i', { class: 'sf-block' }), () => hooks.onEraser());
+    this.slider = h('input', { type: 'range', class: 'sf-slider ui-interactive', min: '0', max: String(OPACITIES.length - 1), step: '1', 'aria-label': 'Opacity' });
+    this.slider.value = String(OPACITIES.indexOf(start.opacity as (typeof OPACITIES)[number]));
+    this.slider.addEventListener('input', () => this.opacityMoved());
+    this.slider.addEventListener('pointerup', () => this.slider.blur());
+    // Arrow keys on the slider move the slider, not the brush.
+    this.slider.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
+    this.stamps = STAMPS.map((s) => this.option(s.name, stampThumb(s.id), () => hooks.onStamp(s.id)));
+    this.undoBtn = glassButton('Undo', () => hooks.onUndo(), { class: 'sf-small' });
+    this.undoBtn.title = 'Ctrl+Z';
+    this.clearBtn = glassButton('Clear', () => hooks.onClear(), { class: 'sf-small' });
+    const paintTray = h('div', { class: 'sf-tray' },
+      h('div', { class: 'sf-group sf-group--paints', role: 'group', 'aria-label': 'Color' }, h('p', {}, 'Color', this.names.paint), h('div', { class: 'sf-opts' }, ...this.paints)),
+      h('div', { class: 'sf-group sf-group--brush', role: 'group', 'aria-label': 'Brush' },
+        h('p', {}, 'Brush', this.names.brush), h('div', { class: 'sf-opts' }, ...this.brushes, this.eraser),
+        h('div', { class: 'sf-opacity' }, h('p', {}, 'Opacity', this.names.opacity), this.slider)),
+      h('div', { class: 'sf-group sf-group--patterns', role: 'group', 'aria-label': 'Patterns' },
+        h('p', {}, 'Patterns, whole board'), h('div', { class: 'sf-opts' }, ...PATTERNS.map((p) => this.option(p.name, patternThumb(p.id), () => hooks.onPattern(p.id))))),
+      h('div', { class: 'sf-group sf-group--stamps', role: 'group', 'aria-label': 'Stamps' }, h('p', {}, 'Stamps'), h('div', { class: 'sf-opts' }, ...this.stamps)),
+      h('div', { class: 'sf-undo' }, this.undoBtn, this.clearBtn));
 
-  meter(v: number): void {
-    const p = Math.floor(v * 100 + 0.001);
-    if (p === this.last.pct) return;
-    this.last.pct = p;
-    this.pctEl.textContent = `${p}%`;
-    this.fill.style.width = `${p}%`;
-    this.meterEl.setAttribute('aria-valuenow', String(p));
-    this.meterEl.classList.toggle('is-ready', p >= 60);
-  }
-
-  next(label: string, enabled: boolean): void {
-    const key = `${label}|${enabled}`;
-    if (key === this.last.next) return;
-    this.last.next = key;
-    this.nextBtn.textContent = label;
-    this.nextBtn.disabled = !enabled;
-  }
-
-  setStarted(): void { this.leaveBtn.textContent = 'Stop here'; }
-
-  // ------------------------------------------------------------------ racks
-
-  showRack(id: RackId): void {
-    this.hud.dataset.rack = id;
-    let n = 0;
-    const option = (name: string, art: Node, pick: () => void, cls = ''): HTMLButtonElement => {
-      const key = ++n;
-      const b = h('button', { type: 'button', class: `sf-opt ${cls}`.trim(), 'aria-pressed': 'false', title: `${name} (key ${key})`, 'aria-label': name }, art);
-      if (!cls) b.append(h('span', {}, name));
-      b.addEventListener('click', (e) => {
-        if (e.detail > 0) b.blur();
-        b.parentElement!.querySelectorAll('.sf-opt').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
-        const v = b.closest('.sf-group')!.querySelector('.sf-picked');
-        if (v) v.textContent = name;
-        pick();
-      });
+    const tabs = (['board', 'paint'] as const).map((id) => {
+      const b = h('button', { type: 'button', class: 'sf-tab' }, id === 'board' ? 'Board' : 'Paint');
+      b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); this.showTray(id); });
       return b;
-    };
-    const group = (label: string, showName: boolean, ...opts: HTMLElement[]) => h('div', { class: 'sf-group', role: 'group', 'aria-label': label },
-      h('p', {}, label, showName ? h('b', { class: 'sf-picked' }, '') : null), h('div', { class: 'sf-opts' }, ...opts));
-    const bare = (shape: string): SurfboardDesign => ({ shape, baseColor: '', stripeColor: '', decal: '', fins: '' });
-    if (id === 'parts') {
-      this.rack.replaceChildren(
-        group('Foam blank', false, ...SHAPES.map((s) => option(s.name, boardThumb(bare(s.id), Math.round(s.len / 7), true), () => this.hooks.onShape(s.id)))),
-        group('Fins', false, ...FINS.map((f) => option(f.name, finThumb(f.id), () => this.hooks.onFins(f.id)))));
-    } else if (id === 'base') {
-      this.rack.replaceChildren(group('Base coat', true, ...BASE_COLORS.map((c) => option(c.name, swatch(c.hex), () => this.hooks.onBase(c.hex), 'sf-opt--paint'))));
-    } else if (id === 'decal') {
-      this.rack.replaceChildren(
-        group('Design', false, ...DECALS.map((d) => option(d.name, h('i', { class: `sf-decal is-${d.id}` }), () => this.hooks.onDecal(d.id)))),
-        group('Color', true, ...STRIPE_COLORS.map((c) => option(c.name, swatch(c.hex), () => this.hooks.onStripe(c.hex), 'sf-opt--paint'))));
-    } else this.rack.replaceChildren();
+    });
+    this.toolbox = h('section', { class: 'glass sf-box ui-interactive', 'aria-label': 'Toolbox' }, h('div', { class: 'sf-tabs' }, ...tabs), boardTray, paintTray);
+    this.hud = h('div', { class: 'sf-hud' }, ticket, this.bubble,
+      h('div', { class: 'sf-exits' }, glassButton('Finish board', () => hooks.onFinish(), { variant: 'primary', class: 'sf-finish' }), this.leaveBtn),
+      this.toolbox);
+    this.layer.append(this.hud, this.tag);
+    this.showTray('board');
+    this.opacityMoved();
+    this.history(false, false);
   }
 
-  /** Number keys pick from the rack. */
-  pressOption(n: number): void { this.rack.querySelectorAll<HTMLButtonElement>('.sf-opt')[n - 1]?.click(); }
+  private option(name: string, art: Node, pick: () => void, labelled = false): HTMLButtonElement {
+    const b = h('button', { type: 'button', class: `sf-opt${labelled ? ' sf-opt--text' : ''}`, 'aria-label': name, title: labelled ? undefined : name }, art, labelled ? h('span', {}, name) : null);
+    b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); pick(); });
+    return b;
+  }
+  private group(label: string, ...opts: HTMLElement[]): HTMLElement {
+    return h('div', { class: 'sf-group', role: 'group', 'aria-label': label }, h('p', {}, label), h('div', { class: 'sf-opts' }, ...opts));
+  }
 
-  /** Space on a focused control presses it. Returns false when nothing of ours has focus. */
+  private showTray(id: 'board' | 'paint'): void {
+    this.toolbox.dataset.tray = id;
+    press([...this.toolbox.querySelectorAll<HTMLElement>('.sf-tab')], id === 'board' ? 0 : 1);
+  }
+
+  // ------------------------------------------------------------------ state from the scene
+
+  /** What is in hand. A stamp or the eraser shows instead of the brush size it hides. */
+  tool(brush: BrushId, stamp: StampId | null, erasing: boolean, paint: number): void {
+    const b = BRUSHES.findIndex((x) => x.id === brush);
+    press(this.brushes, stamp ? -1 : b);
+    press(this.stamps, STAMPS.findIndex((s) => s.id === stamp));
+    press(this.paints, erasing ? -1 : paint);
+    this.eraser.setAttribute('aria-pressed', String(erasing));
+    this.names.paint.textContent = erasing ? '' : PAINTS[paint].name;
+    this.names.brush.textContent = stamp ? '' : erasing ? `${BRUSHES[b].name} eraser` : BRUSHES[b].name;
+    this.toolbox.style.setProperty('--ink', erasing ? '#f4ead2' : PAINTS[paint].hex);
+  }
+
+  history(canUndo: boolean, painted: boolean): void { this.undoBtn.disabled = !canUndo; this.clearBtn.disabled = !painted; }
+  matches(...ok: boolean[]): void { this.wishes.forEach((el, i) => el.classList.toggle('is-ok', ok[i])); }
+
+  say(text: string, tone: 'talk' | 'good' = 'talk'): void { this.bubble.textContent = text; this.bubble.dataset.tone = tone; }
+
+  /** The name of the rack board under the pointer. */
+  rackTag(text: string): void {
+    if (this.tag.textContent === text) return;
+    this.tag.textContent = text;
+    this.tag.hidden = !text;
+  }
+
+  /** The first paint is down: from here the way out is to finish. */
+  setStarted(): void { this.leaveBtn.hidden = true; this.showTray('paint'); }
+
+  // ------------------------------------------------------------------ keys
+
+  pressBrush(i: number): void { this.showTray('paint'); this.brushes[i].click(); }
+  pressEraser(): void { this.showTray('paint'); this.eraser.click(); }
+  stepOpacity(by: number): void {
+    this.showTray('paint');
+    this.slider.value = String(Number(this.slider.value) + by);
+    this.opacityMoved();
+  }
+  private opacityMoved(): void {
+    const o = OPACITIES[Number(this.slider.value)];
+    this.slider.setAttribute('aria-valuetext', `${o}%`);
+    this.names.opacity.textContent = `${o}%`;
+    this.toolbox.style.setProperty('--alpha', String(o / 100));
+    this.hooks.onOpacity(o);
+  }
+
+  /** Space on a focused button presses it. Returns false when no button of ours has focus. */
   pressFocused(): boolean {
     const at = document.activeElement;
-    if (at instanceof HTMLButtonElement && this.layer.contains(at)) { at.click(); return true; }
-    const main = this.card?.querySelector<HTMLButtonElement>('.sf-main');
-    main?.click();
-    return !!main;
+    if (!(at instanceof HTMLButtonElement) || !this.layer.contains(at)) return false;
+    at.click();
+    return true;
   }
-  get buttonFocused(): boolean { return document.activeElement instanceof HTMLButtonElement && this.layer.contains(document.activeElement); }
+  dropFocus(): void { const at = document.activeElement; if (at instanceof HTMLElement && this.layer.contains(at)) at.blur(); }
 
   // ------------------------------------------------------------------ cards
 
-  confirmStop(asIs: number): void {
+  confirmFinish(painted: boolean): void {
     this.closeCard();
     this.hud.inert = true;
-    this.card = h('section', { class: 'glass sf-card sf-card--ask', role: 'dialog', 'aria-label': 'Stop building?' },
-      h('h2', {}, 'Stop building?'),
-      h('p', {}, asIs
-        ? `${this.order.surfer.name} takes the board unfinished for ${money(asIs)}. A finished one pays at least $40.`
-        : 'The blank is not sanded yet, so there is nothing to sell. The next surfer comes tomorrow.'),
+    const who = this.wish.surfer.name;
+    this.card = h('section', { class: 'glass sf-card sf-card--ask', role: 'dialog', 'aria-label': 'Finish the board?' },
+      h('h2', {}, 'Finish the board?'),
+      h('p', {}, painted ? `${who} takes it just the way it is.` : `There is no paint on it yet. ${who} is happy with bare foam too.`),
       h('div', { class: 'sf-actions' },
-        glassButton('Keep building', () => this.hooks.onKeep(), { variant: 'primary', class: 'sf-main' }),
-        glassButton(asIs ? `Sell it for ${money(asIs)}` : 'Leave without a sale', () => this.hooks.onStop(), {})));
+        glassButton('Keep painting', () => this.hooks.onKeep(), { variant: 'primary', class: 'sf-main' }),
+        glassButton('Finish board', () => this.hooks.onSell())));
     this.layer.append(this.card);
-    this.focusMain();
+    this.card.querySelector<HTMLElement>('.sf-main')!.focus({ preventScroll: true });
   }
 
   closeCard(): void { this.card?.remove(); this.card = null; this.hud.inert = false; }
 
-  showResult(r: BoardResult, made: SurfboardDesign): void {
+  showResult(sale: BoardSale, made: SurfboardDesign, exit: () => void): void {
     this.closeCard();
     this.hud.hidden = true;
-    const s = this.order.surfer, want = this.order.design;
-    const bar = (name: string, v: number) => {
-      const f = h('i', {}); f.style.width = `${v}%`;
-      return h('li', {}, h('span', {}, name), h('span', { class: 'sf-bar' }, f), h('b', {}, String(v)));
-    };
-    const shapeName = (id: string) => nameOf(SHAPES, (x) => x.id === id), finName = (id: string) => nameOf(FINS, (x) => x.id === id), decalName = (id: string) => nameOf(DECALS, (x) => x.id === id);
-    const detail = (k: keyof OrderMatch, got: string, asked: string) => h('li', { class: r.match[k] ? 'is-ok' : 'is-miss' },
-      h('i', { 'aria-hidden': 'true' }), h('span', {}, r.match[k] ? got : `${got}, not ${asked.toLowerCase()}`), h('span', { class: 'sf-sr' }, r.match[k] ? 'matched' : 'missed'));
-    this.card = h('section', { class: 'glass sf-card sf-card--result', role: 'dialog', 'aria-label': 'Board finished', 'data-grade': r.grade },
-      h('div', { class: 'sf-verdict' },
-        h('h2', {}, r.grade === 'Perfect' ? 'Perfect!' : r.grade),
-        h('p', { class: 'sf-quote' }, `\u201c${r.grade === 'Good' ? s.fine : s.happy}\u201d ${s.name}`),
+    const s = this.wish.surfer, line = (label: string, v: string, cls = '') => h('div', { class: cls }, h('dt', {}, label), h('dd', {}, v));
+    const input = h('input', { class: 'sf-name ui-interactive', type: 'text', maxlength: String(BOARD_NAME_MAX), placeholder: 'Name your board', 'aria-label': 'Board name', autocomplete: 'off', spellcheck: 'false' });
+    // The game listens for keys on the window, so nothing typed here may get that far.
+    for (const type of ['keydown', 'keyup', 'keypress'] as const) input.addEventListener(type, (e) => { e.stopPropagation(); if (type === 'keydown' && !e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) input.blur(); });
+    this.places = h('div', { class: 'sf-places' });
+    this.card = h('section', { class: 'glass sf-card sf-card--result', role: 'dialog', 'aria-label': 'Board finished', tabindex: '-1' },
+      h('div', { class: 'sf-sale' },
+        h('h2', {}, 'Sold!'),
+        h('p', { class: 'sf-quote' }, `\u201c${sale.build || sale.color ? s.happy : s.fine}\u201d ${s.name}`),
         h('dl', { class: 'sf-money' },
-          h('div', {}, h('dt', {}, 'Board'), h('dd', {}, money(r.pay))),
-          h('div', { class: r.tip ? '' : 'is-none' }, h('dt', {}, r.tip ? 'Tip, order spot on' : 'No tip, order missed'), h('dd', {}, r.tip ? `+${money(r.tip)}` : money(0)))),
-        glassButton(`Take the ${money(r.total)}`, () => this.hooks.onPay(), { variant: 'primary', class: 'sf-main' })),
-      h('div', { class: 'sf-report' },
-        h('ul', { class: 'sf-bars' }, bar('Sanding', r.scores.sand), bar('Paint', r.scores.paint), bar('Polish', r.scores.polish)),
-        h('ul', { class: 'sf-details', 'aria-label': `${r.matched} of 5 order details right` },
-          detail('shape', shapeName(made.shape), shapeName(want.shape)),
-          detail('fins', finName(made.fins), finName(want.fins)),
-          detail('base', `${baseName(made.baseColor)} base`, baseName(want.baseColor)),
-          detail('decal', decalName(made.decal), decalName(want.decal)),
-          detail('stripe', `${stripeName(made.stripeColor)} design`, stripeName(want.stripeColor)))));
+          line('Custom board', money(PAY.board)),
+          sale.build ? line('Shape and fins as wished', `+${money(sale.build)}`) : null,
+          sale.color ? line(`${this.wish.color.name} on the board`, `+${money(sale.color)}`) : null,
+          line('Total', money(sale.total), 'is-total')),
+        glassButton('Back to the harbor', exit, { variant: 'primary', class: 'sf-main' })),
+      h('div', { class: 'sf-keep' },
+        h('header', {}, h('h3', {}, 'Keep a copy on your rack'), input),
+        this.places));
     this.layer.append(this.card);
-    this.focusMain();
+    this.fillPlaces(made, input, -1, -1);
+    this.card.focus({ preventScroll: true });
   }
 
-  showUnfinished(cash: number): void {
-    this.closeCard();
-    this.hud.hidden = true;
-    const s = this.order.surfer;
-    this.card = h('section', { class: 'glass sf-card sf-card--ask', role: 'dialog', 'aria-label': 'Sold unfinished' },
-      h('h2', {}, 'Sold unfinished'),
-      h('p', { class: 'sf-quote' }, `\u201c${s.unfinished}\u201d ${s.name}`),
-      h('div', { class: 'sf-actions' }, glassButton(`Take the ${money(cash)}`, () => this.hooks.onPay(), { variant: 'primary', class: 'sf-main' })));
-    this.layer.append(this.card);
-    this.focusMain();
+  /** The three places. `asking` shows the replace question there; `saved` is where the new board went. */
+  private fillPlaces(made: SurfboardDesign, input: HTMLInputElement, asking: number, saved: number): void {
+    this.replacing = asking >= 0;
+    const redraw = (a: number, s: number, focus: number) => { this.fillPlaces(made, input, a, s); this.places!.children[focus].querySelector<HTMLElement>('button, .sf-saved')?.focus({ preventScroll: true }); };
+    const save = (i: number) => { this.hooks.onSave(i, input.value); input.disabled = true; redraw(-1, i, i); };
+    this.places!.replaceChildren(...Array.from({ length: RACK_SLOTS }, (_, i) => {
+      const b = rackBoard(i);
+      const act = saved >= 0
+        ? i === saved ? [h('p', { class: 'sf-saved', tabindex: '-1', role: 'status' }, 'Saved')] : []
+        : asking === i
+          ? [h('p', { class: 'sf-ask' }, `Replace ${b!.name}?`), h('div', { class: 'sf-actions' },
+            glassButton('Replace', () => save(i), { variant: 'danger', class: 'sf-small' }), glassButton('Cancel', () => redraw(-1, -1, i), { class: 'sf-small sf-cancel' }))]
+          : [glassButton('Save here', () => { if (b) redraw(i, -1, i); else save(i); }, { class: 'sf-small', ariaLabel: `Save in place ${i + 1}` })];
+      return h('article', { class: `sf-place${i === saved ? ' is-saved' : ''}` },
+        b ? boardThumb(b.design, 84, false) : h('div', { class: 'sf-empty' }),
+        asking === i ? null : h('h4', {}, b ? b.name : 'Empty place'), ...act);
+    }));
   }
 
-  private focusMain(): void { this.card?.querySelector<HTMLButtonElement>('.sf-main')?.focus({ preventScroll: true }); }
+  /** Escape backs out of the replace question first. */
+  cancelReplace(): boolean {
+    if (this.replacing) this.places!.querySelector<HTMLButtonElement>('.sf-cancel')!.click();
+    else return false;
+    return true;
+  }
 }

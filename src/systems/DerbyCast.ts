@@ -1,11 +1,13 @@
-// Harbor Casting Derby rules, free of Phaser: wind, drifting rings, the flight of a cast, scoring and
-// combos. Flights are closed-form in time, so the landing spot never depends on the frame rate.
+// Harbor Casting Derby rules, free of Phaser: wind, drifting rings, the flight of a cast, and the
+// best-three score. Flights are closed-form in time, so the landing spot never depends on the frame rate.
 import { CAST, DERBY, PURSES, RINGS, WIND, type Medal, type RingDef, type Zone } from '../config/derbyData';
 
 export interface Vec { x: number; y: number; z: number; }
 export interface Wind { knots: number; angle: number; } // angle 0 blows straight out to sea, PI back at the pier
 export interface CastResult {
-  zone: Zone; base: number; mult: number; points: number;
+  zone: Zone; points: number;
+  rank: number; // place among the best casts when it landed (1 = best), 0 = not one of them
+  gain: number; // what it added to the score
   ring: number; // ring hit, or the one aimed at
   x: number; z: number;
   long: number; // metres past (+) or short of (-) the aimed ring's centre
@@ -55,9 +57,9 @@ export class DerbyRound {
   clock = 0;
   rings: DerbyRing[] = [];
   wind: Wind = { knots: 0, angle: 0 };
-  results: CastResult[] = [];
-  score = 0;
-  streak = 0;
+  casts = 0;
+  hits = 0;
+  best: CastResult[] = []; // the casts that count, best first
   aim = 0; // index of the ring the angler faces
   flight: Flight | null = null;
 
@@ -66,15 +68,14 @@ export class DerbyRound {
   reset(): void {
     this.clock = this.rand() * 40;
     this.rings = RINGS.map((d) => new DerbyRing(d, this.rand() * Math.PI * 2, this.span(d.x)));
-    this.results = []; this.score = 0; this.streak = 0; this.flight = null; this.aim = 0;
+    this.casts = this.hits = 0; this.best = []; this.flight = null; this.aim = 0;
     this.wind = { knots: 3 + this.rand() * 3, angle: (this.rand() < 0.5 ? 0 : Math.PI) + (this.rand() - 0.5) * 0.5 }; // a gentle first read
   }
 
   private span([a, b]: [number, number]): number { return a + this.rand() * (b - a); }
-  get castsLeft(): number { return DERBY.casts - this.results.length - (this.flight ? 1 : 0); }
-  get done(): boolean { return this.results.length >= DERBY.casts; }
-  /** Multiplier the next hit would earn. */
-  get nextMult(): number { return DERBY.combo[Math.min(this.streak, DERBY.combo.length - 1)]; }
+  get score(): number { return this.best.reduce((s, r) => s + r.points, 0); }
+  /** Points the next cast has to beat to count (0 while a place is still free). */
+  get toBeat(): number { return this.best.length < DERBY.best ? 0 : this.best[DERBY.best - 1].points; }
   /** Wind along the casting line in knots: positive carries, negative holds back. */
   get tail(): number { return Math.cos(this.wind.angle) * this.wind.knots; }
 
@@ -94,7 +95,7 @@ export class DerbyRound {
   distanceTo(i = this.aim): number { const p = this.rings[i].at(this.clock); return Math.hypot(p.x, p.z); }
 
   launch(power: number, arcDeg: number): void {
-    if (this.flight || this.done) return;
+    if (this.flight) return;
     const T = airtime(power, arcDeg), ring = this.rings[this.aim];
     const now = ring.at(this.clock), then = ring.at(this.clock + T);
     const d = Math.hypot(now.x, then.z); // the angler leads the ring sideways; distance is up to you
@@ -147,15 +148,21 @@ export class DerbyRound {
     const p = this.bobber(end);
     const { zone, ring } = this.zoneAt(p.x, p.z);
     const c = this.rings[f.ring].at(this.clock), dx = p.x - c.x, dz = p.z - c.z;
-    const mult = zone === 'miss' ? 0 : this.nextMult, base = DERBY.points[zone];
+    const points = zone === 'miss' ? 0 : DERBY.points[zone] + DERBY.reach[RINGS[ring].id] + (f.skip ? DERBY.skip : 0);
     const res: CastResult = {
-      zone, base, mult, points: Math.round(base * mult), ring: ring < 0 ? f.ring : ring, x: p.x, z: p.z,
+      zone, points, rank: 0, gain: 0, ring: ring < 0 ? f.ring : ring, x: p.x, z: p.z,
       long: dx * f.dirX + dz * f.dirZ, wide: dz * f.dirX - dx * f.dirZ,
       drift: 0.5 * (f.ax * f.dirX + f.az * f.dirZ) * f.land * f.land, skipped: f.skip,
     };
-    this.streak = zone === 'miss' ? 0 : this.streak + 1;
-    this.score += res.points;
-    this.results.push(res);
+    this.casts++;
+    if (points) this.hits++;
+    if (points > this.toBeat) {
+      const was = this.score, at = this.best.findIndex((b) => points > b.points);
+      this.best.splice(at < 0 ? this.best.length : at, 0, res);
+      this.best.length = Math.min(this.best.length, DERBY.best);
+      res.rank = this.best.indexOf(res) + 1;
+      res.gain = this.score - was;
+    }
     this.flight = null;
     return res;
   }

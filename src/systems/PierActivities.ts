@@ -3,16 +3,42 @@
 // draw and play. To add an activity, add an entry to pierActivities().
 import { rollOrders } from '../config/ordersData';
 import { TRAP_COSTS } from '../config/trapData';
-import { state, type CaughtFish, type SideActivityDays, type SpecialOrder } from '../state/GameState';
+import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type TrapSpot } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+
+// ---------- Unlock ladder (v0.8) ----------
+
+export type PierUnlockId = 'orders' | 'detector' | 'derby' | 'surfboard' | 'reef' | 'traps';
+/** One new thing to do each morning after Day 3, smallest payday first. */
+export const PIER_UNLOCKS: { id: PierUnlockId; day: number; name: string; news: string }[] = [
+  { id: 'orders', day: 4, name: 'Special Orders', news: 'Locals now pin fish orders to the pier board.' },
+  { id: 'detector', day: 5, name: 'Beach Metal Detector', news: 'Low tide left something shiny in the sand.' },
+  { id: 'derby', day: 6, name: 'Casting Derby', news: 'Practice today. The first derby is tomorrow.' },
+  { id: 'surfboard', day: 7, name: 'Surfboard Shop', news: 'Jungmun surfers want custom boards.' },
+  { id: 'reef', day: 8, name: 'Haenyeo Reef Dive', news: 'The haenyeo saved you a spot on the reef.' },
+  { id: 'traps', day: 9, name: 'Crab & Shrimp Pots', news: 'Buy a pot, drop it, haul it up tomorrow.' },
+];
+export const unlockDay = (id: PierUnlockId): number => PIER_UNLOCKS.find((u) => u.id === id)!.day;
+/** Pots bought before v0.8 stay usable, so a haul that is already soaking is never stranded. */
+export const isUnlocked = (id: PierUnlockId): boolean => state.day >= unlockDay(id) || (id === 'traps' && state.crabTraps.owned > 0);
+
+/** This morning's new activity, once: null if there is none or it was already announced. Saves. */
+export function takeUnlockNews(): (typeof PIER_UNLOCKS)[number] | null {
+  const news = PIER_UNLOCKS.find((u) => u.day === state.day);
+  if (!news || state.unlocksSeenDay >= state.day) return null;
+  state.unlocksSeenDay = state.day;
+  SaveSystem.save();
+  return news;
+}
 
 // ---------- Special Orders ----------
 
 /** Where the board was opened from: the Harbor (last night's raw leftovers) or the boat (today's catch). */
 export type OrdersFrom = 'harbor' | 'day';
 
-/** Today's orders, rolled once per day. Safe to call anytime. */
+/** Today's orders, rolled once per day (none before the board unlocks). Safe to call anytime. */
 export function ensureOrders(): SpecialOrder[] {
+  if (!isUnlocked('orders')) return [];
   if (state.specialOrders.day !== state.day) {
     state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel) };
   }
@@ -62,19 +88,31 @@ export const nextTrapCost = (): number | null => TRAP_COSTS[state.crabTraps.owne
 /** Buy the next pot. Blocked while a haul is waiting, so a new pot can't come up full on day one. */
 export function buyTrap(): boolean {
   const cost = nextTrapCost();
-  if (cost === null || state.money < cost || trapsReady()) return false;
+  if (!isUnlocked('traps') || cost === null || state.money < cost || trapsReady()) return false;
   state.money -= cost;
   state.crabTraps.owned += 1;
   SaveSystem.save();
   return true;
 }
 
-/** Drop the pots (free) or pull them back in the same day. Ignored once a haul is ready. */
-export function setTraps(deployed: boolean): void {
+/** True when pots are on deck and today's drop is still open. */
+export const canDropPots = (): boolean => isUnlocked('traps') && state.crabTraps.owned > 0 && !state.crabTraps.deployed;
+
+/** Drop every pot (free), one spot grade per pot. They're ready the next morning. Saves. */
+export function dropPots(spots: TrapSpot[]): void {
   const t = state.crabTraps;
-  if (!t.owned || trapsReady() || t.deployed === deployed) return;
-  t.deployed = deployed;
-  if (deployed) t.deployedDay = state.day;
+  if (!canDropPots() || spots.length !== t.owned) return;
+  t.deployed = true;
+  t.deployedDay = state.day;
+  t.spots = [...spots];
+  SaveSystem.save();
+}
+
+/** Pull the pots back in the same day, to place them again. Ignored once a haul is ready. */
+export function recallPots(): void {
+  const t = state.crabTraps;
+  if (!t.deployed || trapsReady()) return;
+  t.deployed = false;
   SaveSystem.save();
 }
 
@@ -111,15 +149,6 @@ export function payDaily(cash: number): void {
   SaveSystem.save();
 }
 
-/** Glasses of Hallabong Ade one pressing can fill. */
-export const ADE_MAX_GLASSES = 8;
-
-/** Put today's glasses on ice for tonight's Beach Grill. Saves. */
-export function stockAde(glasses: number): void {
-  state.hallabongStock = Math.max(0, Math.min(ADE_MAX_GLASSES, Math.floor(glasses)));
-  SaveSystem.save();
-}
-
 /** Keep part of a dive's haul for the Beach Grill's Luxury Reef Garnish. Stays in the pantry until used. Saves. */
 export function stockReef(abalone: number, uni: number): void {
   state.reefLuxuryToppings.abalone += abalone;
@@ -141,9 +170,9 @@ export function finishDerby(score: number, purse: number): void {
 
 // ---------- Harbor hub ----------
 
-export type PierTone = 'derby' | 'hot' | 'play' | 'wait' | 'done';
+export type PierTone = 'derby' | 'hot' | 'play' | 'wait' | 'done' | 'locked';
 export interface PierActivity {
-  id: string;
+  id: PierUnlockId;
   scene: string; // scene key to open
   name: string;
   blurb: string;
@@ -153,14 +182,31 @@ export interface PierActivity {
   action: string; // button label
 }
 
-function daily(id: string, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierActivity {
+/** Before its day, an activity shows as a locked card that names the day it opens. */
+function gate(a: PierActivity): PierActivity {
+  if (isUnlocked(a.id)) return a;
+  return { ...a, blurb: `Opens on Day ${unlockDay(a.id)}.`, status: `DAY ${unlockDay(a.id)}`, tone: 'locked', canOpen: false };
+}
+
+function daily(id: PierUnlockId, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierActivity {
   const played = playedToday(game);
   return { id, scene, name, blurb: played ? done : todo, status: played ? 'DONE TODAY' : 'PLAY', tone: played ? 'done' : 'play', canOpen: !played, action };
 }
 
-export function pierActivities(): PierActivity[] {
+/** Special Orders: its own button on the Harbor (v0.8). */
+export function ordersActivity(): PierActivity {
   const orders = ensureOrders();
   const left = orders.filter((o) => !o.completed).length;
+  return gate({
+    id: 'orders', scene: 'SpecialOrders', name: 'Special Orders',
+    blurb: left ? 'Locals pay 1.5 to 2 times the price for the right raw fish.' : 'Every note is stamped. New orders tomorrow.',
+    status: !left ? 'DONE TODAY' : left === orders.length ? 'NEW ORDERS' : `${left} LEFT`,
+    tone: left ? 'hot' : 'done', canOpen: true, action: 'Open',
+  });
+}
+
+/** Crab & Shrimp Pots: its own button on the Harbor (v0.8). */
+export function potsActivity(): PierActivity {
   const t = state.crabTraps;
   const ready = trapsReady();
   const pots = `${t.owned} pot${t.owned === 1 ? '' : 's'}`;
@@ -169,27 +215,24 @@ export function pierActivities(): PierActivity[] {
     : t.deployed ? { status: 'SOAKING', tone: 'wait', blurb: `${pots} on the seabed. Ready tomorrow morning.` }
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
-          : { status: 'POTS ON DECK', tone: 'play', blurb: 'Drop them now, haul them tomorrow morning.' };
-  const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
-  const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
-  return [
-    {
-      id: 'orders', scene: 'SpecialOrders', name: 'Special Orders',
-      blurb: left ? 'Locals pay 1.5 to 2 times the price for the right raw fish.' : 'Every note is stamped. New orders tomorrow.',
-      status: !left ? 'DONE TODAY' : left === orders.length ? 'NEW ORDERS' : `${left} LEFT`,
-      tone: left ? 'hot' : 'done', canOpen: true, action: 'Open',
-    },
-    { id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready, action: 'Haul' },
-    daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Low tide. Sweep the sand for coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
-    daily('hallabong', 'HallabongPress', 'hallabongDay', 'Hallabong Press', "Press up to 8 glasses of ade. Tonight's guests tip extra.",
-      state.hallabongStock ? `${state.hallabongStock} glass${state.hallabongStock === 1 ? '' : 'es'} on ice for tonight's grill.` : 'No glasses filled. Fresh fruit tomorrow.', 'Press'),
-    daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'A Jungmun surfer wants a custom board. Shape, paint, polish.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
-    daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'One breath. Pry abalone, uni and pearls off the reef.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),
-    derbyOpen()
-      ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Five casts for a purse of up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
-      : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'PRACTICE', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Practice' },
-  ];
+          : { status: 'POTS ON DECK', tone: 'play', blurb: 'Find good ground, drop them, haul tomorrow morning.' };
+  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
-/** Something on the pier wants attention (drives the Harbor button's badge). */
+/** The Pier Activities sheet: the four side games, in unlock order. */
+export function pierActivities(): PierActivity[] {
+  const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
+  const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
+  const derby: PierActivity = derbyOpen()
+    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Best 3 casts win up to $300. Cast as often as you like.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
+    : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
+  return [
+    daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Roam the beach and dig up coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
+    derby,
+    daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'Shape a board and paint it any way you like.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
+    daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'Pry abalone, uni and pearls off the reef. Come up for air.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),
+  ].map(gate);
+}
+
+/** Something in the Pier Activities sheet wants attention (drives its button's badge). */
 export const pierHighlights = (): PierActivity[] => pierActivities().filter((a) => a.tone === 'hot' || a.tone === 'derby').sort((a, b) => Number(b.tone === 'derby') - Number(a.tone === 'derby'));

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, PALETTE, RENDER_ZOOM } from './config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from './config/gameConfig';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { FishingScene } from './scenes/FishingScene';
@@ -15,7 +15,6 @@ import { CatCustomizeScene } from './scenes/CatCustomizeScene';
 import { SpecialOrdersScene } from './scenes/SpecialOrdersScene';
 import { TrapHaulScene } from './scenes/TrapHaulScene';
 import { MetalDetectorScene } from './scenes/MetalDetectorScene';
-import { HallabongPressScene } from './scenes/HallabongPressScene';
 import { SurfboardShopScene } from './scenes/SurfboardShopScene';
 import { ReefDiveScene } from './scenes/ReefDiveScene';
 import { CastingDerbyScene } from './scenes/CastingDerbyScene';
@@ -41,7 +40,7 @@ const game = new Phaser.Game({
   parent: 'game',
   width: GAME_WIDTH * RENDER_ZOOM,
   height: GAME_HEIGHT * RENDER_ZOOM,
-  backgroundColor: PALETTE.basaltDark,
+  transparent: true, // the 3D stage shows through from behind; in 2D the page paints #game's basalt color
   pixelArt: true,
   antialias: false,
   roundPixels: true,
@@ -50,7 +49,7 @@ const game = new Phaser.Game({
   input: { activePointers: 1 },
   scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, NightSummaryScene, UpgradeShopScene,
     AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene, SpecialOrdersScene, TrapHaulScene,
-    MetalDetectorScene, HallabongPressScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene],
+    MetalDetectorScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene],
 });
 
 initUiOverlay(game);

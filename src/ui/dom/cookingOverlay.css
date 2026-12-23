@@ -38,16 +38,25 @@
 .cook-ui .cook-unit { color: var(--glass-text-soft); font-weight: 600; font-size: 0.92em; }
 .cook-ui .cook-star { color: #ffd46a; text-shadow: 0 0 0.5em rgba(255, 196, 90, 0.6); }
 .cook-ui .cook-stat--earned .cook-num { color: #ffd46a; }
-/* Hallabong Ade: pixel glass icon at whole canvas pixels, golden count. */
-.cook-ui .cook-ade { align-items: center; }
-.cook-ui .cook-ade__icon { height: calc(28px * var(--k, 1)); width: auto; margin: calc(-7px * var(--k, 1)) 0; image-rendering: pixelated; }
-.cook-ui .cook-ade .cook-num { color: #ffc04a; }
-/* Large UI Scales: a long streak needs the room, so the ade pill keeps only its icon and count. */
+/* Fresh juice: pixel glass icon at whole canvas pixels, golden tip range. */
+.cook-ui .cook-juice { align-items: center; }
+.cook-ui .cook-juice[hidden] { display: none; }
+.cook-ui .cook-juice__icon { height: calc(34px * var(--k, 1)); width: auto; margin: calc(-9px * var(--k, 1)) 0; image-rendering: pixelated; }
+.cook-ui .cook-juice .cook-num { color: #ffc04a; }
+/* Large UI Scales: a long streak needs the room, so the juice pill keeps only its icon and tip. */
 .cook-ui .cook-top { container: cook-top / inline-size; }
-@container cook-top (max-width: 55em) {
-  .cook-ui .cook-ade .cook-unit, .cook-ui .cook-top__group:has(.cook-ade) .cook-night__place { display: none; }
+@container cook-top (max-width: 60em) {
+  .cook-ui .cook-juice .cook-unit, .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) .cook-night__place { display: none; }
 }
-.cook-ui .cook-ade.is-out { opacity: 0.55; }
+/* Label on the front planks of the squeezing stand (centre at world 440, 191). */
+.cook-ui .cook-stand {
+  position: absolute; left: calc(881px * var(--k, 1)); top: calc(384px * var(--k, 1)); transform: translate(-50%, -50%);
+  padding: 0.36em 0.7em; gap: 0.5em; white-space: nowrap; font-size: clamp(11.5px * var(--k, 1), 0.86em, 14px * var(--k, 1));
+  color: #3b1a04; background: #ffd59a; border-color: #fff0d0;
+}
+.cook-ui .cook-stand[hidden] { display: none; }
+.cook-ui .cook-stand:hover { background: #ffe6bc; }
+.cook-ui .cook-stand kbd { font: inherit; font-size: 0.88em; padding: 0 0.4em; border-radius: 0.35em; background: rgba(59, 26, 4, 0.14); }
 .cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
 .cook-ui .cook-streak.is-on { display: inline-flex; }
 .cook-ui .cook-close { font-size: 0.88em; padding: 0.5em 1.1em; }

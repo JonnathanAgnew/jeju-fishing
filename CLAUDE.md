@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.6 Alpha`** (Option A demo + the v0.2 to v0.6 passes below).
+**Current version: `v0.8 Alpha`** (Option A demo + the v0.2 to v0.8 passes below, HD-2D 3D backdrops since v0.7 Pass 2).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -19,10 +19,10 @@
    - **End-of-Day Cooler Selection:** Players can catch more fish than their cooler holds during the 90s. At day's end, if total slots exceed capacity, they choose which fish to keep and which to release (with Tonight's Cravings highlighted).
 
 2. **Night Cycle — Location 1: Beach Grill (No Customer Timers):**
-   - Cook the fish from your cooler on a **3-slot beach grill** to serve up to 3 customers at once. **Do NOT add customer patience/countdown timers**—gameplay is about cooking precision, not panic.
+   - Cook the fish from your cooler on a beach grill with **1 to 3 slots** (grill tier, v0.7), with up to 3 customers seated at once. **Do NOT add customer patience/countdown timers**—gameplay is about cooking precision, not panic.
    - **Open/Close Grill Lid Mechanic:**
      - **Closed Lid:** Rapidly raises grill temperature and cooks fish faster, but **hides the fish's exact cook bars** (player reads the outside thermometer gauge + smoke/sizzle visual cues).
-     - **Open Lid:** Lowers grill temperature and reveals exact cook progress on all 3 slots.
+     - **Open Lid:** Lowers grill temperature and reveals exact cook progress on every slot.
    - **5 Cook Tiers:** `1. Raw` (undercooked fail) → `2. Light Sear` → `3. Medium` → `4. Well-Blackened` → `5. Burnt` (overcooked fail).
    - **5 Seasonings:** Plain, Salt & Pepper, Old Bay Spice, Garlic & Herb, Jeju Chili Rub.
    - **5 Toppings:** None, Soy Sauce, Mayo, Tartar Sauce, Citrus Ponzu.
@@ -34,6 +34,7 @@
    - Spend earnings to upgrade:
      - **Boat & Cooler** (starts: Plywood Raft, 5 slots → larger boats/coolers, 6 levels).
      - **Fishing Rod (Lv. 1–6)** (faster drop & reel speed, slightly calmer tempo/shake, stronger line-tension buffer).
+     - **Beach Grill (Lv. 1–3)** (v0.7: 1 → 2 → 3 grill slots, nothing else changes).
    - Display **Location 2 (Food Truck — Fish Po'Boys)** and **Location 3 (Pier Sunset Restaurant — Sushi)** in the shop as locked "Coming Soon" previews for the Option A demo.
    - Persist progress in `localStorage`.
 
@@ -131,6 +132,39 @@
 - **Casting Derby** (`CastingDerbyScene`, `derbyData.ts`, `systems/DerbyCast.ts`, art in `ui/derby/`): every 7th day (`DERBY_EVERY`), 5 casts at drifting rings in shifting wind. Bronze 500 / Silver 1,400 / Gold 2,750 points pay $75 / $160 / $300; best score in `state.derbyBestScore`. Other days (and after the derby) are free practice with no purse.
 - **Luxury Reef Garnish** (`REEF_GARNISH_TIP` 0.25): toggle in the grill tray (click or `G`), only on nights that start with abalone or uni, off by default. While on, each paid plate uses one (abalone first) and adds 25% of its base price as a separate piece, never multiplied by other tips. Burnt plates use none. Receipt line "Luxury Reef Garnish" (`ledger.reefGarnish`).
 
+## v0.7 Alpha, Pass 1 (built): Beach Grill tiers
+- **Save format v7:** `state.grillLevel` (1-3, getter `state.grill`). Older saves start on Lv.1.
+- **`GRILL_UPGRADES`** (`upgradeData.ts`): Portable Camping Grill (free, 1 slot), Backyard Kettle Grill ($100, 2 slots), Beachfront Charcoal Station ($300, 3 slots). A tier only changes the slot count and the art: heat, lid, fan, flip, seasoning, prep and payout rules are identical, and up to 3 guests are still seated.
+- **Grill scene:** `GrillMinigame(slotCount)`; slot positions, props and art per tier live in `src/ui/cooking/grillTierArt.ts` (`GRILL_LAYOUTS`, `makeGrillTierArt`). Never hard-code 3 slots.
+- **Harbor:** the Beach Grill card sits under the Boat card; `fitColumn()` in `shopOverlay.ts` sizes that column. Preview art in `src/ui/shop/grillPreview.ts`.
+
+## v0.7 Alpha, Pass 2 (built): 3D HD-2D dioramas behind the core scenes
+- **Two graphics modes** (`src/render3d/graphicsMode.ts`, key `jeju-fishing-graphics`): `3d` (HD-2D) and `2d` (Lite, the original pixel backdrops, unchanged). Default is 3D; software WebGL (SwiftShader, llvmpipe) defaults to Lite, no WebGL 2 forces Lite, and a watchdog drops to Lite for the visit when 3D stays too slow. `?gfx=3d|2d` pins a mode for a visit and turns the watchdog off. Toggle row (`src/ui/dom/graphicsRow.ts`) in the Pause menu and Title settings, applied live mid-scene.
+- **Stage:** `Stage3D.ts` is one Three.js canvas behind the transparent Phaser canvas, drawn on Phaser's `POST_RENDER`, never taking the pointer. `RenderCore.ts` (bloom, tilt-shift lens, adaptive resolution) is shared with `demo.html`. All 3D code is a lazy chunk; keep `three` out of the main bundle (`import type` only in scenes, `backdrop.ts` and `graphicsMode.ts`).
+- **Rule:** Phaser keeps every rule, hitbox, timer and gameplay sprite. A `Backdrop3D` (`backdrop.ts`: `mount`, `update`, `syncState`, `dispose`) only draws the set. Scenes call `attachBackdrop()`; its `on3d(on)` hides or restores the 2D art with `captureArt` / `showArt` and may fire at any moment. Camera-filtered objects get no pointer input.
+- **`WindowCamera`** (`windowCamera.ts`): plane z = 0 is the Phaser world to the pixel through scroll, zoom and shake (16 px = 1 unit). Used by Fishing and the Beach Grill; Harbor and Title use a free camera.
+- **Sets:** `HarborBackdrop3D` (Harbor and Title; cats still run on the 2D dock's routine and are painted into the set), `FishingBackdrop3D`, `GrillBackdrop3D` (3 grill models by `grillLevel`; `COAL_GLOW` 0.8 tunes the coal light). Shared pieces: `kit3d.ts`, `art/` (`gameArt.ts` = the player's boat and cat as canvases). `src/demo/` re-exports from here.
+- **Testing without a GPU:** `?gfx=3d`, set `__stage3d.manual = true`, then `__stage3d.step(0.05)` draws one frame.
+- Side games, cooler, customizers, journal, transitions and night summary stay 2D.
+
+## v0.8 Alpha, Pass 1 (built): unlock ladder, juicer stand, surfboard rack, UI scale rebase
+Where this section disagrees with an older one, this one is right.
+- **Save format v8:** `hasJuicer`, `savedSurfboards` (3 slots of `CustomSurfboardData | null`), `selectedFruitId`, `unlocksSeenDay`, `crabTraps.spots`. `hallabongStock` is gone (`migrate()` pays $8 a leftover glass).
+- **Pier unlock ladder** (`PIER_UNLOCKS` in `PierActivities.ts`): Day 4 Special Orders, 5 Metal Detector, 6 Casting Derby, 7 Surfboard Shop, 8 Reef Dive, 9 Crab & Shrimp Pots. Gate with `isUnlocked(id)`; pots someone already owns stay usable. `showUnlockNews()` (`ui/dom/unlockToast.ts`) announces each once when the Harbor opens.
+- **Harbor:** Special Orders and Crab & Shrimp Pots have their own buttons (`ordersActivity()`, `potsActivity()`); the Pier Activities sheet lists the other four. `create({ pier: true })` / `({ pots: true })` reopens a sheet. Esc / P opens the shared `PauseMenu` here too.
+- **Layers:** an open pause menu is z-index 50 and makes every other layer `inert`; toasts 5, sheets 5-6. Presses on DOM UI never reach Phaser (`UiOverlay.ts`).
+- **UI Scale** (key `...-v3`): Mini 50% (factor 0.425), Normal 100% (0.85, default), Large 120% (1.02), Extra large 150% (1.275). `uiScale()` returns the raw factor. Old choices carry over.
+- **Fruit Juicer Stand** (`JUICER`, $100, replaces the Hallabong Press): `fruitStandData.ts` (10 fruits), `ui/fruit/` art, `ui/cooking/juicerStand.ts`, close-up `ui/dom/juicerOverlay.ts`. Click the stand or `J` at night: pick a fruit, cut 7, press them into one jug. The grill freezes meanwhile and nothing can fail. Then every paid plate adds a flat `JUICE_TIP` ($7-12) after all multipliers (`ledger.juiceTips`). Burnt plates take no glass.
+- **Surfboard rack:** rules in `systems/SurfboardRack.ts`, Harbor sheet `ui/SurfboardCustomizeModal.ts` (inspect, rename, put on show), painter `ui/surf/rackArt.ts`, 3D `render3d/surfRack3d.ts`. "On show" = `state.lastSurfboard`; in 2D it lies above the shop sign, in 3D it leans on the mast. Freehand paint is a 32x160 RGB565 snapshot in `SurfboardDesign.art` (`encodeBoardArt` / `sampleBoardArt`), drawn by `drawBoard` everywhere.
+
+## v0.8 Alpha, Pass 2 (built): five side games reworked
+Replaces the v0.6 descriptions of these games.
+- **Beach Metal Detector:** free-roam 1440x640 Miami-style beach (WASD, arrows, click or hold to walk). Rules in `DetectorHunt.ts` (burying, collision, path finding, signal), layout and tuning in `detectorData.ts` (`HUNT.battery` 48 s, 6-8 targets), art and crowd in `ui/detector/`. Median about $62.
+- **Surfboard Shop:** a free paint studio with no doneness, sanding, polishing or grading. Paint engine `ui/surf/workBoard.ts`, patterns `ui/surf/patterns.ts`, tools and pay in `surfboardData.ts`: flat $70, +$5 when shape and fins match the wish, +$5 when the wished color shows. Pays once at Finish (or on leaving after the first paint). The finish card saves into any of the 3 rack slots.
+- **Casting Derby:** Best of 3 (sum of the three best of unlimited casts, misses free) and Practice, offered every day; the purse is paid once, on derby days. Bronze 300 / Silver 900 / Gold 1,750, maximum 1,950 (`DERBY_MAX_SCORE` in `GameState.ts` must match `derbyData.ts`).
+- **Haenyeo Reef Dive:** separate Air (22 s) and Time (80 s) meters. Surfacing refills the air; the dive ends when time runs out (haul kept), on purpose at the surface, or by running out of air underwater (haul lost). About $73 a typical dive.
+- **Crab & Shrimp Pots:** `TrapHaulScene` opens the placement game (`ui/traps/potPlacement.ts`, rules `systems/PotSpots.ts`, map seeded by day) when pots are on deck, and the haul when they're ready. Clues meeting in one place grade a drop Low / Good / Perfect, saved by `dropPots(spots)` in `crabTraps.spots`, biggest pot on the best ground. Three pots average about $64 / $125 / $196.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -154,7 +188,7 @@
 ---
 
 ## Tech Stack & Visual Rules
-- **Engine:** Phaser 3 (Arcade Physics), **TypeScript**, **Vite**.
+- **Engine:** Phaser 3 (Arcade Physics), **TypeScript**, **Vite**; Three.js for the HD-2D backdrops (`src/render3d/`).
 - **Art Pipeline:** Aseprite (`.aseprite` → `.png` + `.json` loaded via `this.load.aseprite`) and LDtk (`.ldtk` → `.png`/`.json`).
 - **Visual Style:** 16/32-bit pixel art, layered parallax ocean depth (turquoise shallows → deep indigo abyss), sunlit god rays by day, warm beach-grill glow at night.
 - **Resolution & Crisp Pixels:** `480x270` world units on a `960x540` canvas (2× camera zoom), `16x16` tile grid, `pixelArt: true`, `antialias: false`, `roundPixels: true`, `image-rendering: pixelated`.
@@ -177,12 +211,13 @@ jeju-fishing/
     ├── state/       # GameState + SaveSystem (localStorage)
     ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
     │                # avatarData, boatCosmeticsData, journalData, coolerData, ordersData, trapData,
-    │                # detectorData, hallabongData, surfboardData, reefData, derbyData
+    │                # detectorData, fruitStandData, surfboardData, reefData, derbyData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
-    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, HallabongPressScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast
+    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
+    ├── render3d/    # Stage3D, backdrop contract, kit3d, WindowCamera, graphicsMode, Harbor/Fishing/Grill backdrops, art/
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast, SurfboardRack, PotSpots
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 

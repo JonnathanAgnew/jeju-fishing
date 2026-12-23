@@ -131,7 +131,7 @@ export class SpecialOrdersScene extends Phaser.Scene {
     if (!this.input.enabled) return;
     audio.click();
     SaveSystem.save();
-    if (this.from === 'harbor') goTo(this, 'UpgradeShop', { pier: true });
+    if (this.from === 'harbor') goTo(this, 'UpgradeShop');
     else if (state.caught.length) goTo(this, 'CoolerSelect');
     else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
   }

@@ -57,12 +57,8 @@
 
 .detector-ui .md-leave { position: absolute; top: calc(10px * var(--k, 1)); right: var(--edge); font-size: 0.8em; padding: 0.45em 1.05em; }
 
-/* ---------- Dig: rides under the coil ---------- */
-.detector-ui .md-dig {
-  position: absolute; top: 76.5%; transform: translateX(-50%);
-  padding: 0.42em 1.05em; gap: 0.55em;
-}
-.detector-ui .md-dig:active { transform: translateX(-50%) translateY(1px); }
+/* ---------- Dig ---------- */
+.detector-ui .md-dig { flex: none; padding: 0.55em 1.2em; gap: 0.55em; }
 .detector-ui .md-dig kbd { font: inherit; font-size: 0.72em; padding: 0.08em 0.5em; border-radius: 0.4em; background: rgba(2, 40, 50, 0.38); }
 .detector-ui .md-dig.is-hot { background: linear-gradient(180deg, #ff8a5c, #d8432e); border-color: #ffd9c4; box-shadow: 0 0 0 0.22em rgba(255, 120, 80, 0.4), 0 0 1.4em rgba(255, 90, 50, 0.75); }
 .detector-ui .md-dig.is-busy { opacity: 0.45; }
@@ -73,12 +69,12 @@
 
 /* ---------- Bottom row ---------- */
 .detector-ui .md-bottom { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(10px * var(--k, 1)); display: flex; align-items: center; gap: 0.8em; }
-.detector-ui .md-tray { flex: none; display: flex; align-items: center; gap: 0.35em; padding: 0.3em 0.9em 0.3em 0.4em; border-radius: 0.8em; }
-.detector-ui .md-slot { display: grid; place-items: center; width: calc(34px * var(--k, 1)); height: calc(34px * var(--k, 1)); border-radius: calc(9px * var(--k, 1)); border: 1px dashed rgba(200, 240, 240, 0.4); }
+.detector-ui .md-tray { flex: none; display: flex; align-items: center; gap: calc(4px * var(--k, 1)); padding: 0.3em 0.8em 0.3em 0.4em; border-radius: 0.8em; }
+.detector-ui .md-slot { display: grid; place-items: center; width: calc(30px * var(--k, 1)); height: calc(30px * var(--k, 1)); border-radius: calc(8px * var(--k, 1)); border: 1px dashed rgba(200, 240, 240, 0.4); }
 .detector-ui .md-slot.is-full { border: 1px solid rgba(255, 224, 150, 0.6); background: rgba(255, 224, 150, 0.16); animation: md-slot 260ms ease-out; }
 .detector-ui .md-slot .md-sprite { --sx: 1; }
 @keyframes md-slot { 40% { transform: scale(1.25); } }
-.detector-ui .md-cash { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.2em; color: var(--sun); min-width: 2em; text-align: right; }
+.detector-ui .md-cash { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.2em; color: var(--sun); min-width: 2.3em; text-align: right; }
 .detector-ui .md-msg { margin: 0 auto; padding: 0.45em 1.1em; border-radius: 1.2em; font-size: 0.92em; text-align: center; text-wrap: balance; transition: opacity 200ms ease; }
 .detector-ui .md-msg.is-off { opacity: 0; }
 .detector-ui .md-msg[data-tone='good'] { color: #ffe9b0; }

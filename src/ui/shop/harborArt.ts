@@ -2,10 +2,10 @@
 //
 // Composition: the DOM shop cards sit on the left (x 8-190) and right (x 290-472) of the frame, so the
 // story of the scene lives in the clear column between them: the sun setting on the horizon, a piling
-// with the "Jay's Bait & Tackle" chalkboard and a seagull, the player's real boat moored to a cleat at
-// the pier end, a swaying brass lantern reflected on the water, a coiled rope and a sleepy dock cat
-// on a cooler (it perks up when you buy an upgrade). The boathouse and more pier lanterns glow softly
-// through the glass cards.
+// with the "Jay's Bait & Tackle" chalkboard, the showcase surfboard above it and a seagull, the player's
+// real boat moored to a cleat at the pier end, a swaying brass lantern reflected on the water, the
+// surfboard rack, a coiled rope and a sleepy dock cat on a cooler (it perks up when you buy an upgrade).
+// The boathouse and more pier lanterns glow softly through the glass cards.
 //
 // Static scenery is painted once into a cached canvas texture; the water shimmer, lanterns, gulls,
 // rope and cats are small Graphics layers redrawn at a stepped rate from delta time. The only input
@@ -16,7 +16,8 @@ import { catPalette, drawCat } from './catStyle';
 import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
 import { drawRodPreview } from '../gearPreview';
 import { state } from '../../state/GameState';
-import { addLeaningBoard } from '../surf/boardArt';
+import { boardLen, drawBoard } from '../surf/boardArt';
+import { paintRack } from '../surf/rackArt';
 
 const W = 480, H = 270;
 const HORIZON = 120;
@@ -26,6 +27,7 @@ const PIER_X = 254; // pier end (lantern post)
 const SUN_X = 240;
 const BG_KEY = 'harbor-dock-bg-v1';
 const FG_KEY = 'harbor-dock-fg-v2';
+const BOARDS_KEY = 'harbor-dock-boards';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -218,6 +220,21 @@ function paintStructures(ctx: Ctx): void {
   chalkText(ctx, l2, 201 + Math.floor((41 - chalkWidth(l2)) / 2), 147, '#eef0e6');
   ctx.fillStyle = '#f29aa0'; ctx.fillRect(206, 153, 31, 1); // pink chalk underline
   ctx.fillStyle = 'rgba(238,240,230,0.35)'; ctx.fillRect(238, 141, 2, 1); ctx.fillRect(203, 150, 1, 1); // smudges
+}
+
+// ---------- surfboards (v0.8) ------------------------------------------------------------------------
+/** The rack stands on the pier between the lantern post and the shop card, tall enough to show over the cats. */
+const RACK = { x: 257, y: 121, w: 33, h: DECK - 121, len: 49, half: 3.6 };
+/** The board on show lies on brackets above the chalkboard, like a surf shop's sign. */
+const SHOW = { x: 222, foot: 132, len: 44, half: 4 };
+
+function paintBoards(ctx: Ctx): void {
+  ctx.clearRect(0, 0, W, H);
+  paintRack(ctx, RACK, state.savedSurfboards.map((b) => b?.design ?? null));
+  const d = state.lastSurfboard;
+  if (!d) return;
+  for (const x of [SHOW.x - 13, SHOW.x + 12]) { ctx.fillStyle = '#4a3024'; ctx.fillRect(x, SHOW.foot - 4, 2, 4); ctx.fillStyle = '#7a5038'; ctx.fillRect(x, SHOW.foot - 4, 1, 4); }
+  drawBoard(ctx, d, { cx: SHOW.x, cy: SHOW.foot - 7, len: boardLen(d, SHOW.len), half: SHOW.half, angle: 90 });
 }
 
 // ---------- sprites --------------------------------------------------------------------------------
@@ -835,6 +852,8 @@ export interface HarborDock {
   readonly cats: HarborCats;
   /** The dock cat wakes, hops and sits up for a moment (after a purchase). */
   perkCat(): void;
+  /** v0.8: redraw the surfboard rack and the showcase board after they changed. */
+  syncBoards(): void;
 }
 
 export interface HarborDockOptions {
@@ -861,8 +880,12 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   scene.add.image(0, 0, BG_KEY).setOrigin(0).setDepth(0);
   const waterG = scene.add.graphics().setDepth(1);
   scene.add.image(0, 0, FG_KEY).setOrigin(0).setDepth(1.5);
-  // v0.6: your latest custom surfboard leans on the lantern post, behind the cats and the mooring rope.
-  if (state.lastSurfboard) addLeaningBoard(scene, state.lastSurfboard, { x: 270, footY: DECK + 1, len: 54, angle: -9 }).setDepth(1.4);
+  // Your surfboards, behind the pier edge, the mooring rope and the cats. One texture, repainted in place, so
+  // the image that the 3D switch hides stays the same object.
+  const boardsTex = scene.textures.exists(BOARDS_KEY) ? scene.textures.get(BOARDS_KEY) as Phaser.Textures.CanvasTexture : scene.textures.createCanvas(BOARDS_KEY, W, H)!;
+  const syncBoards = () => { paintBoards(boardsTex.getContext()); boardsTex.refresh(); };
+  syncBoards();
+  scene.add.image(0, 0, BOARDS_KEY).setOrigin(0).setDepth(1.4);
   const boat = new BoatView(scene, 0, WATER, currentBoatLook());
   boat.setRodVisible(false).setDepth(2);
   const topG = scene.add.graphics().setDepth(3);
@@ -941,6 +964,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   };
 
   const tick = (_time: number, deltaMs: number) => {
+    if (scene.time.paused) return; // the pause menu is open
     const dt = Math.min(deltaMs, 100) / 1000;
     t += dt;
     cats.update(dt);
@@ -963,6 +987,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
     setBoatLook(look) { boat.setLook(look); placeBoat(); draw(); },
     cats,
     perkCat() { cats.perk(); draw(); },
+    syncBoards,
   };
 }
 

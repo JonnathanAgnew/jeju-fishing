@@ -5,23 +5,12 @@ import { grassTex, hallasan, seongsan } from '../shared/backdrops';
 import { boat, cat, type CatFrame, citrusTree, heart, makeCanvas, person, pineTree, PLAYER, rng, stoneGrandfather, fromRows } from '../shared/sprites';
 import type { DemoCtx, DemoEvent } from '../shared/stage';
 import type { SceneId } from '../shared/sims';
-import { Billboard, Bits, box, columns, darkWood, deck, Diorama, Embers, flat, ground, halo, hexGrid, Lantern, makeWater, piling, shack, skyDome, Smoke, tex, U, voxels, waterTime, wire, wood } from './kit';
+import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Diorama, Embers, flat, ground, halo, hexGrid, Lantern, makeWater, piling, shack, skyDome, Smoke, tex, U, waterTime, wire, wood } from './kit';
 
 export const DECK_Y = 1.15;
 
-/** The game's side-view boats, built up into solid hulls: full beam amidships, tapered at both ends. */
-export function boat3D(level: number): THREE.Group {
-  const b = boat(level), g = new THREE.Group();
-  const beam = Math.min(30, 12 + b.w * 0.18);
-  const hull = voxels(b.canvas, (x, y) => {
-    const u = Math.abs((x + 0.5) / b.w - 0.46) * 2;
-    const low = y > b.waterRow - 9;
-    const w = beam * Math.sqrt(Math.max(0.03, 1 - Math.pow(u, 2.6)));
-    return low ? w * (y > b.waterRow ? 0.75 : 1) : Math.min(w * 0.62, 12);
-  }, b.w / 2, b.waterRow);
-  g.add(hull);
-  return g;
-}
+/** The game's side-view boats as solid hulls. */
+export const boat3D = (level: number): THREE.Object3D => boatHull(boat(level));
 
 export class Harbor3D extends Diorama {
   private water: Reflector;

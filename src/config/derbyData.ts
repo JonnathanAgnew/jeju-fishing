@@ -2,20 +2,23 @@
 // casting line, Z runs sideways (positive = away from the viewer), Y is height above the water.
 
 export type Zone = 'miss' | 'outer' | 'inner' | 'gold';
+export type RingId = 'near' | 'mid' | 'far';
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
 
 export const DERBY = {
-  casts: 5,
-  /** Consecutive hits: x1, x1.5, x2, x2.5, x3. A miss starts over. */
-  combo: [1, 1.5, 2, 2.5, 3],
+  /** Cast as often as you like: only this many of the best ones make the score. */
+  best: 3,
   points: { miss: 0, outer: 100, inner: 250, gold: 500 } as Record<Zone, number>,
+  /** Added to any hit: how far out the ring floats, and a skip off the water on the way in. */
+  reach: { near: 0, mid: 50, far: 100 } as Record<RingId, number>,
+  skip: 50,
 };
 
-/** Score needed for each purse, tuned with simulated players (first-timer, decent, skilled). */
+/** Best-3 score needed for each purse: any three hits, three solid ones, three bullseyes on the outer rings. */
 export const PURSES: { medal: Exclude<Medal, 'none'>; score: number; cash: number }[] = [
-  { medal: 'gold', score: 2750, cash: 300 },
-  { medal: 'silver', score: 1400, cash: 160 },
-  { medal: 'bronze', score: 500, cash: 75 },
+  { medal: 'gold', score: 1750, cash: 300 },
+  { medal: 'silver', score: 900, cash: 160 },
+  { medal: 'bronze', score: 300, cash: 75 },
 ];
 
 export const CAST = {
@@ -41,7 +44,7 @@ export const WIND = {
 };
 
 export interface RingDef {
-  id: 'near' | 'mid' | 'far';
+  id: RingId;
   name: string;
   x: [number, number]; // the ring settles somewhere in this stretch
   z: number;
@@ -49,16 +52,16 @@ export interface RingDef {
   r: { outer: number; inner: number; gold: number };
 }
 
-/** Three rings, same points. The far one is small but has the most gold for its size. */
+/** Three rings. The far one is the smallest and pays best. */
 export const RINGS: RingDef[] = [
   { id: 'near', name: 'Near ring', x: [20, 22.5], z: -2.5, driftX: 1.5, driftZ: 0.8, period: 13, r: { outer: 4.2, inner: 2.25, gold: 0.9 } },
   { id: 'mid', name: 'Middle ring', x: [36, 38], z: 2, driftX: 2.1, driftZ: 1.1, period: 15, r: { outer: 4.1, inner: 2.3, gold: 1.05 } },
-  { id: 'far', name: 'Far ring', x: [51, 53], z: 5.5, driftX: 2.2, driftZ: 1.2, period: 17, r: { outer: 3.9, inner: 2.4, gold: 1.3 } },
+  { id: 'far', name: 'Far ring', x: [51, 53], z: 5.5, driftX: 2.2, driftZ: 1.2, period: 17, r: { outer: 3.9, inner: 2.4, gold: 1.1 } },
 ];
 
 export const MEDAL_COPY: Record<Medal, { title: string; line: string }> = {
   gold: { title: 'Gold! The pier is yours', line: 'Somebody is already painting your name on the harbor wall.' },
   silver: { title: 'Silver, and well earned', line: 'The judges are arguing about your wrist.' },
   bronze: { title: 'Bronze for the shelf', line: 'A medal is a medal. The cat approves.' },
-  none: { title: 'No medal this time', line: 'Good arm. The wind had the last word today.' },
+  none: { title: 'No medal this time', line: 'The wind had the last word today.' },
 };

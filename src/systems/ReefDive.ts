@@ -1,6 +1,6 @@
-// One haenyeo dive, free of Phaser: the reef's rock, swimming, breath, prying and jellyfish.
+// One haenyeo dive, free of Phaser: the reef's rock, swimming, air and the clock, prying and jellyfish.
 // ReefDiveScene feeds it a stroke and the pry button and draws what comes back.
-import { BANDS, BREATH, JELLY, LOOT, PEARL_CHANCE, PEARL_LEAN, PRY, REEF, SPACING, STEP_LIFT, STEP_UP, SWIM, type ReefKind } from '../config/reefData';
+import { BANDS, BREATH, DIVE, JELLY, LOOT, PEARL_CHANCE, PEARL_LEAN, PRY, REEF, SPACING, STEP_LIFT, STEP_UP, SWIM, type ReefKind } from '../config/reefData';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const hash = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };
@@ -17,11 +17,12 @@ export const topAt = (x: number): number => COLUMNS[clamp(Math.floor(x / REEF.co
 
 export interface ReefItem { kind: ReefKind; x: number; y: number; nx: number; ny: number; cash: number; progress: number; taken: boolean; shake: number; }
 export interface Jelly { x: number; y: number; cx: number; cy: number; rx: number; ry: number; w: number; ph: number; }
-export type DiveEvent = { type: 'clean' | 'slip' | 'tap' | 'free' | 'latch'; item: ReefItem } | { type: 'sting'; jelly: Jelly } | { type: 'surfaced' } | { type: 'blackout' } | { type: 'tooSoon' };
+export type DiveEvent = { type: 'clean' | 'slip' | 'tap' | 'free' | 'latch'; item: ReefItem } | { type: 'sting'; jelly: Jelly } | { type: 'breath' | 'timeup' | 'blackout' };
 
 export class ReefDive {
   x = REEF.startX; y = REEF.water + 4; vx = 0; vy = 0;
   breath = BREATH.seconds;
+  left = DIVE.seconds; // on the session clock
   t = 0;
   items: ReefItem[] = [];
   jellies: Jelly[] = [];
@@ -30,14 +31,16 @@ export class ReefDive {
   sweep = 0; // 0-1 round the ring while the button is down
   holding = false;
   immune = 0;
-  over: 'surfaced' | 'blackout' | null = null;
+  over: 'safe' | 'blackout' | null = null;
   homing = false; // swimming straight up by itself
+  top = false; // head above water
+  breathing = false; // filling up; the next dive starts when the bar is full
   stings = 0;
   private side = 1;
   private idle = 0;
   private daze = 0;
   private blocked = false; // the button has to come up before the next go
-  private atTop = false;
+  private refill = 0; // seconds of air drawn in per second
 
   constructor(private rnd: () => number = Math.random) { this.grow(); this.vy = 60; }
 
@@ -78,6 +81,11 @@ export class ReefDive {
   get need(): number { return this.depth / (SWIM.speed * SWIM.up * 0.94) + BREATH.margin; }
   /** Would the swim up from here work out? */
   get canMakeIt(): boolean { return this.breath >= this.need - BREATH.margin; }
+  /** The clock runs out before the air does, so there is no need to go up again. */
+  get safeToStay(): boolean { return this.left < this.breath; }
+
+  /** Call it a day at the surface: the net is kept. */
+  finish(): void { if (this.top && !this.over) this.over = 'safe'; }
 
   /** The nearest thing in reach, and not through the rock it grows on. */
   near(): ReefItem | null {
@@ -94,12 +102,16 @@ export class ReefDive {
     const ev: DiveEvent[] = [];
     if (this.over) return ev;
     this.t += dt;
+    this.left = Math.max(0, this.left - dt);
+    if (this.left <= 0) { this.over = 'safe'; this.unlatch(); ev.push({ type: 'timeup' }); return ev; }
     this.immune = Math.max(0, this.immune - dt);
     this.daze = Math.max(0, this.daze - dt);
     this.moveJellies();
     if (this.t < BREATH.duck) { sx = 0; sy = 1; press = false; }
     if (this.homing) { sx = 0; sy = -1; press = false; }
     if (this.daze > 0) { sx = sy = 0; press = false; }
+    if (this.breathing) { sy = 0; press = false; }
+    if (this.top && sy > 0.3) this.vy = Math.max(this.vy, BREATH.plunge);
     this.pry(dt, press, insist && Math.hypot(sx, sy) > 0.3, ev);
 
     if (this.latched) {
@@ -130,20 +142,25 @@ export class ReefDive {
       ev.push({ type: 'sting', jelly: j });
     }
 
-    const top = REEF.water + 5, up = this.t > BREATH.duck && this.y <= top;
-    if (up) {
-      this.y = top;
-      const retry = !this.haul.length && this.breath > BREATH.seconds * BREATH.emptyRetry && !this.homing;
-      if (!retry) { this.over = 'surfaced'; ev.push({ type: 'surfaced' }); return ev; }
-      this.vy = Math.max(0, this.vy);
-      if (!this.atTop) ev.push({ type: 'tooSoon' });
-      this.atTop = true;
-    } else {
-      this.breath -= dt; // none is spent with your head above water
-      if (this.y > top + 14) this.atTop = false;
-    }
+    this.surface(dt, ev);
     if (this.breath <= 0) { this.breath = 0; this.over = 'blackout'; this.unlatch(); ev.push({ type: 'blackout' }); }
     return ev;
+  }
+
+  /** Air: spent under water, drawn back in with the head above it. */
+  private surface(dt: number, ev: DiveEvent[]): void {
+    const line = REEF.water + 5, missing = 1 - this.breath / BREATH.seconds;
+    this.top = this.t > BREATH.duck && this.y <= line;
+    if (!this.top) { this.breathing = false; this.breath -= dt; return; }
+    this.y = line; this.vy = Math.max(0, this.vy); this.homing = false;
+    if (this.breathing) {
+      this.breath = Math.min(BREATH.seconds, this.breath + this.refill * dt);
+      this.breathing = this.breath < BREATH.seconds;
+    } else if (missing > BREATH.sip) {
+      const [a, b] = BREATH.refill;
+      this.breathing = true; this.refill = (missing * BREATH.seconds) / (a + (b - a) * missing);
+      ev.push({ type: 'breath' });
+    } else this.breath = BREATH.seconds;
   }
 
   private pry(dt: number, press: boolean, pull: boolean, ev: DiveEvent[]): void {

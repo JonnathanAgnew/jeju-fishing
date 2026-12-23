@@ -71,7 +71,18 @@
 
 .trap-ui .tr-sprite { display: block; image-rendering: pixelated; }
 
-/* ---------- Summary: on the left, so the pots stay in view when they go back down ---------- */
+/* ---------- The ground each pot soaked on, called out as it surfaces ---------- */
+.trap-ui .tr-stamp {
+  position: absolute; transform: translate(-50%, -50%);
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.25em; line-height: 1; white-space: nowrap;
+  color: #cfe6ea; -webkit-text-stroke: 0.22em #0b2a38; paint-order: stroke fill;
+  animation: tr-stamp 1.15s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.trap-ui .tr-stamp[data-grade='good'] { color: #8df0b4; font-size: 1.5em; }
+.trap-ui .tr-stamp[data-grade='perfect'] { color: #ffd45e; font-size: 2.1em; }
+@keyframes tr-stamp { 0% { opacity: 0; scale: 1.9; } 16% { opacity: 1; scale: 1; } 78% { opacity: 1; translate: 0 0; } 100% { opacity: 0; translate: 0 -0.5em; } }
+
+/* ---------- Summary: on the left, clear of the water ---------- */
 .trap-ui .tr-card {
   position: absolute; left: calc(26px * var(--k, 1)); top: 50%; transform: translateY(-50%);
   width: min(23.5em, 62cqw); max-height: 96cqh; overflow: auto;
@@ -97,10 +108,9 @@
 .trap-ui .tr-empty p + p { color: var(--glass-text-soft); }
 .trap-ui .tr-actions { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 0.9em; }
 .trap-ui .tr-actions .g-btn { flex: 1 1 auto; padding-inline: 1em; }
-.trap-ui .tr-soak { flex: 1 1 100%; margin: 0; text-align: center; color: var(--good); }
 
 /* Once sold, the two next steps sit side by side and the explanations step back. */
-.trap-ui .is-sold .tr-actions:not(:has(.tr-soak)) .g-btn { flex: 1 1 0; font-size: 0.88em; padding-inline: 0.5em; }
+.trap-ui .is-sold .tr-actions .g-btn { flex: 1 1 0; font-size: 0.88em; padding-inline: 0.5em; }
 .trap-ui .is-sold .tr-note:not(.tr-logged) { display: none; }
 
 /* Large UI Scales: tighten so the whole card fits without scrolling. */
@@ -114,4 +124,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .trap-ui .tr-card, .trap-ui .tr-chip.is-bump { animation: none; }
+  .trap-ui .tr-stamp { animation-name: tr-hold; animation-timing-function: linear; }
+  @keyframes tr-hold { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 }
