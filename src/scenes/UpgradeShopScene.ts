@@ -1,5 +1,6 @@
 // Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, the Fruit Juicer Stand (v0.8), the pier
-// buttons (Special Orders, pots, Pier Activities), plus locked Coming Soon locations. Esc or P pauses.
+// buttons (Special Orders, pots, Pier Activities), and the Locations strip: buy the Food Truck and its
+// Smoothie Station, pick where tonight is served, and the locked Coming Soon locations. Esc or P pauses.
 // v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
 // v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
@@ -9,6 +10,7 @@ import Phaser from 'phaser';
 import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+import { buySmoothieStation, buyTruck, chooseLocation } from '../systems/FoodTruck';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -66,6 +68,14 @@ export class UpgradeShopScene extends Phaser.Scene {
       buyRod: () => this.buy('rod'),
       buyGrill: () => this.buy('grill'),
       buyJuicer: () => this.buy('juicer'),
+      buyTruck: () => { if (buyTruck(state)) this.bought(); },
+      buySmoothie: () => { if (buySmoothieStation(state)) this.bought(); },
+      pickLocation: (loc) => {
+        if (state.tonightLocation === loc || !chooseLocation(state, loc)) return;
+        audio.click();
+        SaveSystem.save();
+        this.ui.refresh();
+      },
       title: () => this.leave('Title'),
       fisher: () => this.leave('AvatarCustomize', { returnTo: 'UpgradeShop' }),
       boatLook: () => this.leave('BoatCustomize', { returnTo: 'UpgradeShop' }),
@@ -131,10 +141,15 @@ export class UpgradeShopScene extends Phaser.Scene {
     else if (kind === 'rod') state.rodLevel += 1;
     else if (kind === 'juicer') state.hasJuicer = true;
     else state.grillLevel = GRILL_UPGRADES[state.grillLevel].level;
+    if (kind === 'boat') this.dock.setBoatLook(currentBoatLook());
+    this.bought();
+  }
+
+  /** After any purchase: save, ring it up and show it on the dock and in the overlay. */
+  private bought(): void {
     SaveSystem.save();
     audio.click();
     audio.coin();
-    if (kind === 'boat') this.dock.setBoatLook(currentBoatLook());
     this.set3d.sync();
     this.dock.perkCat();
     this.ui.refresh();

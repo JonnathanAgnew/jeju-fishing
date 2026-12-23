@@ -8,6 +8,7 @@ import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
 import { HAUL, LOOT_KINDS, type LootKind, type SpotGrade } from '../config/trapData';
 import { state } from '../state/GameState';
+import { pantryWith } from '../systems/FoodTruck';
 import { audio } from '../systems/AudioManager';
 import { beginHaul, canDropPots, dropPots, sellHaul, trapsReady } from '../systems/PierActivities';
 import { PotHaul, lootValue, noLoot, rollLoot, type Loot } from '../systems/TrapHaul';
@@ -240,7 +241,7 @@ export class TrapHaulScene extends Phaser.Scene {
     this.popped = [];
     const left = this.pots.filter((p) => p.place === 'seabed').length;
     for (const p of this.pots) if (p.place === 'seabed') this.release(p);
-    this.ui.showSummary({ loot: { ...this.landed }, bonus: this.bonus, snaps: this.snaps, left, total: this.total, shrimpBefore: state.crabTraps.shrimpLogged });
+    this.ui.showSummary({ loot: { ...this.landed }, bonus: this.bonus, snaps: this.snaps, left, total: this.total, pantry: pantryWith(state, this.landed.shrimp) });
     if (this.total > 0) audio.chime();
   }
 

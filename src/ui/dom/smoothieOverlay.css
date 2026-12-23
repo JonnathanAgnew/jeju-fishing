@@ -1,0 +1,61 @@
+/* Smoothie Station close-up over the Food Truck, scoped under .smoothie-ui. A steel glass sheet in the middle of the
+   canvas; type follows UI Scale only inside a readable range so the sheet always fits. */
+.ui-layer.smoothie-ui { transition: opacity 140ms ease, visibility 140ms; font-size: clamp(12px * var(--k, 1), 1em, 16px * var(--k, 1)); }
+.ui-layer.smoothie-ui:not(.is-open) { opacity: 0; visibility: hidden; }
+
+.smoothie-ui {
+  --glass-bg: rgba(18, 34, 40, 0.86);
+  --glass-rim: rgba(200, 255, 240, 0.4);
+  --glass-text: #f2fffb;
+  --glass-text-soft: rgba(226, 250, 244, 0.74);
+  --primary-top: #7ff0d4; --primary-bot: #2fb8a0; --primary-rim: rgba(220, 255, 246, 0.7); --primary-text: #062a24;
+}
+.smoothie-ui .sm-scrim { position: absolute; inset: 0; background: rgba(4, 10, 16, 0.55); }
+.smoothie-ui .sm-sheet {
+  position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
+  width: min(36em, calc(900px * var(--k, 1))); max-height: calc(500px * var(--k, 1));
+  padding: 0.8em 1em 1em; border-radius: 1.2em; outline: none; user-select: none;
+  display: flex; flex-direction: column; gap: 0.6em;
+}
+.smoothie-ui .sm-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.smoothie-ui .sm-title { margin: 0; font: 700 1.35em 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #c8fff0; }
+.smoothie-ui .sm-close { font-size: 0.84em; padding: 0.45em 0.9em; }
+.smoothie-ui kbd { margin-left: 0.5em; font: inherit; font-size: 0.8em; font-weight: 700; opacity: 0.7; }
+.smoothie-ui .sm-body { display: flex; gap: 1em; align-items: stretch; }
+
+.smoothie-ui .sm-blender { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.3em; }
+.smoothie-ui .sm-blender__art { width: calc(144px * var(--k, 1)); height: calc(240px * var(--k, 1)); image-rendering: pixelated; }
+.smoothie-ui .sm-picked { margin: 0; max-width: 10em; text-align: center; font-weight: 700; font-size: 0.86em; color: var(--glass-text-soft); }
+
+.smoothie-ui .sm-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5em; }
+.smoothie-ui .sm-fruits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3em; }
+.smoothie-ui .sm-fruit {
+  display: flex; flex-direction: column; align-items: center; gap: 0.15em; padding: 0.3em 0.1em 0.35em;
+  font: inherit; font-size: 0.78em; font-weight: 700; color: var(--glass-text); cursor: pointer;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(200, 255, 240, 0.2); border-radius: 0.7em;
+}
+.smoothie-ui .sm-fruit img { width: calc(48px * var(--k, 1)); height: calc(48px * var(--k, 1)); image-rendering: pixelated; }
+.smoothie-ui .sm-fruit:hover:not(:disabled) { background: rgba(255, 255, 255, 0.12); }
+.smoothie-ui .sm-fruit:focus-visible { outline: 2px solid #c8fff0; outline-offset: 1px; }
+.smoothie-ui .sm-fruit[aria-pressed='true'] { color: #062a24; background: linear-gradient(180deg, #c8fff0, #7ff0d4); border-color: #f0fffa; }
+.smoothie-ui .sm-fruit:disabled { opacity: 0.35; cursor: default; }
+.smoothie-ui .sm-hint { margin: 0; min-height: 1.4em; font-weight: 700; color: #fff4ea; }
+.smoothie-ui .sm-actions { margin-top: auto; display: flex; justify-content: flex-end; }
+.smoothie-ui .sm-blend, .smoothie-ui .sm-done { min-width: 11em; padding: 0.75em 1.4em; font-size: 1.05em; touch-action: none; }
+.smoothie-ui .sm-blend:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
+.smoothie-ui .sm-blend:active:not(:disabled) { transform: translateY(1px); }
+.smoothie-ui .sm-blend[hidden], .smoothie-ui .sm-done[hidden] { display: none; }
+
+.smoothie-ui .sm-banner {
+  /* Over the fruit shelf, so the full blender stays in view. */
+  position: absolute; left: calc(50% + 5em); top: 45%; width: 19em; margin: 0; padding: 0.6em 1.2em 0.7em; border-radius: 1.1em; text-align: center;
+  color: #062a24; background: #c8fff0; border: 1px solid #f0fffa; box-shadow: 0 0.8em 2em rgba(4, 10, 16, 0.55);
+  opacity: 0; pointer-events: none; transform: translate(-50%, -50%) scale(0.8);
+}
+.smoothie-ui .sm-banner b { display: block; font: 700 1.9em/1.1 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; }
+.smoothie-ui .sm-banner span { font-weight: 700; font-size: 0.9em; }
+.smoothie-ui .sm-banner.is-on { opacity: 1; transform: translate(-50%, -50%); transition: transform 220ms cubic-bezier(0.2, 0.9, 0.3, 1.5), opacity 120ms ease; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-layer.smoothie-ui, .smoothie-ui .sm-banner.is-on { transition: none; }
+}

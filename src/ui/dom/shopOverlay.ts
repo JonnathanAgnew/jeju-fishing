@@ -3,17 +3,22 @@
 // Layout (flex column, always inside the viewport from Mini 50% to Extra large 150%):
 //   header bar (Harbor Shop + brass wallet + pause) / glass gear cards (Boat over Beach Grill on the
 //   left, Rod over the Fruit Juicer Stand on the right) with a canvas-anchored clear column between them
-//   for the dock art / boardwalk strip (Locations and the pier buttons) / bottom nav row.
+//   for the dock art / boardwalk strip (Locations, then the pier buttons) / bottom nav row.
+// Locations: the Beach Grill, the Food Truck (buy it, then its Smoothie Station) and the locked Pier Sunset
+// Restaurant. Every owned location is a toggle that picks where tonight is served.
 // Both card columns follow UI Scale in width too, so Mini opens the view up. Each one is measured and
-// fitted by fitColumn(), so nothing clips.
+// fitted by fitColumn(), so nothing clips. The strip stays on one row: fitStrip() shrinks its type when the
+// tiles would otherwise run past the edge or cut a name short.
 // Gear previews are pixel-art snapshots shown at an integer multiple of their pixel size.
 import Phaser from 'phaser';
+import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
 import { BOATS, GRILL_UPGRADES, JUICER, LOCKED_LOCATIONS, RODS } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
 import { snapshotGrill } from '../shop/grillPreview';
 import { JUICER_H, JUICER_W, juicerPreview } from '../shop/juicerPreview';
+import { onUiScale } from '../uiScale';
 import { money } from '../widgets';
 import { checkIcon, coinIcon, lockIcon } from './icons';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
@@ -25,6 +30,10 @@ export interface ShopActions {
   buyRod(): void;
   buyGrill(): void;
   buyJuicer(): void;
+  buyTruck(): void;
+  buySmoothie(): void;
+  /** Serve tonight at an owned location. */
+  pickLocation(loc: NightLocation): void;
   title(): void;
   fisher(): void;
   boatLook(): void;
@@ -89,6 +98,23 @@ function fitColumn(area: HTMLElement, col: HTMLElement): void {
   }
 }
 
+/** Shrink the boardwalk's type until its tiles fit on one row with every name in full. */
+function fitStrip(strip: HTMLElement): void {
+  strip.style.fontSize = '';
+  if (!strip.clientWidth) return;
+  const names = [...strip.querySelectorAll<HTMLElement>('.loc__name')];
+  // 1px of slack: both widths are rounded to whole pixels.
+  const fits = () => strip.scrollWidth <= strip.clientWidth + 1 && names.every((n) => n.scrollWidth <= n.clientWidth + 1);
+  if (fits()) return;
+  let lo = 4, hi = parseFloat(getComputedStyle(strip).fontSize);
+  for (let i = 0; i < 7; i++) {
+    const mid = (lo + hi) / 2;
+    strip.style.fontSize = `${mid}px`;
+    if (fits()) lo = mid; else hi = mid;
+  }
+  strip.style.fontSize = `${lo}px`;
+}
+
 function bar(frac: number, tone: 'now' | 'next'): HTMLElement {
   const fill = h('i', { class: `bar__fill bar__fill--${tone}` });
   fill.style.width = `${Math.round(Math.max(0, Math.min(1, frac)) * 100)}%`;
@@ -123,18 +149,18 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   const pier = createPierHub(layer, { play: act.play, bought: () => { refresh(); celebrate(); } });
 
   // ---- Locations boardwalk ----
-  const locs = [
-    { name: 'Beach Grill', open: true },
-    ...LOCKED_LOCATIONS.map((l) => ({ name: l.name, open: false })),
-  ];
+  const locs = h('div', { class: 'locs' });
   const strip = h('section', { class: 'glass boardwalk', 'aria-label': 'Locations' },
     h('h2', { class: 'boardwalk__title' }, 'Locations'),
-    ...locs.map((l) => h('div', { class: `loc ${l.open ? 'loc--open' : 'loc--soon'}` },
-      l.open ? h('span', { class: 'loc__dot', 'aria-hidden': 'true' }) : h('span', { class: 'loc__lock' }, lockIcon()),
-      h('span', { class: 'loc__text' },
-        h('span', { class: 'loc__name' }, l.name),
-        h('span', { class: 'loc__status' }, l.open ? 'Open now' : 'Coming soon')))),
+    locs,
     h('div', { class: 'pier-buttons' }, ...pier.buttons));
+  const fitBoardwalk = () => fitStrip(strip);
+  const stripRo = new ResizeObserver(fitBoardwalk);
+  stripRo.observe(layer);
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => stripRo.disconnect());
+  // The layer keeps its size when UI Scale changes, so the observer alone would miss it.
+  onUiScale(scene, fitBoardwalk);
+  void document.fonts.ready.then(fitBoardwalk);
 
   // ---- Bottom nav ----
   const headOut = glassButton('', act.headOut, { variant: 'primary', class: 'head-out' });
@@ -149,6 +175,49 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     headOut);
 
   layer.append(head, cards, strip, nav);
+
+  const locText = (name: string, status: HTMLElement | string) => h('span', { class: 'loc__text' },
+    h('span', { class: 'loc__name' }, name), h('span', { class: 'loc__status' }, status));
+
+  /** An owned location: a toggle, pressed on tonight's pick. */
+  const pickTile = (loc: NightLocation, name: string): HTMLElement => {
+    const tonight = state.tonightLocation === loc;
+    const b = glassButton([h('span', { class: 'loc__dot', 'aria-hidden': 'true' }), locText(name, tonight ? 'Tonight' : 'Open')],
+      () => act.pickLocation(loc), { class: `loc ${tonight ? 'loc--tonight' : 'loc--open'}`, ariaLabel: `Serve tonight at ${name}` });
+    b.setAttribute('aria-pressed', String(tonight));
+    b.dataset.loc = loc;
+    return b;
+  };
+
+  /** Something for sale on the strip: its price, or how much is still missing. Unaffordable buys are disabled. */
+  const buyTile = (name: string, cost: number, buy: () => void, cls: string, key: string): HTMLElement => {
+    const short = cost - state.money;
+    const status = short > 0 ? h('span', { class: 'loc__need' }, `need ${money(short)} more`) : h('span', { class: 'loc__price' }, money(cost));
+    const b = glassButton(locText(name, status), buy, { class: `${cls} ${short > 0 ? 'is-locked' : ''}`.trim(), ariaLabel: `Buy ${name} ${money(cost)}` });
+    b.disabled = short > 0;
+    b.dataset.loc = key;
+    return b;
+  };
+
+  const truckRow = (): HTMLElement => {
+    if (!state.truckOwned) return buyTile('Food Truck', TRUCK.cost, act.buyTruck, 'loc loc--buy', 'truck');
+    const extra = state.hasSmoothieStation
+      ? h('span', { class: 'loc-chip' }, h('span', { class: 'loc-chip__icon' }, checkIcon()), SMOOTHIE_STATION.name)
+      : buyTile(SMOOTHIE_STATION.name, SMOOTHIE_STATION.cost, act.buySmoothie, 'loc-add', 'smoothie');
+    return h('div', { class: 'loc-row' }, pickTile('truck', 'Food Truck'), extra);
+  };
+
+  /** Rebuild the strip after a buy or a pick. Keyboard focus stays on the same location. */
+  const paintLocations = () => {
+    const at = locs.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.loc : undefined;
+    locs.replaceChildren(
+      pickTile('grill', 'Beach Grill'),
+      truckRow(),
+      ...LOCKED_LOCATIONS.map((l) => h('div', { class: 'loc loc--soon' },
+        h('span', { class: 'loc__lock' }, lockIcon()), locText(l.name, 'Coming soon'))));
+    if (at) (locs.querySelector<HTMLElement>(`[data-loc="${at}"]:not(:disabled)`) ?? locs.querySelector<HTMLElement>('[data-loc="truck"]'))?.focus();
+    fitBoardwalk();
+  };
 
   const boatCard = (): HTMLElement => {
     const lvl = state.boatLevel;
@@ -291,6 +360,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     walletText.textContent = `${money(state.money)} to spend`;
     headOut.replaceChildren(h('span', {}, `Head out for Day ${state.day}`), h('span', { class: 'head-out__arrow', 'aria-hidden': 'true' }, '→'));
     if (row.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
+    paintLocations();
     row.replaceChildren(h('div', { class: 'cards-col' }, boatCard(), grillCard()), h('div', { class: 'cards-col' }, rodCard(), juicerCard()));
     fit();
     pier.refresh();

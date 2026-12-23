@@ -226,6 +226,8 @@ function dusk(scene: Phaser.Scene) {
   beach(scene);
   stall(scene);
   grill(scene);
+  foodTruck(scene);
+  truckWindow(scene);
 }
 
 /** Sand to the right of the shoreline, wet band at the water's edge, a few basalt rocks. */
@@ -315,6 +317,102 @@ function grill(scene: Phaser.Scene) {
   px(ctx, 4, 16, OUTLINE, 1, 6); px(ctx, 15, 16, OUTLINE, 1, 6); px(ctx, 10, 16, OUTLINE, 1, 5);
   px(ctx, 5, 19, OUTLINE, 10, 1);
   done(scene, 'vig-grill');
+}
+
+/** The Food Truck parked on the sand, cab toward the right edge: x,y = bottom-left in world. */
+export const FOOD_TRUCK = { x: 169, y: 113, w: 70, h: 50 };
+/** In truck pixels: the serving window, and the awning hem the string lights hang from. */
+export const TRUCK_WINDOW = { x: 11, y: 17, w: 33, h: 10 };
+export const TRUCK_HEM = { x0: 8, x1: 46, y: 15 };
+/** In truck pixels: the roof vent the steam leaves by. */
+export const TRUCK_VENT = { x: 50, y: 8 };
+const TRUCK_TEAL = PALETTE.turquoise;
+const TRUCK_TEAL_DARK = 0x1d8a8a;
+const TRUCK_CREAM = 0xf4e8d8;
+
+/** Side view: a cream-and-teal box truck with its awning propped over the serving window, cab on the right. */
+function foodTruck(scene: Phaser.Scene) {
+  const { w, h } = FOOD_TRUCK;
+  const ctx = canvas(scene, 'vig-truck', w, h);
+  if (!ctx) return;
+  const ground = h - 1;
+  // Body (box) and cab, outlined, then cream over a tangerine stripe over teal.
+  px(ctx, 2, 12, OUTLINE, 51, ground - 6 - 12);
+  for (let y = 22; y <= ground - 7; y++) px(ctx, 52, y, OUTLINE, Math.min(16, 9 + Math.max(0, y - 22)), 1);
+  const fill = (x0: number, x1: number, y: number) => {
+    const c = y <= 28 ? TRUCK_CREAM : y <= 30 ? PALETTE.tangerine : y >= ground - 9 ? TRUCK_TEAL_DARK : TRUCK_TEAL;
+    px(ctx, x0, y, c, x1 - x0 + 1, 1);
+  };
+  for (let y = 13; y <= ground - 8; y++) fill(3, 51, y);
+  for (let y = 23; y <= ground - 8; y++) fill(53, Math.min(66, 59 + (y - 22)), y);
+  px(ctx, 3, 13, 0xffffff, 49, 1, 0.45); // roof catches the last light
+  // Windshield on the slanted cab front, a headlight and a bumper.
+  for (let y = 24; y <= 28; y++) px(ctx, 54, y, 0x4a6a8a, 3 + (y - 22), 1);
+  px(ctx, 55, 24, 0x9ac8e0, 2, 1);
+  px(ctx, 65, 33, 0xffe48a, 2, 2);
+  px(ctx, 52, ground - 7, OUTLINE, 17, 2);
+  // Rear door seam and its handle, and a step under it.
+  px(ctx, 9, 31, TRUCK_TEAL_DARK, 1, ground - 9 - 31);
+  px(ctx, 6, 34, OUTLINE, 2, 1);
+  px(ctx, 0, ground - 6, OUTLINE, 6, 2);
+  px(ctx, 1, ground - 6, 0xb07a48, 4, 1);
+  // Serving window, dark until the lights come on (see truckWindow), with a wooden ledge.
+  const W = TRUCK_WINDOW;
+  px(ctx, W.x - 1, W.y - 1, OUTLINE, W.w + 2, W.h + 2);
+  px(ctx, W.x, W.y, 0x2a2238, W.w, W.h);
+  px(ctx, W.x - 3, W.y + W.h + 1, OUTLINE, W.w + 6, 2);
+  px(ctx, W.x - 3, W.y + W.h + 1, 0xd8a060, W.w + 6, 1);
+  // Awning flap propped over the window: stripes and a scalloped hem, like the Beach Grill's.
+  const hem = TRUCK_HEM;
+  px(ctx, hem.x0 - 1, 8, OUTLINE, hem.x1 - hem.x0 + 3, 6);
+  for (let x = hem.x0; x <= hem.x1; x++) {
+    const stripe = Math.floor((x - hem.x0) / 4) % 2 === 0;
+    const c = stripe ? PALETTE.tangerine : 0xf4e8d8;
+    px(ctx, x, 9, c, 1, 4);
+    px(ctx, x, 12, stripe ? PALETTE.tangerineDark : 0xc8b8a8);
+    const sc = (x - hem.x0) % 4;
+    if (sc >= 1 && sc <= 2) { px(ctx, x, 13, c); px(ctx, x, 14, OUTLINE); } else px(ctx, x, 13, OUTLINE);
+  }
+  px(ctx, hem.x0, 9, 0xffffff, hem.x1 - hem.x0 + 1, 1, 0.35);
+  px(ctx, hem.x0 - 1, 14, OUTLINE, 1, W.y - 14); // props
+  px(ctx, hem.x1 + 1, 14, OUTLINE, 1, W.y - 14);
+  // Roof sign: a golden roll on a plank board, on two short posts.
+  px(ctx, 16, 0, OUTLINE, 22, 6);
+  px(ctx, 17, 1, 0x5a3a24, 20, 4);
+  px(ctx, 21, 2, 0xc8802e, 12, 2);
+  px(ctx, 22, 2, 0xf4c878, 10, 1);
+  for (const x of [24, 27, 30]) px(ctx, x, 3, 0x8a5020);
+  px(ctx, 19, 6, OUTLINE, 1, 2); px(ctx, 34, 6, OUTLINE, 1, 2);
+  // Roof vent.
+  px(ctx, TRUCK_VENT.x - 1, TRUCK_VENT.y, OUTLINE, 4, 4);
+  px(ctx, TRUCK_VENT.x, TRUCK_VENT.y + 1, 0x6a6372, 2, 3);
+  // Wheel arches, then the wheels.
+  for (const cx of [16, 54]) {
+    const cy = ground - 5;
+    for (let y = cy - 7; y <= ground - 7; y++) for (let x = cx - 7; x <= cx + 7; x++) {
+      if ((x - cx) ** 2 + (y - cy) ** 2 <= 49) px(ctx, x, y, 0x141a24);
+    }
+    for (let y = cy - 5; y <= cy + 5; y++) for (let x = cx - 5; x <= cx + 5; x++) {
+      const d2 = (x - cx) ** 2 + (y - cy) ** 2;
+      if (d2 <= 27) px(ctx, x, y, d2 <= 5 ? 0x9a9aaa : d2 <= 8 ? 0x4a4352 : 0x2a2036);
+    }
+    px(ctx, cx - 1, cy - 1, 0xd8d8e0);
+  }
+  done(scene, 'vig-truck');
+}
+
+/** The serving window lit from inside: warm light, a shelf of jars and the oven's glow. Faded in over the dark window. */
+function truckWindow(scene: Phaser.Scene) {
+  const { w, h } = TRUCK_WINDOW;
+  const ctx = canvas(scene, 'vig-truck-window', w, h);
+  if (!ctx) return;
+  ditherGradient(ctx, 0, 0, w, h, [0xffe8a8, 0xffc864, 0xf39a2b], 4);
+  px(ctx, 0, 3, 0x8a5a34, w, 1); // shelf
+  for (let x = 2; x < w - 2; x += 4) { px(ctx, x, 1, [0xe8603a, 0x6a9a3a, 0xf4ecd8][(x >> 2) % 3], 2, 2); }
+  px(ctx, w - 9, 5, OUTLINE, 7, 5); // oven door
+  px(ctx, w - 8, 6, 0xff8a3a, 5, 3);
+  px(ctx, w - 8, 6, 0xffd070, 5, 1);
+  done(scene, 'vig-truck-window');
 }
 
 function rows(scene: Phaser.Scene, key: string, r: string[], pal: Record<string, number>) {
