@@ -4,6 +4,7 @@
 import Phaser from 'phaser';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { dropToLite, isForced } from './graphicsMode';
+import { loadRim } from './kit3d';
 import { disposeTree, RenderCore } from './RenderCore';
 
 /** Still slower than this at the lowest resolution: the game drops to Lite. */
@@ -17,6 +18,8 @@ export class Stage3D {
   private core = new RenderCore(1080);
   private cur: Backdrop3D<never> | null = null;
   private owner: Phaser.Scene | null = null;
+  /** Sets waiting under the current one, e.g. the Harbor below an open Fish Journal. */
+  private under: { b: Backdrop3D<never>; owner: Phaser.Scene }[] = [];
   private last = 0;
   private since = 0;
   private avg = 16;
@@ -53,18 +56,25 @@ export class Stage3D {
   }
 
   mount(b: Backdrop3D<never>, owner: Phaser.Scene): void {
-    if (this.cur) this.unmount(this.cur);
+    if (this.cur) this.under.push({ b: this.cur, owner: this.owner! });
+    this.show(b, owner);
+  }
+  private show(b: Backdrop3D<never>, owner: Phaser.Scene): void {
     this.cur = b; this.owner = owner; this.last = 0; this.since = performance.now(); this.avg = 16;
-    this.core.show(b.scene, b.camera);
+    this.core.show(b.scene, b.camera); loadRim(b.scene);
     this.game.canvas.style.backgroundColor = 'transparent';
     this.el.style.visibility = 'visible';
   }
   unmount(b: Backdrop3D<never>): void {
     if (this.cur === b) {
       this.cur = null; this.owner = null;
-      this.el.style.visibility = 'hidden';
-      this.game.canvas.style.backgroundColor = ''; // back to the opaque page style
-    }
+      const back = this.under.pop();
+      if (back) this.show(back.b, back.owner);
+      else {
+        this.el.style.visibility = 'hidden';
+        this.game.canvas.style.backgroundColor = ''; // back to the opaque page style
+      }
+    } else this.under = this.under.filter((u) => u.b !== b);
     b.dispose(); disposeTree(b.scene);
   }
 

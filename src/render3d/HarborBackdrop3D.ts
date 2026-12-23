@@ -14,7 +14,7 @@ import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops
 import { playerBoat, playerCat } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
-import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, makeWater, piling, pixTex, shack, skyDome, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, piling, pixTex, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { SurfRack3D } from './surfRack3d';
 import { toPhaser } from './windowCamera';
@@ -62,7 +62,7 @@ const FLOWER = ['.y.y.', 'yYyYy', '.gyg.', '..g..', '.gg..'];
 export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 420);
-  readonly grade: Grade = { focus: 0.35, blur: 1, exposure: 1.0, sat: 1.18, bloom: 0.42, tint: 0xfff4ec };
+  readonly grade: Grade = { ...RIGS.sunset.grade };
 
   private frame: typeof FRAMES.harbor = FRAMES.harbor;
   private arm = new THREE.Vector3();
@@ -107,6 +107,8 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.buildProps(s);
     this.rodG.position.set(-2.72, DECK_Y + 0.1, 1.42);
     this.scene.add(this.boatG, this.rodG, this.surf, this.bits);
+    // Where the fisher and the cats stand.
+    this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
     if (s.mode === 'harbor') this.buildCats(s.cats);
     else {
@@ -126,17 +128,9 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
 
   // ---------- the set ----------
   private buildLight(): void {
-    const s = this.scene, sun = new THREE.Vector3(6.3, 3.6, -68);
-    s.fog = new THREE.Fog(0xe08a80, 52, 210);
-    s.add(skyDome([0xffcf8a, 0xf89a68, 0xd86a78, 0x8c4c86, 0x453a7e, 0x2a2a5e], sun, 0xffd890, 0.0011, 0.5));
-    s.add(new THREE.HemisphereLight(0xc8a8e0, 0x86505c, 1.45));
-    const key = new THREE.DirectionalLight(0xffa468, 3.3);
-    key.position.set(11, 12, -20); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -22, right: 22, top: 20, bottom: -20, near: 1, far: 70 });
-    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.05; key.shadow.radius = 3;
-    const fill = new THREE.DirectionalLight(0xdcd2ee, 1.45); fill.position.set(-6, 7, 18);
-    s.add(key, key.target, fill);
-    this.water = makeWater({ w: 300, d: 230, x: 0, z: -70, deep: 0x1c3a5c, shallow: 0x2f7a88, sun: new THREE.Vector3(6.3, 5.6, -68), sunColor: 0xc8804e, alpha: 0.82, posts: POSTS, sky: 0xf0a080 });
+    const s = this.scene;
+    lightRig(s, 'sunset', { area: 22 });
+    this.water = rigWater('sunset', { w: 300, d: 230, z: -70, posts: POSTS });
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(110, 70), flat(0x1a3044, 1)); bed.rotation.x = -Math.PI / 2; bed.position.set(0, -3, -10);
     s.add(this.water, bed);
     this.embers = new Embers(70, { x: [-13, 15], y: [0.4, 9], z: [-12, 8] }, [0xffa040, 0xffd27a, 0xff7a3a], 0.045, 0.08);

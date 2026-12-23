@@ -12,7 +12,7 @@ import { coral, grassTex, hallasan, kelp, seongsan } from './art/backdrops';
 import { playerBoat } from './art/gameArt';
 import { CAUSTIC, NOISE, SHAFTS } from './art/glsl';
 import { type Canvas, fromRows, makeCanvas, pineTree, rng, speckle } from './art/sprites';
-import { Billboard, boatHull, Embers, type Grade, ground, halo, hexGrid, makeWater, pixTex, skyDome, tex, U, waterTime } from './kit3d';
+import { Billboard, boatHull, Embers, type Grade, ground, halo, hexGrid, makeWater, pixTex, setRim, skyDome, tex, U, waterTime } from './kit3d';
 import { WindowCamera } from './windowCamera';
 
 export interface FishingState { seaId: string; boatX: number }
@@ -56,7 +56,7 @@ vec3 seaColor(vec2 w) {
 export class FishingBackdrop3D implements Backdrop3D<FishingState> {
   readonly scene = new THREE.Scene();
   readonly camera = new WindowCamera(GAME_WIDTH / 2, OCEAN.surfaceY, 1, 420);
-  readonly grade: Grade = { focus: 0.6, blur: 0.7, exposure: 1.05, sat: 1.12, bloom: 0.45, tint: 0xffffff };
+  readonly grade: Grade = { focus: 0.6, blur: 0.7, exposure: 1.05, sat: 1.12, bloom: 0.45, tint: 0xffffff, cool: 0x748694, warm: 0x8a8472 };
   private t = 0;
   private mood: Mood = { speed: 1, haze: 1, beams: 1, light: new THREE.Color(1, 1, 1), clouds: 1, streaks: false };
   private sea = { uTime: { value: 0 }, uHaze: { value: 1 }, uBeams: { value: 1 }, uLight: { value: new THREE.Color(1, 1, 1) } };
@@ -82,6 +82,7 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
     this.sea.uHaze.value = this.mood.haze; this.sea.uBeams.value = this.mood.beams; this.sea.uLight.value.copy(this.mood.light);
     const scene = this.scene;
     scene.fog = new THREE.Fog(HAZE, 48, 250);
+    setRim(scene, 0xffecc4, 0.5, [0.5, 0.85]);
     scene.add(this.hemi, this.sun, this.sun.target, this.above, this.boat);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03;
