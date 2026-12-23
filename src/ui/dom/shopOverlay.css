@@ -88,13 +88,38 @@
   padding: 0.7em 0.85em 0.75em;
   border-radius: 1.15em;
   /* Shrink the whole card when the frame is short (Extra Large) or narrow, so it never clips.
-     Natural size is about 21.5em tall and 18.5em wide. */
+     (Rod card; the left column overrides this.) Natural size is about 21.5em tall and 18.5em wide. */
   font-size: min(1em, 4.6cqh, calc((100cqw - var(--gap-col)) / 2 / 18.5));
   /* Warmer, slightly lighter glass so the dock glows through. */
   background:
     linear-gradient(180deg, rgba(255, 220, 170, 0.12) 0%, rgba(255, 255, 255, 0.03) 35%, rgba(0, 0, 0, 0.05) 100%),
     rgba(22, 30, 48, 0.58);
 }
+/* Left column: Boat over Beach Grill. fitColumn() in shopOverlay.ts sets the font-size (every card size
+   here is in em) and --pv-w / --pv-h, an exact integer multiple of the preview pixels. */
+.shop-ui .cards-col {
+  flex: 0 0 calc((100% - var(--gap-col)) / 2); min-width: 0; /* same width as the Rod card */
+  display: flex; flex-direction: column; gap: 0.55em;
+}
+.shop-ui .cards-col .card { flex: none; font-size: 1em; gap: 0.38em; padding: 0.6em 0.85em 0.65em; }
+.shop-ui .cards-col .pv-img { width: var(--pv-w, 100px); height: var(--pv-h, 44px); }
+.shop-ui .cards-col .pv-row:not(.pv-row--solo) .pv-slot { flex: 1 1 auto; } /* long names borrow room */
+.shop-ui .cards-col .pv-cap { font-size: 0.7em; }
+.shop-ui .cards-col .pv-row { gap: 0.25em; }
+.shop-ui .cards-col .pv-row--solo .pv-slot { flex: 0 1 auto; }
+.shop-ui .cards-col .cta, .shop-ui .cards-col .cta-max { margin-top: 0.1em; padding: 0.45em 0.55em 0.45em 0.95em; font-size: 0.86em; }
+
+/* Grill card: slot ladder in the title row */
+.shop-ui .g-steps { display: flex; align-items: center; gap: 0.3em; margin-left: auto; font-size: 0.8em; font-weight: 700; white-space: nowrap; }
+.shop-ui .g-step { padding: 0.12em 0.6em; border-radius: 999px; border: 1px solid transparent; }
+.shop-ui .g-step--rest { padding-inline: 0.2em; color: var(--glass-text-soft); }
+.shop-ui .g-step--next { padding-inline: 0.2em; color: var(--ink-next); }
+.shop-ui .g-step--now {
+  font-weight: 800; color: var(--accent-ink);
+  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
+  border-color: rgba(255, 246, 220, 0.7);
+}
+
 .shop-ui .card__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
 .shop-ui .card__title {
   margin: 0;
@@ -174,7 +199,6 @@
 
 /* Boat card: cooler slot bar */
 .shop-ui .slot-info { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6em; font-size: 0.86em; }
-.shop-ui .slot-info__label { color: var(--glass-text-soft); }
 .shop-ui .slot-info__vals b { font-size: 1.12em; font-weight: 800; }
 .shop-ui .slot-info__to { color: var(--glass-text-soft); }
 .shop-ui .slot-info__max { color: var(--glass-text-soft); font-weight: 600; }
@@ -200,9 +224,10 @@
   animation: shop-next-breathe 2.4s ease-in-out infinite;
 }
 .shop-ui .cooler-line {
-  font-size: 0.8em; font-weight: 700;
+  min-width: 0; font-size: 0.94em; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.shop-ui .slot-info__vals { flex: none; }
 
 /* Rod card: 5-stat comparison */
 .shop-ui .stats {

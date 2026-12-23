@@ -1,7 +1,6 @@
 // Grill heat, cook stages, seasonings/toppings, and payout accuracy weights.
 import type { FishTier } from './fishData';
 
-export const GRILL_SLOTS = 3;
 export const MAX_SEATED_CUSTOMERS = 3;
 
 export const DONENESS = ['Raw', 'Light Sear', 'Medium', 'Well-Blackened', 'Burnt'] as const;

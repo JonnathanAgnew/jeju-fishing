@@ -1,6 +1,6 @@
 // Beach grill simulation: lid-driven temperature, per-slot cook progress, seasonings and toppings.
 import Phaser from 'phaser';
-import { DONENESS, DONENESS_THRESHOLDS, FAN, FLIP, GRILL, GRILL_SLOTS, type Doneness, type Seasoning, type Topping } from '../config/cookingData';
+import { DONENESS, DONENESS_THRESHOLDS, FAN, FLIP, GRILL, type Doneness, type Seasoning, type Topping } from '../config/cookingData';
 import type { CaughtFish } from '../state/GameState';
 
 export interface GrillSlot {
@@ -25,7 +25,12 @@ export function donenessOf(cook: number): Doneness {
 export class GrillMinigame {
   temp = GRILL.tempStart;
   lidClosed = false;
-  slots: GrillSlot[] = Array.from({ length: GRILL_SLOTS }, emptySlot);
+  readonly slots: GrillSlot[];
+
+  /** `slotCount` comes from the owned grill (state.grill.slots). It is the only thing a grill tier changes. */
+  constructor(slotCount: number) {
+    this.slots = Array.from({ length: slotCount }, emptySlot);
+  }
 
   /** 0-100 grill temperature that shows as `c` degrees on the thermometer. */
   static tempForC(c: number): number {

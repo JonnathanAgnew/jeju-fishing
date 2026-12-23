@@ -1,11 +1,11 @@
-// Harbor shop: boat/cooler and rod upgrades, plus locked Coming Soon locations.
+// Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, plus locked Coming Soon locations.
 // v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
 // v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
 // Sunset Hangout (with his black-cat girlfriend). Debug: set `window.__catMode = 0..3` before entering
 // the Harbor to force a routine.
 import Phaser from 'phaser';
-import { BOATS, RODS } from '../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { ensureOrders } from '../systems/PierActivities';
@@ -40,6 +40,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.ui = mountShopOverlay(this, {
       buyBoat: () => this.buy('boat'),
       buyRod: () => this.buy('rod'),
+      buyGrill: () => this.buy('grill'),
       title: () => this.leave('Title'),
       fisher: () => this.leave('AvatarCustomize', { returnTo: 'UpgradeShop' }),
       boatLook: () => this.leave('BoatCustomize', { returnTo: 'UpgradeShop' }),
@@ -70,14 +71,13 @@ export class UpgradeShopScene extends Phaser.Scene {
   }
 
   /** Same rules and prices as before (upgradeData): next tier only, only if you can afford it. */
-  private buy(kind: 'boat' | 'rod'): void {
-    const list = kind === 'boat' ? BOATS : RODS;
-    const level = kind === 'boat' ? state.boatLevel : state.rodLevel;
-    const next = level < list.length ? list[level] : null;
+  private buy(kind: 'boat' | 'rod' | 'grill'): void {
+    const next = kind === 'boat' ? BOATS[state.boatLevel] : kind === 'rod' ? RODS[state.rodLevel] : GRILL_UPGRADES[state.grillLevel];
     if (!next || state.money < next.cost) return;
     state.money -= next.cost;
     if (kind === 'boat') state.boatLevel += 1;
-    else state.rodLevel += 1;
+    else if (kind === 'rod') state.rodLevel += 1;
+    else state.grillLevel = GRILL_UPGRADES[state.grillLevel].level;
     SaveSystem.save();
     audio.click();
     audio.coin();

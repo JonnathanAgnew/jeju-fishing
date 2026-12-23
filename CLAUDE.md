@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.6 Alpha`** (Option A demo + the v0.2 to v0.6 passes below).
+**Current version: `v0.7 Alpha`** (Option A demo + the v0.2 to v0.7 passes below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -19,10 +19,10 @@
    - **End-of-Day Cooler Selection:** Players can catch more fish than their cooler holds during the 90s. At day's end, if total slots exceed capacity, they choose which fish to keep and which to release (with Tonight's Cravings highlighted).
 
 2. **Night Cycle — Location 1: Beach Grill (No Customer Timers):**
-   - Cook the fish from your cooler on a **3-slot beach grill** to serve up to 3 customers at once. **Do NOT add customer patience/countdown timers**—gameplay is about cooking precision, not panic.
+   - Cook the fish from your cooler on a beach grill with **1 to 3 slots** (grill tier, v0.7), with up to 3 customers seated at once. **Do NOT add customer patience/countdown timers**—gameplay is about cooking precision, not panic.
    - **Open/Close Grill Lid Mechanic:**
      - **Closed Lid:** Rapidly raises grill temperature and cooks fish faster, but **hides the fish's exact cook bars** (player reads the outside thermometer gauge + smoke/sizzle visual cues).
-     - **Open Lid:** Lowers grill temperature and reveals exact cook progress on all 3 slots.
+     - **Open Lid:** Lowers grill temperature and reveals exact cook progress on every slot.
    - **5 Cook Tiers:** `1. Raw` (undercooked fail) → `2. Light Sear` → `3. Medium` → `4. Well-Blackened` → `5. Burnt` (overcooked fail).
    - **5 Seasonings:** Plain, Salt & Pepper, Old Bay Spice, Garlic & Herb, Jeju Chili Rub.
    - **5 Toppings:** None, Soy Sauce, Mayo, Tartar Sauce, Citrus Ponzu.
@@ -34,6 +34,7 @@
    - Spend earnings to upgrade:
      - **Boat & Cooler** (starts: Plywood Raft, 5 slots → larger boats/coolers, 6 levels).
      - **Fishing Rod (Lv. 1–6)** (faster drop & reel speed, slightly calmer tempo/shake, stronger line-tension buffer).
+     - **Beach Grill (Lv. 1–3)** (v0.7: 1 → 2 → 3 grill slots, nothing else changes).
    - Display **Location 2 (Food Truck — Fish Po'Boys)** and **Location 3 (Pier Sunset Restaurant — Sushi)** in the shop as locked "Coming Soon" previews for the Option A demo.
    - Persist progress in `localStorage`.
 
@@ -130,6 +131,12 @@
 - **Haenyeo Reef Dive** (`ReefDiveScene`, `reefData.ts`, Phaser-free rules in `systems/ReefDive.ts`, art in `ui/reef/`): once a day, one 36 s breath. Hold to pry and let go on the gold; jellyfish stings cost air; blacking out loses the haul. The sorting card sells finds or keeps abalone and uni (`stockReef`, `state.reefLuxuryToppings`, no expiry). About $67 a typical dive.
 - **Casting Derby** (`CastingDerbyScene`, `derbyData.ts`, `systems/DerbyCast.ts`, art in `ui/derby/`): every 7th day (`DERBY_EVERY`), 5 casts at drifting rings in shifting wind. Bronze 500 / Silver 1,400 / Gold 2,750 points pay $75 / $160 / $300; best score in `state.derbyBestScore`. Other days (and after the derby) are free practice with no purse.
 - **Luxury Reef Garnish** (`REEF_GARNISH_TIP` 0.25): toggle in the grill tray (click or `G`), only on nights that start with abalone or uni, off by default. While on, each paid plate uses one (abalone first) and adds 25% of its base price as a separate piece, never multiplied by other tips. Burnt plates use none. Receipt line "Luxury Reef Garnish" (`ledger.reefGarnish`).
+
+## v0.7 Alpha, Pass 1 (built): Beach Grill tiers
+- **Save format v7:** `state.grillLevel` (1-3, getter `state.grill`). Older saves start on Lv.1.
+- **`GRILL_UPGRADES`** (`upgradeData.ts`): Portable Camping Grill (free, 1 slot), Backyard Kettle Grill ($100, 2 slots), Beachfront Charcoal Station ($300, 3 slots). A tier only changes the slot count and the art: heat, lid, fan, flip, seasoning, prep and payout rules are identical, and up to 3 guests are still seated.
+- **Grill scene:** `GrillMinigame(slotCount)`; slot positions, props and art per tier live in `src/ui/cooking/grillTierArt.ts` (`GRILL_LAYOUTS`, `makeGrillTierArt`). Never hard-code 3 slots.
+- **Harbor:** the Beach Grill card sits under the Boat card; `fitColumn()` in `shopOverlay.ts` sizes that column. Preview art in `src/ui/shop/grillPreview.ts`.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
