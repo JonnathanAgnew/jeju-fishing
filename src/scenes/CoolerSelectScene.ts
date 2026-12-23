@@ -818,7 +818,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     if (!st.packed && this.pieces.length && !this.confirmEmpty) { this.confirmEmpty = true; this.refresh(); return; }
     state.cooler = this.pieces.filter((p) => p.at).map((p) => p.f);
     state.tightPack = st.tiles === this.usable && this.usable > 0;
-    goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' });
+    goTo(this, 'Transition', { kind: 'evening', next: state.nightScene });
   }
 
   private toast(msg: string, color: number): void {

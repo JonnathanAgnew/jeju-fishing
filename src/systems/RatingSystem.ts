@@ -24,14 +24,22 @@ export function accuracy(plate: Plate, order: Order): number {
     + ACCURACY_WEIGHTS.topping * (plate.topping === order.topping ? 1 : 0);
 }
 
-/** Plate payout. Burnt fish pay nothing; any other plate keeps the tip-jar minimum. */
-export function payout(species: string, acc: number, craving: boolean, doneness?: Doneness): number {
+/**
+ * Plate payout. Burnt fish pay nothing; any other plate keeps the tip-jar minimum. `listPrice` replaces the
+ * species' own price for dishes that sell for something else (the Food Truck's Po'Boys).
+ */
+export function payout(species: string, acc: number, craving: boolean, doneness?: Doneness, listPrice?: number): number {
   if (doneness === 'Burnt' && BURNT_PAYS_ZERO) return 0;
-  return Math.round(speciesById(species).price * (craving ? CRAVING_MULTIPLIER : 1) * Math.max(MIN_PAYOUT_FRACTION, acc));
+  const price = listPrice ?? speciesById(species).price;
+  return Math.round(price * (craving ? CRAVING_MULTIPLIER : 1) * Math.max(MIN_PAYOUT_FRACTION, acc));
 }
 
 export interface PlateFacts {
-  species: string; acc: number; craving: boolean; doneness: Doneness;
+  species: string; acc: number; craving: boolean;
+  /** Grill doneness. A Food Truck plate has none: its Burnt rolls never reach a guest. */
+  doneness?: Doneness;
+  /** See payout(). */
+  listPrice?: number;
   /** Consecutive perfect plates including this one, 0 when it isn't perfect. */
   streak: number;
   tightPack: boolean; crispy: boolean;
@@ -39,11 +47,29 @@ export interface PlateFacts {
 
 /** What a plate earns before flat tips (juice, reef garnish). Bonuses add up, then multiply the base once. */
 export function platePay(p: PlateFacts): { base: number; pay: number; streakBonus: number; flipTip: number } {
-  const base = payout(p.species, p.acc, p.craving, p.doneness);
+  const base = payout(p.species, p.acc, p.craving, p.doneness, p.listPrice);
   const streakBonus = p.streak > 0 ? (p.streak - 1) * STREAK_BONUS_PER_PLATE : 0;
   const flipTip = p.crispy && p.doneness !== 'Burnt' ? CRISPY_FLIP_TIP : 0;
   const tight = p.tightPack ? TIGHT_PACK_TIP : 0;
   return { base, pay: Math.round(base * (1 + streakBonus + tight + flipTip)), streakBonus, flipTip };
+}
+
+/** One plate's lines on the Night Receipt. They always add up to the plate's pay. */
+export interface ReceiptPieces { listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; }
+
+/** Split what platePay() returned into receipt lines. `list` is the price the dish lists for before craving and accuracy. */
+export function receiptPieces(r: { list: number; acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; tightPack: boolean }): ReceiptPieces {
+  const listPrice = Math.round(r.list);
+  const atAccuracy = r.burnt ? 0 : Math.round(r.list * Math.max(MIN_PAYOUT_FRACTION, r.acc));
+  let streak = Math.round(r.base * r.streakBonus);
+  let flip = Math.round(r.base * r.flipTip);
+  let tight = r.pay - r.base - streak - flip;
+  if (!r.tightPack && tight !== 0) {
+    // Rounding residue without a tight-pack tip: fold it into whichever tip earned it.
+    if (r.streakBonus > 0) streak += tight; else flip += tight;
+    tight = 0;
+  }
+  return { listPrice, accuracyAdjust: atAccuracy - listPrice, craving: r.base - atAccuracy, streak, flip, tight };
 }
 
 export interface NightResult { earnings: number; avgSatisfaction: number; stars: number; newRating: number; }

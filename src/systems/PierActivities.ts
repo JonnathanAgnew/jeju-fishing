@@ -5,6 +5,7 @@ import { rollOrders } from '../config/ordersData';
 import { TRAP_COSTS } from '../config/trapData';
 import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type TrapSpot } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+import { stockShrimp } from './FoodTruck';
 
 // ---------- Unlock ladder (v0.8) ----------
 
@@ -123,11 +124,12 @@ export function beginHaul(): void {
   SaveSystem.save();
 }
 
-/** Sell the haul and log its shrimp. Call once per haul. */
+/** Sell the haul, log its shrimp and stock the Food Truck's shrimp pantry (the shrimp still sell). Call once per haul. */
 export function sellHaul(cash: number, shrimp: number): void {
   state.money += cash;
   state.totalEarned += cash;
   state.crabTraps.shrimpLogged += shrimp;
+  stockShrimp(state, shrimp);
   SaveSystem.save();
 }
 

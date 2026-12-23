@@ -3,6 +3,7 @@
 // This is the only file that touches localStorage (enforced by eslint.config.js): device settings such as
 // UI scale, mutes and graphics mode go through readPref() / writePref().
 import { SAVE_KEY } from '../config/gameConfig';
+import { SHRIMP } from '../config/truckData';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
 import { GameState, SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
 
@@ -74,6 +75,8 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v8 -> v9: adds the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station. Shrimp already
+ * logged from the pots were kept for the truck, so they stock the pantry.
  * v7 -> v8: adds the juicer, the surfboard rack and `unlocksSeenDay`. Hallabong Ade stock is retired and
  * bought out at $8 a glass. Side games already open on the saved day are not announced again.
  * v6 -> v7: adds `grillLevel`; every older save starts on the Lv.1 camping grill.
@@ -113,6 +116,11 @@ export function migrate(raw: unknown): SaveData {
     d.unlocksSeenDay = Number(d.day) || 1;
     // The derby now scores the best three casts, without a combo: gold went from 2,750 points to 1,750.
     d.derbyBestScore = Math.round((Number(d.derbyBestScore) || 0) * (1750 / 2750));
+  }
+  // v8 -> v9: the Food Truck opens. Shrimp logged from the pots fill its pantry, up to the pantry's size.
+  if (version < 9) {
+    const logged = (d.crabTraps as { shrimpLogged?: unknown } | undefined)?.shrimpLogged;
+    d.shrimpStock = Math.min(SHRIMP.stockMax, Math.max(0, Math.floor(Number(logged)) || 0));
   }
   d.version = SAVE_VERSION;
   return d;
