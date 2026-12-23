@@ -3,7 +3,7 @@
 // draw and play. To add an activity, add an entry to pierActivities().
 import { rollOrders } from '../config/ordersData';
 import { TRAP_COSTS } from '../config/trapData';
-import { state, type CaughtFish, type SideActivityDays, type SpecialOrder } from '../state/GameState';
+import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type TrapSpot } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 
 // ---------- Unlock ladder (v0.8) ----------
@@ -95,12 +95,24 @@ export function buyTrap(): boolean {
   return true;
 }
 
-/** Drop the pots (free) or pull them back in the same day. Ignored once a haul is ready. */
-export function setTraps(deployed: boolean): void {
+/** True when pots are on deck and today's drop is still open. */
+export const canDropPots = (): boolean => isUnlocked('traps') && state.crabTraps.owned > 0 && !state.crabTraps.deployed;
+
+/** Drop every pot (free), one spot grade per pot. They're ready the next morning. Saves. */
+export function dropPots(spots: TrapSpot[]): void {
   const t = state.crabTraps;
-  if (!t.owned || trapsReady() || t.deployed === deployed) return;
-  t.deployed = deployed;
-  if (deployed) t.deployedDay = state.day;
+  if (!canDropPots() || spots.length !== t.owned) return;
+  t.deployed = true;
+  t.deployedDay = state.day;
+  t.spots = [...spots];
+  SaveSystem.save();
+}
+
+/** Pull the pots back in the same day, to place them again. Ignored once a haul is ready. */
+export function recallPots(): void {
+  const t = state.crabTraps;
+  if (!t.deployed || trapsReady()) return;
+  t.deployed = false;
   SaveSystem.save();
 }
 
@@ -203,8 +215,8 @@ export function potsActivity(): PierActivity {
     : t.deployed ? { status: 'SOAKING', tone: 'wait', blurb: `${pots} on the seabed. Ready tomorrow morning.` }
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
-          : { status: 'POTS ON DECK', tone: 'play', blurb: 'Drop them now, haul them tomorrow morning.' };
-  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready, action: 'Haul' });
+          : { status: 'POTS ON DECK', tone: 'play', blurb: 'Find good ground, drop them, haul tomorrow morning.' };
+  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
 /** The Pier Activities sheet: the four side games, in unlock order. */
@@ -212,13 +224,13 @@ export function pierActivities(): PierActivity[] {
   const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
   const derby: PierActivity = derbyOpen()
-    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Five casts for a purse of up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
+    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Best 3 casts win up to $300. Cast as often as you like.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
     : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'PRACTICE', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Practice' };
   return [
     daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Low tide. Sweep the sand for coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
     derby,
-    daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'A Jungmun surfer wants a custom board. Shape, paint, polish.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
-    daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'One breath. Pry abalone, uni and pearls off the reef.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),
+    daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'Shape a board and paint it any way you like.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
+    daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'Pry abalone, uni and pearls off the reef. Come up for air.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),
   ].map(gate);
 }
 

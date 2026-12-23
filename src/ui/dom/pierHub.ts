@@ -3,11 +3,11 @@
 // sheet with the four side games. Rules come from systems/PierActivities.ts.
 import { TRAP_COSTS } from '../../config/trapData';
 import { state } from '../../state/GameState';
-import { buyTrap, nextTrapCost, ordersActivity, pierActivities, pierHighlights, potsActivity, setTraps, trapsReady, type PierActivity } from '../../systems/PierActivities';
+import { buyTrap, nextTrapCost, ordersActivity, pierActivities, pierHighlights, potsActivity, recallPots, trapsReady, type PierActivity } from '../../systems/PierActivities';
 import { audio } from '../../systems/AudioManager';
 import { lockIcon } from './icons';
 import { money } from '../widgets';
-import { glassButton, glassSwitch, h } from './UiOverlay';
+import { glassButton, h } from './UiOverlay';
 import './pierHub.css';
 
 interface Sheet { open(): void; /** Returns true if it was open. */ close(): boolean; refresh(): void; }
@@ -91,13 +91,7 @@ export function createPierHub(layer: HTMLElement, act: { play(scene: string): vo
       b.disabled = short > 0 || trapsReady();
       tools.append(b);
     }
-    if (t.owned && !trapsReady()) {
-      tools.append(glassSwitch('Drop pots for tomorrow', () => state.crabTraps.deployed, (v) => {
-        setTraps(v);
-        if (v) audio.splash(0.5); else audio.click();
-        refresh();
-      }));
-    }
+    if (t.deployed && !trapsReady()) tools.append(glassButton('Pull them back in', () => { recallPots(); audio.click(); refresh(); }, { class: 'pier-buy' }));
     return tools;
   };
 

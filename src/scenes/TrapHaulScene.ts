@@ -8,7 +8,7 @@ import { SKIN_TONES } from '../config/avatarData';
 import { HAUL, LOOT_KINDS, type LootKind } from '../config/trapData';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
-import { beginHaul, sellHaul, setTraps, trapsReady } from '../systems/PierActivities';
+import { beginHaul, dropPots, sellHaul, trapsReady } from '../systems/PierActivities';
 import { PotHaul, lootValue, noLoot, rollLoot, type Loot } from '../systems/TrapHaul';
 import { makeAvatar } from '../ui/avatarArt';
 import { TrapOverlay } from '../ui/dom/trapOverlay';
@@ -180,7 +180,7 @@ export class TrapHaulScene extends Phaser.Scene {
   private dropAgain(): void {
     if (this.leaving || state.crabTraps.deployed) return;
     this.settle();
-    setTraps(true);
+    dropPots(Array(state.crabTraps.owned).fill('good'));
     audio.click();
     this.ui.dropped();
     this.pots.forEach((p, i) => {
