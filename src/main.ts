@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH, PALETTE, RENDER_ZOOM } from './config/gameConfig';
+import { GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from './config/gameConfig';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
 import { FishingScene } from './scenes/FishingScene';
@@ -41,7 +41,7 @@ const game = new Phaser.Game({
   parent: 'game',
   width: GAME_WIDTH * RENDER_ZOOM,
   height: GAME_HEIGHT * RENDER_ZOOM,
-  backgroundColor: PALETTE.basaltDark,
+  transparent: true, // the 3D stage shows through from behind; in 2D the page paints #game's basalt color
   pixelArt: true,
   antialias: false,
   roundPixels: true,
