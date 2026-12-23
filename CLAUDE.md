@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.7 Alpha`** (Option A demo + the v0.2 to v0.7 passes below).
+**Current version: `v0.7 Alpha`** (Option A demo + the v0.2 to v0.7 passes below, HD-2D 3D backdrops since v0.7 Pass 2).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -138,6 +138,15 @@
 - **Grill scene:** `GrillMinigame(slotCount)`; slot positions, props and art per tier live in `src/ui/cooking/grillTierArt.ts` (`GRILL_LAYOUTS`, `makeGrillTierArt`). Never hard-code 3 slots.
 - **Harbor:** the Beach Grill card sits under the Boat card; `fitColumn()` in `shopOverlay.ts` sizes that column. Preview art in `src/ui/shop/grillPreview.ts`.
 
+## v0.7 Alpha, Pass 2 (built): 3D HD-2D dioramas behind the core scenes
+- **Two graphics modes** (`src/render3d/graphicsMode.ts`, key `jeju-fishing-graphics`): `3d` (HD-2D) and `2d` (Lite, the original pixel backdrops, unchanged). Default is 3D; software WebGL (SwiftShader, llvmpipe) defaults to Lite, no WebGL 2 forces Lite, and a watchdog drops to Lite for the visit when 3D stays too slow. `?gfx=3d|2d` pins a mode for a visit and turns the watchdog off. Toggle row (`src/ui/dom/graphicsRow.ts`) in the Pause menu and Title settings, applied live mid-scene.
+- **Stage:** `Stage3D.ts` is one Three.js canvas behind the transparent Phaser canvas, drawn on Phaser's `POST_RENDER`, never taking the pointer. `RenderCore.ts` (bloom, tilt-shift lens, adaptive resolution) is shared with `demo.html`. All 3D code is a lazy chunk; keep `three` out of the main bundle (`import type` only in scenes, `backdrop.ts` and `graphicsMode.ts`).
+- **Rule:** Phaser keeps every rule, hitbox, timer and gameplay sprite. A `Backdrop3D` (`backdrop.ts`: `mount`, `update`, `syncState`, `dispose`) only draws the set. Scenes call `attachBackdrop()`; its `on3d(on)` hides or restores the 2D art with `captureArt` / `showArt` and may fire at any moment. Camera-filtered objects get no pointer input.
+- **`WindowCamera`** (`windowCamera.ts`): plane z = 0 is the Phaser world to the pixel through scroll, zoom and shake (16 px = 1 unit). Used by Fishing and the Beach Grill; Harbor and Title use a free camera.
+- **Sets:** `HarborBackdrop3D` (Harbor and Title; cats still run on the 2D dock's routine and are painted into the set), `FishingBackdrop3D`, `GrillBackdrop3D` (3 grill models by `grillLevel`; `COAL_GLOW` 0.8 tunes the coal light). Shared pieces: `kit3d.ts`, `art/` (`gameArt.ts` = the player's boat and cat as canvases). `src/demo/` re-exports from here.
+- **Testing without a GPU:** `?gfx=3d`, set `__stage3d.manual = true`, then `__stage3d.step(0.05)` draws one frame.
+- Side games, cooler, customizers, journal, transitions and night summary stay 2D.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -161,7 +170,7 @@
 ---
 
 ## Tech Stack & Visual Rules
-- **Engine:** Phaser 3 (Arcade Physics), **TypeScript**, **Vite**.
+- **Engine:** Phaser 3 (Arcade Physics), **TypeScript**, **Vite**; Three.js for the HD-2D backdrops (`src/render3d/`).
 - **Art Pipeline:** Aseprite (`.aseprite` → `.png` + `.json` loaded via `this.load.aseprite`) and LDtk (`.ldtk` → `.png`/`.json`).
 - **Visual Style:** 16/32-bit pixel art, layered parallax ocean depth (turquoise shallows → deep indigo abyss), sunlit god rays by day, warm beach-grill glow at night.
 - **Resolution & Crisp Pixels:** `480x270` world units on a `960x540` canvas (2× camera zoom), `16x16` tile grid, `pixelArt: true`, `antialias: false`, `roundPixels: true`, `image-rendering: pixelated`.
@@ -189,6 +198,7 @@ jeju-fishing/
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
     │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, HallabongPressScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
+    ├── render3d/    # Stage3D, backdrop contract, kit3d, WindowCamera, graphicsMode, Harbor/Fishing/Grill backdrops, art/
     ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
