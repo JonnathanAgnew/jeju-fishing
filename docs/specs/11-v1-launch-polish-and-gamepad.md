@@ -1,4 +1,4 @@
-# 07. v1.0 Launch Polish and Gamepad
+# 11. v1.0 Launch Polish and Gamepad
 
 ## Goal
 
@@ -29,10 +29,19 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Sushi: assembling | D-pad picks a part · **A** adds it · **LB / RB** finish · **RT** serve |
 | Full Bar | D-pad picks a bottle · hold **RT** to pour · **X** shake · **Y** stir · **LB / RB** garnish · **A** hand it over |
 | Side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
-| Surfboard studio | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool · **X** undo |
-| Skipping scenes | **A** skips the morning and evening |
+| Surfboard, truck, hull and flag studios | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool, sanding included · D-pad picks a paint or decal · **X** undo · **Y** Restore all or Match · hold **X** Clear · **View** Hull or Flag · **Menu** save or leave |
+| Skipping scenes | **A** skips the morning, the evening and spec 06's cutscenes |
+| Replay Cutscenes | D-pad picks a scene · **A** plays it · **B** back |
+| Gazette | **A** goes fishing · **Y** Slow tide, once it exists · **X** the postcard album, once it exists |
+| Your wall, the Trophy Wall | **D-pad down** opens it at any location, in the step where you pick a guest. At the restaurant the Trophy Wall follows your notes in the same view · D-pad moves between frames · **A** looks closer · **B** back |
+| Photo Mode | Hold **View** for 0.5 s in any scene that allows it · left stick frames · right stick swings the 3D camera · **LT / RT** zoom · **LB / RB** look · **A** takes it · **B** leaves |
+| Album | D-pad picks a photo · **A** opens it · **X** Save as PNG · **Y** caption · **View** deletes, after asking · **B** back |
 | Spec 04's scenes | Hold **A** for 2 seconds to skip the crossing · left stick walks · **A** sits, casts, or pets the cat · **B** stands up · **Menu** pauses |
 
+- **Typing** a photo caption or a board's name uses the handheld's own on-screen keyboard. Skipping it keeps the suggested words.
+- **Platters** need no extra buttons: each dish is cooked and served like any other.
+- **Tap or hold:** where a button has both, the tap fires when it's let go and the hold after 0.5 s, never both. Holding View for Photo Mode doesn't open the
+  Logbook, and holding X to clear doesn't undo. A tap and a hold count as separate inputs below.
 - **One job at a time:** a button may do different things in different steps, such as slicing and serving, but never two in the same step. The
   action table lists the step for every binding, and the prompts on screen show only the current one.
 - **Feel:** stick dead zone 0.18, rescaled so movement starts from zero. The needle obeys the same top speed and acceleration as the
@@ -98,8 +107,9 @@ Unit, in `tests/gamepad.test.ts`:
 Unit, in `tests/controls.test.ts`:
 
 - [ ] Every action has a key or mouse control, a pad control and a label.
-- [ ] No step of any scene gives one button two jobs.
-- [ ] Every action in specs 01, 03 and 04 has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board and closing up.
+- [ ] No step of any scene gives one input two jobs. A tap and a hold are separate inputs, and a hold never also fires its tap.
+- [ ] Every action in specs 01, 03, 04 and 06 to 10 has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board, sanding the truck, replaying a scene, opening the notes wall and the Trophy Wall, opening the postcard album, taking and exporting a photo, clearing a hull, switching Slow tide, and closing up.
+- [ ] Photo Mode opens with a pad in every scene that allows it. A tap of View under 0.5 s never opens it, and a hold never does View's other job.
 - [ ] Every scene in `main.ts` is listed in the controls guide, except spec 04's on a save that hasn't sailed. Leaving any other out fails.
 - [ ] On that save, the guide contains none of spec 04's secret words, and nothing about an ending.
 - [ ] From every control on a made-up page of cards, each direction moves to the nearest one, and never to one under an open sheet.
