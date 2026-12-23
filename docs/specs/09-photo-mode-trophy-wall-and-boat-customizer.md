@@ -17,7 +17,9 @@ Needs spec 03 for the wall, and spec 06 for the shared painting rules.
 - **Album:** a fifth Logbook tab (key `5`) with 6 photos a page. Open one to see it large, **Save as PNG** in one click, reword it or delete it.
 - **Leaving** returns to the exact frame you froze. Taking photos earns nothing and uses no time.
 - **When the album is full** at 60, it asks which photo to replace. Nothing is ever deleted by itself.
-- **Photos of spec 04's scenes** stay out of the album on any save that hasn't sailed, with no gap or count. They come back once it has.
+- **Photos that give away the ending** are hidden, with no gap or count, on any save that hasn't sailed: any taken with spec 04's box open, on the voyage, in the
+  cove, or on a save that has already sailed. They come back once this save sails. If that makes more than 60, all are kept, and the next new photo asks which to
+  replace.
 - **If the browser won't store photos,** it says so, and Save as PNG still works.
 
 ## Part 2: Trophy Wall
@@ -74,7 +76,9 @@ Unit, in `tests/photoMode.test.ts`:
 - [ ] With storage refused, taking a photo and saving it as a PNG still work, and one clear message shows.
 - [ ] A caption is cut at 40 characters, and shown as plain text even if it contains HTML.
 - [ ] The file name is `jeju-day-12.png`, and a second one that day is `jeju-day-12-2.png`.
-- [ ] A new game leaves the album as it was, except that photos from spec 04's scenes are hidden, and uncounted, until that save has sailed.
+- [ ] A new game leaves the album as it was, except that photos taken with the box open, on the voyage, in the cove, or on a sailed save are hidden and uncounted
+      until this save sails (one case for each).
+- [ ] 60 visible and 5 hidden photos become 65 after sailing, with none lost, and the next photo asks which to replace.
 
 Unit, in `tests/legendWall.test.ts`:
 

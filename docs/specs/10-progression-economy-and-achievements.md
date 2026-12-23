@@ -75,7 +75,7 @@ Starts when the player sails home from the cove (spec 04). The save is the same 
   Weather runs on time spent at sea instead of time left: an event starts 30 to 60 seconds in, at most one a day. A rival boat packs up after
   its usual 90 seconds, and the race counts only what you both caught by then.
 - **Postcards:** each morning one of spec 07's regulars writes with a small wish, tucked into the Gazette, such as "Cook something from the reef tonight" or "Land a Sardine over 0.4 kg".
-  Granting it adds the card to an album. Ignoring it does nothing, and none is ever lost.
+  Granting it adds the card to an album, opened from the Gazette. Ignoring it does nothing, and none is ever lost.
 - **Legendaries** appear on 30% of days instead of 15%. This is a deliberate gift of the mode, not a reward for watching the ending.
 - **The island carries on:** regulars, the Gazette and festivals continue as before.
 - **Something to spend on:** gold trim over any hull paint ($5,000), a straw hat for the cat ($2,000), lanterns along the pier ($3,000). Looks only.
@@ -130,7 +130,7 @@ Unit, in `tests/goldenRetirement.test.ts`:
 - [ ] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
 - [ ] Turning it on changes no money, day, gear, rating or trophy.
 - [ ] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day is 90 seconds.
-- [ ] A granted postcard joins the album once. An ignored one changes nothing.
+- [ ] A granted postcard joins the album once, and the Gazette has a button for the album on a sailed save only. An ignored one changes nothing.
 - [ ] Three hundred days in a row each offer a postcard the player can grant with the gear they own.
 - [ ] A save from the version before loads with its progress intact.
 
