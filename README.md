@@ -74,3 +74,15 @@ Gradients are banded with Bayer dithering for the 16-bit look.
 
 `BootScene` makes textures with these keys: `fish-1`..`fish-5`, `kayak`, `hook`, `cust-0`..`cust-5`, `ocean`, `cliffs`, `night`, `title-bg`, `kelp`, `smoke`, `flame`.
 Load an Aseprite/LDtk export under the same key in a `preload()` and skip its generator.
+
+## HD-2D style showcase (demo)
+
+A playable side-by-side of three visual directions, separate from the game and its save. Run `npm run dev`, then open
+`http://localhost:5173/demo.html` (or `http://localhost:5173/?demo=hd2d`).
+
+- **Option A, 2D HD-2D** (`src/demo/flat/`): Phaser 3 plus shader passes (bloom, lamp light, caustics, sunbeams).
+- **Option B, 3D HD-2D** (`src/demo/diorama/`): Three.js diorama with shadow maps, reflective water and tilt-shift blur.
+- **Option C, Hybrid**: B for the harbor, A for Fishing and the Beach Grill.
+
+Both renderers share the same rules and sprites (`src/demo/shared/`). Link straight to a view with
+`demo.html?mode=a|b|c&scene=harbor|fishing|grill`. `three` is a dev dependency and only loads on the demo page.

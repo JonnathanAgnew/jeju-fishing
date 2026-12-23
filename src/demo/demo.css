@@ -1,0 +1,98 @@
+/* HD-2D showcase shell. Same Liquid Glass language as the game: deep sea glass, warm lantern gold. */
+:root { color-scheme: dark; --ink: #f4f8ff; --soft: #b4c6da; --gold: #ffd27a; --teal: #1a9aa6; --glass: rgba(12, 26, 46, .52); --rim: rgba(214, 236, 255, .26); }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0b0f1f; color: var(--ink); font: 600 14px/1.3 'Plus Jakarta Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; -webkit-user-select: none; user-select: none; }
+[hidden] { display: none !important; }
+p, h2 { margin: 0; }
+
+#stage { position: fixed; inset: 0; outline: 0; touch-action: none; opacity: 0; transition: opacity .7s; }
+.is-ready #stage { opacity: 1; }
+.stage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
+.stage.is-off { visibility: hidden; }
+.stage canvas { display: block; }
+.wipe { position: fixed; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 5; pointer-events: none; }
+
+#hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+:where(#hud) button { pointer-events: auto; font: inherit; color: inherit; border: 0; background: none; cursor: pointer; border-radius: 999px; min-height: 36px; padding: 0 14px; white-space: nowrap; }
+:where(#hud) button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+.glass {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .03) 46%, rgba(255, 255, 255, .06)), var(--glass);
+  -webkit-backdrop-filter: blur(18px) saturate(155%); backdrop-filter: blur(18px) saturate(155%);
+  border: 1px solid var(--rim);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 14px 34px -14px rgba(2, 8, 22, .7);
+}
+
+/* ---------- switcher ---------- */
+.bar { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px; border-radius: 999px; max-width: calc(100vw - 20px); pointer-events: auto; }
+.seg { display: flex; gap: 2px; }
+.scenes { padding-left: 8px; border-left: 1px solid var(--rim); }
+.bar button { color: var(--soft); transition: background .18s, color .18s; }
+.bar button:hover { color: var(--ink); background: rgba(255, 255, 255, .09); }
+.bar .modes button[aria-pressed='true'] { color: #35200a; background: linear-gradient(180deg, #ffe6a8, #f5b955); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 2px 12px -3px rgba(255, 178, 74, .8); }
+.bar .scenes button[aria-pressed='true'] { color: #f2feff; background: linear-gradient(180deg, #2fb4ba, #147f90); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); }
+
+/* ---------- scene panels ---------- */
+.panel { position: absolute; pointer-events: auto; display: none; }
+[data-scene='harbor'] .card, [data-scene='grill'] .dock { display: flex; }
+[data-scene='fishing'] .depth { display: grid; }
+
+.card { left: 16px; bottom: 16px; gap: 14px; padding: 14px; border-radius: 22px; }
+.card section { width: 172px; display: flex; flex-direction: column; gap: 8px; }
+.card h2 { font: 600 17px/1.1 'Fredoka', system-ui, sans-serif; }
+.card .pic { height: 84px; border-radius: 12px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(180deg, #6a4480 0%, #e27a6c 58%, #fcc472 74%, #34406e 75%, #252a54 100%); border: 1px solid rgba(255, 224, 168, .3); }
+.card [data-gear='rod'] .pic { background: repeating-linear-gradient(90deg, #5e3c34 0 21px, #4a2e2c 21px 23px); }
+.card canvas { image-rendering: pixelated; zoom: 1.9; }
+.card [data-gear='rod'] canvas { zoom: 2.4; }
+.card .now { color: var(--gold); }
+#hud .buy { min-height: 40px; padding: 0 12px; font-size: 13px; color: #f2feff; background: linear-gradient(180deg, #2fb4ba, #147f90); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45); overflow: hidden; text-overflow: ellipsis; }
+#hud .buy:hover { filter: brightness(1.12); }
+
+.depth { right: 16px; top: 50%; transform: translateY(-50%); justify-items: center; gap: 6px; padding: 14px 12px; border-radius: 20px; width: 74px; text-align: center; }
+.gauge { position: relative; width: 14px; height: min(38vh, 300px); border-radius: 7px; background: linear-gradient(180deg, #6fe4d2, #1f94ae 26%, #1b4a86 52%, #151c48 78%, #07081c); border: 1px solid var(--rim); }
+.gauge i { position: absolute; left: 50%; width: 24px; height: 4px; margin: -2px 0 0 -12px; border-radius: 2px; background: var(--gold); box-shadow: 0 0 10px #ffb84a; }
+.depth .m { font-size: 16px; } .depth .n { color: var(--soft); font-size: 13px; }
+
+.dock { left: 50%; bottom: 64px; transform: translateX(-50%); align-items: center; gap: 4px; padding: 6px; border-radius: 999px; }
+.dock button { display: flex; align-items: center; gap: 8px; min-height: 44px !important; }
+.dock button:hover { background: rgba(255, 255, 255, .1); }
+.jar { image-rendering: pixelated; width: 22px; height: 26px; transform: rotate(-12deg); }
+kbd { font: inherit; font-size: 12px; color: var(--soft); border: 1px solid var(--rim); border-radius: 6px; padding: 1px 6px; }
+.served { padding: 0 14px 0 10px; color: var(--gold); border-left: 1px solid var(--rim); }
+
+.hint { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); padding: 9px 18px; border-radius: 999px; text-align: center; max-width: calc(100vw - 24px); }
+.hint:empty { display: none; }
+[data-scene='harbor'] .hint { bottom: auto; top: 76px; }
+.foot { position: absolute; right: 16px; bottom: 16px; display: flex; align-items: center; border-radius: 999px; padding: 2px 4px 2px 14px; }
+.fps { min-width: 52px; color: var(--gold); }
+.snd { color: var(--soft) !important; font-size: 13px !important; }
+
+/* ---------- moments ---------- */
+.toasts { position: absolute; top: 128px; left: 50%; transform: translateX(-50%); display: grid; gap: 8px; justify-items: center; }
+.toast { padding: 10px 22px; border-radius: 999px; font: 600 20px/1.2 'Fredoka', system-ui, sans-serif; white-space: nowrap; animation: pop 2.1s both; }
+.toast.gold { color: #35200a; background: linear-gradient(180deg, #ffe9b0, #f7bd58); border-color: #fff0c8; }
+.toast.glow { color: #dffffb; box-shadow: 0 0 34px -4px #40e8e0, inset 0 1px 0 rgba(255, 255, 255, .4); }
+@keyframes pop { 0% { opacity: 0; transform: scale(.7); } 9% { opacity: 1; transform: scale(1.06); } 14%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+
+.ring { position: absolute; left: 0; top: 0; }
+.ring i { position: absolute; width: 30px; height: 30px; margin: -30px 0 0 -15px; border-radius: 50%; background: conic-gradient(#ffe2a0 var(--p), rgba(255, 255, 255, .18) 0); -webkit-mask: radial-gradient(circle, transparent 9px, #000 10px); mask: radial-gradient(circle, transparent 9px, #000 10px); filter: drop-shadow(0 1px 3px #000); }
+.ring b { position: absolute; bottom: 36px; transform: translateX(-50%); padding: 4px 12px; border-radius: 999px; color: #35200a; background: #ffd27a; box-shadow: 0 0 18px #ffae42; }
+.ring b:empty { display: none; }
+.ring.ready i { background: #ffd27a; filter: drop-shadow(0 0 8px #ffae42); }
+.ring.over i { background: #ff5a3c; } .ring.over b { background: #ff7a58; box-shadow: 0 0 18px #ff5a3c; }
+
+@media (max-width: 1020px) {
+  .bar { flex-direction: column; border-radius: 26px; align-items: center; }
+  .scenes { border-left: 0; padding-left: 0; }
+  .toasts { top: 176px; } [data-scene='harbor'] .hint { top: 118px; }
+}
+@media (max-width: 620px) {
+  .bar button { padding: 0 9px !important; font-size: 12.5px !important; } .opt { display: none; }
+  .card section { width: auto; flex: 1; min-width: 0; } .card { left: 10px; right: 10px; bottom: 62px; gap: 10px; } .card .pic { height: 62px; } .card canvas { zoom: 1.3; } .card [data-gear='rod'] canvas { zoom: 1.8; }
+  #hud .buy { white-space: normal; line-height: 1.15; }
+  .dock { bottom: 112px; } .dock button { padding: 0 9px !important; font-size: 12.5px !important; } kbd, .served { display: none; }
+  .hint { bottom: 62px; border-radius: 18px; width: max-content; }
+}
+@media (max-height: 620px) { .card .pic { height: 58px; } .card canvas { zoom: 1.35; } .card [data-gear='rod'] canvas { zoom: 1.7; } }
+@media (max-height: 480px) { .card .pic, .card h2 { display: none; } .hint { width: max-content; } body:not([data-scene='harbor']) .hint { left: 12px; transform: none; text-align: left; border-radius: 18px; max-width: calc(100vw - 230px); } }
+@media (prefers-reduced-motion: reduce) { .toast { animation-timing-function: steps(1); } #stage { transition: none; } }

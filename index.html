@@ -4,6 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Jeju Fishing</title>
+    <!-- ?demo=hd2d opens the visual style showcase instead of the game. -->
+    <script>
+      if (new URLSearchParams(location.search).get('demo') === 'hd2d') location.replace('demo.html' + location.search + location.hash);
+    </script>
     <!-- UI fonts for the HTML glass overlay: Fredoka for display titles, Plus Jakarta Sans for HUD, numbers and buttons. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
