@@ -20,15 +20,18 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Fishing | Hold **RT** or **A** to drop, let go to reel · left stick or D-pad steers · hold **Y** to end the day |
 | The fight | Left stick moves the needle · **A** pops the Tug Bubble |
 | Pack the Cooler | Stick or D-pad moves the hand · **A** pick up and place · **X** rotate · **Y** Auto-Pack · **B** put back · hold **Menu** to leave |
-| Beach Grill | Left / right picks a guest · **A** starts their fish · **LB** next seasoning · **RB** next topping · **Y** lid · **X** flip · **LT** fan · **RT** serve · **D-pad up** reef garnish · **View** juicer |
+| Beach Grill | Left / right picks a guest · **A** starts their fish · **LB** next seasoning · **RB** next topping · **Y** lid · **X** flip · **LT** fan · **RT** serve · **D-pad up** reef garnish · **View** juicer · hold **Menu** to close up |
 | Cutting board, juicer | Left stick moves the knife or fruit · hold **RT** to cut or press |
-| Food Truck | Left / right picks a guest · **A** puts a roll in or takes it out · **Y** oven door · **X** filling · **LB** sauce · **RB** garnish · **RT** serve · **View** smoothies (hold **RT** to blend) |
+| Food Truck | Left / right picks a guest · **A** puts a roll in or takes it out · **Y** oven door · **X** filling · **LB** sauce · **RB** garnish · **RT** serve · **View** smoothies · hold **Menu** to close up |
+| Smoothie Station | Left / right picks a fruit · **A** adds or removes it · hold **RT** to blend · **B** back to the window |
+| Sushi: the counter | Left / right picks a guest · **A** starts their plate · **View** goes to the bar and back · hold **Menu** to close up |
 | Sushi: slicing | Left stick moves the knife, right stick turns it · hold **RT** to cut · **X** wipe the board · **A** done |
 | Sushi: assembling | D-pad picks a part · **A** adds it · **LB / RB** finish · **RT** serve |
 | Full Bar | D-pad picks a bottle · hold **RT** to pour · **X** shake · **Y** stir · **LB / RB** garnish · **A** hand it over |
 | Side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
 | Surfboard studio | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool · **X** undo |
-| Skipping scenes | **A** skips the morning and evening. The ending needs a two-second hold |
+| Skipping scenes | **A** skips the morning and evening |
+| Spec 04's scenes | Hold **A** for 2 seconds to skip the crossing · left stick walks · **A** sits, casts, or pets the cat · **B** stands up · **Menu** pauses |
 
 - **One job at a time:** a button may do different things in different steps, such as slicing and serving, but never two in the same step. The
   action table lists the step for every binding, and the prompts on screen show only the current one.
@@ -49,6 +52,7 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 
 - **Controls guide:** a Controls page in the pause menu and the title settings. It opens on the current scene's controls, shows the device in
   your hands, and has tabs for the rest. It is built from the same action table the game uses, so it can't be wrong.
+  Spec 04's scenes stay out of it, with no gap or hint, until the save has sailed.
 - **Parity check:** `npm run verify:parity` visits every scene in 3D and 2D Lite at all four UI Scales, at 1280x720 (the Ally at 150% Windows
   scaling) and 1920x1080. For each view it fails when:
   - text or a button leaves the screen, or two cards overlap that aren't meant to
@@ -86,14 +90,18 @@ Unit, in `tests/gamepad.test.ts`:
 - [ ] Holding the D-pad for 0.95 s moves the focus 6 times (the press and 5 repeats) at 30, 60 and 144 fps.
 - [ ] A needle driven by a full stick never beats the top speed or acceleration of one driven by keys.
 - [ ] Unplugging the active pad mid-hold releases every action and pauses the game. Unplugging an idle one does neither.
+- [ ] After that pause, any button on any pad resumes.
+- [ ] Every button has a glyph in both the Xbox and the PlayStation set, and the choice survives a reload.
+- [ ] When the browser refuses to start sound, the "Tap the screen once" line shows once, goes away on a tap, and never blocks a button.
 - [ ] With rumble off, nothing asks the pad to vibrate.
 
 Unit, in `tests/controls.test.ts`:
 
 - [ ] Every action has a key or mouse control, a pad control and a label.
 - [ ] No step of any scene gives one button two jobs.
-- [ ] Every action in specs 01 and 03 (bake, fill, slice, wipe, assemble, pour, shake, stir, garnish, serve) has a pad binding in its step.
-- [ ] Every scene in `main.ts` is listed in the controls guide, so a new scene can't be forgotten.
+- [ ] Every action in specs 01, 03 and 04 has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board and closing up.
+- [ ] Every scene in `main.ts` is listed in the controls guide, except spec 04's on a save that hasn't sailed. Leaving any other out fails.
+- [ ] On that save, the guide contains none of spec 04's secret words, and nothing about an ending.
 - [ ] From every control on a made-up page of cards, each direction moves to the nearest one, and never to one under an open sheet.
 - [ ] Closing a sheet puts the focus back where it was.
 - [ ] Prompts swap on a pad press, swap back on a key or 7 px of mouse movement, and ignore 5 px.

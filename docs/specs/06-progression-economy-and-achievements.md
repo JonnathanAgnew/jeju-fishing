@@ -35,7 +35,7 @@ Accuracy varies by up to 8 points from night to night, so ratings rise and fall 
 | Longest wait between purchases | 5 days | 4 days | 3 days |
 
 - **What may change:** prices of boats, rods, grills, locations and drink stations; when they become available; side-game pay;
-  smoothie and bar tips. If a price or tip from spec 01 or 03 moves, its spec and tests move with it in the same pull request.
+  smoothie and bar tips. If a price, tip or unlock condition from spec 01 or 03 moves, its spec and tests move with it in the same pull request.
 - **What may not:** fish list prices, the cooking and location pay factors, juice tips, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
 - **Every purchase shows.** The Harbor card says what gets better in one line, and the next night's receipt makes it visible.
@@ -124,6 +124,7 @@ Unit, in `tests/goldenRetirement.test.ts`:
 - [ ] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
 - [ ] Turning it on changes no money, day, gear, rating or trophy.
 - [ ] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day is 90 seconds.
+- [ ] A granted postcard joins the album once. An ignored one changes nothing.
 - [ ] Three hundred days in a row each offer a postcard the player can grant with the gear they own.
 - [ ] A save from the version before loads with its progress intact.
 
