@@ -20,6 +20,11 @@ export const inPool = (x: number, y: number): boolean => POOLS.some((o) => poolE
 
 export class Beach {
   holes: Hole[] = [];
+  /** What the 3D set replaces. Props, people, animals and marks stay. */
+  readonly scenery: Phaser.GameObjects.GameObject[];
+  in3d = false;
+  /** The clock the waves run on, so the 3D surf meets the walker's ankles where the rules say. */
+  tide = 0;
   private film: Phaser.GameObjects.Graphics; // surf and light on the water
   private marks: Phaser.GameObjects.Graphics; // footprints, holes and hints
   private low: Phaser.GameObjects.Graphics; // crabs
@@ -35,12 +40,13 @@ export class Beach {
   private gulls: Gull[] = [[366, 484], [384, 490], [402, 482], [806, 488], [824, 482], [1210, 486], [1186, 480], [520, 236], [1090, 262]].map(([x, y], i) => ({ x, y, z: 0, vx: 0, vy: 0, up: false, ph: i * 1.3 }));
 
   constructor(scene: Phaser.Scene) {
-    scene.add.image(0, 0, bakeGround(scene)).setOrigin(0).setDepth(0);
+    const base = scene.add.image(0, 0, bakeGround(scene)).setOrigin(0).setDepth(0);
     this.film = scene.add.graphics().setDepth(2);
     this.marks = scene.add.graphics().setDepth(3);
     this.low = scene.add.graphics().setDepth(4);
     this.feet = scene.add.graphics();
     this.high = scene.add.graphics().setDepth(1500);
+    this.scenery = [base, this.film];
     const cover = (img: Phaser.GameObjects.Image, base: number) => this.covers.push({ img, x0: img.x - 4, x1: img.x + img.width + 4, y0: img.y, y1: img.y + img.height, base });
     for (const p of PROPS) {
       if (p.kind === 'towel') { scene.add.image(p.x - 20, p.y - 11, sunbather(scene, p.v)).setOrigin(0).setDepth(LAYER(p.y)); continue; }
@@ -80,7 +86,8 @@ export class Beach {
 
   update(t: number, dt: number, me: { x: number; y: number }, targets: Target[], cam: { x: number; y: number }, still: boolean): void {
     const pace = still ? 0.5 : 1;
-    this.surf(t * pace, cam);
+    this.tide = t * pace;
+    if (!this.in3d) this.surf(this.tide, cam);
     this.wade(t * pace, me);
     this.ground(t, dt, targets, cam);
     this.crabbing(t, dt, me, cam);

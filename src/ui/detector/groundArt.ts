@@ -130,17 +130,27 @@ function paintShadows(p: Px): void {
   }
 }
 
+let bare: Px | null = null; // painted once, shared by the 2D map and the 3D ground
+function bareGround(): Px {
+  if (bare) return bare;
+  const p = new Px(W, H), d = p.data;
+  const cols = Array.from({ length: W }, (_, x) => [shoreY(x), wetY(x)]);
+  for (let y = street; y < H; y++) for (let x = 0; x < W; x++) {
+    const c = ground(x, y, cols[x][0], cols[x][1]), i = (y * W + x) * 4;
+    d[i] = c >> 16; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; d[i + 3] = 255;
+  }
+  paintTraces(p);
+  paintPools(p);
+  return (bare = p);
+}
+/** Pavement, sand and sea floor alone, for the 3D set: its sun throws the shadows. */
+export const groundCanvas = (): HTMLCanvasElement => bareGround().canvas();
+
 export function bakeGround(scene: Phaser.Scene): string {
   return texture(scene, 'beach-ground', () => {
-    const p = new Px(W, H), d = p.data;
-    const cols = Array.from({ length: W }, (_, x) => [shoreY(x), wetY(x)]);
-    for (let y = street; y < H; y++) for (let x = 0; x < W; x++) {
-      const c = ground(x, y, cols[x][0], cols[x][1]), i = (y * W + x) * 4;
-      d[i] = c >> 16; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; d[i + 3] = 255;
-    }
+    const p = new Px(W, H);
+    p.data.set(bareGround().data);
     paintStreet(p);
-    paintTraces(p);
-    paintPools(p);
     paintShadows(p);
     return p;
   });

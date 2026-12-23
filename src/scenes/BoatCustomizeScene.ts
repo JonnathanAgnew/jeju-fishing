@@ -1,11 +1,14 @@
 // Harbor > Boat Look (v0.4): hull paint for every boat and decals for upgraded boats.
-// The Phaser canvas shows the harbor at golden hour with your boat (and you) bobbing in it; the
+// Your boat (and you) bob in the harbor at golden hour, as a solid hull in 3D or pixel art in 2D Lite; the
 // controls are HTML "Boathouse Lantern" glass (src/ui/dom/boatLookOverlay.ts) with two tabs.
 // Pick a swatch or decal to try it on in the live preview; buy or equip it with the action button.
 import Phaser from 'phaser';
 import { DECALS, DECAL_COLORS, DECAL_COST, FIRST_DECAL_LEVEL, PAINTS, PAINT_COST } from '../config/boatCosmeticsData';
 import { RIVALS } from '../config/rivalData';
 import { BOATS } from '../config/upgradeData';
+import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
+import type { PierSet } from '../render3d/ScreenBackdrops3D';
+import type { PierState } from '../render3d/screens/pier';
 import { state, type BoatCosmetics } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
@@ -13,8 +16,11 @@ import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art'
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, factoryHullOf, type BoatLook } from '../ui/boatArt';
 import { BoatLookOverlay, type BoatLookTab } from '../ui/dom/boatLookOverlay';
+import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
 import { goTo, money, onKey } from '../ui/widgets';
+
+const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
 
 export interface BoatCustomizeData { returnTo?: string; }
 
@@ -29,14 +35,14 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private tab: BoatLookTab = 'paint';
   private selPaint = -1; // paint under consideration (-1 = factory finish)
   private selDecal = -1; // decal under consideration (-1 = none)
-  private glints!: Phaser.GameObjects.Graphics;
-  private t = 0;
+  private shimmer!: Shimmer;
+  private backdrop: BackdropHandle<PierState, PierSet> | null = null;
 
   constructor() { super('BoatCustomize'); }
 
   init(data: BoatCustomizeData): void {
     this.data0 = data ?? {};
-    this.t = 0;
+    this.backdrop = null;
     this.tab = 'paint';
   }
 
@@ -45,13 +51,18 @@ export class BoatCustomizeScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
-    this.ensureBackdrop();
-    this.add.image(0, 0, 'boatlook-bg').setOrigin(0);
-    this.glints = this.add.graphics();
-
-    const small = this.level <= 2;
-    this.boat = new BoatView(this, BOAT_X, WATER_Y, this.previewLook()).setScale(small ? 3 : 2).setRodVisible(false);
-    this.boat.attachRider(makeAvatar(this, 0, 0, { anim: 'sit' }));
+    const zoom = this.level <= 2 ? 3 : 2;
+    const art = captureArt(this, () => {
+      this.ensureBackdrop();
+      this.add.image(0, 0, 'boatlook-bg').setOrigin(0);
+      light(this, 196, WATER_Y - 16, 120, 0xffb060, 0.5);
+      this.shimmer = new Shimmer(this, { x: 196, top: WATER_Y, bottom: H, color: 0xffe2a0, swell: 0xbff0e8 });
+      // The hull's shade on the water.
+      this.add.ellipse(BOAT_X, WATER_Y + 5, 62 * zoom, 5 * zoom, 0x0c1c34, 0.42);
+      this.boat = new BoatView(this, BOAT_X, WATER_Y, this.previewLook()).setScale(zoom).setRodVisible(false);
+      this.boat.attachRider(makeAvatar(this, 0, 0, { anim: 'sit' }));
+      vignette(this, 0.5);
+    }).objects;
 
     this.selPaint = state.paintFor(this.level);
     this.selDecal = this.hasDecals ? state.decalsFor(this.level).active : -1;
@@ -71,21 +82,14 @@ export class BoatCustomizeScene extends Phaser.Scene {
     });
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
     this.refresh();
+    this.backdrop = attachBackdrop<PierState, PierSet>(this, {
+      module: PIER_3D,
+      state: () => ({ mode: 'boat', boat: this.previewLook(), avatar: state.avatar, zoom }),
+      on3d: (on) => showArt(this, art, !on),
+    });
   }
 
-  update(_t: number, dms: number): void {
-    const dt = Math.min(dms, 100) / 1000;
-    this.t += dt;
-    // Slow sun glints drifting across the harbor water.
-    const g = this.glints;
-    g.clear();
-    for (let i = 0; i < 14; i++) {
-      const y = WATER_Y + 6 + ((i * 7) % 80);
-      const x = ((i * 53 + this.t * (6 + i * 1.5)) % (W + 20)) - 10;
-      const a = 0.3 + 0.3 * Math.sin(this.t * 1.5 + i);
-      g.fillStyle(0xf8e4b0, a).fillRect(Math.round(x), y, 3 + (i % 3) * 2, 1);
-    }
-  }
+  update(_t: number, dms: number): void { if (!this.backdrop?.active) this.shimmer.update(Math.min(dms, 100) / 1000); }
 
   // ------------------------------------------------------------------ state
 
@@ -119,6 +123,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
 
   private refresh(): void {
     this.boat.setLook(this.previewLook());
+    this.backdrop?.sync();
     const tab = this.tab;
     const sel = tab === 'paint' ? this.selPaint : this.selDecal;
     const paintRows = [{ index: -1, label: 'Factory finish', swatch: factoryHullOf(this.level) },

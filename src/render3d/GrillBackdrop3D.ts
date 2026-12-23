@@ -16,8 +16,8 @@ import { paintStand } from '../ui/fruit/standArt';
 import { drawBoard, shapeOf } from '../ui/surf/boardArt';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { coals, WOOD } from './art/backdrops';
-import { playerCat } from './art/gameArt';
-import { type Canvas, cat, type CatFrame, fromRows, glow, makeCanvas, planks, puff, rng, speckle } from './art/sprites';
+import { CAT_DENSITY, playerCat, queenCat, swish } from './art/gameArt';
+import { type Canvas, fromRows, glow, makeCanvas, planks, puff, rng, speckle } from './art/sprites';
 import { Billboard, box, columns, darkWood, Embers, flat, type Grade, halo, hexGrid, Lantern, makeWater, pixTex, setRim, skyDome, tex, U, voxels, waterTime, wire, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { WindowCamera } from './windowCamera';
@@ -586,11 +586,11 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
 
     // The player's cat on the left, the black queen on the right, both looking at the fish.
     const tomAt = perch(62, 190, 3.0, 1.5), look = st.cat;
-    const tom = stand(playerCat(look), tomAt, 1.75, 0.42); tom.position.y += 0.05;
-    tom.add2('sit', playerCat(look)).add2('blink', playerCat(look, { blink: true })).add2('flick', playerCat(look, { t: 0.5 })).add2('happy', playerCat(look, { happy: true }));
+    const tom = stand(playerCat(look), tomAt, 1.45 / CAT_DENSITY, 0.42); tom.position.y += 0.05;
+    tom.add2('blink', playerCat(look, { blink: true })); for (const [n, c] of swish((i) => playerCat(look, { t: i / 5 + 0.01 }))) tom.add2(n, c);
     const queenAt = st.juicer ? perch(24, 190, 2.4, 1.5) : perch(446, 188, 2.6, 1.7); // the juicer stand takes her corner
-    const queen = stand(cat('queen', 'sit'), queenAt, 1.8, 0.6); queen.scale.x = -1; queen.position.y += 0.05;
-    for (const f of ['sit', 'blink', 'happy', 'flick'] as CatFrame[]) queen.add2(f, cat('queen', f));
+    const queen = stand(queenCat(), queenAt, 1.45 / CAT_DENSITY, 0.6); queen.scale.x = -1; queen.position.y += 0.05;
+    queen.add2('blink', queenCat({ eyes: 'shut' })); for (const [n, c] of swish((i) => queenCat({ tail: i }))) queen.add2(n, c);
     this.cats.push({ b: tom, phase: 0 }, { b: queen, phase: 2.3 });
 
     // Yeti-style cooler, with the tail that flicks out of it.
@@ -732,7 +732,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
       s.m.material.opacity = 0.62 * (i < SEATS.length ? L.guests[i] ?? 0 : on);
     });
 
-    this.cats.forEach((c) => { const p = (t + c.phase) % 6.1; c.b.frame(p < 0.15 || (p > 0.4 && p < 0.52) ? 'blink' : p > 3 && p % 0.9 < 0.4 ? 'flick' : 'sit'); });
+    this.cats.forEach((c) => { const p = (t + c.phase) % 6.1; c.b.frame(p < 0.15 || (p > 0.4 && p < 0.52) ? 'blink' : `s${Math.floor((t + c.phase) * 5) % 8}`); });
     this.lamps.forEach((l, i) => l.tick(t, i));
     this.tickExtras(dt);
     this.foam.offset.x = t * 0.004;

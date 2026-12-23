@@ -1,12 +1,21 @@
 // Generates every placeholder texture procedurally so the game runs with zero art files.
 // Drop real Aseprite/LDtk exports into public/assets later and load them in preload().
 import Phaser from 'phaser';
+import { preloadBackdrops } from '../render3d/backdrop';
+import { getGraphicsMode } from '../render3d/graphicsMode';
 import { CLASSIC_SPECIES, FISH_TIERS, LEGENDARIES, OCEAN, SPECIES, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
 
 const W = GAME_WIDTH;
+const SLICE_MS = 22; // texture work per frame, so the loading screen keeps moving
+const FONT_MS = 700, SET_MS = 1500; // the longest fonts and the 3D code may hold the title back
+
+/** The loading screen drawn by index.html before the game's code arrives. */
+interface BootScreen { step(k: number): void; done(): void }
+const screen = (): BootScreen | undefined => (window as unknown as { __boot?: BootScreen }).__boot;
+const within = (ms: number, p: Promise<unknown>): Promise<unknown> => Promise.race([p.catch(() => undefined), new Promise((r) => setTimeout(r, ms))]);
 
 /** Seongsan Ilchulbong: steep ridged sides with a broad flat crater rim. */
 function seongsan(x: number, cx: number, halfW: number, h: number): number {
@@ -26,16 +35,32 @@ function hallasan(x: number, cx: number, halfW: number, h: number): number {
 export class BootScene extends Phaser.Scene {
   constructor() { super('Boot'); }
 
+  private jobs: (() => void)[] = [];
+  private total = 1;
+  private rest: Promise<unknown>[] = [];
+  private ready = false;
+
   create(): void {
-    registerPixelFont(this);
-    this.makeBasics();
-    this.makeFish();
-    this.makeCustomers();
-    this.makeOcean();
-    this.makeFarCliffs();
-    this.makeNight();
-    this.makeTitle();
-    this.scene.start('Title');
+    const fish = [...SPECIES, ...LEGENDARIES].map((sp) => () => makeFish(this, fishTexture(sp.id), sp.art));
+    this.jobs = [() => registerPixelFont(this), () => this.makeBasics(), ...fish, () => this.makeTierFish(), () => this.makeCustomers(),
+      () => this.makeOcean(), () => this.makeFarCliffs(), () => this.makeNight(), () => this.makeTitle()];
+    this.total = this.jobs.length;
+    // These load alongside the textures. None of them may stop the game from opening.
+    this.rest = [within(FONT_MS, Promise.all(['700 16px Fredoka', '600 16px "Plus Jakarta Sans"'].map((f) => document.fonts.load(f))))];
+    if (getGraphicsMode() === '3d') {
+      preloadBackdrops();
+      this.rest.push(within(SET_MS, Promise.all([import('../render3d/Stage3D'), import('../render3d/HarborBackdrop3D')])));
+    }
+  }
+
+  update(): void {
+    if (this.ready) return;
+    const t0 = performance.now();
+    while (this.jobs.length && performance.now() - t0 < SLICE_MS) this.jobs.shift()!();
+    screen()?.step(0.5 + 0.4 * (1 - this.jobs.length / this.total));
+    if (this.jobs.length) return;
+    this.ready = true;
+    void Promise.all(this.rest).then(() => { screen()?.done(); this.scene.start('Title'); });
   }
 
   private canvas(key: string, w: number, h: number): CanvasRenderingContext2D {
@@ -81,9 +106,8 @@ export class BootScene extends Phaser.Scene {
     fromRows(this, 'star-half', mask.map((r) => r.split('').map((ch, i) => (i > 4 && (ch === 'y' || ch === 'w') ? 'e' : ch)).join('')), pal);
   }
 
-  private makeFish() {
-    // One texture per species (fish-<id>), plus fish-1..fish-5 tier icons from each tier's classic species.
-    for (const sp of [...SPECIES, ...LEGENDARIES]) makeFish(this, fishTexture(sp.id), sp.art);
+  /** One texture per species (fish-<id>) is made in create(); these are the fish-1..fish-5 tier icons. */
+  private makeTierFish() {
     for (const t of FISH_TIERS) makeFish(this, `fish-${t}`, speciesById(CLASSIC_SPECIES[t]).art);
   }
 

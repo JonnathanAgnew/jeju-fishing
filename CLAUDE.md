@@ -165,6 +165,18 @@ Replaces the v0.6 descriptions of these games.
 - **Haenyeo Reef Dive:** separate Air (22 s) and Time (80 s) meters. Surfacing refills the air; the dive ends when time runs out (haul kept), on purpose at the surface, or by running out of air underwater (haul lost). About $73 a typical dive.
 - **Crab & Shrimp Pots:** `TrapHaulScene` opens the placement game (`ui/traps/potPlacement.ts`, rules `systems/PotSpots.ts`, map seeded by day) when pots are on deck, and the haul when they're ready. Clues meeting in one place grade a drop Low / Good / Perfect, saved by `dropPots(spots)` in `crabTraps.spots`, biggest pot on the best ground. Three pots average about $64 / $125 / $196.
 
+## v0.8 Alpha, Pass 3 (built): HD-2D look everywhere
+Every scene now has a 3D set and a 2D Lite version, so "side games and other screens stay 2D" in v0.7 no longer holds.
+- **Shared light (`kit3d.ts`):** `lightRig(scene, 'morning' | 'sunset' | 'night' | 'underwater' | 'beach')` adds sky, fog, sun or moon with shadows, fill and rim from `RIGS`; `rigWater`, `contactShadow`, `setRim` / `rimLit` go with it. `RenderCore` grades with ACES plus split toning (`Grade.cool` / `warm`, 0x808080 = no change).
+- **Stage stack:** a set mounted over another (Fish Journal over a paused day) puts the one below back when it unmounts.
+- **Sets:** `ScreenBackdrops3D.ts` + `screens/` (transitions, cooler, journal, customizers, night summary), `MinigameBackdrops3D.ts` + `minigames/` (six side games; TrapHaul has two).
+- **Never `setVisible(false)` a camera** to hide 2D art: its fades stop as well and `goTo()` then never leaves the scene. Use alpha 0 with a clear background.
+- **2x sprites (`src/ui/hires.ts`):** `addHiResTexture` registers a canvas at 2 px per world unit that still measures its world size. Read sizes from `textures.getFrame(key)`, not `getSourceImage()`; never `setCrop` one.
+- **Cats:** painter `ui/cat/paintCat.ts`, cached by `catStyle.ts`; `drawCatPose` is unchanged for callers. In 3D, scale a `playerCat` billboard by 1 / `CAT_DENSITY`.
+- **Fish:** `ui/fish/` (`fishSpecs.ts`, `paintFish.ts`). `fishFrame()` gives the 4 swim frames, `cookedFish()` the 5 doneness looks; both are painted on first use.
+- **Glass:** cards and buttons take `--rim-light`, `--depth`, `--depth-sm` and `--sheen` from `glass.css` (warm rim per theme) instead of their own white hairlines.
+- **Night Summary** cards are DOM glass (`ui/screens/nightOverlay.ts`).
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

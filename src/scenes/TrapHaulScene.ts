@@ -7,6 +7,8 @@
 import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
 import { HAUL, LOOT_KINDS, type LootKind, type SpotGrade } from '../config/trapData';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { PotFloorState } from '../render3d/MinigameBackdrops3D';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { beginHaul, canDropPots, dropPots, sellHaul, trapsReady } from '../systems/PierActivities';
@@ -21,6 +23,8 @@ import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
 const HOOK_Y = BOOM_Y + 10; // where the rope leaves the trolley block
 const BRIDLE = 8; // rope bridle above the pot frame
+const HAUL_3D = backdropModule<void>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.TrapBackdrop3D));
+const FLOOR_3D = backdropModule<PotFloorState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.PotFloorBackdrop3D));
 const SURFACED = SEA + 20; // pot base y when it breaks the surface
 const HANG_BASE = HOOK_Y + BRIDLE + POT_H + 2; // pot base y while it hangs under the boom
 const DECK_BASE = DECK_Y + 5;
@@ -104,6 +108,7 @@ export class TrapHaulScene extends Phaser.Scene {
     audio.setAmbient('day');
     ensureTrapSprites(this);
     this.sea = new DawnSea(this);
+    attachBackdrop<void>(this, { module: HAUL_3D, state: () => undefined, on3d: (on) => showArt(this, this.sea.scenery, !on) });
     this.ropeG = this.add.graphics().setDepth(12);
     this.rigG = this.add.graphics().setDepth(23);
     this.fxG = this.add.graphics().setDepth(32);
@@ -128,6 +133,8 @@ export class TrapHaulScene extends Phaser.Scene {
       onPlaced: (grades) => { dropPots(grades); back(); },
       onLeave: () => { audio.click(); back(); },
     }, this.still);
+    const { view } = this.placing;
+    attachBackdrop<PotFloorState>(this, { module: FLOOR_3D, state: () => view.set, on3d: (on) => showArt(this, view.scenery, !on) });
   }
 
   private bindInput(): void {

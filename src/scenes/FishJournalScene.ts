@@ -15,13 +15,18 @@ import {
   DEPTH_HINT, EXTRA_BADGES, JOURNAL_BADGES, SPECIES_FLAVOR, SPECIES_RANKS, SPECIES_THRESHOLDS, legendId, speciesId, type BadgeDef,
 } from '../config/journalData';
 import { RIVALS } from '../config/rivalData';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { DeskState } from '../render3d/screens/tops';
 import { state } from '../state/GameState';
 import { caughtOf, statsOf, totalCaught } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
+import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
 import { TEXT_RESOLUTION, goTo, money, onKey } from '../ui/widgets';
+
+const DESK_3D = backdropModule<DeskState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DeskSet));
 
 export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
@@ -73,19 +78,22 @@ export class FishJournalScene extends Phaser.Scene {
 
   create(): void {
     const overlay = !!this.data0.overlay;
+    const under: Phaser.GameObjects.GameObject[] = []; // what the 3D desk replaces
     if (overlay) {
       // Swallow every click so nothing reaches the paused scene underneath.
       this.add.zone(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH, GAME_HEIGHT).setInteractive();
-      this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x0c0806, 0.6).setOrigin(0);
+      under.push(this.add.rectangle(0, 0, GAME_WIDTH, GAME_HEIGHT, 0x0c0806, 0.6).setOrigin(0));
     } else {
       this.cameras.main.fadeIn(220, 23, 20, 28);
     }
     this.ensureTextures();
-    if (!overlay) this.add.image(0, 0, 'logbook-desk').setOrigin(0);
+    if (!overlay) under.push(this.add.image(0, 0, 'logbook-desk').setOrigin(0), light(this, 0, 0, 230, 0xffa450, 0.32));
     this.add.image(0, 0, 'logbook-book').setOrigin(0);
     this.drawRibbon();
     this.drawTabs();
     this.render();
+    this.lampOnBook();
+    this.attachDesk(under);
 
     // Close: a brass plate on the desk.
     const close = this.add.text(GAME_WIDTH - 12, GAME_HEIGHT - 4, 'Close  ✕', this.font(8, INK, { bold: true })).setOrigin(1, 1).setDepth(6);
@@ -106,6 +114,34 @@ export class FishJournalScene extends Phaser.Scene {
         : e.code === 'ArrowUp' || e.code === 'KeyW' ? -4 : e.code === 'ArrowDown' || e.code === 'KeyS' ? 4 : 0;
       if (step) this.select(SPECIES[(i + step + SPECIES.length) % SPECIES.length].id);
     });
+  }
+
+  /** Lamplight falling across the open pages from the top left, the far corner left in the cool dark. */
+  private lampOnBook(): void {
+    if (!this.textures.exists('logbook-shade')) {
+      const tex = this.textures.createCanvas('logbook-shade', BOOK.w / 2, BOOK.h / 2)!, c = tex.getContext();
+      const g = c.createRadialGradient(30, 10, 60, 60, 20, 250);
+      g.addColorStop(0, 'rgba(30,14,30,0)'); g.addColorStop(0.5, 'rgba(34,16,34,0.1)'); g.addColorStop(1, 'rgba(26,14,44,0.42)');
+      c.fillStyle = g; c.fillRect(0, 0, BOOK.w / 2, BOOK.h / 2);
+      tex.refresh(); tex.setFilter(Phaser.Textures.FilterMode.LINEAR);
+    }
+    this.add.image(BOOK.x, BOOK.y, 'logbook-shade').setOrigin(0).setDisplaySize(BOOK.w, BOOK.h).setDepth(4);
+    light(this, 70, 30, 200, 0xffa850, 0.2).setDepth(4);
+  }
+
+  /**
+   * The 3D desk under the book. As an overlay it replaces the paused scene, so that scene's own picture
+   * is switched off while the desk is up (it would show through the clear canvas) and put back after.
+   */
+  private attachDesk(under: Phaser.GameObjects.GameObject[]): void {
+    const host = this.data0.overlay ? this.data0.returnTo : undefined;
+    let hid = false;
+    const cover = (on: boolean) => {
+      if (!host || on === hid || (on && !this.scene.isVisible(host))) return;
+      hid = on; this.scene.setVisible(!on, host);
+    };
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => cover(false));
+    attachBackdrop<DeskState>(this, { module: DESK_3D, state: () => ({ book: BOOK }), on3d: (on) => { showArt(this, under, !on); cover(on); } });
   }
 
   private close(): void {

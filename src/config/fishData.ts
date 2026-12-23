@@ -58,16 +58,8 @@ export interface FightTraits {
   shake?: number; // >1: violent head shakes near the surface
 }
 
-/** Look of the procedural sprite (see makeFish in src/ui/art.ts). */
-export interface FishArt {
-  length: number; height: number; body: number; belly: number; accent: number;
-  tail: 'fork' | 'fan' | 'ribbon' | 'shark';
-  stripes?: 'wavy' | 'band' | 'bars' | 'spots' | 'none';
-  dorsal?: 'spiny' | 'low' | 'finlets' | 'tall' | 'shark';
-  head?: 'normal' | 'bill' | 'hammer';
-  wings?: boolean; // long pectoral "wings" (flying fish)
-  hump?: number; // 0-1: deeper, rounder back (bream, grouper)
-}
+/** Which painting the species uses (FISH_SPECS in src/ui/fish/fishSpecs.ts). */
+export interface FishArt { sprite: string; }
 
 export interface SpeciesDef {
   id: string;
@@ -92,56 +84,56 @@ export const SPECIES: SpeciesDef[] = [
   // ---- Tier 1: Surface (1 slot) ----
   { id: 'sardine', tier: 1, name: 'Sardine', shortName: 'Sardine', price: 7, weight: 3, swimSpeed: [24, 38], trait: 'Darting school fish',
     fight: { zoneSpeed: 1.25, retarget: 0.8, tensionDrain: 0.8, reelRate: 1.1 },
-    art: { length: 10, height: 4, body: 0x4f7fa8, belly: 0xe4eef4, accent: 0x1f3a5a, tail: 'fork', stripes: 'spots', dorsal: 'low' } },
+    art: { sprite: 'sardine' } },
   { id: 'anchovy', tier: 1, name: 'Anchovy', shortName: 'Anchovy', price: 6, weight: 3, swimSpeed: [26, 42], trait: 'Tiny and very quick',
     fight: { zoneSpeed: 1.35, retarget: 0.7, tensionDrain: 0.7, reelRate: 1.15 },
-    art: { length: 9, height: 3, body: 0x7aa0b8, belly: 0xdfe8ee, accent: 0xc8d8e4, tail: 'fork', stripes: 'band', dorsal: 'low' } },
+    art: { sprite: 'anchovy' } },
   { id: 'jeju-mackerel', tier: 1, name: 'Jeju Mackerel', shortName: 'Jeju Mackerel', price: 8, weight: 3, swimSpeed: [18, 30], trait: 'The steady classic',
     fight: {},
-    art: { length: 12, height: 5, body: 0x4f90b8, belly: 0xd8e8f0, accent: 0x1f3a5a, tail: 'fork', stripes: 'wavy', dorsal: 'low' } },
+    art: { sprite: 'jeju-mackerel' } },
   { id: 'croaker', tier: 1, name: 'Yellow Croaker', shortName: 'Croaker', price: 10, weight: 2, swimSpeed: [14, 24], trait: 'Slow but heavy',
     fight: { zoneSpeed: 0.85, retarget: 1.2, tensionDrain: 1.25, reelRate: 0.9 },
-    art: { length: 13, height: 6, body: 0xc8a040, belly: 0xf4dc80, accent: 0x8a6a2a, tail: 'fan', stripes: 'none', dorsal: 'spiny', hump: 0.3 } },
+    art: { sprite: 'croaker' } },
   // ---- Tier 2: Shallows (2 slots) ----
   { id: 'flying-fish', tier: 2, name: 'Flying Fish', shortName: 'Flying Fish', price: 18, weight: 3, swimSpeed: [26, 40], trait: 'Darter: skips around',
     fight: { zoneSpeed: 1.35, retarget: 0.75, zoneWidth: 0.95, tensionDrain: 0.85 },
-    art: { length: 14, height: 5, body: 0x3a6ab0, belly: 0xd8e4f4, accent: 0x9ac8f0, tail: 'fork', stripes: 'none', dorsal: 'low', wings: true } },
+    art: { sprite: 'flying-fish' } },
   { id: 'red-tilefish', tier: 2, name: 'Red Tilefish', shortName: 'Red Tilefish', price: 20, weight: 3, swimSpeed: [16, 28], trait: 'Even, honest fight',
     fight: {},
-    art: { length: 14, height: 7, body: 0xe2604e, belly: 0xf6c0a8, accent: 0xf5d94a, tail: 'fan', stripes: 'band', dorsal: 'low' } },
+    art: { sprite: 'red-tilefish' } },
   { id: 'spanish-mackerel', tier: 2, name: 'Spanish Mackerel', shortName: 'Spanish Mack.', price: 23, weight: 2, swimSpeed: [24, 36], trait: 'Fast runs, sharp teeth',
     fight: { zoneSpeed: 1.25, retarget: 0.85, tensionDrain: 1.1 },
-    art: { length: 18, height: 5, body: 0x5a7a9a, belly: 0xe8eef2, accent: 0xd8b850, tail: 'fork', stripes: 'spots', dorsal: 'finlets' } },
+    art: { sprite: 'spanish-mackerel' } },
   // ---- Tier 3: Mid-Water (3 slots) ----
   { id: 'black-rockfish', tier: 3, name: 'Black Rockfish', shortName: 'Black Rockfish', price: 50, weight: 3, swimSpeed: [14, 24], trait: 'Stubborn reef holder',
     fight: {},
-    art: { length: 16, height: 8, body: 0x4a4e5c, belly: 0x7a7e8c, accent: 0x2a2630, tail: 'fan', stripes: 'none', dorsal: 'spiny' } },
+    art: { sprite: 'black-rockfish' } },
   { id: 'sea-bream', tier: 3, name: 'Red Sea Bream', shortName: 'Sea Bream', price: 55, weight: 2, swimSpeed: [14, 22], trait: 'Heavy, head-shaking',
     fight: { zoneSpeed: 0.9, tensionDrain: 1.2, reelRate: 0.9, shake: 1.15 },
-    art: { length: 16, height: 9, body: 0xe07a8a, belly: 0xf8d0d4, accent: 0x6ac0e0, tail: 'fork', stripes: 'spots', dorsal: 'spiny', hump: 0.5 } },
+    art: { sprite: 'sea-bream' } },
   { id: 'yellowtail', tier: 3, name: 'Yellowtail', shortName: 'Yellowtail', price: 46, weight: 3, swimSpeed: [22, 34], trait: 'Darter: long fast runs',
     fight: { zoneSpeed: 1.25, retarget: 0.8, tensionDrain: 1.05 },
-    art: { length: 18, height: 6, body: 0x6a8ab0, belly: 0xeef2f4, accent: 0xf0d040, tail: 'fork', stripes: 'band', dorsal: 'low' } },
+    art: { sprite: 'yellowtail' } },
   // ---- Tier 4: Deep Reef (4 slots) ----
   { id: 'giant-hairtail', tier: 4, name: 'Giant Hairtail', shortName: 'Giant Hairtail', price: 105, weight: 3, swimSpeed: [20, 34], trait: 'Slippery ribbon',
     fight: {},
-    art: { length: 28, height: 4, body: 0xd8e0ea, belly: 0xf4f8fc, accent: 0x9aa8bc, tail: 'ribbon', stripes: 'none', dorsal: 'low' } },
+    art: { sprite: 'giant-hairtail' } },
   { id: 'amberjack', tier: 4, name: 'Amberjack', shortName: 'Amberjack', price: 98, weight: 3, swimSpeed: [22, 34], trait: 'Power runs, heavy pull',
     fight: { zoneSpeed: 1.1, tensionDrain: 1.25, reelRate: 0.9, shake: 1.1 },
-    art: { length: 22, height: 8, body: 0x8a7a5a, belly: 0xe8e0c8, accent: 0xe0a030, tail: 'fork', stripes: 'band', dorsal: 'low' } },
+    art: { sprite: 'amberjack' } },
   { id: 'grouper', tier: 4, name: 'Longtooth Grouper', shortName: 'Grouper', price: 112, weight: 2, swimSpeed: [10, 18], trait: 'Heavy: drains the line',
     fight: { zoneSpeed: 0.8, retarget: 1.25, zoneWidth: 1.05, tensionDrain: 1.4, reelRate: 0.85, shake: 1.2 },
-    art: { length: 20, height: 11, body: 0x6a5a3a, belly: 0xa8946a, accent: 0x3a2e1e, tail: 'fan', stripes: 'spots', dorsal: 'spiny', hump: 0.6 } },
+    art: { sprite: 'grouper' } },
   // ---- Tier 5: Abyss (5 slots) ----
   { id: 'bluefin-tuna', tier: 5, name: 'Jeju Bluefin Tuna', shortName: 'Bluefin Tuna', price: 175, weight: 3, swimSpeed: [24, 40], trait: 'The king of the abyss',
     fight: {},
-    art: { length: 24, height: 10, body: 0x24407a, belly: 0xc8d4e4, accent: 0xf5d94a, tail: 'fork', stripes: 'none', dorsal: 'finlets' } },
+    art: { sprite: 'bluefin-tuna' } },
   { id: 'swordfish', tier: 5, name: 'Swordfish', shortName: 'Swordfish', price: 170, weight: 2, swimSpeed: [28, 44], trait: 'Darter: fast slashes',
     fight: { zoneSpeed: 1.25, retarget: 0.8, zoneWidth: 0.92, tensionDrain: 0.95 },
-    art: { length: 24, height: 8, body: 0x3a3e6a, belly: 0xb8bcd0, accent: 0x6a6ea0, tail: 'fork', stripes: 'none', dorsal: 'tall', head: 'bill' } },
+    art: { sprite: 'swordfish' } },
   { id: 'hammerhead', tier: 5, name: 'Hammerhead Shark', shortName: 'Hammerhead', price: 160, weight: 2, swimSpeed: [18, 30], trait: 'Heavy thrasher',
     fight: { zoneSpeed: 0.9, retarget: 1.1, tensionDrain: 1.35, reelRate: 0.88, shake: 1.3 },
-    art: { length: 26, height: 8, body: 0x6a7480, belly: 0xd8dce0, accent: 0x4a525c, tail: 'shark', stripes: 'none', dorsal: 'shark', head: 'hammer' } },
+    art: { sprite: 'hammerhead' } },
 ];
 
 // v0.5 Pass 2: Legendary Abyss fish. Day 10+ only, ~15% of days, at most one a day, near the sea floor.
@@ -149,16 +141,16 @@ export const SPECIES: SpeciesDef[] = [
 export const LEGENDARIES: SpeciesDef[] = [
   { id: 'goliath-grouper', tier: 5, name: 'Goliath Grouper', shortName: 'Goliath', price: 340, weight: 1, swimSpeed: [8, 14], trait: 'Legendary: bulldozes back to its cave',
     fight: { zoneSpeed: 0.8, retarget: 1.2, tensionDrain: 1.4, reelRate: 0.8, shake: 1.2 }, isLegendary: true, aura: 0xffc23a,
-    art: { length: 34, height: 18, body: 0x6a5434, belly: 0xc8ac78, accent: 0x34281a, tail: 'fan', stripes: 'spots', dorsal: 'spiny', hump: 0.7 } },
+    art: { sprite: 'goliath-grouper' } },
   { id: 'giant-bluefin', tier: 5, name: 'Giant Bluefin Tuna', shortName: 'Giant Bluefin', price: 380, weight: 1, swimSpeed: [26, 40], trait: 'Legendary: endless deep runs',
     fight: { zoneSpeed: 1.15, retarget: 0.9, tensionDrain: 1.15, reelRate: 0.85 }, isLegendary: true, aura: 0xffd84a,
-    art: { length: 38, height: 15, body: 0x1a3470, belly: 0xd4dcec, accent: 0xffd84a, tail: 'fork', stripes: 'none', dorsal: 'finlets' } },
+    art: { sprite: 'giant-bluefin' } },
   { id: 'super-swordfish', tier: 5, name: 'Super Swordfish', shortName: 'Super Sword', price: 410, weight: 1, swimSpeed: [30, 46], trait: 'Legendary: lightning slashes',
     fight: { zoneSpeed: 1.3, retarget: 0.75, zoneWidth: 0.92, tensionDrain: 1.05 }, isLegendary: true, aura: 0xff5a4a,
-    art: { length: 36, height: 12, body: 0x2c2e62, belly: 0xc0c4dc, accent: 0xff6a5a, tail: 'fork', stripes: 'none', dorsal: 'tall', head: 'bill' } },
+    art: { sprite: 'super-swordfish' } },
   { id: 'tiger-shark', tier: 5, name: 'Tiger Shark', shortName: 'Tiger Shark', price: 450, weight: 1, swimSpeed: [18, 30], trait: 'Legendary: the abyss apex',
     fight: { zoneSpeed: 1.0, retarget: 0.95, tensionDrain: 1.45, reelRate: 0.82, shake: 1.35 }, isLegendary: true, aura: 0xff3a3a,
-    art: { length: 40, height: 13, body: 0x5a6a5e, belly: 0xdcdcd0, accent: 0x2a3228, tail: 'shark', stripes: 'bars', dorsal: 'shark' } },
+    art: { sprite: 'tiger-shark' } },
 ];
 
 /** Legendary spawn + fight tuning (FishingScene, CatchMinigame). */

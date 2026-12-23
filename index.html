@@ -12,19 +12,128 @@
     <!-- UI fonts for the HTML glass overlay: Fredoka for display titles, Plus Jakarta Sans for HUD, numbers and buttons. -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media = 'all'" />
     <style>
       html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #0b0f1f; overflow: hidden; }
       #game { position: relative; z-index: 1; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; }
       /* The Phaser canvas is transparent: this color is its backdrop until a 3D stage sits behind it. */
       #game canvas { background-color: #17141c; }
       canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+      /* Loading screen: sunrise over Jeju, drawn by the script below until BootScene hands over to the title. */
+      #boot { position: fixed; inset: 0; z-index: 30; overflow: hidden; background: #2a2a5e; transition: opacity 600ms ease; container-type: size; }
+      #boot.is-done { opacity: 0; pointer-events: none; }
+      #boot canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+      #boot .front { position: absolute; left: 50%; top: 21%; transform: translate(-50%, -50%); text-align: center; }
+      #boot h1 {
+        margin: 0; font: 700 min(12cqw, 21cqh)/1 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #fff6e6; white-space: nowrap;
+        text-shadow: 0 0.035em 0 rgba(176, 96, 44, 0.6), 0 0.07em 0.12em rgba(90, 36, 40, 0.4), 0 0.1em 0.55em rgba(255, 164, 88, 0.5);
+        opacity: 0; transition: opacity 260ms ease;
+      }
+      #boot h1.is-in { opacity: 1; }
+      #boot .line { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); width: min(46cqw, 82cqh); color: #fff0da; font: 600 min(1.75cqw, 3.1cqh)/1.3 'Plus Jakarta Sans', system-ui, sans-serif; text-align: center; text-shadow: 0 1px 6px rgba(20, 14, 50, 0.7); }
+      #boot .track { position: relative; height: 0.36em; margin-bottom: 0.75em; border-radius: 1em; background: rgba(16, 14, 44, 0.5); box-shadow: inset 0 1px 2px rgba(8, 6, 24, 0.6), 0 1px 0 rgba(255, 224, 176, 0.28); }
+      #boot .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 4%; border-radius: inherit; background: linear-gradient(180deg, #ffe9b4, #ffb458); box-shadow: 0 0 1em rgba(255, 180, 90, 0.7); transition: width 220ms ease-out; }
+      /* A fishing float rides the end of the line. */
+      #boot .fill::after { content: ''; position: absolute; right: -0.55em; top: 50%; width: 1.1em; height: 1.1em; margin-top: -0.55em; border-radius: 50%; background: linear-gradient(180deg, #ff6a4a 0 50%, #fff6e6 50% 100%); box-shadow: 0 0.12em 0.4em rgba(20, 10, 40, 0.6), 0 0 0.9em rgba(255, 190, 110, 0.6); }
+      @media (prefers-reduced-motion: reduce) { #boot, #boot h1, #boot .fill { transition: none; } }
     </style>
   </head>
   <body>
     <div id="game"></div>
     <!-- Native-DPI HTML UI, kept on top of the canvas by src/ui/dom/UiOverlay.ts. -->
     <div id="ui-root" aria-live="off"></div>
+    <div id="boot" role="progressbar" aria-label="Loading Jeju Fishing" aria-valuemin="0" aria-valuemax="100">
+      <canvas width="480" height="270" aria-hidden="true"></canvas>
+      <div class="front"><h1>Jeju Fishing</h1></div>
+      <div class="line"><div class="track"><div class="fill"></div></div><span>Waiting for first light</span></div>
+    </div>
+    <script>
+      // Plain script on purpose: it paints before any of the game's code has arrived. The bar counts real work:
+      // script and style files up to 50%, then BootScene's textures, fonts and 3D code (window.__boot.step).
+      (function () {
+        var W = 480, H = 270, HZ = 158, root = document.getElementById('boot'), out = root.querySelector('canvas').getContext('2d');
+        var still = matchMedia('(prefers-reduced-motion: reduce)').matches, goal = 0.04, shown = 0.04, live = true, last = 0, t = 0;
+        var layer = function (draw) { var c = document.createElement('canvas'); c.width = W; c.height = H; draw(c.getContext('2d')); return c; };
+        var noise = function (n) { var s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
+        var bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+        var sky = layer(function (c) {
+          var stops = [[36, 36, 88], [92, 62, 128], [176, 84, 128], [236, 126, 104], [252, 188, 116], [255, 226, 160]], img = c.createImageData(W, H);
+          for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+            var f = Math.min(0.999, y / HZ) * 5, l = f * 5 + bayer[(y & 3) * 4 + (x & 3)] / 16 * 0.9; f = Math.min(4.999, Math.floor(l) / 5);
+            var i = Math.floor(f), k = f - i, o = (y * W + x) * 4;
+            for (var q = 0; q < 3; q++) img.data[o + q] = stops[i][q] + (stops[i + 1][q] - stops[i][q]) * k;
+            img.data[o + 3] = 255;
+          }
+          c.putImageData(img, 0, 0);
+          for (var n = 0; n < 46; n++) { c.fillStyle = 'rgba(255,240,220,' + (0.25 + noise(n) * 0.5) + ')'; c.fillRect(Math.floor(noise(n + 9) * W), Math.floor(noise(n + 60) * 50), 1, 1); }
+        });
+        var clouds = layer(function (c) {
+          for (var n = 0; n < 16; n++) {
+            var x = noise(n + 3) * W, y = 34 + noise(n + 21) * 92, w = 50 + noise(n + 40) * 110;
+            for (var k = 0; k < 6; k++) { c.fillStyle = k < 2 ? 'rgba(255,214,160,0.75)' : k < 4 ? 'rgba(226,120,120,0.55)' : 'rgba(120,70,130,0.4)'; var len = w - Math.abs(k - 2) * w * 0.22; c.fillRect(Math.round(x + (w - len) / 2 + noise(n * 7 + k) * 10), Math.round(y + k), Math.round(len), 1); }
+          }
+        });
+        var ridge = function (f, lit, body, haze) { return layer(function (c) {
+          for (var x = 0; x < W; x++) { var h = Math.round(f(x)); if (h <= 0) continue; c.fillStyle = body; c.fillRect(x, HZ - h, 1, h); c.fillStyle = lit; c.fillRect(x, HZ - h, 1, 1 + (x * 7) % 3); }
+          c.globalCompositeOperation = 'source-atop'; var g = c.createLinearGradient(0, HZ - 44, 0, HZ); g.addColorStop(0, 'rgba(255,196,140,0)'); g.addColorStop(1, haze); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        }); };
+        var halla = function (x, cx, half, h) { var d = (x - cx) / half; return Math.abs(d) > 1 ? 0 : h * Math.pow(Math.cos(d * Math.PI / 2), 1.6); };
+        var peak = function (x, cx, half, h) { var d = Math.abs(x - cx) / half; return d > 1 ? 0 : Math.max(0, h * (d < 0.42 ? 0.94 + 0.06 * Math.cos(d * 30) : Math.pow(1 - (d - 0.42) / 0.58, 0.7)) + (d > 0.42 ? Math.sin(x * 1.3) * 1.2 : 0)); };
+        var far = ridge(function (x) { return halla(x, 118, 210, 46) + Math.sin(x * 0.3) * 0.6; }, '#e8a08c', '#a8688c', 'rgba(255,190,140,0.65)');
+        var mid = ridge(function (x) { return Math.max(peak(x, 392, 62, 36), halla(x, 470, 90, 13)); }, '#f0a078', '#6c4478', 'rgba(255,170,130,0.42)');
+        var stacks = ridge(function (x) { return Math.max(peak(x, 40, 22, 22), peak(x, 74, 10, 11), peak(x, 456, 16, 15)); }, '#c87870', '#3a2a58', 'rgba(200,110,120,0.3)');
+        var glow = layer(function (c) { var g = c.createRadialGradient(240, 135, 0, 240, 135, 130); g.addColorStop(0, 'rgba(255,240,200,0.95)'); g.addColorStop(0.16, 'rgba(255,206,130,0.55)'); g.addColorStop(0.5, 'rgba(255,150,90,0.18)'); g.addColorStop(1, 'rgba(255,130,90,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H); });
+        var scene = layer(function () {}), s = scene.getContext('2d');
+
+        function draw(now) {
+          var dt = Math.min(0.05, (now - last) / 1000 || 0); last = now; if (!still) t += dt;
+          shown += (goal - shown) * Math.min(1, dt * 5);
+          var sun = HZ + 10 - 46 * shown, sx = 262, wob = function (k) { return Math.round(Math.sin(t * 0.22) * k); };
+          s.drawImage(sky, 0, 0);
+          s.globalCompositeOperation = 'lighter'; s.globalAlpha = 0.6 + shown * 0.4; s.drawImage(glow, sx - 240, sun - 135); s.globalAlpha = 1; s.globalCompositeOperation = 'source-over';
+          var drift = Math.round(t * 3) % W; s.drawImage(clouds, drift, 0); s.drawImage(clouds, drift - W, 0);
+          for (var y = -13; y <= 13; y++) { var r = Math.floor(Math.sqrt(170 - y * y)); s.fillStyle = Math.abs(y) < 11 ? '#fff6d6' : '#ffe2a0'; s.fillRect(sx - r, Math.round(sun) + y, r * 2 + 1, 1); }
+          s.drawImage(far, wob(2), 0); s.drawImage(mid, wob(5), 0); s.drawImage(stacks, wob(9), 0);
+          out.drawImage(scene, 0, 0, W, HZ, 0, 0, W, HZ);
+          // The sea is the sky upside down, broken into ripples that grow toward the viewer.
+          for (var v = 0; v < H - HZ; v++) {
+            var d = v / (H - HZ), dx = Math.round(Math.sin(v * 0.9 + t * 2.2) * (0.6 + d * 5) + Math.sin(v * 0.31 - t * 1.3) * d * 4), from = Math.max(0, HZ - 1 - Math.round(v * 1.25 + Math.sin(v * 0.7 + t * 1.8) * d * 6));
+            out.drawImage(scene, 0, from, W, 1, dx, HZ + v, W, 1);
+            if (dx > 0) out.drawImage(scene, 0, from, 1, 1, 0, HZ + v, dx, 1); else if (dx < 0) out.drawImage(scene, W - 1, from, 1, 1, W + dx, HZ + v, -dx, 1);
+          }
+          var g = out.createLinearGradient(0, HZ, 0, H); g.addColorStop(0, 'rgba(60,40,96,0.12)'); g.addColorStop(1, 'rgba(18,22,66,0.72)'); out.fillStyle = g; out.fillRect(0, HZ, W, H - HZ);
+          out.fillStyle = 'rgba(255,232,190,0.8)'; out.fillRect(0, HZ, W, 1);
+          for (var n = 0; n < 90; n++) {
+            var p = noise(n + 5), gy = Math.round(HZ + 3 + p * p * 92), spread = 6 + (gy - HZ) * 0.75, a = Math.sin(t * (2 + noise(n) * 3) + n * 2.4);
+            if (a > 0.1) { out.fillStyle = 'rgba(255,' + (214 + Math.round(noise(n + 7) * 30)) + ',160,' + (a * 0.85).toFixed(2) + ')'; out.fillRect(Math.round(sx + (noise(n + 31) - 0.5) * 2 * spread), gy, 2 + Math.round(p * 6), 1); }
+          }
+          if (live) requestAnimationFrame(draw);
+        }
+        var fill = root.querySelector('.fill'), step = function (k) { goal = Math.max(goal, Math.min(1, k)); fill.style.width = goal * 100 + '%'; root.setAttribute('aria-valuenow', Math.round(goal * 100)); };
+        requestAnimationFrame(draw);
+
+        // The wordmark waits a moment for its typeface instead of swapping in front of you.
+        var mark = root.querySelector('h1'), show = function () { mark.classList.add('is-in'); };
+        var css = document.querySelector('link[href*="fonts.googleapis"]'), face = function () { document.fonts.load('700 40px Fredoka').then(show, show); };
+        if (css.media === 'all') face(); else css.addEventListener('load', face);
+        setTimeout(show, 900);
+
+        // Files in: count the scripts and styles this page asked for as they finish.
+        document.addEventListener('DOMContentLoaded', count); window.addEventListener('load', count);
+        var timer = setInterval(count, 80);
+        function count() {
+          var want = [].map.call(document.querySelectorAll('link[rel=modulepreload], script[type=module][src], link[rel=stylesheet][href*="assets"]'), function (e) { return e.href || e.src; });
+          var got = want.filter(function (u) { return performance.getEntriesByName(u).length; }).length;
+          if (want.length) step(0.04 + 0.44 * got / want.length);
+        }
+        window.addEventListener('error', function (e) { if (live && (e.message || e.target.tagName === 'SCRIPT')) root.querySelector('span').textContent = 'The game could not start. Reload the page to try again.'; }, true);
+        window.__boot = {
+          step: function (k) { clearInterval(timer); step(k); root.querySelector('span').textContent = 'Packing bait and lanterns'; },
+          done: function () { clearInterval(timer); step(1); root.classList.add('is-done'); setTimeout(function () { live = false; root.remove(); }, still ? 0 : 650); },
+        };
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

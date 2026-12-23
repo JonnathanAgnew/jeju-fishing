@@ -80,6 +80,9 @@ export class Crowd {
     this.serve();
   }
 
+  /** Where everybody on foot stands, for their shadows in 3D. */
+  each(f: (x: number, y: number) => void): void { for (const p of this.strollers) f(p.x, p.y); for (const p of this.team) f(p.x, p.y); }
+
   private person(l: Look, x: number, y: number, voice: Voice): Person {
     const key = beachgoerSheet(this.scene, l), s = this.scene.add.sprite(x, y, key, 0).setOrigin(0.5, 1).setDepth(LAYER(y));
     playMove(s, key, 'idle', false);

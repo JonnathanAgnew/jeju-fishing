@@ -1,6 +1,7 @@
 // Day cycle: morning briefing, then 90 seconds of dropping, steering and reeling.
 import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, LEGENDARIES, LEGENDARY, MINIGAME, OCEAN, fishTexture, rollSpecies, rollWeightKg, speciesById, type FishTier } from '../config/fishData';
+import { fishFrame } from '../ui/art';
 import { DAY_LENGTH_SECONDS, GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
@@ -31,6 +32,7 @@ interface SwimFish {
   speed: number;
   baseY: number;
   phase: number;
+  beat: number; // swimming frame
   hooked: boolean;
   immuneUntil: number; // scene seconds; a fish that just escaped can't bite again until then
   legendary?: { aura: Phaser.GameObjects.Image; ping: number; color: number }; // v0.5 Pass 2 boss fish
@@ -219,7 +221,7 @@ export class FishingScene extends Phaser.Scene {
     const shade = Phaser.Display.Color.Interpolate.ColorWithColor(
       Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(0x3a4a8a), 4, (tier - 1) / state.sea.visibility);
     sprite.setTint(Phaser.Display.Color.GetColor(shade.r, shade.g, shade.b));
-    this.fish.push({ sprite, tier, species: sp.id, dir, speed: Phaser.Math.FloatBetween(...sp.swimSpeed) * state.sea.swimMult, baseY, phase: Math.random() * 6, hooked: false, immuneUntil: 0 });
+    this.fish.push({ sprite, tier, species: sp.id, dir, speed: Phaser.Math.FloatBetween(...sp.swimSpeed) * state.sea.swimMult, baseY, phase: Math.random() * 6, beat: Math.random() * 4, hooked: false, immuneUntil: 0 });
   }
 
   /**
@@ -240,8 +242,17 @@ export class FishingScene extends Phaser.Scene {
     const sprite = this.add.image(x, floor, fishTexture(pick.id)).setDepth(10).setFlipX(dir === -1).setTint(0x2a1e3a);
     this.fish.push({
       sprite, tier: 5, species: pick.id, dir, speed: Phaser.Math.FloatBetween(...pick.swimSpeed) * 0.6, baseY: floor, phase: 0,
-      hooked: false, immuneUntil: 0, legendary: { aura, ping: Phaser.Math.FloatBetween(1, 2.5), color },
+      beat: Math.random() * 4, hooked: false, immuneUntil: 0, legendary: { aura, ping: Phaser.Math.FloatBetween(1, 2.5), color },
     });
+  }
+
+  /** Beat the tail: `rate` is in frames per second. */
+  private swim(f: SwimFish, dt: number, rate: number) {
+    f.beat += dt * rate;
+    const key = fishFrame(this, f.species, Math.floor(f.beat));
+    if (f.sprite.texture.key === key) return;
+    f.sprite.setTexture(key);
+    f.legendary?.aura.setTexture(key);
   }
 
   /** Legendary telegraph: shimmer pulse and a faint sonar ping + ring when the hook is deep. */
@@ -266,6 +277,7 @@ export class FishingScene extends Phaser.Scene {
       if (f.hooked) continue;
       f.phase += dt;
       f.sprite.x += f.dir * f.speed * dt;
+      this.swim(f, dt, 4 + f.speed * 0.13);
       f.sprite.y = f.baseY + Math.sin(f.phase * 1.4) * 3;
       if (f.sprite.x < -40) f.sprite.x = GAME_WIDTH + 30;
       if (f.sprite.x > GAME_WIDTH + 40) f.sprite.x = -30;
@@ -569,6 +581,7 @@ export class FishingScene extends Phaser.Scene {
         if (mg.inZone) audio.ratchet(0.3);
         this.hookY = Phaser.Math.Linear(this.hookedFromY, OCEAN.surfaceY + 6, mg.progress);
         const f = this.hooked!;
+        this.swim(f, dt, 20);
         f.sprite.x = this.hookX + Math.sin(this.elapsed * (10 + f.tier * 3)) * (2 + f.tier);
         f.sprite.y = this.hookY + 6 - this.yank;
         f.sprite.angle = Math.sin(this.elapsed * 14) * 12 - this.yank * 1.5;

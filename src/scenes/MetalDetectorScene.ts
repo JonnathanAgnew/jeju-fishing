@@ -5,6 +5,8 @@
 import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
 import { BEACH, HUNT } from '../config/detectorData';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { BeachState } from '../render3d/MinigameBackdrops3D';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { DetectorHunt, type Target } from '../systems/DetectorHunt';
@@ -16,6 +18,7 @@ import { playerSheet, playMove } from '../ui/detector/people';
 import { DetectorOverlay } from '../ui/dom/detectorOverlay';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
+const BEACH_3D = backdropModule<BeachState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.BeachBackdrop3D));
 const INK = 0x17151f;
 const VIEW_W = 480, VIEW_H = 270;
 const REPATH = 0.12; // seconds between looks at where a held press points
@@ -94,6 +97,11 @@ export class MetalDetectorScene extends Phaser.Scene {
     this.ui.power(this.hunt.battery);
     this.ui.message(window.matchMedia('(pointer: coarse)').matches ? 'Tap the sand to walk there. Follow the beeps.' : 'Walk with WASD, or click the sand. Follow the beeps.');
     this.bindInput();
+    attachBackdrop<BeachState>(this, {
+      module: BEACH_3D,
+      state: () => ({ tide: () => this.beach.tide, walkers: (f) => { f(this.hunt.x, this.hunt.y); this.crowd.each(f); } }),
+      on3d: (on) => { this.beach.in3d = on; showArt(this, this.beach.scenery, !on); },
+    });
   }
 
   // ------------------------------------------------------------------ input
