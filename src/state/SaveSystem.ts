@@ -54,6 +54,7 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v6 -> v7: adds `grillLevel`; every older save starts on the Lv.1 camping grill.
  * v5 -> v6: adds the pier side activities (orders, traps, day stamps, stocks); all default in fromSave().
  * v4 -> v5: adds `catCosmetics` and `journal.stats`; both default safely in fromSave().
  */
@@ -80,6 +81,8 @@ export function migrate(raw: unknown): SaveData {
   // v4 -> v5 (v0.5 Pass 2): the dock cat's look and per-species logbook records are new. Nothing moves:
   // fromSave() gives the classic orange tabby and builds records from the existing species tallies.
   // v5 -> v6 (v0.6 Pass 1): pier side activities are new. Nothing moves: a missing container starts empty.
+  // v6 -> v7 (v0.7 Pass 1): the Beach Grill has tiers now. No grill on record means the starter one.
+  d.grillLevel = d.grillLevel ?? 1;
   d.version = SAVE_VERSION;
   return d;
 }

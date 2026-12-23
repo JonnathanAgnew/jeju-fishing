@@ -1,4 +1,4 @@
-// Boats (cooler capacity), rods (Lv.1-5 stats), and locked future locations.
+// Boats (cooler capacity), rods (Lv.1-6 stats), Beach Grill tiers (grill slots), and locked future locations.
 export interface BoatDef { level: number; name: string; cooler: string; capacity: number; cost: number; }
 export interface RodDef {
   level: number; name: string; cost: number;
@@ -27,6 +27,16 @@ export const RODS: RodDef[] = [
   { level: 4, name: 'Graphite Rod', cost: 750, dropSpeed: 100, reelSpeed: 135, reelMult: 1.25, chaosMult: 0.92, tensionMult: 1.3, zoneBonus: 0.02 },
   { level: 5, name: 'Carbon Rod', cost: 1500, dropSpeed: 115, reelSpeed: 152, reelMult: 1.38, chaosMult: 0.88, tensionMult: 1.45, zoneBonus: 0.03 },
   { level: 6, name: 'Halla Master Rod', cost: 2800, dropSpeed: 130, reelSpeed: 170, reelMult: 1.5, chaosMult: 0.85, tensionMult: 1.6, zoneBonus: 0.04 },
+];
+
+export type GrillLevel = 1 | 2 | 3;
+export interface GrillDef { level: GrillLevel; name: string; blurb: string; slots: number; cost: number; }
+
+/** v0.7: Location 1 grill ladder. Tiers only add slots: heat, lid, cooking and payout rules never change. */
+export const GRILL_UPGRADES: GrillDef[] = [
+  { level: 1, name: 'Portable Camping Grill', blurb: 'Tabletop charcoal grill', slots: 1, cost: 0 },
+  { level: 2, name: 'Backyard Kettle Grill', blurb: 'Round charcoal kettle on wheels', slots: 2, cost: 100 },
+  { level: 3, name: 'Beachfront Charcoal Station', blurb: 'The full-size beach grill', slots: 3, cost: 300 },
 ];
 
 /** v0.4 added one level at the bottom of BOATS and RODS: older saves shift up by this much. */

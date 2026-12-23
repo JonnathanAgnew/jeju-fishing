@@ -1,7 +1,7 @@
 // Runtime game state: persistent progress + the current day's catch/cooler/night results.
 import { CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FISH, FISH_TIERS, LEGENDARIES, SPECIES, speciesById, type FishTier } from '../config/fishData';
 import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
-import { BOATS, RODS } from '../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, RODS, type GrillLevel } from '../config/upgradeData';
 import { RIVALS } from '../config/rivalData';
 import { SEA_CONDITIONS, seaById } from '../config/seaData';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
@@ -11,8 +11,9 @@ import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmet
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
  *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
- *  v6 (v0.6 Pass 1) added the pier side activities. */
-export const SAVE_VERSION = 6;
+ *  v6 (v0.6 Pass 1) added the pier side activities;
+ *  v7 (v0.7 Pass 1) added the Beach Grill tier. */
+export const SAVE_VERSION = 7;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
 export const CRAVINGS_UNLOCK_DAY = 6;
 
@@ -177,6 +178,7 @@ export interface SaveData {
   reefLuxuryToppings?: ReefToppings;
   lastSurfboard?: SurfboardDesign | null;
   derbyBestScore?: number;
+  grillLevel?: GrillLevel; // v7: Beach Grill tier (GRILL_UPGRADES)
 }
 
 let nextFishId = 1;
@@ -186,6 +188,8 @@ export class GameState {
   money = STARTING_MONEY;
   boatLevel = 1;
   rodLevel = 1;
+  /** v0.7 Beach Grill tier: 1 camping grill, 2 kettle, 3 full station. */
+  grillLevel: GrillLevel = 1;
   rating = STARTING_RATING;
   totalEarned = 0;
   cravings: FishTier[] = [];
@@ -223,6 +227,7 @@ export class GameState {
 
   get boat() { return BOATS[this.boatLevel - 1]; }
   get rod() { return RODS[this.rodLevel - 1]; }
+  get grill() { return GRILL_UPGRADES[this.grillLevel - 1]; }
   get capacity() { return this.boat.capacity; }
   get sea() { return seaById(this.seaId); }
 
@@ -342,7 +347,7 @@ export class GameState {
 
   toSave(): SaveData {
     return {
-      version: SAVE_VERSION, day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel,
+      version: SAVE_VERSION, day: this.day, money: this.money, boatLevel: this.boatLevel, rodLevel: this.rodLevel, grillLevel: this.grillLevel,
       rating: this.rating, totalEarned: this.totalEarned, cravings: this.cravings, sea: this.seaId, rivalRatings: this.rivalRatings,
       avatar: this.avatar, boatCosmetics: this.boatCosmetics, journal: this.journal, rivalsPassed: this.rivalsPassed,
       resumeAt: this.resumeAt, autoPackOnArrival: this.autoPackOnArrival, catCosmetics: this.catCosmetics,
@@ -359,6 +364,7 @@ export class GameState {
     this.money = d.money ?? 0;
     this.boatLevel = lvl(d.boatLevel, BOATS.length);
     this.rodLevel = lvl(d.rodLevel, RODS.length);
+    this.grillLevel = lvl(d.grillLevel, GRILL_UPGRADES.length) as GrillLevel;
     this.rating = d.rating ?? STARTING_RATING;
     this.totalEarned = d.totalEarned ?? 0;
     this.cravings = Array.isArray(d.cravings) ? d.cravings : [];
