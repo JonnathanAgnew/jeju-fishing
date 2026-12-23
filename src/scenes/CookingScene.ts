@@ -353,7 +353,7 @@ export class CookingScene extends Phaser.Scene {
       if (this.grill.lidClosed) status = 'Under the lid · watch the smoke';
       else {
         const d = donenessOf(this.grill.slots[slotIdx].cook);
-        if (d === o.doneness) { st = 'ready'; status = `${d} now · double-click to serve`; }
+        if (d === o.doneness) { st = 'ready'; status = 'Ready · double-click to serve'; }
         else status = d === 'Raw' ? 'On the grill · still raw' : `On the grill · ${d}`;
       }
     }

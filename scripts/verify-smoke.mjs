@@ -120,14 +120,15 @@ async function play(browser, url, run) {
     }, GUEST_WAIT_MINUTES);
     check(waited.before === waited.after, `Guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.before} After: ${waited.after}`);
 
-    // Cook the first order exactly as asked and serve it.
+    // Cook the first order exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
     await page.locator('.cook-ticket').first().click();
     const plate = await page.evaluate(() => {
       const s = globalThis.__game.scene.getScene('Cooking');
       const slot = s.grill.slots[0];
       const order = s.seats[slot.seat]?.order;
       if (!order) return { fish: false };
-      slot.cook = { 'Light Sear': 30, Medium: 55, 'Well-Blackened': 72 }[order.doneness];
+      order.doneness = 'Well-Blackened';
+      slot.cook = 72;
       slot.seasoning = order.seasoning;
       slot.topping = order.topping;
       s.grill.temp = 35;
@@ -136,6 +137,9 @@ async function play(browser, url, run) {
     check(plate.fish && !plate.lidClosed, `The first order did not go on the open grill: ${JSON.stringify(plate)}`);
     await page.waitForTimeout(300);
     await shot('04-cooking');
+    const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
+      .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+    check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
     await page.keyboard.press('Enter');
     await page.waitForFunction(() => globalThis.__state.served.length === 1);
     const served = await page.evaluate(() => globalThis.__state.served[0]);

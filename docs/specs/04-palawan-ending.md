@@ -30,11 +30,12 @@ Needs specs 01 and 03.
 
 - **Opens when all are true:** all three locations owned, Boat and Rod at Lv.6, all four rivals passed, and a rating of 4.5 or more on
   the day it's checked. Once open, it stays open.
-- **It stays secret.** The Journal, Harbor, pause menu, title, reviews and patch notes never mention it, and there's no "???" entry.
-- **It gives nothing:** no money, medals, bonuses or stats. It costs nothing, and no day passes.
+- **It stays secret until the player has sailed.** Before that, the Journal, Harbor, pause menu, title, reviews and patch notes never mention it, and there's no "???" entry.
+- **It gives nothing:** seeing the ending adds no money, medals, bonuses or stats. It costs nothing, and no day passes. What life is like
+  afterwards, including more frequent Legendaries, belongs to spec 06.
 - **It can't be spoiled by accident or lost.** Skipping needs a two-second hold. Quitting partway puts you back at the open box.
 - **The inscription is fixed.** Keep the exact words, curly apostrophe, capital R, ellipsis and date. It is never reworded or translated.
-- **Save (next version):** `tackleBox: 'shut' | 'open' | 'sailed'`, and `resumeAt` gains `'cove'`.
+- **Save (next version):** `oldBox: 'shut' | 'open' | 'sailed'`, and `resumeAt` gains `'shore'`. The names are plain because players can read their save.
 
 ## Where it goes
 
@@ -57,6 +58,7 @@ Unit, in `tests/tackleBox.test.ts`:
 - [ ] Opening, sailing, returning and sailing again change neither money, day, rating, journal nor gear.
 - [ ] No text in the Journal, reviews, pier unlocks or shop data contains "Palawan", "tackle", "retire" or "Polaroid".
 - [ ] A save from the version before loads with its progress intact and the box shut. One that already meets every condition finds it open.
+- [ ] The JSON of a new save, and of one with the box open, contains none of those words either.
 - [ ] Quitting during the voyage and continuing returns to the Harbor with the box open.
 
 Screenshots, from a smoke run with a finished save:
