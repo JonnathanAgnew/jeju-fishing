@@ -6,7 +6,7 @@ import { fruitIcon } from './fruitArt';
 
 export const STAND_W = 76, STAND_H = 84;
 /** Jug interior in stand pixels, for pour effects. */
-export const STAND_JUG = { x: 41, y: 33, w: 22, h: 27 };
+export const STAND_JUG = { x: 40, y: 24, w: 24, h: 36 };
 
 export interface JugLook {
   /** Juice color, or null for an empty jug. */
@@ -33,7 +33,7 @@ export function paintJug(p: Px, x: number, y: number, w: number, h: number, look
         const deep = (y + j - top) / h;
         p.set(i, y + j, y + j === top ? mix(look.tint!, 0xffffff, 0.55) : mix(look.tint!, e > 0.72 ? 0x3a1020 : 0xffffff, e > 0.72 ? 0.2 : 0.12 - deep * 0.12));
         if (y + j > top + 2 && hash(i, j) > 0.965) p.set(i, y + j, mix(look.tint!, 0xffffff, 0.6));
-      } else p.set(i, y + j, 0xd8f2f4, e > 0.7 ? 0.24 : 0.34);
+      } else p.set(i, y + j, 0xa6e2ec, e > 0.7 ? 0.26 : 0.4);
     }
     p.set(x0 - 1, y + j, 0x4f7f8c); p.set(x1 + 1, y + j, 0x3c6672);
     if (j > 3 && j < h - 4) { p.set(x0 + 1, y + j, 0xffffff, 0.85); if (w > 16 && j < h * 0.6) p.set(x0 + 2, y + j, 0xffffff, 0.5); p.set(x1 - 1, y + j, 0xffffff, 0.35); }

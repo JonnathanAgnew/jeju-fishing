@@ -6,9 +6,13 @@ import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { SEASONING_COLORS, TOPPING_COLORS } from '../config/cookingData';
 import type { CatCosmetics } from '../config/catCosmeticsData';
+import { FRUITS, fruitById, type FruitId } from '../config/fruitStandData';
 import type { GrillLevel } from '../config/upgradeData';
 import type { SurfboardDesign } from '../state/GameState';
 import { GRATE_Y, GRILL_LAYOUTS } from '../ui/cooking/grillTierArt';
+import { STAND_AT } from '../ui/cooking/juicerStand';
+import { fruitIcon } from '../ui/fruit/fruitArt';
+import { paintStand } from '../ui/fruit/standArt';
 import { drawBoard, shapeOf } from '../ui/surf/boardArt';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { coals, WOOD } from './art/backdrops';
@@ -29,9 +33,8 @@ export interface GrillSetState {
   lidClosed: boolean;
   cat: CatCosmetics;
   surfboard: SurfboardDesign | null;
-  /** Glasses of Hallabong Ade still on the prep table. */
-  ade: number;
-  adeIcon: HTMLCanvasElement | null;
+  /** The fruit squeezing stand and how full its jug is (0-1), or null without one. */
+  juicer: { fruit: FruitId; level: number } | null;
   neon: HTMLCanvasElement | null;
 }
 /** What the scene hands over every frame. */
@@ -92,6 +95,67 @@ function contact(map: THREE.Texture, w: number, d: number): THREE.Mesh<THREE.Pla
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, opacity: 0, depthWrite: false }));
   m.renderOrder = 6;
   return m;
+}
+
+/**
+ * The fruit squeezing stand, built in Phaser px: x from its middle, y up from the deck, z toward the viewer.
+ * Same parts and places as the pixel stand (ui/fruit/standArt).
+ */
+class JuiceStand extends THREE.Group {
+  private juice: THREE.Mesh<THREE.CylinderGeometry, THREE.MeshStandardMaterial>;
+  private top: THREE.Mesh<THREE.CircleGeometry, THREE.MeshStandardMaterial>;
+  private fruit: Billboard[] = [];
+
+  constructor() {
+    super();
+    const art = paintStand({ tint: null, fill: 0 });
+    const cut = (x: number, y: number, w: number, h: number) => pixTex(makeCanvas(w, h, (c) => c.drawImage(art, -x, -y)));
+    // Cart: planked front with its chalkboard, counter, feet.
+    const side = darkWood([0.4, 0.3]), front = new THREE.MeshStandardMaterial({ map: cut(5, 65, 66, 15), roughness: 0.85 });
+    this.add(box(66, 16, 24, [side, side, side, side, front, side], 0, 11, 0), box(74, 4, 30, wood([1.4, 0.4]), 0, 21, 0));
+    for (const x of [-28, 28]) this.add(box(6, 3, 22, side, x, 1.5, 0));
+    // Awning: striped cloth sloping to a scalloped edge, on four posts.
+    for (const x of [-31, 31]) for (const z of [-12, 5]) this.add(box(3, z > 0 ? 52 : 55, 3, wood([0.1, 1]), x, z > 0 ? 49 : 50.5, z));
+    const cloth = new THREE.MeshStandardMaterial({ map: cut(2, 4, 72, 5), roughness: 0.9 });
+    const roof = box(74, 1.5, 24, cloth, 0, 77, -4); roof.rotation.x = 0.16; this.add(roof);
+    const hem = new THREE.Mesh(new THREE.PlaneGeometry(74, 7), new THREE.MeshStandardMaterial({ map: cut(2, 7, 72, 8), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 }));
+    hem.position.set(0, 72, 8); this.add(hem);
+    // Lever press.
+    const drum = (r0: number, r1: number, h: number, m: THREE.Material, x: number, y: number, z = 0) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 16), m); o.position.set(x, y, z); o.castShadow = true; this.add(o); return o; };
+    const metal = steel(), dark = flat(0x5c6880, 0.5);
+    this.add(box(20, 3, 14, dark, -19, 24.5, 0), box(3, 33, 3, metal, -12, 40, -2), box(15, 3, 4, dark, -18, 55, -2));
+    drum(6.5, 5, 7, metal, -20, 33); drum(1.6, 1.6, 10, metal, -20, 47); drum(4.5, 4.5, 2, dark, -20, 42);
+    const arm = rod(v3(-25, 55, -1), v3(-31, 65, 7), 1, metal); this.add(arm, rod(v3(-31, 65, 7), v3(-33, 69, 10), 1.8, flat(0xe0503c, 0.5)));
+    // Fruit waiting beside it.
+    for (const [x, z] of [[-3, 6], [-10, 11]]) {
+      const b = new Billboard(fruitIcon(FRUITS[0].id), x, 23, z, 0.35, 8);
+      for (const f of FRUITS) b.add2(f.id, fruitIcon(f.id));
+      this.fruit.push(b); this.add(b);
+    }
+    // The giant jug: juice inside a glass shell, with a rim, a foot, a handle and two glints.
+    const X = 14, R = 12, Y = 23, H = 37, Z = 1;
+    this.juice = new THREE.Mesh(new THREE.CylinderGeometry(R - 1, R - 1, 1, 24).translate(0, 0.5, 0), new THREE.MeshStandardMaterial({ roughness: 0.35 }));
+    this.juice.position.set(X, Y + 1.5, Z); this.juice.castShadow = true;
+    this.top = new THREE.Mesh(new THREE.CircleGeometry(R - 1, 24).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.3 }));
+    const glass = new THREE.MeshStandardMaterial({ color: 0xbfe6ee, emissive: 0x7fb4c4, emissiveIntensity: 0.3, transparent: true, opacity: 0.3, roughness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+    const edge = new THREE.MeshStandardMaterial({ color: 0xe4fafc, emissive: 0x9accd6, emissiveIntensity: 0.45, roughness: 0.15 });
+    const shell = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.5, R, H, 28, 1, true), glass); shell.position.set(X, Y + H / 2, Z); shell.renderOrder = 4;
+    const ring = (r: number, tube: number, y: number) => { const o = new THREE.Mesh(new THREE.TorusGeometry(r, tube, 6, 28).rotateX(Math.PI / 2), edge); o.position.set(X, y, Z); return o; };
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(8, 1.3, 8, 20, Math.PI).rotateZ(-Math.PI / 2), edge); handle.position.set(X + R - 1, Y + H * 0.52, Z);
+    const glint = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthWrite: false });
+    for (const [x, w, h] of [[-7, 1.6, 26], [-4.4, 0.8, 16]]) { const g = new THREE.Mesh(new THREE.PlaneGeometry(w, h), glint); g.position.set(X + x, Y + 6 + h / 2, Z + R - 1); g.renderOrder = 5; this.add(g); }
+    this.add(this.juice, this.top, shell, ring(R - 1.4, 0.8, Y + H), ring(R, 0.9, Y + 1), handle);
+  }
+
+  set({ fruit, level }: { fruit: FruitId; level: number }): void {
+    const tint = fruitById(fruit).tint;
+    this.juice.visible = this.top.visible = level > 0;
+    this.juice.scale.y = Math.max(0.01, level * 32);
+    this.top.position.set(this.juice.position.x, this.juice.position.y + level * 32 + 0.1, this.juice.position.z);
+    // Lit from within a little, so the juice keeps its colour under the moon.
+    for (const [m, k] of [[this.juice.material, 0], [this.top.material, 0.45]] as const) { m.color.setHex(tint).lerp(new THREE.Color(0xffffff), k); m.emissive.copy(m.color); m.emissiveIntensity = 0.32; }
+    this.fruit.forEach((b) => b.frame(fruit));
+  }
 }
 
 // ---------- the three grills ----------
@@ -383,7 +447,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
   private coalEmbers: Embers | null = null;
   private cats: { b: Billboard; phase: number }[] = [];
   private shadows: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; px: number; py: number }[] = [];
-  private ades: Billboard[] = [];
+  private juicer: JuiceStand | null = null;
   private neon: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private neonHalo: THREE.Sprite | null = null;
   private neonNext = 5;
@@ -414,7 +478,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
 
   syncState(s: GrillSetState): void {
     this.lit = s.lit;
-    this.ades.forEach((b, i) => { b.visible = i < s.ade; });
+    if (s.juicer) this.juicer?.set(s.juicer);
     if (s.level === this.level) return;
     if (this.level) { this.scene.remove(this.model.root, this.coalEmbers!); disposeTree(this.model.root); disposeTree(this.coalEmbers!); }
     this.level = s.level;
@@ -523,7 +587,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
     const tomAt = perch(62, 190, 3.0, 1.5), look = st.cat;
     const tom = stand(playerCat(look), tomAt, 1.75, 0.42); tom.position.y += 0.05;
     tom.add2('sit', playerCat(look)).add2('blink', playerCat(look, { blink: true })).add2('flick', playerCat(look, { t: 0.5 })).add2('happy', playerCat(look, { happy: true }));
-    const queenAt = perch(446, 188, 2.6, 1.7);
+    const queenAt = st.juicer ? perch(24, 190, 2.4, 1.5) : perch(446, 188, 2.6, 1.7); // the juicer stand takes her corner
     const queen = stand(cat('queen', 'sit'), queenAt, 1.8, 0.6); queen.scale.x = -1; queen.position.y += 0.05;
     for (const f of ['sit', 'blink', 'happy', 'flick'] as CatFrame[]) queen.add2(f, cat('queen', f));
     this.cats.push({ b: tom, phase: 0 }, { b: queen, phase: 2.3 });
@@ -561,27 +625,13 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
       s.add(board, box(1.9, 0.18, 0.2, wood([0.3, 0.1]), foot.x + 0.3, FLOOR + 1.9, z - 0.75), box(0.16, 1.9, 0.16, darkWood([0.1, 0.4]), foot.x - 0.5, FLOOR + 0.95, z - 0.8), box(0.16, 1.9, 0.16, darkWood([0.1, 0.4]), foot.x + 1.1, FLOOR + 0.95, z - 0.8));
     }
 
-    // Prep table: spice jars above, sauce bottles and the ade tray below.
-    const tb = onLevel(433, 166, FLOOR), tz = tb.z, tx = tb.x;
-    const topY = FLOOR + 1.4, upY = FLOOR + 2.5, tw = 7.4;
-    s.add(box(tw, 0.18, 2, wood([2, 0.4]), tx, topY, tz), box(tw, 0.16, 0.9, wood([2, 0.2]), tx, upY, tz - 0.8));
-    for (const e of [-1, 1]) s.add(box(0.24, 1.4, 0.24, darkWood([0.1, 0.4]), tx + e * (tw / 2 - 0.3), FLOOR + 0.7, tz + 0.7), box(0.24, 2.6, 0.24, darkWood([0.1, 0.8]), tx + e * (tw / 2 - 0.3), FLOOR + 1.3, tz - 1.1));
-    const drum = (r0: number, r1: number, h: number, c: number, x: number, y: number, z: number, rough = 0.5) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 12), flat(c, rough)); o.position.set(x, y + h / 2, z); o.castShadow = true; s.add(o); };
-    // Same colours as the tray buttons: spice jars, then the sauces.
-    Object.values(SEASONING_COLORS).forEach((c, i) => {
-      const x = tx - 2.9 + i * 1.42, y = upY + 0.08, z = tz - 0.8;
-      drum(0.42, 0.42, 0.72, c, x, y, z); drum(0.43, 0.43, 0.26, 0xf6ecd0, x, y + 0.2, z, 0.9); drum(0.42, 0.42, 0.14, 0xdfeef4, x, y + 0.72, z, 0.2); drum(0.36, 0.4, 0.22, 0xb08a50, x, y + 0.86, z, 0.9);
-    });
-    const caps = [0xd03a2a, 0xf0c030, 0x5ab06a, 0x2a8a50];
-    Object.values(TOPPING_COLORS).slice(1).forEach((c, i) => {
-      const x = tx - 3.1 + i * 0.95, y = topY + 0.09, z = tz + 0.2;
-      drum(0.27, 0.3, 0.8, c, x, y, z); drum(0.305, 0.305, 0.22, 0xf6ecd0, x, y + 0.26, z, 0.9); drum(0.05, 0.24, 0.34, caps[i], x, y + 0.8, z);
-    });
-    if (st.adeIcon) {
-      s.add(box(3.3, 0.1, 1.2, flat(0x3f8f8c), tx + 1.95, topY + 0.14, tz + 0.25));
-      const icon = makeCanvas(st.adeIcon.width, st.adeIcon.height, (c) => c.drawImage(st.adeIcon!, 0, 0));
-      for (let i = 0; i < 8; i++) { const b = new Billboard(icon, tx + 0.75 + (i % 4) * 0.8, topY + 0.18, tz + (i < 4 ? 0.55 : 0), 0.5, 0.95); s.add(b); this.ades.push(b); }
-    }
+    // Right of the grill: the fruit squeezing stand, or the prep table until you own one.
+    if (st.juicer) {
+      const p = onLevel(STAND_AT.x + STAND_AT.w / 2, STAND_AT.y + STAND_AT.h - 1, FLOOR);
+      this.juicer = new JuiceStand(); this.juicer.position.copy(p); this.juicer.scale.setScalar((U * (EYE.back - p.z)) / EYE.back); s.add(this.juicer);
+      // Lined up by its front edge, so the near corner stays inside the frame.
+      this.juicer.position.z -= 15 * this.juicer.scale.z;
+    } else this.prepTable();
 
     // Neon fish sign on two posts behind the cook, in the gap between tickets.
     if (st.neon) {
@@ -601,6 +651,26 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
     const L = GRILL_LAYOUTS[st.level], bk = onLevel(L.fan.x + 3, L.fan.y - 6, FLOOR);
     const pail = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.48, 1.0, 14), steel()); pail.position.set(bk.x, FLOOR + 0.5, bk.z - 0.6); pail.castShadow = true; s.add(pail);
     for (let i = 0; i < 6; i++) { const c = new THREE.Mesh(new THREE.DodecahedronGeometry(0.24, 0), flat(0x1c171c, 1)); c.position.set(bk.x + Math.cos(i) * 0.3, FLOOR + 1.02, bk.z - 0.6 + Math.sin(i) * 0.3); s.add(c); }
+  }
+
+  /** Spice jars above, sauce bottles below. */
+  private prepTable(): void {
+    const s = this.scene;
+    const tb = onLevel(433, 166, FLOOR), tz = tb.z, tx = tb.x;
+    const topY = FLOOR + 1.4, upY = FLOOR + 2.5, tw = 7.4;
+    s.add(box(tw, 0.18, 2, wood([2, 0.4]), tx, topY, tz), box(tw, 0.16, 0.9, wood([2, 0.2]), tx, upY, tz - 0.8));
+    for (const e of [-1, 1]) s.add(box(0.24, 1.4, 0.24, darkWood([0.1, 0.4]), tx + e * (tw / 2 - 0.3), FLOOR + 0.7, tz + 0.7), box(0.24, 2.6, 0.24, darkWood([0.1, 0.8]), tx + e * (tw / 2 - 0.3), FLOOR + 1.3, tz - 1.1));
+    const drum = (r0: number, r1: number, h: number, c: number, x: number, y: number, z: number, rough = 0.5) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 12), flat(c, rough)); o.position.set(x, y + h / 2, z); o.castShadow = true; s.add(o); };
+    // Same colours as the tray buttons: spice jars, then the sauces.
+    Object.values(SEASONING_COLORS).forEach((c, i) => {
+      const x = tx - 2.9 + i * 1.42, y = upY + 0.08, z = tz - 0.8;
+      drum(0.42, 0.42, 0.72, c, x, y, z); drum(0.43, 0.43, 0.26, 0xf6ecd0, x, y + 0.2, z, 0.9); drum(0.42, 0.42, 0.14, 0xdfeef4, x, y + 0.72, z, 0.2); drum(0.36, 0.4, 0.22, 0xb08a50, x, y + 0.86, z, 0.9);
+    });
+    const caps = [0xd03a2a, 0xf0c030, 0x5ab06a, 0x2a8a50];
+    Object.values(TOPPING_COLORS).slice(1).forEach((c, i) => {
+      const x = tx - 3.1 + i * 0.95, y = topY + 0.09, z = tz + 0.2;
+      drum(0.27, 0.3, 0.8, c, x, y, z); drum(0.305, 0.305, 0.22, 0xf6ecd0, x, y + 0.26, z, 0.9); drum(0.05, 0.24, 0.34, caps[i], x, y + 0.8, z);
+    });
   }
 
   update(dt: number, view: PhaserView): void {

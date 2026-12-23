@@ -4,11 +4,13 @@
 //   top bar        Night X · Beach Grill, star rating, $ earned, fish left, streak, Close up, Pause
 //   ticket rail    three diner tickets, one over each guest (clicking a ticket = clicking that guest)
 //   bottom-left    ember-to-charcoal grill temperature gauge, lid toggle, Serve
+//   right          label on the fruit squeezing stand, once you own it
 //   bottom-right   seasoning and topping trays + the instant-serve hint (sits below the grill legs)
 // Everything else lets clicks fall through to the canvas (grates, guests). No patience timers anywhere.
 import Phaser from 'phaser';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
-import { REEF_GARNISH_TIP } from '../../config/cookingData';
+import { JUICE_TIP, REEF_GARNISH_TIP } from '../../config/cookingData';
+import { SQUEEZE } from '../../config/fruitStandData';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -24,6 +26,7 @@ export interface CookingHandlers {
   topping(i: number): void;
   ticket(i: number): void;
   garnish(): void;
+  juicer(): void;
 }
 
 export interface TicketView {
@@ -42,7 +45,7 @@ export interface TicketView {
   selected: boolean;
 }
 
-export interface TopView { night: number; rating: number; earned: string; fishLeft: number; ade: number; streak: number; streakPct: number; }
+export interface TopView { night: number; rating: number; earned: string; fishLeft: number; streak: number; streakPct: number; }
 
 const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 export { hexCss };
@@ -95,8 +98,10 @@ export class CookingOverlay {
   private setLeft: (s: string) => void;
   private setStreak: (s: string) => void;
   private streakOn: (b: boolean) => void;
-  private setAde: (s: string) => void = () => {};
-  private adeOut: (b: boolean) => void = () => {};
+  private juicePill: HTMLElement;
+  private juiceIcon: HTMLImageElement;
+  private juiceName: HTMLElement;
+  private standBtn: HTMLButtonElement | null = null;
   private closeBtn: HTMLButtonElement;
   private setClose: (s: string) => void;
   private tickets: TicketEls[] = [];
@@ -116,7 +121,7 @@ export class CookingOverlay {
   private toast: HTMLElement;
   private toastTimer = 0;
 
-  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[], adeIcon: HTMLCanvasElement | null = null, reefIcons: { abalone: string; uni: string } | null = null) {
+  constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[], reefIcons: { abalone: string; uni: string } | null, juicer: boolean) {
     this.layer = mountSceneUi(scene, 'ember', 'cook-ui');
 
     // ---------- top bar ----------
@@ -131,15 +136,11 @@ export class CookingOverlay {
     this.setLeft = textSlot(left);
     this.setStreak = textSlot(streak);
     this.streakOn = classSlot(streak, 'is-on');
-    // v0.6: Hallabong Ade left tonight. Only there on nights that start with some.
-    let ade: HTMLElement | null = null;
-    if (adeIcon) {
-      const n = h('span', { class: 'cook-num' });
-      const img = h('img', { class: 'cook-ade__icon', src: adeIcon.toDataURL(), alt: '', draggable: 'false' });
-      ade = h('div', { class: 'glass glass-pill cook-stat cook-ade', title: 'Hallabong Ade: one goes out with every plate for a $6 to $10 tip', 'aria-label': 'Glasses of Hallabong Ade left' }, img, n, h('span', { class: 'cook-unit' }, 'ade'));
-      this.setAde = textSlot(n);
-      this.adeOut = classSlot(ade, 'is-out');
-    }
+    // v0.8: the jug at the squeezing stand is full, so juice goes out with every plate.
+    this.juiceIcon = h('img', { class: 'cook-juice__icon', alt: '', draggable: 'false' });
+    this.juiceName = h('span', { class: 'cook-unit' });
+    this.juicePill = h('div', { class: 'glass glass-pill cook-stat cook-juice', title: 'Fresh juice goes out with every plate you serve', hidden: true },
+      this.juiceIcon, h('span', { class: 'cook-num' }, `+$${JUICE_TIP.min}-${JUICE_TIP.max}`), this.juiceName);
     this.closeBtn = glassButton('Close up', () => this.on.closeUp(), { class: 'cook-close' });
     this.setClose = textSlot(this.closeBtn);
     const pauseBtn = glassButton(pauseIcon(), () => this.on.pause(), { variant: 'icon', class: 'cook-pause', ariaLabel: 'Pause (Esc or P)' });
@@ -149,7 +150,7 @@ export class CookingOverlay {
         h('div', { class: 'glass glass-pill cook-stat cook-stat--rating', title: 'Your star rating' }, h('span', { class: 'cook-star', 'aria-hidden': 'true' }, '★'), rating),
         h('div', { class: 'glass glass-pill cook-stat cook-stat--earned' }, earned, h('span', { class: 'cook-unit' }, 'earned')),
         h('div', { class: 'glass glass-pill cook-stat' }, left, h('span', { class: 'cook-unit cook-unit--left' }, 'fish left')),
-        ade, streak),
+        this.juicePill, streak),
       h('div', { class: 'cook-top__group cook-top__group--end' }, this.closeBtn, pauseBtn));
 
     // ---------- ticket rail ----------
@@ -208,7 +209,10 @@ export class CookingOverlay {
 
     this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
 
-    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, this.toast);
+    // v0.8: label on the squeezing stand's front. The stand itself is a Phaser zone.
+    if (juicer) this.standBtn = glassButton('', () => this.on.juicer(), { class: 'cook-stand' });
+
+    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, ...(this.standBtn ? [this.standBtn] : []), this.toast);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
   }
 
@@ -217,8 +221,6 @@ export class CookingOverlay {
     this.setRating(v.rating.toFixed(1));
     this.setEarned(v.earned);
     this.setLeft(String(v.fishLeft));
-    this.setAde(String(v.ade));
-    this.adeOut(v.ade < 1);
     this.streakOn(v.streak >= 1);
     this.setStreak(v.streak >= 2 ? `Streak ×${v.streak} · +${v.streakPct}%` : v.streak === 1 ? 'Streak ×1' : '');
   }
@@ -282,6 +284,14 @@ export class CookingOverlay {
       this.lastServe = hasSelection;
       this.serveBtn.disabled = !hasSelection;
     }
+  }
+
+  /** The jug: null while it still needs squeezing (`done` fruits are in), or what flows from it. */
+  setJuice(flowing: { icon: string; name: string } | null, done: number): void {
+    this.juicePill.hidden = !flowing;
+    if (flowing) { this.juiceIcon.src = flowing.icon; this.juiceName.textContent = flowing.name.toLowerCase(); }
+    this.standBtn!.hidden = !!flowing;
+    this.standBtn!.replaceChildren(h('span', {}, done ? `Squeeze juice ${done}/${SQUEEZE.fruits}` : 'Squeeze juice'), h('kbd', {}, 'J'));
   }
 
   /** Luxury Reef Garnish switch and what is left in the pantry. */

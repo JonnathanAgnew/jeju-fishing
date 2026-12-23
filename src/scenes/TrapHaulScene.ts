@@ -87,7 +87,7 @@ export class TrapHaulScene extends Phaser.Scene {
     this.landed = noLoot(); this.shown = noLoot(); this.shownCash = 0; this.bonus = 0; this.snaps = 0;
     this.count = null; this.swellSeen = 0; this.wasSwell = 'calm';
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!trapsReady()) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
+    if (!trapsReady()) { this.leaving = true; goTo(this, 'UpgradeShop', { pots: true }); return; }
 
     this.cameras.main.fadeIn(300, 236, 232, 214);
     audio.setAmbient('day');
@@ -216,7 +216,7 @@ export class TrapHaulScene extends Phaser.Scene {
     audio.click();
     audio.stopLoops();
     this.cameras.main.resetFX(); // a fade-out is ignored while the opening fade-in still runs
-    goTo(this, 'UpgradeShop', { pier: true });
+    goTo(this, 'UpgradeShop', { pots: true });
   }
 
   private showSummary(): void {

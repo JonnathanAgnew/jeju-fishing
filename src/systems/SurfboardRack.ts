@@ -24,7 +24,7 @@ export function renameRackBoard(slot: number, name: string): string {
   return b.name;
 }
 
-/** The showcase board leans on the Harbor's lantern post and beside the Beach Grill. */
+/** The showcase board stands on the Harbor pier (over the shop sign in 2D Lite) and beside the Beach Grill. */
 export function showcaseRackBoard(slot: number): void {
   const b = rackBoard(slot);
   if (!b) return;

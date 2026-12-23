@@ -1,5 +1,5 @@
 // One surfboard, any size. The outline, decal and fin geometry here is shared by the big board on the
-// shaping stands (workBoard.ts), the picker thumbnails and the little board that leans in the Harbor and
+// shaping stands (workBoard.ts), the picker thumbnails, the rack (rackArt.ts) and the little board that leans
 // at the Beach Grill. Coordinates: u runs tail (0) to nose (1); v runs across, -1 to 1 at the widest.
 import Phaser from 'phaser';
 import { BASE_COLORS, SHAPES, STRIPE_COLORS, type DecalId, type FinId, type ShapeId } from '../../config/surfboardData';
@@ -174,10 +174,15 @@ export function drawBoard(ctx: CanvasRenderingContext2D, design: SurfboardDesign
 
 export const designKey = (d: SurfboardDesign) => [d.shape, d.baseColor, d.stripeColor, d.decal, d.fins, d.art ? artKey(d.art) : ''].join('|');
 
+/** A design's drawn length where a longboard would be `len`. */
+export function boardLen(d: SurfboardDesign, len: number): number {
+  const id = shapeOf(d.shape).id;
+  return Math.round(len * (id === 'fish' ? 0.86 : id === 'shortboard' ? 0.94 : 1));
+}
+
 /** The latest custom board as an image leaning at `angle`, its tail resting on (x, footY). */
 export function addLeaningBoard(scene: Phaser.Scene, d: SurfboardDesign, o: { x: number; footY: number; len: number; angle: number; night?: boolean }): Phaser.GameObjects.Image {
-  const s = shapeOf(d.shape);
-  const len = Math.round(o.len * (s.id === 'fish' ? 0.86 : s.id === 'shortboard' ? 0.94 : 1));
+  const len = boardLen(d, o.len);
   const key = `lean-board|${designKey(d)}|${len}|${o.angle}`;
   const w = len + 12, h = len + 12;
   if (!scene.textures.exists(key)) {

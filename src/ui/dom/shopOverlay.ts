@@ -1,19 +1,21 @@
 // Harbor Shop DOM overlay (v0.3 Pass 4): "Boathouse Lantern Glass" (.theme-boathouse).
 //
-// Layout (flex column, always inside the viewport from Compact 85% to Extra Large 130%):
-//   header bar (Harbor Shop + brass wallet) / glass gear cards (Boat over Beach Grill on the left, Rod
-//   on the right) with a canvas-anchored clear column between them for the dock art / Locations
-//   boardwalk strip / bottom nav row.
-// The Rod card shrinks its own font-size with container units when the frame is short; the stacked left
-// column is measured and fitted by fitColumn(), so nothing clips.
+// Layout (flex column, always inside the viewport from Mini 50% to Extra large 150%):
+//   header bar (Harbor Shop + brass wallet + pause) / glass gear cards (Boat over Beach Grill on the
+//   left, Rod over the Fruit Juicer Stand on the right) with a canvas-anchored clear column between them
+//   for the dock art / boardwalk strip (Locations and the pier buttons) / bottom nav row.
+// Both card columns follow UI Scale in width too, so Mini opens the view up. Each one is measured and
+// fitted by fitColumn(), so nothing clips.
 // Gear previews are pixel-art snapshots shown at an integer multiple of their pixel size.
 import Phaser from 'phaser';
-import { BOATS, GRILL_UPGRADES, LOCKED_LOCATIONS, RODS } from '../../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, JUICER, LOCKED_LOCATIONS, RODS } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
 import { snapshotGrill } from '../shop/grillPreview';
+import { JUICER_H, JUICER_W, juicerPreview } from '../shop/juicerPreview';
 import { money } from '../widgets';
+import { checkIcon, coinIcon, lockIcon } from './icons';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { createPierHub, type PierHub } from './pierHub';
 import './shopOverlay.css';
@@ -22,6 +24,7 @@ export interface ShopActions {
   buyBoat(): void;
   buyRod(): void;
   buyGrill(): void;
+  buyJuicer(): void;
   title(): void;
   fisher(): void;
   boatLook(): void;
@@ -29,7 +32,7 @@ export interface ShopActions {
   surfboards(): void;
   journal(): void;
   headOut(): void;
-  /** Open a Pier Activities scene. */
+  /** Open a pier scene (side game, Special Orders, pot haul). */
   play(scene: string): void;
 }
 
@@ -38,84 +41,51 @@ export interface ShopOverlay {
   refresh(): void;
   /** Wallet shimmer after a purchase. */
   celebrate(): void;
-  /** Pier Activities sheet (v0.6). close() returns true if it was open. */
-  pier: Pick<PierHub, 'open' | 'close'>;
+  /** The pier sheets. */
+  pier: Pick<PierHub, 'activities' | 'pots'>;
+  /** Where the header keeps its pause button. */
+  pauseSlot: HTMLElement;
 }
 
-/** Smallest text size the left column may use for bigger previews, as a share of the canvas width. */
-const MIN_COL_TEXT = 0.0106;
+/** Smallest text a card column may use for bigger previews, as a share of its area's width: just under Normal,
+ *  so Large and Extra large spend their room on text. */
+const MIN_COL_TEXT = 0.014;
 
 interface StatRow { label: string; cur: number; next: number | null; max: number; fmt: (v: number) => string; }
 
-const NS = 'http://www.w3.org/2000/svg';
-function svg(viewBox: string, paths: string[], fill = 'currentColor'): SVGSVGElement {
-  const s = document.createElementNS(NS, 'svg');
-  s.setAttribute('viewBox', viewBox);
-  s.setAttribute('aria-hidden', 'true');
-  for (const d of paths) {
-    const p = document.createElementNS(NS, 'path');
-    p.setAttribute('d', d);
-    p.setAttribute('fill', fill);
-    s.append(p);
-  }
-  return s;
-}
-const lockIcon = () => svg('0 0 16 16', ['M4.5 7V5.2a3.5 3.5 0 0 1 7 0V7h.6c.6 0 1 .4 1 1v5.5c0 .6-.4 1-1 1H3.9c-.6 0-1-.4-1-1V8c0-.6.4-1 1-1h.6Zm1.6 0h3.8V5.2a1.9 1.9 0 0 0-3.8 0V7Z']);
-const coinIcon = () => svg('0 0 16 16', ['M8 1.5a6.5 6.5 0 1 1 0 13 6.5 6.5 0 0 1 0-13Zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm.7 1.6v.8c.8.1 1.4.6 1.6 1.3l-1.2.4c-.1-.4-.5-.6-1-.6-.6 0-.9.3-.9.6 0 .4.4.5 1.2.7 1.1.3 2 .7 2 1.8 0 .9-.6 1.5-1.7 1.7v.8H7.4v-.8c-.9-.2-1.6-.7-1.8-1.6l1.3-.4c.1.5.6.9 1.2.9.6 0 1-.3 1-.7 0-.4-.4-.5-1.2-.7-1-.3-1.9-.6-1.9-1.8 0-.8.6-1.4 1.5-1.6v-.8h1.2Z']);
-const checkIcon = () => svg('0 0 16 16', ['M6.4 11.6 2.8 8l1.1-1.1 2.5 2.5 5.7-5.7 1.1 1.1-6.8 6.8Z']);
-
-/**
- * A crisp pixel-art preview: the image is sized to the largest integer multiple of its pixels that fits.
- * Without `observers` the size comes from the column's --pv-w / --pv-h instead (see fitColumn).
- */
-function pixelPreview(observers: ResizeObserver[] | null, render: (cb: (img: HTMLImageElement) => void) => void, tone: 'now' | 'next' | 'yours', caption: string): HTMLElement {
+/** A crisp pixel-art preview. Its size comes from the column's --pv-w / --pv-h (see fitColumn). */
+function pixelPreview(render: (cb: (img: HTMLImageElement) => void) => void, tone: 'now' | 'next' | 'yours', caption: string): HTMLElement {
   const img = h('img', { class: 'pv-img', alt: caption, draggable: 'false' });
   const frame = h('div', { class: 'pv-frame' }, img, h('span', { class: `pv-chip pv-chip--${tone}` }, tone === 'now' ? 'Now' : tone === 'next' ? 'Next' : 'Yours'));
-  const slot = h('figure', { class: 'pv-slot' }, frame, h('figcaption', { class: 'pv-cap' }, caption));
   render((src) => { img.src = src.src; });
-  if (!observers) return slot;
-  const fit = () => {
-    const w = slot.clientWidth;
-    if (!w) return;
-    const em = parseFloat(getComputedStyle(slot).fontSize) || 16;
-    const dpr = window.devicePixelRatio || 1;
-    const maxH = em * 4.9;
-    const n = Math.max(1, Math.floor(Math.min((w * dpr) / PREVIEW_W, (maxH * dpr) / PREVIEW_H)));
-    img.style.width = `${(n * PREVIEW_W) / dpr}px`;
-    img.style.height = `${(n * PREVIEW_H) / dpr}px`;
-  };
-  const ro = new ResizeObserver(fit);
-  ro.observe(slot);
-  observers.push(ro);
-  return slot;
+  return h('figure', { class: 'pv-slot' }, frame, h('figcaption', { class: 'pv-cap' }, caption));
 }
 
 /**
- * Fit the stacked Boat + Beach Grill cards into the space between the header and the boardwalk: the
- * largest pixel multiple for the previews that still leaves readable text, then the largest text size.
+ * Fit a column of stacked cards into the space between the header and the boardwalk: the largest pixel
+ * multiple for the previews that still leaves readable text, then the largest text size.
  */
 function fitColumn(area: HTMLElement, col: HTMLElement): void {
   const H = area.clientHeight, W = col.clientWidth;
   if (!H || !W) return;
   const dpr = window.devicePixelRatio || 1;
-  const base = parseFloat(getComputedStyle(area).fontSize) || 16; // 1em at the chosen UI Scale
+  // 1em at the chosen UI Scale, capped so the widest title row still fits.
+  const base = Math.min(parseFloat(getComputedStyle(area).fontSize) || 16, W / 24);
   const readable = Math.min(base, area.clientWidth * MIN_COL_TEXT);
-  const previews = col.children.length;
+  const n2 = Math.max(1, Math.floor((W * 0.21 * dpr) / JUICER_W));
+  col.style.setProperty('--stand-w', `${(n2 * JUICER_W) / dpr}px`);
+  col.style.setProperty('--stand-h', `${(n2 * JUICER_H) / dpr}px`);
   const set = (n: number, em: number) => {
     col.style.setProperty('--pv-w', `${(n * PREVIEW_W) / dpr}px`);
     col.style.setProperty('--pv-h', `${(n * PREVIEW_H) / dpr}px`);
     col.style.fontSize = `${em}px`;
   };
+  const fits = (n: number, em: number) => { set(n, em); return col.offsetHeight <= H; };
   for (let n = Math.max(1, Math.floor((W * 0.44 * dpr) / PREVIEW_W)); n >= 1; n--) {
-    let em = base;
-    for (let i = 0; i < 6; i++) {
-      set(n, em);
-      const over = col.offsetHeight - H;
-      if (over <= 0) break;
-      const art = (previews * n * PREVIEW_H) / dpr;
-      em = Math.max(4, Math.floor(Math.min(em - 0.1, (em * (H - art)) / (H + over - art)) * 10) / 10);
-    }
-    if (n === 1 || (em >= readable && col.offsetHeight <= H)) return;
+    if (fits(n, base)) return;
+    let lo = 4, hi = base;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2; if (fits(n, mid)) lo = mid; else hi = mid; }
+    if (n === 1 || lo >= readable) { set(n, lo); return; }
   }
 }
 
@@ -133,41 +103,38 @@ function pips(level: number, max: number): HTMLElement {
 
 export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOverlay {
   const layer = mountSceneUi(scene, 'boathouse', 'shop-ui');
-  const observers: ResizeObserver[] = [];
-  const dropObservers = () => { observers.forEach((o) => o.disconnect()); observers.length = 0; };
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, dropObservers);
 
   // ---- Header ----
   const walletText = h('span', { class: 'wallet__amt' });
   const wallet = h('div', { class: 'wallet', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'wallet__coin' }, coinIcon()), walletText);
-  const head = h('header', { class: 'glass shop-head' }, h('h1', { class: 'shop-title' }, 'Harbor Shop'), wallet);
+  const pauseSlot = h('span', { class: 'pause-slot' });
+  const head = h('header', { class: 'glass shop-head' }, h('h1', { class: 'shop-title' }, 'Harbor Shop'), h('div', { class: 'shop-head__end' }, wallet, pauseSlot));
 
   // ---- Cards ----
   const row = h('div', { class: 'cards-row' });
   const cards = h('main', { class: 'shop-cards' }, row);
-  let column: HTMLElement | null = null;
-  const fit = () => { if (column?.isConnected) fitColumn(cards, column); };
+  const fit = () => { for (const col of row.children) fitColumn(cards, col as HTMLElement); };
   const cardsRo = new ResizeObserver(fit);
   cardsRo.observe(cards);
   scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => cardsRo.disconnect());
   void document.fonts.ready.then(fit);
 
-  // ---- Pier Activities (v0.6): button on the boardwalk, sheet over the whole screen ----
+  // ---- Pier: buttons on the boardwalk, sheets over the whole screen ----
   const pier = createPierHub(layer, { play: act.play, bought: () => { refresh(); celebrate(); } });
 
   // ---- Locations boardwalk ----
   const locs = [
-    { name: 'Beach Grill', dish: 'Grilled catch', open: true },
-    ...LOCKED_LOCATIONS.map((l) => ({ name: l.name, dish: l.dish, open: false })),
+    { name: 'Beach Grill', open: true },
+    ...LOCKED_LOCATIONS.map((l) => ({ name: l.name, open: false })),
   ];
   const strip = h('section', { class: 'glass boardwalk', 'aria-label': 'Locations' },
     h('h2', { class: 'boardwalk__title' }, 'Locations'),
     ...locs.map((l) => h('div', { class: `loc ${l.open ? 'loc--open' : 'loc--soon'}` },
       l.open ? h('span', { class: 'loc__dot', 'aria-hidden': 'true' }) : h('span', { class: 'loc__lock' }, lockIcon()),
       h('span', { class: 'loc__text' },
-        h('span', { class: 'loc__name' }, l.open ? l.name : `${l.name} · ${l.dish}`),
+        h('span', { class: 'loc__name' }, l.name),
         h('span', { class: 'loc__status' }, l.open ? 'Open now' : 'Coming soon')))),
-    pier.button);
+    h('div', { class: 'pier-buttons' }, ...pier.buttons));
 
   // ---- Bottom nav ----
   const headOut = glassButton('', act.headOut, { variant: 'primary', class: 'head-out' });
@@ -191,10 +158,10 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     const max = BOATS[BOATS.length - 1].capacity;
     const previews = next
       ? h('div', { class: 'pv-row' },
-        pixelPreview(null, (cb) => snapshotBoat(scene, look, cb), 'now', cur.name),
+        pixelPreview((cb) => snapshotBoat(scene, look, cb), 'now', cur.name),
         h('span', { class: 'pv-arrow', 'aria-hidden': 'true' }, '→'),
-        pixelPreview(null, (cb) => snapshotBoat(scene, { ...look, level: lvl + 1 }, cb), 'next', next.name))
-      : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview(null, (cb) => snapshotBoat(scene, look, cb), 'yours', cur.name));
+        pixelPreview((cb) => snapshotBoat(scene, { ...look, level: lvl + 1 }, cb), 'next', next.name))
+      : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview((cb) => snapshotBoat(scene, look, cb), 'yours', cur.name));
 
     // Cooler slot bar: yellow is what you carry now, emerald what the next boat adds.
     const track = h('div', { class: 'slots' });
@@ -232,10 +199,10 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     const next = lvl < GRILL_UPGRADES.length ? GRILL_UPGRADES[lvl] : null;
     const previews = next
       ? h('div', { class: 'pv-row' },
-        pixelPreview(null, (cb) => snapshotGrill(scene, lvl, cb), 'now', cur.name),
+        pixelPreview((cb) => snapshotGrill(scene, lvl, cb), 'now', cur.name),
         h('span', { class: 'pv-arrow', 'aria-hidden': 'true' }, '→'),
-        pixelPreview(null, (cb) => snapshotGrill(scene, next.level, cb), 'next', next.name))
-      : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview(null, (cb) => snapshotGrill(scene, lvl, cb), 'yours', cur.name));
+        pixelPreview((cb) => snapshotGrill(scene, next.level, cb), 'next', next.name))
+      : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview((cb) => snapshotGrill(scene, lvl, cb), 'yours', cur.name));
 
     // 1 slot → 2 slots → 3 slots, today's highlighted.
     const steps = h('div', { class: 'g-steps', role: 'list', 'aria-label': 'Grill slots' });
@@ -270,10 +237,10 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     ];
     const previews = next
       ? h('div', { class: 'pv-row' },
-        pixelPreview(observers, (cb) => snapshotRod(scene, lvl, cb), 'now', rod.name),
+        pixelPreview((cb) => snapshotRod(scene, lvl, cb), 'now', rod.name),
         h('span', { class: 'pv-arrow', 'aria-hidden': 'true' }, '→'),
-        pixelPreview(observers, (cb) => snapshotRod(scene, lvl + 1, cb), 'next', next.name))
-      : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview(observers, (cb) => snapshotRod(scene, lvl, cb), 'yours', rod.name));
+        pixelPreview((cb) => snapshotRod(scene, lvl + 1, cb), 'next', next.name))
+      : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview((cb) => snapshotRod(scene, lvl, cb), 'yours', rod.name));
 
     const grid = h('div', { class: `stats ${next ? '' : 'stats--max'}`.trim(), role: 'table', 'aria-label': 'Rod stats' },
       h('span', { class: 'stats__h' }),
@@ -293,6 +260,23 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       cta(next, act.buyRod));
   };
 
+  /** One compact row: the bare spot beside the grill, then the stand you get for it. */
+  const juicerCard = (): HTMLElement => {
+    const art = (locked: boolean, alt: string) => h('div', { class: `pv-frame ${locked ? 'stand-pv--locked' : ''}`.trim() },
+      h('img', { class: 'stand-img', src: juicerPreview(locked), alt, draggable: 'false' }),
+      locked ? h('span', { class: 'stand-lock' }, lockIcon()) : null);
+    return h('article', { class: 'glass card card--juicer', 'aria-label': JUICER.name },
+      state.hasJuicer ? null : art(true, 'Not built yet'),
+      state.hasJuicer ? null : h('span', { class: 'pv-arrow', 'aria-hidden': 'true' }, '→'),
+      art(false, JUICER.name),
+      h('div', { class: 'card__body' },
+        h('h2', { class: 'card__title' }, JUICER.name),
+        h('p', { class: 'card__blurb' }, state.hasJuicer ? 'Open beside the Beach Grill at night.' : 'Served guests tip for a glass of juice.'),
+        state.hasJuicer
+          ? h('div', { class: 'cta-max' }, h('span', { class: 'cta-max__icon' }, checkIcon()), 'Owned')
+          : cta({ name: 'Stand', cost: JUICER.cost }, act.buyJuicer)));
+  };
+
   function cta(next: { name: string; cost: number } | null, buy: () => void): HTMLElement {
     if (!next) return h('div', { class: 'cta-max' }, h('span', { class: 'cta-max__icon' }, checkIcon()), 'Fully upgraded');
     if (state.money >= next.cost) {
@@ -307,9 +291,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     walletText.textContent = `${money(state.money)} to spend`;
     headOut.replaceChildren(h('span', {}, `Head out for Day ${state.day}`), h('span', { class: 'head-out__arrow', 'aria-hidden': 'true' }, '→'));
     if (row.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
-    dropObservers();
-    column = h('div', { class: 'cards-col' }, boatCard(), grillCard());
-    row.replaceChildren(column, rodCard());
+    row.replaceChildren(h('div', { class: 'cards-col' }, boatCard(), grillCard()), h('div', { class: 'cards-col' }, rodCard(), juicerCard()));
     fit();
     pier.refresh();
   };
@@ -320,5 +302,5 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   };
   refresh();
 
-  return { refresh, celebrate, pier };
+  return { refresh, celebrate, pier, pauseSlot };
 }

@@ -2,20 +2,21 @@
 // boat, fisher, cat and surfboard. One world, two camera framings (FRAMES).
 //
 // Harbor: the glass cards leave a clear column of about 200 canvas px in the middle and a strip above the
-// Locations bar, so the fisher and the cats stand in the column and the boat floats in the strip below.
+// Locations bar, so the fisher and the cats stand in the column with the
+// surfboard rack behind them, and the boat floats in the strip below.
 import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { CatCosmetics } from '../config/catCosmeticsData';
 import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../state/GameState';
 import type { BoatLook } from '../ui/boatArt';
 import type { CatKind, HarborCats } from '../ui/shop/harborArt';
-import { drawBoard, shapeOf } from '../ui/surf/boardArt';
 import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops';
 import { playerBoat, playerCat } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, makeWater, piling, pixTex, shack, skyDome, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
+import { SurfRack3D } from './surfRack3d';
 import { toPhaser } from './windowCamera';
 
 interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
@@ -79,6 +80,8 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   private diver = new THREE.Group();
   private gulls: { b: Billboard; phase: number }[] = [];
 
+  /** The rack stands at the back of the pier; the board on show leans on the mid mast, tail on the planks. */
+  private surf = new SurfRack3D(new THREE.Vector3(0.82, DECK_Y, -1.05), new THREE.Vector3(2.5, DECK_Y - 0.05, 1.0), -0.16);
   private boatG = new THREE.Group();
   private rodG = new THREE.Group();
   private boatKey = '';
@@ -103,7 +106,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.buildPier();
     this.buildProps(s);
     this.rodG.position.set(-2.72, DECK_Y + 0.1, 1.42);
-    this.scene.add(this.boatG, this.rodG, this.bits);
+    this.scene.add(this.boatG, this.rodG, this.surf, this.bits);
     this.refit(s);
     if (s.mode === 'harbor') this.buildCats(s.cats);
     else {
@@ -212,8 +215,8 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     const s = this.scene, crate = wood([0.5, 0.25]);
     s.add(box(1, 0.9, 1, crate, 12.4, DECK_Y + 0.45, -0.6), box(0.8, 0.7, 0.8, crate, 12.2, DECK_Y + 1.25, -0.7), box(1, 0.9, 1, crate, 13.5, DECK_Y + 0.45, -0.3), box(0.9, 0.8, 0.9, crate, 4.7, DECK_Y + 0.4, -0.7));
     for (const [x, z, c] of [[-3.0, -0.9, 0xf39a2b], [-2.45, -1.2, 0xe0402a], [-2.6, -0.6, 0xf5d94a], [5.5, -0.9, 0xe0402a], [5.9, -0.5, 0xf39a2b]]) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), flat(c)); b.position.set(x, DECK_Y + 0.3, z); b.castShadow = true; s.add(b); }
-    const net = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 1.5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, color: 0xd8c8a0, map: tex(makeCanvas(32, 32, (c) => { c.fillStyle = '#fff'; for (let i = 0; i < 32; i += 8) { c.fillRect(i, 0, 1, 32); c.fillRect(0, i, 32, 1); } }), { repeat: [2, 1] }) }));
-    net.position.set(-1.2, DECK_Y + 0.6, -1.65); net.castShadow = true; s.add(net);
+    const net = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.5, color: 0xd8c8a0, map: tex(makeCanvas(32, 32, (c) => { c.fillStyle = '#fff'; for (let i = 0; i < 32; i += 8) { c.fillRect(i, 0, 1, 32); c.fillRect(0, i, 32, 1); } }), { repeat: [1, 1] }) }));
+    net.position.set(-2.1, DECK_Y + 0.6, -1.65); net.castShadow = true; s.add(net);
     // Mooring rope coil and cleat at the pier's edge.
     const hemp = flat(0xd8b478);
     for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.34 - i * 0.05, 0.06, 6, 14), hemp); o.rotation.x = Math.PI / 2; o.position.set(-2.75, DECK_Y + 0.07 + i * 0.1, 1.45); o.castShadow = true; s.add(o); }
@@ -227,14 +230,6 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     const pose = (p: string) => person(st.avatar, p);
     this.player = this.stand(pose('idle0'), -1.75, 0.95, DECK_Y, 1.3, 0.42).add2('idle0', pose('idle0')).add2('idle1', pose('idle1')).add2('blink', pose('blink'));
 
-    if (st.surfboard) {
-      // Leans on the mid mast, tail on the planks.
-      const d = st.surfboard, id = shapeOf(d.shape).id, len = Math.round(54 * (id === 'fish' ? 0.86 : id === 'shortboard' ? 0.94 : 1)), w = 34;
-      const c = makeCanvas(w, len + 4, (ctx) => drawBoard(ctx, d, { cx: w / 2, cy: len / 2 + 2, len, angle: 9 }));
-      const b = this.stand(c, 2.72, 1.05, DECK_Y - 0.12, 1.05, 0.36);
-      b.rotation.order = 'YXZ'; b.rotation.x = -0.05;
-    }
-
     const gull = fromRows(GULL, GULL_PAL);
     for (const [x, y, z] of [[-3.15, DECK_Y + 5.36, 1.25], [8.5, DECK_Y + 3.76, 8.0]]) this.gulls.push({ b: this.stand(gull, x, z, y, 1.15, 0.4), phase: x });
   }
@@ -247,8 +242,9 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.diver.add(her, float); this.scene.add(this.diver);
   }
 
-  /** Rebuild the moored boat when its look or the rod changed. */
+  /** Rebuild what changed: the surfboards, or the moored boat and the rod. */
   private refit(s: Common): void {
+    this.surf.sync(s.boards, s.surfboard);
     const key = JSON.stringify([s.boat, s.rodLevel]); // boat first: syncState compares that part
     if (key === this.boatKey) return;
     this.boatKey = key;

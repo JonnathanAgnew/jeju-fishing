@@ -1,13 +1,16 @@
-// Pause overlay for Day and Night: Esc / P / HUD button. Freezes the scene clock and tweens.
+// Pause overlay for Day, Night and the Harbor: Esc / P / HUD button. Freezes the scene clock and tweens.
 // Holds the settings too: sound, music, UI scale, plus the Fish Journal and Return to title.
-// Drawn in HTML Liquid Glass over the canvas (nautical by day, ember at the grill); the DOM layer
-// hides itself while the Fish Journal is open on top and is removed when the scene shuts down.
+// Drawn in HTML Liquid Glass over the canvas (themed per scene); the DOM layer hides itself while the
+// Fish Journal is open on top and is removed when the scene shuts down. While open, the layer stacks
+// above every other DOM layer (.is-open in glass.css) and the rest of the UI is inert.
 import Phaser from 'phaser';
 import { audio } from '../systems/AudioManager';
 import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { goTo } from './widgets';
 import { graphicsRow } from './dom/graphicsRow';
-import { glassButton, glassSwitch, h, mountSceneUi, type GlassTheme } from './dom/UiOverlay';
+import { glassButton, glassSwitch, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
+
+const THEMES: Record<string, GlassTheme> = { Cooking: 'ember', UpgradeShop: 'boathouse' };
 
 function pauseIcon(): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
@@ -27,12 +30,14 @@ export class PauseMenu {
   private layer: HTMLElement;
   private scrim: HTMLElement | null = null;
 
-  /** canPause: return false to ignore the toggle (e.g. during the briefing or a scene transition). */
-  constructor(private scene: Phaser.Scene, private canPause: () => boolean = () => true) {
-    const theme: GlassTheme = scene.scene.key === 'Cooking' ? 'ember' : 'nautical';
-    this.layer = mountSceneUi(scene, theme, 'pause-ui');
+  /**
+   * canPause: return false to ignore the toggle (e.g. during the briefing or a scene transition).
+   * buttonHost: put the pause button in this element (e.g. a header) instead of the bottom-left corner.
+   */
+  constructor(private scene: Phaser.Scene, private canPause: () => boolean = () => true, buttonHost?: HTMLElement) {
+    this.layer = mountSceneUi(scene, THEMES[scene.scene.key] ?? 'nautical', 'pause-ui');
     const hud = glassButton(pauseIcon(), () => this.toggle(), { variant: 'icon', class: 'pause-hud', ariaLabel: 'Pause (Esc or P)' });
-    this.layer.append(hud);
+    (buttonHost ?? this.layer).append(hud);
   }
 
   toggle(): void {
@@ -47,6 +52,13 @@ export class PauseMenu {
     s.tweens.pauseAll();
     audio.stopLoops();
     this.build();
+    this.cover(true);
+  }
+
+  /** Lift the menu over every other DOM layer and make those layers inert (no clicks, no Tab stops). */
+  private cover(on: boolean): void {
+    this.layer.classList.toggle('is-open', on);
+    for (const el of uiRoot().children) if (el !== this.layer) el.toggleAttribute('inert', on);
   }
 
   private build(): void {
@@ -86,6 +98,7 @@ export class PauseMenu {
   resume(): void {
     if (!this.paused) return;
     this.paused = false;
+    this.cover(false);
     this.scene.time.paused = false;
     this.scene.tweens.resumeAll();
     if (this.scrim?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();

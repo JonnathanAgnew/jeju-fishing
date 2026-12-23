@@ -1,6 +1,6 @@
 # Jeju Fishing — CLAUDE.md
 
-**Current version: `v0.7 Alpha`** (Option A demo + the v0.2 to v0.7 passes below, HD-2D 3D backdrops since v0.7 Pass 2).
+**Current version: `v0.8 Alpha`** (Option A demo + the v0.2 to v0.8 passes below, HD-2D 3D backdrops since v0.7 Pass 2).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -147,6 +147,16 @@
 - **Testing without a GPU:** `?gfx=3d`, set `__stage3d.manual = true`, then `__stage3d.step(0.05)` draws one frame.
 - Side games, cooler, customizers, journal, transitions and night summary stay 2D.
 
+## v0.8 Alpha, Pass 1 (built): unlock ladder, juicer stand, surfboard rack, UI scale rebase
+Where this section disagrees with an older one, this one is right.
+- **Save format v8:** `hasJuicer`, `savedSurfboards` (3 slots of `CustomSurfboardData | null`), `selectedFruitId`, `unlocksSeenDay`, `crabTraps.spots`. `hallabongStock` is gone (`migrate()` pays $8 a leftover glass).
+- **Pier unlock ladder** (`PIER_UNLOCKS` in `PierActivities.ts`): Day 4 Special Orders, 5 Metal Detector, 6 Casting Derby, 7 Surfboard Shop, 8 Reef Dive, 9 Crab & Shrimp Pots. Gate with `isUnlocked(id)`; pots someone already owns stay usable. `showUnlockNews()` (`ui/dom/unlockToast.ts`) announces each once when the Harbor opens.
+- **Harbor:** Special Orders and Crab & Shrimp Pots have their own buttons (`ordersActivity()`, `potsActivity()`); the Pier Activities sheet lists the other four. `create({ pier: true })` / `({ pots: true })` reopens a sheet. Esc / P opens the shared `PauseMenu` here too.
+- **Layers:** an open pause menu is z-index 50 and makes every other layer `inert`; toasts 5, sheets 5-6. Presses on DOM UI never reach Phaser (`UiOverlay.ts`).
+- **UI Scale** (key `...-v3`): Mini 50% (factor 0.425), Normal 100% (0.85, default), Large 120% (1.02), Extra large 150% (1.275). `uiScale()` returns the raw factor. Old choices carry over.
+- **Fruit Juicer Stand** (`JUICER`, $100, replaces the Hallabong Press): `fruitStandData.ts` (10 fruits), `ui/fruit/` art, `ui/cooking/juicerStand.ts`, close-up `ui/dom/juicerOverlay.ts`. Click the stand or `J` at night: pick a fruit, cut 7, press them into one jug. The grill freezes meanwhile and nothing can fail. Then every paid plate adds a flat `JUICE_TIP` ($7-12) after all multipliers (`ledger.juiceTips`). Burnt plates take no glass.
+- **Surfboard rack:** rules in `systems/SurfboardRack.ts`, Harbor sheet `ui/SurfboardCustomizeModal.ts` (inspect, rename, put on show), painter `ui/surf/rackArt.ts`, 3D `render3d/surfRack3d.ts`. "On show" = `state.lastSurfboard`; in 2D it lies above the shop sign, in 3D it leans on the mast. Freehand paint is a 32x160 RGB565 snapshot in `SurfboardDesign.art` (`encodeBoardArt` / `sampleBoardArt`), drawn by `drawBoard` everywhere.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**
@@ -193,13 +203,13 @@ jeju-fishing/
     ├── state/       # GameState + SaveSystem (localStorage)
     ├── config/      # fishData, upgradeData, cookingData, rivalData, seaData,
     │                # avatarData, boatCosmeticsData, journalData, coolerData, ordersData, trapData,
-    │                # detectorData, hallabongData, surfboardData, reefData, derbyData
+    │                # detectorData, fruitStandData, surfboardData, reefData, derbyData
     ├── scenes/      # BootScene, TitleScene, FishingScene, CoolerSelectScene,
     │                # CookingScene, NightSummaryScene, UpgradeShopScene,
     │                # AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene,
-    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, HallabongPressScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
+    │                # SpecialOrdersScene, TrapHaulScene, MetalDetectorScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene
     ├── render3d/    # Stage3D, backdrop contract, kit3d, WindowCamera, graphicsMode, Harbor/Fishing/Grill backdrops, art/
-    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast
+    ├── systems/     # CatchMinigame, GrillMinigame, RatingSystem, AudioManager, JournalSystem, CoolerPacker, PierActivities, TrapHaul, DetectorHunt, ReefDive, DerbyCast, SurfboardRack
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 

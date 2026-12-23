@@ -30,8 +30,11 @@
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
   padding: 0.35em 0.45em 0.35em 1.05em;
   border-radius: 999px;
-  font-size: min(1em, 2.3cqw);
+  font-size: min(1em, 2cqw);
 }
+.shop-ui .shop-head__end { display: flex; align-items: center; gap: 0.5em; }
+.shop-ui .pause-slot { display: inline-flex; }
+.shop-ui .pause-slot .g-btn { font-size: max(0.84em, 9.5px); }
 .shop-ui .shop-title {
   margin: 0;
   font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -77,37 +80,23 @@
   container-name: cards;
 }
 .shop-ui .cards-row {
-  display: flex; align-items: flex-start;
-  gap: var(--gap-col);
-  max-height: 100%;
+  /* A column is 26.8em wide, up to half of what the clear middle leaves (Normal and larger). */
+  display: grid; align-items: start; justify-content: space-between;
+  grid-template-columns: repeat(2, min(26.8em, calc((100% - var(--gap-col)) / 2)));
 }
 .shop-ui .card {
-  flex: 1 1 0;
   min-width: 0;
-  display: flex; flex-direction: column; gap: 0.42em;
-  padding: 0.7em 0.85em 0.75em;
+  display: flex; flex-direction: column; gap: 0.38em;
+  padding: 0.6em 0.85em 0.65em;
   border-radius: 1.15em;
-  /* Shrink the whole card when the frame is short (Extra Large) or narrow, so it never clips.
-     (Rod card; the left column overrides this.) Natural size is about 21.5em tall and 18.5em wide. */
-  font-size: min(1em, 4.6cqh, calc((100cqw - var(--gap-col)) / 2 / 18.5));
   /* Warmer, slightly lighter glass so the dock glows through. */
   background:
     linear-gradient(180deg, rgba(255, 220, 170, 0.12) 0%, rgba(255, 255, 255, 0.03) 35%, rgba(0, 0, 0, 0.05) 100%),
     rgba(22, 30, 48, 0.58);
 }
-/* Left column: Boat over Beach Grill. fitColumn() in shopOverlay.ts sets the font-size (every card size
-   here is in em) and --pv-w / --pv-h, an exact integer multiple of the preview pixels. */
-.shop-ui .cards-col {
-  flex: 0 0 calc((100% - var(--gap-col)) / 2); min-width: 0; /* same width as the Rod card */
-  display: flex; flex-direction: column; gap: 0.55em;
-}
-.shop-ui .cards-col .card { flex: none; font-size: 1em; gap: 0.38em; padding: 0.6em 0.85em 0.65em; }
-.shop-ui .cards-col .pv-img { width: var(--pv-w, 100px); height: var(--pv-h, 44px); }
-.shop-ui .cards-col .pv-row:not(.pv-row--solo) .pv-slot { flex: 1 1 auto; } /* long names borrow room */
-.shop-ui .cards-col .pv-cap { font-size: 0.7em; }
-.shop-ui .cards-col .pv-row { gap: 0.25em; }
-.shop-ui .cards-col .pv-row--solo .pv-slot { flex: 0 1 auto; }
-.shop-ui .cards-col .cta, .shop-ui .cards-col .cta-max { margin-top: 0.1em; padding: 0.45em 0.55em 0.45em 0.95em; font-size: 0.86em; }
+/* fitColumn() in shopOverlay.ts sets a column's font-size (every card size here is in em) and --pv-w /
+   --pv-h (gear) and --stand-w / --stand-h (juicer), exact integer multiples of the preview pixels. */
+.shop-ui .cards-col { min-width: 0; display: flex; flex-direction: column; gap: 0.55em; }
 
 /* Grill card: slot ladder in the title row */
 .shop-ui .g-steps { display: flex; align-items: center; gap: 0.3em; margin-left: auto; font-size: 0.8em; font-weight: 700; white-space: nowrap; }
@@ -144,15 +133,15 @@
 
 /* Now -> Next previews */
 .shop-ui .pv-row {
-  display: flex; align-items: center; gap: 0.35em;
+  display: flex; align-items: center; gap: 0.25em;
 }
 .shop-ui .pv-row--solo { justify-content: center; }
 .shop-ui .pv-slot {
-  flex: 1 1 0; min-width: 0;
+  flex: 1 1 auto; min-width: 0; /* long names borrow room */
   margin: 0;
   display: flex; flex-direction: column; align-items: center; gap: 0.22em;
 }
-.shop-ui .pv-row--solo .pv-slot { flex: 0 1 60%; }
+.shop-ui .pv-row--solo .pv-slot { flex: 0 1 auto; }
 .shop-ui .pv-frame {
   position: relative;
   display: block;
@@ -164,13 +153,13 @@
 }
 .shop-ui .pv-img {
   display: block;
-  width: 6.25em; height: 2.75em; /* replaced by JS with an exact integer pixel multiple */
+  width: var(--pv-w, 100px); height: var(--pv-h, 44px);
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 .shop-ui .pv-chip {
   position: absolute; left: 0.3em; top: 0.3em;
-  font-size: 0.66em; font-weight: 800; line-height: 1;
+  font-size: max(0.66em, 8px); font-weight: 800; line-height: 1;
   padding: 0.28em 0.6em;
   border-radius: 999px;
   background: rgba(12, 16, 30, 0.62);
@@ -180,7 +169,7 @@
 .shop-ui .pv-chip--now, .shop-ui .pv-chip--yours { color: var(--ink-now); }
 .shop-ui .pv-chip--next { color: var(--ink-next); left: auto; right: 0.3em; }
 .shop-ui .pv-cap {
-  font-size: 0.74em; font-weight: 700; color: var(--glass-text);
+  font-size: max(0.7em, 8.5px); font-weight: 700; color: var(--glass-text);
   max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .shop-ui .pv-arrow {
@@ -252,9 +241,26 @@
 .shop-ui .bar__fill--now { background: linear-gradient(180deg, #ffe08a, #f2b632); }
 .shop-ui .bar__fill--next { background: linear-gradient(180deg, #8ef2c6, #2fbf80); box-shadow: 0 0 0.4em rgba(79, 224, 164, 0.5); }
 
+/* Fruit Juicer Stand: one compact row under the Rod card */
+.shop-ui .card--juicer { flex-direction: row; align-items: center; gap: 0.35em; padding: 0.5em 0.7em 0.5em 0.5em; container-type: inline-size; }
+.shop-ui .card--juicer .pv-arrow { margin-bottom: 0; }
+.shop-ui .card--juicer .card__body { flex: 1 1 auto; min-width: 0; margin-left: 0.4em; gap: 0.25em; }
+.shop-ui .card--juicer .card__title { font-size: 1.08em; overflow: hidden; text-overflow: ellipsis; }
+.shop-ui .card__blurb { margin: 0; font-size: max(0.76em, 8.5px); line-height: 1.2; color: var(--glass-text-soft); }
+.shop-ui .card--juicer .pv-frame { flex: none; }
+/* Mini in a small window: only the stand itself fits beside the text. */
+@container (max-width: 330px) { .shop-ui .stand-pv--locked, .shop-ui .stand-pv--locked + .pv-arrow { display: none; } }
+.shop-ui .stand-img { display: block; width: var(--stand-w, 84px); height: var(--stand-h, 66px); image-rendering: pixelated; image-rendering: crisp-edges; }
+.shop-ui .stand-lock {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%;
+  color: var(--ink-now); background: rgba(12, 16, 30, 0.62);
+}
+.shop-ui .stand-lock svg { width: 1.15em; height: 1.15em; display: block; }
+
 /* Buy / status */
-.shop-ui .cta, .shop-ui .cta-max { margin-top: 0.25em; width: 100%; }
-.shop-ui .cta { justify-content: space-between; padding: 0.55em 0.65em 0.55em 1.1em; font-size: 0.92em; }
+.shop-ui .cta, .shop-ui .cta-max { margin-top: 0.1em; width: 100%; font-size: 0.86em; }
+.shop-ui .cta { justify-content: space-between; padding: 0.45em 0.55em 0.45em 0.95em; }
 .shop-ui .cta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .shop-ui .cta-price {
   flex: none;
@@ -272,8 +278,8 @@
 .shop-ui .cta-need { flex: none; color: var(--ink-now); font-weight: 700; padding-right: 0.45em; }
 .shop-ui .cta-max {
   display: flex; align-items: center; justify-content: center; gap: 0.4em;
-  padding: 0.55em 1em; border-radius: 999px;
-  font-size: 0.92em; font-weight: 800; color: var(--ink-next);
+  padding: 0.45em 0.95em; border-radius: 999px;
+  font-weight: 800; color: var(--ink-next);
   background: rgba(79, 224, 164, 0.12);
   border: 1px solid rgba(79, 224, 164, 0.4);
 }
@@ -285,7 +291,7 @@
   display: flex; align-items: center; gap: 0.5em;
   padding: 0.4em 0.5em 0.4em 1em;
   border-radius: 1em;
-  font-size: min(1em, 2.05cqw);
+  font-size: min(1em, 1.5cqw); /* seven tiles in one row */
   /* Warm boardwalk planks under the glass. */
   background:
     repeating-linear-gradient(90deg, rgba(255, 200, 140, 0.05) 0 3.2em, rgba(0, 0, 0, 0.1) 3.2em calc(3.2em + 1px)),
@@ -297,7 +303,7 @@
   font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.02em;
 }
 .shop-ui .loc {
-  flex: 1 1 auto; min-width: 0;
+  flex: 1 1 auto; min-width: 0; max-width: 18em;
   display: flex; align-items: center; gap: 0.55em;
   padding: 0.34em 0.75em;
   border-radius: 0.8em;
@@ -327,7 +333,7 @@
 .shop-ui .shop-nav {
   flex: none;
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
-  font-size: min(1em, 2.05cqw);
+  font-size: min(1em, 1.88cqw);
 }
 .shop-ui .shop-nav__left { display: flex; gap: 0.55em; min-width: 0; }
 .shop-ui .shop-nav .g-btn { padding: 0.58em 0.95em; font-size: 0.9em; }

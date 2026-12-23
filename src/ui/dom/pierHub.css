@@ -1,14 +1,25 @@
-/* Pier Activities hub (Harbor). Scoped under .shop-ui; type sizes are em, so it follows UI Scale. */
-.shop-ui .pier-btn { flex: none; padding: 0.55em 0.6em 0.55em 1.1em; font-size: 0.94em; }
-.shop-ui .pier-btn:has(.pier-pill[hidden]) { padding-right: 1.1em; }
+/* Pier buttons and sheets (Harbor). Scoped under .shop-ui; type sizes are em, so they follow UI Scale. */
+.shop-ui .pier-buttons { flex: none; display: flex; gap: 0.45em; margin-left: auto; }
+.shop-ui .pier-btn {
+  flex-direction: column; gap: 0.22em;
+  padding: 0.36em 0.85em 0.42em; border-radius: 0.8em;
+  font-size: max(0.88em, 9.5px); line-height: 1.15;
+}
+.shop-ui .pier-btn.is-locked {
+  cursor: default; transform: none; filter: none;
+  color: var(--glass-text-soft); text-shadow: none; box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+}
 
 .shop-ui .pier-pill {
   flex: none;
-  font-size: 0.72em; font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 0.35em;
+  font-size: max(0.72em, 8.5px); font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
   padding: 0.42em 0.8em; border-radius: 999px;
   text-shadow: none;
 }
-.shop-ui .pier-pill[hidden] { display: none; }
+.shop-ui .pier-pill svg { width: 1em; height: 1em; display: block; }
 .shop-ui .pier-pill--hot { color: var(--accent-ink); background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); box-shadow: 0 0 0.8em rgba(255, 200, 100, 0.45); }
 .shop-ui .pier-pill--derby {
   color: #fff8ea; background: linear-gradient(180deg, #ff8a5c, #e0483a);
@@ -19,6 +30,9 @@
 .shop-ui .pier-pill--play { color: #06302a; background: linear-gradient(180deg, #a8f5d6, var(--ink-next)); }
 .shop-ui .pier-pill--wait { color: var(--glass-text); background: rgba(255, 255, 255, 0.12); }
 .shop-ui .pier-pill--done { color: var(--ink-next); background: rgba(79, 224, 164, 0.14); }
+.shop-ui .pier-pill--locked { color: var(--glass-text); background: rgba(255, 255, 255, 0.1); }
+/* On a teal button the quiet pills need a dark bed. */
+.shop-ui .pier-btn:not(.is-locked) :is(.pier-pill--wait, .pier-pill--done, .pier-pill--locked) { background: rgba(6, 34, 44, 0.5); }
 
 .shop-ui .pier-scrim {
   position: absolute; inset: 0; z-index: 5;
@@ -28,7 +42,7 @@
 .shop-ui .pier-scrim[hidden] { display: none; }
 .shop-ui .pier-sheet {
   /* Two columns of games. The type is capped so the whole pier fits at every UI Scale without scrolling. */
-  font-size: min(1em, 2.95cqh, 1.76cqw);
+  font-size: min(max(1em, 11px), 1.76cqw);
   width: 52em; max-width: 96cqw; max-height: 96cqh; overflow: auto;
   padding: 0.95em 1.1em 1.1em; border-radius: 1.3em;
   /* Denser than the cards behind it, so the list reads on its own. */
@@ -48,7 +62,13 @@
 .shop-ui .pier-row h3 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.15em; white-space: nowrap; }
 .shop-ui .pier-row p { margin: 0.25em 0 0; font-size: 0.86em; color: var(--glass-text-soft); }
 .shop-ui .pier-go { flex: none; font-size: 0.86em; padding: 0.55em 1.1em; }
-.shop-ui .pier-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em 0.9em; margin-top: 0.6em; }
+.shop-ui .pier-row--locked { opacity: 0.62; }
+/* Crab & shrimp pots: one narrow column */
+.shop-ui .pier-sheet--pots { width: 30em; }
+.shop-ui .pier-sheet--pots .pier-list { display: flex; flex-direction: column; gap: 0.8em; }
+.shop-ui .pier-sheet--pots p { margin: 0; font-size: 0.9em; color: var(--glass-text-soft); }
+.shop-ui .pier-haul { font-size: 1em; }
+.shop-ui .pier-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em 0.9em; }
 .shop-ui .pier-tools .g-switch { width: auto; gap: 0.7em; font-size: 0.86em; padding: 0.2em; }
 .shop-ui .pier-buy { font-size: 0.84em; padding: 0.5em 1.1em; }
 .shop-ui .pier-buy:disabled { cursor: default; transform: none; filter: none; color: var(--glass-text-soft); background: rgba(255, 255, 255, 0.06); }

@@ -1,15 +1,17 @@
-// Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, plus locked Coming Soon locations.
+// Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, the Fruit Juicer Stand (v0.8), the pier
+// buttons (Special Orders, pots, Pier Activities), plus locked Coming Soon locations. Esc or P pauses.
 // v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
 // v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
 // Sunset Hangout (with his black-cat girlfriend). Debug: set `window.__catMode = 0..3` before entering
 // the Harbor to force a routine.
 import Phaser from 'phaser';
-import { BOATS, GRILL_UPGRADES, RODS } from '../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
-import { ensureOrders } from '../systems/PierActivities';
+import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
+import { PauseMenu } from '../ui/PauseMenu';
 import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { showUnlockNews } from '../ui/dom/unlockToast';
@@ -25,11 +27,17 @@ export class UpgradeShopScene extends Phaser.Scene {
   dock!: HarborDock;
   private ui!: ShopOverlay;
   private set3d!: BackdropHandle<HarborState, HarborBackdrop3D>;
+  private pause!: PauseMenu;
+  /** The last pier scene opened from here (kept across visits). */
+  private lastPlayed = '';
 
   constructor() { super('UpgradeShop'); }
 
-  /** `pier: true` reopens the Pier Activities sheet (coming back from a side game). */
-  create(data?: { pier?: boolean }): void {
+  /**
+   * Coming back from a pier scene: `pots: true` reopens the pots sheet. `pier: true` reopens Pier
+   * Activities, but only after one of its own side games.
+   */
+  create(data?: { pier?: boolean; pots?: boolean }): void {
     // Always come up live: input on, and Continue brings you back here if you quit from the Harbor.
     this.input.enabled = true;
     stopOverlays(this);
@@ -41,7 +49,7 @@ export class UpgradeShopScene extends Phaser.Scene {
 
     const art = captureArt(this, () => createHarborDock(this, {
       catMode: UpgradeShopScene.catMode(),
-      catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => audio.meow(k, v) },
+      catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
       catLook: state.catCosmetics,
     }));
     this.dock = art.result;
@@ -57,12 +65,13 @@ export class UpgradeShopScene extends Phaser.Scene {
       buyBoat: () => this.buy('boat'),
       buyRod: () => this.buy('rod'),
       buyGrill: () => this.buy('grill'),
+      buyJuicer: () => this.buy('juicer'),
       title: () => this.leave('Title'),
       fisher: () => this.leave('AvatarCustomize', { returnTo: 'UpgradeShop' }),
       boatLook: () => this.leave('BoatCustomize', { returnTo: 'UpgradeShop' }),
       cat: () => this.leave('CatCustomize', { returnTo: 'UpgradeShop' }),
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
-      play: (key) => this.leave(key, { from: 'harbor' }),
+      play: (key) => { this.lastPlayed = key; this.leave(key, { from: 'harbor' }); },
       headOut: () => {
         audio.click();
         state.resumeAt = 'morning';
@@ -70,9 +79,16 @@ export class UpgradeShopScene extends Phaser.Scene {
         goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
       },
     });
-    if (data?.pier) this.ui.pier.open();
+    this.pause = new PauseMenu(this, () => this.input.enabled, this.ui.pauseSlot);
+    const { activities, pots } = this.ui.pier;
+    if (data?.pots) pots.open();
+    else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
     showUnlockNews(this);
-    onKey(this, (e) => { if (e.code === 'Escape') { if (!boards.close()) this.ui.pier.close(); } });
+    onKey(this, (e) => {
+      // Esc closes whatever is open first; with nothing open it pauses.
+      if (e.code === 'Escape' && !this.pause.paused && (boards.close() || activities.close() || pots.close())) return;
+      if (e.code === 'Escape' || e.code === 'KeyP') this.pause.toggle();
+    });
   }
 
   /** Today's pier routine: `window.__catMode` (debug override) or day % 4. */
@@ -107,12 +123,13 @@ export class UpgradeShopScene extends Phaser.Scene {
   }
 
   /** Same rules and prices as before (upgradeData): next tier only, only if you can afford it. */
-  private buy(kind: 'boat' | 'rod' | 'grill'): void {
-    const next = kind === 'boat' ? BOATS[state.boatLevel] : kind === 'rod' ? RODS[state.rodLevel] : GRILL_UPGRADES[state.grillLevel];
+  private buy(kind: 'boat' | 'rod' | 'grill' | 'juicer'): void {
+    const next = kind === 'juicer' ? (state.hasJuicer ? null : JUICER) : kind === 'boat' ? BOATS[state.boatLevel] : kind === 'rod' ? RODS[state.rodLevel] : GRILL_UPGRADES[state.grillLevel];
     if (!next || state.money < next.cost) return;
     state.money -= next.cost;
     if (kind === 'boat') state.boatLevel += 1;
     else if (kind === 'rod') state.rodLevel += 1;
+    else if (kind === 'juicer') state.hasJuicer = true;
     else state.grillLevel = GRILL_UPGRADES[state.grillLevel].level;
     SaveSystem.save();
     audio.click();
