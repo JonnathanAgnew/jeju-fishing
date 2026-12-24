@@ -4,7 +4,7 @@ import v11Save from './fixtures/save-v11.json';
 import { FULL_BAR } from '../src/config/barData';
 import { SAVE_KEY } from '../src/config/gameConfig';
 import { CUTS, CUT_DEFS, FILLET, PARTS, STYLES, STYLE_PARTS, SUSHI, type Finish } from '../src/config/sushiData';
-import { SAVE_VERSION, state, type CaughtFish } from '../src/state/GameState';
+import { state, type CaughtFish } from '../src/state/GameState';
 import { SaveSystem } from '../src/state/SaveSystem';
 import { chooseLocation } from '../src/systems/FoodTruck';
 import {
@@ -234,7 +234,7 @@ describe('buying the restaurant', () => {
 
 describe('saves', () => {
   it('a v11 save loads with its progress intact and neither upgrade owned', () => {
-    expect(v11Save.version).toBe(SAVE_VERSION - 1);
+    expect(v11Save.version).toBe(11);
     expect(loadSave(v11Save)).toBe(true);
     for (const k of ['day', 'money', 'boatLevel', 'rodLevel', 'grillLevel', 'rating', 'truckOwned', 'tonightLocation', 'hasSmoothieStation', 'shrimpStock', 'bakedBefore', 'derbyBestScore'] as const) {
       expect(state[k], k).toBe(v11Save[k]);

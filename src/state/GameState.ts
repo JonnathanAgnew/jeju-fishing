@@ -21,8 +21,9 @@ import { daySeed, seeded } from '../systems/Weather';
  *  v9 added the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station;
  *  v10 added rival boat races;
  *  v11 added the cat's expression and Quick bake, and moved the derby to one best cast per ring;
- *  v12 added the Pier Sunset Restaurant and its Full Bar. */
-export const SAVE_VERSION = 12;
+ *  v12 added the Pier Sunset Restaurant and its Full Bar;
+ *  v13 added `oldBox`, and 'shore' to `resumeAt`. */
+export const SAVE_VERSION = 13;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -190,6 +191,11 @@ export const emptyLedger = (): NightLedger => ({
   tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
+/** Where the old box by the dock stands. Players can read their save, so these names stay plain. */
+export type OldBox = 'shut' | 'open' | 'sailed';
+/** Where Continue picks up. */
+export type ResumeAt = 'morning' | 'harbor' | 'shore';
+
 export interface SaveData {
   version?: number; // SAVE_VERSION; missing on v0.3 and older saves
   day: number;
@@ -205,7 +211,7 @@ export interface SaveData {
   boatCosmetics?: BoatCosmetics;
   journal?: JournalData;
   rivalsPassed?: number[];
-  resumeAt?: 'morning' | 'harbor'; // where Continue picks up (v0.3)
+  resumeAt?: ResumeAt;
   autoPackOnArrival?: boolean; // v0.4: Cooler packing runs Auto-Pack as soon as it opens (Boat Lv.3+)
   catCosmetics?: CatCosmetics; // v5: the dock cat's breed, size, pattern and colors
   // v6 pier side activities
@@ -233,6 +239,8 @@ export interface SaveData {
   // v12
   sushiOwned?: boolean;
   hasFullBar?: boolean;
+  // v13
+  oldBox?: OldBox;
 }
 
 let nextFishId = 1;
@@ -254,7 +262,7 @@ export class GameState {
   journal: JournalData = emptyJournal();
   /** v0.5 Pass 2: the player's customized dock cat (free to change at the Harbor). */
   catCosmetics: CatCosmetics = { ...DEFAULT_CAT };
-  resumeAt: 'morning' | 'harbor' = 'morning'; // Continue reopens the Harbor if you left from there
+  resumeAt: ResumeAt = 'morning';
   rivalsPassed: number[] = []; // RIVALS indices whose rating you've passed (one-time milestone + cooler sticker)
 
   // v0.6 pier side activities (saved). Rules live in systems/PierActivities.ts.
@@ -293,6 +301,9 @@ export class GameState {
 
   /** A truck night with a Batch Bake has been paid out, so Quick bake is offered (saved). */
   bakedBefore = false;
+
+  /** Rules live in systems/TackleBox.ts (saved). */
+  oldBox: OldBox = 'shut';
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -461,7 +472,7 @@ export class GameState {
       hasJuicer: this.hasJuicer, savedSurfboards: this.savedSurfboards, selectedFruitId: this.selectedFruitId, unlocksSeenDay: this.unlocksSeenDay,
       truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
       rivalRaces: this.rivalRaces, bakedBefore: this.bakedBefore,
-      sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar,
+      sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar, oldBox: this.oldBox,
     };
   }
 
@@ -485,7 +496,8 @@ export class GameState {
     this.boatCosmetics = sanitizeCosmetics(d.boatCosmetics);
     this.journal = sanitizeJournal(d.journal);
     this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
-    this.resumeAt = d.resumeAt === 'harbor' ? 'harbor' : 'morning';
+    this.oldBox = d.oldBox === 'open' || d.oldBox === 'sailed' ? d.oldBox : 'shut';
+    this.resumeAt = d.resumeAt === 'harbor' || (d.resumeAt === 'shore' && this.oldBox === 'sailed') ? d.resumeAt : 'morning';
     this.autoPackOnArrival = d.autoPackOnArrival === true;
     this.catCosmetics = sanitizeCat(d.catCosmetics);
     this.specialOrders = sanitizeOrders(d.specialOrders);

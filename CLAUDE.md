@@ -66,6 +66,8 @@ docs/            QUEUE.md, specs/, BUILD-NOTES.md (how each scene was built, by 
 
 **Scene flow:** Boot -> Title -> Transition (morning) -> Fishing -> [Special Orders] -> Cooler Select -> Transition
 (evening) -> Cooking, Food Truck or Sushi (`state.nightScene`) -> Night Summary -> Upgrade Shop (the Harbor) -> next morning. Pier side games open from the Harbor.
+The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It loads only through `src/ui/oldBox.ts`, and nothing outside
+`src/ui/ending/` may name it on screen or in a built file.
 
 ## Patterns to follow
 

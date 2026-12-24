@@ -255,7 +255,7 @@ export function shack(): THREE.Group {
   return g;
 }
 
-export interface WaterOpts { w: number; d: number; x: number; z: number; deep: number; shallow: number; sun: THREE.Vector3; sunColor: number; alpha: number; posts?: [number, number, number][]; sky: number }
+export interface WaterOpts { w: number; d: number; x: number; z: number; deep: number; shallow: number; sun: THREE.Vector3; sunColor: number; alpha: number; posts?: [number, number, number][]; sky: number; /** How much of the sky the water gives back: 1 for open sea, less to keep a lagoon's own color. */ mirror?: number }
 const MAX_POSTS = 24;
 
 /** Reflective, translucent, pixel-rippled sea. */
@@ -268,13 +268,13 @@ export function makeWater(o: WaterOpts): Reflector {
       uniforms: {
         color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, uTime: { value: 0 },
         uDeep: { value: new THREE.Color(o.deep) }, uShallow: { value: new THREE.Color(o.shallow) }, uSky: { value: new THREE.Color(o.sky) },
-        uSun: { value: o.sun.clone().normalize() }, uSunColor: { value: new THREE.Color(o.sunColor) }, uAlpha: { value: o.alpha }, uPosts: { value: posts },
+        uSun: { value: o.sun.clone().normalize() }, uSunColor: { value: new THREE.Color(o.sunColor) }, uAlpha: { value: o.alpha }, uMirror: { value: o.mirror ?? 1 }, uPosts: { value: posts },
       },
       vertexShader: `
         uniform mat4 textureMatrix; varying vec4 vProj; varying vec3 vW;
         void main() { vProj = textureMatrix * vec4(position, 1.0); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
       fragmentShader: `
-        uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uDeep, uShallow, uSky, uSun, uSunColor; uniform float uAlpha; uniform vec3 uPosts[${MAX_POSTS}];
+        uniform sampler2D tDiffuse; uniform float uTime; uniform vec3 uDeep, uShallow, uSky, uSun, uSunColor; uniform float uAlpha, uMirror; uniform vec3 uPosts[${MAX_POSTS}];
         varying vec4 vProj; varying vec3 vW;
         ${NOISE}
         float h(vec2 p) { return vnoise(p * vec2(0.55, 1.1) + vec2(uTime * 0.28, uTime * 0.5)) * 0.62 + vnoise(p * vec2(1.7, 3.1) - vec2(uTime * 0.55, -uTime * 0.35)) * 0.38; }
@@ -288,7 +288,7 @@ export function makeWater(o: WaterOpts): Reflector {
           vec2 uv = vProj.xy / vProj.w + n.xz * vec2(0.055, 0.085);
           vec3 refl = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
           vec3 body = mix(uDeep, uShallow, smoothstep(0.35, 0.8, a));
-          vec3 c = mix(body, refl, clamp(fres * 1.25, 0.0, 0.92));
+          vec3 c = mix(body, refl, clamp(fres * 1.25, 0.0, 0.92) * uMirror);
           float spec = pow(max(dot(reflect(-v, n), uSun), 0.0), 90.0);
           float cell = hash21(floor(vW.xz * 5.0) + floor(uTime * 3.0));
           c += uSunColor * spec * (0.12 + step(0.74, cell) * 2.4);
@@ -508,9 +508,9 @@ export function lightRig(scene: THREE.Scene, name: RigName, o: { area?: number; 
 }
 
 /** The reflective sea in a rig's colours. Drive it with waterTime(). */
-export function rigWater(name: RigName, o: { w: number; d: number; x?: number; z?: number; alpha?: number; posts?: [number, number, number][] }): Reflector {
+export function rigWater(name: RigName, o: { w: number; d: number; x?: number; z?: number; alpha?: number; mirror?: number; posts?: [number, number, number][] }): Reflector {
   const p = RIGS[name];
-  return makeWater({ w: o.w, d: o.d, x: o.x ?? 0, z: o.z ?? 0, posts: o.posts, sun: new THREE.Vector3(...p.sun), ...p.water, alpha: o.alpha ?? p.water.alpha });
+  return makeWater({ w: o.w, d: o.d, x: o.x ?? 0, z: o.z ?? 0, posts: o.posts, sun: new THREE.Vector3(...p.sun), ...p.water, alpha: o.alpha ?? p.water.alpha, mirror: o.mirror });
 }
 
 let contactTex: THREE.Texture | null = null;

@@ -1,0 +1,10 @@
+.dock-line-ui { transition-duration: 160ms; }
+.dock-line-ui .dock-line {
+  position: absolute; left: 50%; top: 56%;
+  width: 13em; margin: 0; padding: 0.5em 0.8em;
+  transform: translateX(-50%);
+  text-align: center; text-wrap: balance;
+  color: #f4ead8;
+  background: rgba(20, 16, 28, 0.72);
+  border-radius: 0.4em;
+}

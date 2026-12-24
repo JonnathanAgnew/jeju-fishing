@@ -5,7 +5,8 @@ import { readPref, writePref } from '../state/SaveSystem';
 
 const PREFS_KEY = 'jeju-fishing-audio-v1';
 
-type Ambient = 'day' | 'night' | null;
+/** 'sea' is the waves alone. */
+type Ambient = 'day' | 'night' | 'sea' | null;
 
 /** Harbor cat voices: the orange tom and his black-cat girlfriend. */
 export type CatVoice = 'tom' | 'queen';
@@ -209,6 +210,21 @@ class AudioManager {
     [330, 523, 817, 1290].forEach((f, i) => this.tone(f * base, 0.25 - i * 0.04, i % 2 ? 'square' : 'triangle', 0.09 - i * 0.015));
     this.noise(0.08, 0.25, 'bandpass', 1800, { q: 3 });
     if (open) this.noise(0.4, 0.06, 'highpass', 4000, { delay: 0.05 }); // a puff of hiss escaping
+  }
+
+  /** Something loose knocking about inside a rusted tin. */
+  rattle(): void {
+    [0, 0.09, 0.2, 0.28].forEach((delay, i) => {
+      this.noise(0.05, 0.14 - i * 0.025, 'bandpass', 1500 + (i % 2) * 700, { q: 5, delay });
+      this.tone(520 + (i % 2) * 210, 0.05, 'triangle', 0.05 - i * 0.008, { delay });
+    });
+  }
+
+  /** An old hinge: opening rises, closing falls. */
+  hinge(open: boolean): void {
+    this.tone(open ? 190 : 300, 0.5, 'sawtooth', 0.018, { to: open ? 330 : 170, attack: 0.12 });
+    this.noise(0.45, 0.05, 'bandpass', open ? 900 : 1300, { to: open ? 1500 : 700, q: 8, attack: 0.1 });
+    if (!open) this.noise(0.08, 0.16, 'lowpass', 600, { delay: 0.45 });
   }
 
   /** Grill sizzle loop: level 0-1 follows heat and how many fish are on; muffled under the lid. */
@@ -627,7 +643,7 @@ class AudioManager {
     this.ambientKind = null;
   }
 
-  private startAmbient(kind: 'day' | 'night') {
+  private startAmbient(kind: NonNullable<Ambient>) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const gain = ctx.createGain();
@@ -640,13 +656,13 @@ class AudioManager {
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf; src.loop = true;
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = kind === 'day' ? 650 : 420;
+    lp.type = 'lowpass'; lp.frequency.value = kind === 'night' ? 420 : 650;
     const swell = ctx.createGain();
-    swell.gain.value = kind === 'day' ? 0.05 : 0.035;
+    swell.gain.value = kind === 'night' ? 0.035 : 0.05;
     const lfo = ctx.createOscillator();
     lfo.frequency.value = kind === 'day' ? 0.13 : 0.09;
     const lfoAmt = ctx.createGain();
-    lfoAmt.gain.value = kind === 'day' ? 0.035 : 0.025;
+    lfoAmt.gain.value = kind === 'night' ? 0.025 : 0.035;
     lfo.connect(lfoAmt).connect(swell.gain);
     const lfoF = ctx.createGain();
     lfoF.gain.value = 250;
@@ -660,7 +676,7 @@ class AudioManager {
       loop.timers.push(window.setInterval(() => {
         if (Math.random() < 0.25) this.gull(gain);
       }, 3000));
-    } else {
+    } else if (kind === 'night') {
       // Campfire crackle and crickets.
       loop.timers.push(window.setInterval(() => {
         if (Math.random() < 0.5) this.noise(0.02, 0.04, 'bandpass', 900 + Math.random() * 1600, { q: 3, bus: gain });

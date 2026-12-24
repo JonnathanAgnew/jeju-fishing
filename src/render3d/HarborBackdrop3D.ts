@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { CatCosmetics } from '../config/catCosmeticsData';
+import { OLD_BOX as OLD_BOX_RATTLE } from '../config/oldBoxData';
 import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../state/GameState';
 import type { BoatLook } from '../ui/boatArt';
 import type { CatKind, HarborCats } from '../ui/shop/harborArt';
@@ -15,6 +16,7 @@ import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { paintOldBox } from '../ui/shop/oldBoxArt';
 import { disposeTree } from './RenderCore';
 import { SurfRack3D } from './surfRack3d';
 import { toPhaser } from './windowCamera';
@@ -22,7 +24,7 @@ import { toPhaser } from './windowCamera';
 interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
 export type HarborState = Common & (
   /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
-  | { mode: 'harbor'; cats: HarborCats }
+  | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean }
   | { mode: 'title'; cat: CatCosmetics });
 
 const DECK_Y = 1.8;
@@ -37,6 +39,8 @@ const FRAMES = {
 // front edge, so every pose, heart, note and the fishing line match the 2D dock exactly.
 const CATS = { x: 226, y: 116, w: 116, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
+/** The old box, on a crate at the back of the pier between the fisher and the surfboard rack. */
+const OLD_BOX = { x: -0.55, z: -0.8, crate: 0.86 };
 
 const css = new Map<number, string>();
 const rgba = (c: number, a: number): string => {
@@ -96,6 +100,8 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   private catStep = -1;
   private catPen: Parameters<HarborCats['draw']>[0] | null = null;
   private titleCat: Billboard | null = null;
+  private oldBox: Billboard | null = null;
+  private shake = 0;
 
   mount(s: HarborState): void {
     this.frame = FRAMES[s.mode];
@@ -110,7 +116,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     // Where the fisher and the cats stand.
     this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
-    if (s.mode === 'harbor') this.buildCats(s.cats);
+    if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); }
     else {
       const cat = this.titleCat = new Billboard(playerCat(s.cat), 0.55, DECK_Y, 1.35, 0.45, 1.05 / CAT_DENSITY); this.scene.add(cat); this.faces.push(cat);
       for (const [name, c] of swish((i) => playerCat(s.cat, { t: i / 5 + 0.01 }))) cat.add2(name, c);
@@ -306,6 +312,24 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     return null;
   }
 
+  // ---------- the old box ----------
+  private buildOldBox(open: boolean): void {
+    const { x, z, crate } = OLD_BOX, y = DECK_Y + crate, art = paintOldBox(open), k = 0.62, w = art.width * U * k, h = art.height * U * k;
+    const stand = box(1.3, crate, 0.95, wood([0.5, 0.25]), x, DECK_Y + crate / 2, z);
+    stand.rotation.y = 0.12;
+    this.oldBox = this.stand(art, x, z + 0.24, y, k, 0.34);
+    // A tin body behind the painted front gives it a top and a side.
+    this.scene.add(stand, box(w * 0.9, h * 0.82, 0.42, flat(0x46543f), x, y + h * 0.41, z), contactShadow(w * 1.2, 0.8, x, y + 0.01, z, 0.5));
+  }
+  rattleBox(): void { this.shake = OLD_BOX_RATTLE.rattleSec; }
+  /** Whether a Phaser world point is on the old box. */
+  boxAt(px: number, py: number): boolean {
+    if (!this.oldBox || !this.view) return false;
+    const g = this.oldBox.geometry.parameters, at = (x: number, y: number) => toPhaser(this.oldBox!.localToWorld(new THREE.Vector3(x, y, 0)), this.camera, this.view!);
+    const a = at(-g.width / 2, g.height), b = at(g.width / 2, 0);
+    return px >= a.x - 1 && px <= b.x + 1 && py >= a.y - 1 && py <= b.y + 1;
+  }
+
   // ---------- every frame ----------
   update(dt: number, v: PhaserView): void {
     this.view = v;
@@ -323,6 +347,10 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     const yaw = Math.atan2(cam.position.x - f.at.x, cam.position.z - f.at.z);
     for (const o of this.faces) o.rotation.y = yaw;
     this.player.frame(t % 3.7 < 0.13 ? 'blink' : Math.floor(t * 1.8) % 2 ? 'idle1' : 'idle0');
+    if (this.oldBox) {
+      this.shake = Math.max(0, this.shake - dt);
+      this.oldBox.position.x = OLD_BOX.x + (this.shake > 0 ? Math.sin(this.shake * 60) * 0.03 : 0);
+    }
     this.titleCat?.frame(t % 4.9 < 0.14 ? 'blink' : `s${Math.floor(t * 5) % 8}`);
     const step = Math.floor(t * 12);
     if (this.cats && step !== this.catStep) { this.catStep = step; this.paintCats(); }

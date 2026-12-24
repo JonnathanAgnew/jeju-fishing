@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SaveSystem } from '../state/SaveSystem';
 import { GameState, state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
+import { openOldBox } from '../ui/oldBox';
 import { goTo, money, onKey } from '../ui/widgets';
 import { createFloridaLake } from '../ui/lake/lakeArt';
 import { graphicsRow } from '../ui/dom/graphicsRow';
@@ -161,6 +162,11 @@ export class TitleScene extends Phaser.Scene {
   /** Continue picks up where you left: the Harbor Shop if you quit from there, else the next morning. */
   private continueGame(): void {
     if (!SaveSystem.load()) return;
+    if (state.resumeAt === 'shore') {
+      const go = (key: string) => { if (this.sys.isActive()) goTo(this, key); };
+      openOldBox(this).then((box) => go(box.SHORE), () => go('UpgradeShop'));
+      return;
+    }
     if (state.resumeAt === 'harbor') goTo(this, 'UpgradeShop');
     else goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
   }

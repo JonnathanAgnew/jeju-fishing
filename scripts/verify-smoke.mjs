@@ -2,11 +2,12 @@
 // sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
 // and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale. On a v11 save it buys the
-// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink.
+// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
+// the old box, sails, quits partway, sails again, comes home and heads out for the next day.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
@@ -17,6 +18,10 @@ const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
 const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
+const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
+/** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
+const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
+const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
@@ -765,6 +770,117 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await shot('sushi-receipt');
 }
 
+/** Spec 04: the shut box on Day 1, then on a finished save the open box, the crossing (quit partway and skipped), the cove and home. */
+async function boxJourney({ page, scene, shot, click, url }) {
+  const SECRET = /palawan|retire|20 feb 2020/i;
+  const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2?)$/.test(f)), holds = files.filter((f) => /\.(js|css)$/.test(f) && SECRET.test(readFileSync(`dist/assets/${f}`, 'utf8')));
+  const named = files.filter((f) => /palawan|retire|cove|voyage|crossing|ending|tackle|polaroid/i.test(f));
+  check(holds.length > 0, 'No built file holds the ending, so this check proves nothing. FIX: update SECRET to match the text in src/config/endingData.ts.');
+  check(!named.length, `Built files give the ending away by name: ${named}. ROOT CAUSE: the build names a chunk after its module. FIX: load it through a module with a plain name (src/ui/ending/index.ts, src/render3d/Extras3D.ts).`);
+  const fetched = new Set();
+  page.on('request', (r) => fetched.add(r.url().split('/').pop()));
+  const early = () => holds.filter((f) => fetched.has(f));
+  const cont = async (key) => { await scene('Title'); await click(/^Continue/); await scene(key); };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jeju-fishing-save-v1')));
+  const BOX = { x: 280, y: 198 };
+  const pressBox = async () => { const p = await page.evaluate(({ x, y }) => { const r = globalThis.__game.canvas.getBoundingClientRect(); return [r.x + (x * r.width) / 480, r.y + (y * r.width) / 480]; }, BOX); await page.mouse.click(...p); };
+
+  await page.goto(url);
+  await cont('UpgradeShop');
+  await page.waitForTimeout(600);
+  await shot('tackle-box-day1');
+  await pressBox();
+  await page.getByText('Rusted shut. Something slides around inside.', { exact: true }).waitFor();
+  check(await page.locator('.keepbox').count() === 0, 'The shut box opened on Day 1.');
+  const said = await page.evaluate(() => document.getElementById('ui-root').innerText);
+  check(!SECRET.test(said), 'The Harbor gives the ending away.');
+  check(!early().length, `The ending was downloaded on Day 1: ${early()}. ROOT CAUSE: something in the main game imports src/ui/ending/ or endingData.ts at runtime. FIX: go through openOldBox() in src/ui/oldBox.ts.`);
+  // The cards grow with UI Scale and must never cover the box.
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const over = await page.evaluate(({ x, y }) => { const r = globalThis.__game.canvas.getBoundingClientRect(), el = document.elementFromPoint(r.x + (x * r.width) / 480, r.y + (y * r.width) / 480); return el === globalThis.__game.canvas ? null : el?.className; }, BOX);
+    check(over === null, `The old box can't be pressed at UI Scale step ${i}: "${over}" covers it. ROOT CAUSE: a Harbor card grew over the clear column. FIX: cap the card's width in shopOverlay.css, or move OLD_BOX_AT.`);
+  }
+
+  await page.evaluate((save) => localStorage.setItem('jeju-fishing-save-v1', save), SAVE_FINISHED);
+  await page.goto(url);
+  await cont('UpgradeShop');
+  check((await saved()).oldBox === 'open', 'A finished save found the box shut.');
+  check(!early().length, `The ending was downloaded before the box was opened: ${early()}.`);
+  const before = await saved();
+  const progress = ({ oldBox: _box, resumeAt: _at, ...rest }) => JSON.stringify(rest);
+  await pressBox();
+  await page.locator('.keepbox').waitFor();
+  await page.waitForFunction(() => document.fonts.check('24px "Nothing You Could Do"'));
+  const written = await page.locator('.keep-writing').textContent();
+  check(written === 'Let’s Retire here together… 20 Feb 2020', `The photo says ${JSON.stringify(written)}.`);
+  for (let i = 0; i < 2; i++) {
+    const cut = await page.evaluate(() => { const card = document.querySelector('.keep-polaroid'), text = card.querySelector('.keep-writing'); return text.scrollWidth > text.clientWidth || text.offsetTop + text.offsetHeight > card.clientHeight; });
+    check(!cut, 'The writing runs off the photo. ROOT CAUSE: the text is sized for one font. FIX: size .keep-writing in ending.css to fit the border.');
+    if (i === 0) { await page.waitForTimeout(500); await shot('tackle-box-open'); await page.locator('.keep--photo').click(); await page.waitForTimeout(500); }
+  }
+  await click('Not yet');
+  await page.locator('.keepbox').waitFor({ state: 'detached' });
+  await pressBox();
+  await click('Set sail');
+
+  await scene('Voyage');
+  // Hold the clock in the middle of the night.
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Voyage').clock = 31; });
+  await page.waitForTimeout(400);
+  await shot('palawan-voyage');
+  const partway = await saved();
+  check(partway.resumeAt === 'harbor' && partway.oldBox === 'open', `Quitting partway would resume at ${partway.resumeAt} with the box ${partway.oldBox}.`);
+  await page.reload();
+  await cont('UpgradeShop');
+  await pressBox();
+  await click('Set sail');
+  await scene('Voyage');
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('Space');
+  check(await page.evaluate(() => globalThis.__game.scene.getScene('Voyage').leaving) === false, 'A short press skipped the crossing. It takes a two-second hold.');
+  await page.keyboard.down('Space');
+  await scene('Cove');
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(600);
+  await shot('palawan-cove');
+  const ashore = await saved();
+  check(ashore.resumeAt === 'shore' && ashore.oldBox === 'sailed' && progress(ashore) === progress(before), 'Sailing changed something besides the box and where Continue picks up.');
+  await page.reload();
+  await cont('Cove');
+
+  // Lie down, get up, then the photo by the door, the credits and home.
+  const cove = (fn, arg) => page.waitForFunction(fn, arg);
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 236; });
+  await page.keyboard.press('e');
+  await cove(() => globalThis.__game.scene.getScene('Cove').walk.mode === 'sit');
+  await click(/^Get up/);
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 420; });
+  await click(/^Look at the photo/);
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 8; });
+  await page.waitForTimeout(300);
+  await shot('palawan-photo');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 11; });
+  await cove(() => globalThis.__game.scene.getScene('Cove').act === 'credits');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 15; });
+  await page.waitForTimeout(200);
+  await shot('palawan-credits');
+  await page.keyboard.down('Space');
+  await cove(() => globalThis.__game.scene.getScene('Cove').act === 'choice');
+  await page.keyboard.up('Space');
+  check(await page.evaluate(() => globalThis.__game.scene.getScene('Cove').act) === 'choice', 'Letting go of the skip pressed a button. ROOT CAUSE: the choice took focus while Space was still down. FIX: focus it only once the key is up.');
+  await click('Stay a while');
+  await cove(() => globalThis.__game.scene.getScene('Cove').act === 'here');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 84; });
+  await click(/^Sail home/);
+  await scene('UpgradeShop');
+  const home = await saved();
+  check(progress(home) === progress(before), 'Coming home changed something besides the box and where Continue picks up.');
+  await click(/^Head out/);
+  await scene('Fishing');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -778,7 +894,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY1, 'box', boxJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

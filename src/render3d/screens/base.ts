@@ -16,7 +16,8 @@ import type { Backdrop3D, PhaserView } from '../backdrop';
 import { Billboard, Bits, boatHull, box, contactShadow, darkWood, Embers, flat, type Grade, Lantern, type LightRig, lit, RIGS, type RigName, Smoke, tex, U, waterTime, wood } from '../kit3d';
 import { disposeTree } from '../RenderCore';
 
-const FOV = 36, FOCAL = 135 / Math.tan((FOV * Math.PI) / 360); // Phaser px per unit at distance 1
+const FOV = 36;
+export const FOCAL = 135 / Math.tan((FOV * Math.PI) / 360); // Phaser px per unit at distance 1
 
 /** Where the subject stands on screen (Phaser px), how big it is (Phaser px per world unit) and the viewing angle. */
 export interface Shot { at: THREE.Vector3; px: [number, number]; scale: number; pitch: number; yaw?: number; sway?: number; nod?: number }
@@ -35,6 +36,8 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
   protected bits = new Bits(90);
   protected faces: THREE.Object3D[] = [];
   protected people: Fisher[] = [];
+  /** Zoom and pan the lens with Phaser's main camera, so a close-up in the scene is one here too. */
+  protected follows = false;
   protected gulls: { b: Billboard; phase: number }[] = [];
   private from = new THREE.Vector3();
   private sph = new THREE.Spherical();
@@ -67,7 +70,9 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
     this.from.copy(s.at);
     cam.position.setFromSpherical(this.sph).add(this.from);
     cam.lookAt(this.from);
-    cam.setViewOffset(480, 270, 240 - s.px[0], 135 - s.px[1], 480, 270);
+    const x = 240 - s.px[0], y = 135 - s.px[1];
+    if (this.follows) cam.setViewOffset(480, 270, x + v.x, y + v.y, v.w, v.h);
+    else cam.setViewOffset(480, 270, x, y, 480, 270);
     cam.updateMatrixWorld();
   }
   tickPoints(px: number): void { this.embers?.tick(this.t, px); }
