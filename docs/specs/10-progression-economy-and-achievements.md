@@ -22,7 +22,7 @@ the real config tables and calls the real pay functions, so a changed price chan
 | Typical | 7 | 87%, rising to 95% by Day 20 | Two days in three | Hits a favorite or Trending Fish one night in three |
 | Skilled | 10 | 97% | Every day | Hits one most nights, finishes every platter |
 
-Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
+At the truck the roll's 40% is always earned, so only the sauce and garnish can miss. Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
 
 **Targets (median run):**
 
@@ -35,7 +35,7 @@ Accuracy varies by up to 8 points from night to night, so ratings rise and fall 
 | Longest wait between purchases | 5 days | 4 days | 3 days |
 
 - **What may change:** prices of boats, rods, grills, locations and drink stations; when they become available; side-game pay;
-  smoothie and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
+  smoothie, fresh-bread and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
 - **What may not:** fish list prices, the cooking and location pay factors, juice tips, the 1.5x Trending Fish, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
 - **Longer days count.** Spec 02b's days run 90, 120, then 150 seconds, so the same player lands more fish later on, up to what the cooler holds.

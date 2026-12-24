@@ -75,7 +75,7 @@ Needs spec 06 for its Miami-style beach, spec 07 for the regulars and the Gazett
 - **Skill** sets how fast locals run and how often they return a ball. Easy: 110 px/s, 72%. Medium: 130 px/s, 80%. Hard: 145 px/s, 86%. A Perfect spike takes 20 points off
   that chance.
 - **Digging a spike** is where you lose points. Locals spike every ball they return. A Perfect dig holds 95% of the time, Good 85%, Loose 60%. Otherwise the ball flies off
-  the court and they score. Digs off a serve, and sets, always hold.
+  the court and they score. Digs off a serve, and sets, always hold, for both teams.
 - **A Loose spike** adds 10 points to their chance.
 - **You** run at 150 px/s. Nico runs at 140, always digs what's on his side as Good, and always sets.
 - **Ball:** 1.3 s in the air for a set, 1.1 s for a serve, 0.85 s for a spike. Never less than 0.8 s, so every ball can be reached.

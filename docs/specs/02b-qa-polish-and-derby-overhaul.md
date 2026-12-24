@@ -113,6 +113,7 @@ closed window, cheerful, for as long as you like.
 - **The tip is flat:** it comes after every multiplier, like the smoothie's, and has its own line on the Night Receipt. An unpaid plate earns none.
 - **Better bread shows:** a Golden Batch is glossy and steaming on the counter and in every Po'Boy, and guests mention it in their reviews.
 - **Tickets lose the crust.** Guests now ask for a filling, a sauce and a garnish. The roll's 40% of accuracy is always earned, so a plate pays what it paid before with the right crust.
+- **An empty night** with no guests skips the bake, as it skips service today.
 - **Quick bake:** from the second truck night, a button skips to a Homemade Batch.
 - The oven door, crust bands and burnt rolls go away. This replaces step 4 of spec 01, and that spec's "Crust" rows no longer apply.
 
@@ -134,7 +135,9 @@ closed window, cheerful, for as long as you like.
 - **Derby rivals:** median scores of about 550 (Kwame), 850 (Layla) and 1,150 (Kenji), set by how far each one's aim strays.
 - **Bake timing:** folds and cuts are Perfect within 0.08 s of the mark and Good within 0.18 s. A marker takes 1.1 s to cross. The crust climbs 0 to 100 in 7 s. Pulling at 62-72 is
   Perfect, 52-82 is Good, anything else Rough. The tray comes out by itself at 100.
-- **Not saved:** a truck night that starts over bakes again, as it refills its smoothie jug. `NightLedger` gains `breadTips`, and `bakedBefore` remembers that you've baked once.
+- **Not saved:** a truck night that starts over bakes again, as it refills its smoothie jug. `NightLedger` gains `breadTips`, and `bakedBefore` turns true when a truck night with a bake is
+  paid out, so restarting the first night doesn't offer Quick bake.
+- **Served plates** still need `doneness` and `targetDoneness`. At the truck both are `Golden`, so reviews never call a roll raw or burnt. The scene makes sure the bake comes first.
 - **Save (next version):** `bakedBefore` (false for older saves), `catCosmetics.expression` (0-4, Normal for older saves). `derbyBestScore` is multiplied by 0.8 (1,400 / 1,750), and `DERBY_MAX_SCORE` in
   `GameState.ts` drops from 1,950 to 1,800.
 
@@ -143,7 +146,8 @@ closed window, cheerful, for as long as you like.
 - `src/systems/TicketLink.ts` (which seat is lit), `src/systems/FishStock.ts` (what each band needs and when), `src/systems/DayClock.ts`, `src/systems/FightNeedle.ts`
   (the steering, moved out of `CatchMinigame.ts` so it can be tested), `src/systems/DerbyCast.ts` and `src/systems/DerbyRivals.ts`.
 - `src/systems/BatchBake.ts` (steps, scoring, tip), `FoodTruck.ts` without its oven, and the bake drawn in `FoodTruckScene`, `src/ui/truck/` and the truck's 3D set.
-- `src/systems/TrapHaul.ts` for the haul table.
+- `src/systems/TrapHaul.ts` for the haul table. Text about bigger pots holding more, in `trapData.ts`, `potPlacement.ts` and `docs/BUILD-NOTES.md`, changes with it.
+- `RatingSystem.ts` and the review lines in `rivalData.ts` for the fresh-bread reviews.
 - `CookingScene` and `cookingOverlay.ts` for the ticket and spotlight, `CastingDerbyScene` and `derbyOverlay.ts` for the selector and board, `paintCat.ts` for the faces.
 - Copy that says "best 3 casts", "cast as often as you like" or "90 seconds" changes with the rules, on the Harbor card, the derby card and in comments.
 
@@ -187,10 +191,10 @@ Unit, in `tests/derby.test.ts`:
 - [ ] A round is never fewer than 3 or more than 9 casts, and three golds end it at 3.
 - [ ] Landing in a ring other than the one you're on scores 0.
 - [ ] The wind is the same for every cast at one ring.
-- [ ] In calm air at a middle angle, the hold that reaches the near ring is 1.7 to 2.3 seconds, wherever it floats. The middle and far rings each take longer.
-- [ ] In calm air at a middle angle, holding for under 1.5 seconds never reaches the near ring.
+- [ ] In calm air at a middle angle, the hold that lands on the near ring's center is 1.7 to 2.3 seconds, wherever it floats. The middle and far rings each take longer.
+- [ ] In calm air at a middle angle, holding for under 1.1 seconds never scores at the near ring.
 - [ ] Rivals follow the same limits, and a day's round gives the same rival scores whether the player takes 20 seconds or 5 minutes. Over 1,000 days their median scores are in the listed order, each within 100 of its number.
-- [ ] Every rival finishes a ring within 1 second of the player, and the player never waits for one.
+- [ ] Every rival finishes a ring no later than 1 second after the player, and the player never waits for one.
 - [ ] Purses are $75, $160 and $300 at 450, 900 and 1,400, whatever the rivals score. Leaving early pays for the rings already scored, once.
 - [ ] An older best of 1,750 loads as 1,400, and 1,950 as 1,560. A current save claiming 9,999 loads as 1,800.
 - [ ] Practice allows 20 casts at any ring, with no rivals, no score and nothing saved.
@@ -207,6 +211,8 @@ Unit, in `tests/crabPots.test.ts`:
 - [ ] Every haul in the Perfect row is worth $45 to $55, with no clean-haul bonus and with all of it.
 - [ ] Over 10,000 seeded sets of three Perfect placements with a 60% clean haul, the average is $145 to $155, and every set is between $135 and $165.
 - [ ] The same holds for three pots in one day and for one pot over three days.
+- [ ] Low hauls are worth $12-18 and Good ones $27-33 before the bonus, and each ground only ever gives a row from its table.
+- [ ] The pots' Harbor card names the $150 price and the three Perfect spots.
 - [ ] Perfect always pays more than Good, and Good more than Low, whatever is rolled.
 - [ ] A save with 2 pots keeps them and its cash, and the third costs $150.
 
@@ -220,10 +226,13 @@ Unit, in `tests/batchBake.test.ts`:
 - [ ] Ten minutes at any step before a press changes no guest, order or score. A forgotten tray ends as Rough.
 - [ ] The tip is $8, $5 or $2, added after every multiplier: a $132 plate with a $10 smoothie and a Golden Batch totals $150. An unpaid plate gets $0.
 - [ ] The receipt's lines add up to what guests paid, with the bread on its own line.
-- [ ] Quick bake is missing on the first truck night and there from the second. It gives a Homemade Batch.
+- [ ] Quick bake is missing on the first truck night and there from the second. It gives a Homemade Batch. Restarting the first night doesn't show it.
+- [ ] `bakedBefore` survives a save and a load, and is false for a save from the version before.
+- [ ] After a Golden Batch night the reviews can mention the bread. After any other batch they never do.
 
 Changes to existing tests: `tests/foodTruck.test.ts` loses its cases for crust bands, oven speed, the open door and burnt rolls, since the rules they check are gone. Its other cases, and the truck
-case in `tests/weather.test.ts`, stay with the same dollar amounts and skip the oven. The invariants don't mention any of this.
+case in `tests/weather.test.ts`, keep their dollar amounts and drop the oven steps: `serve()` takes the bread tip as an option, as it does the smoothie, and those cases leave it out. The
+receipt case passes one and adds the bread line to its sum. The save-version checks move up as usual. The invariants don't mention any of this.
 
 Screenshots, all taken by `scripts/verify-smoke.mjs`:
 
