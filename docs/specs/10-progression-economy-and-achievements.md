@@ -6,7 +6,7 @@ Tune the whole climb, from a raft and a camping grill to a sunset restaurant, so
 a week of repeating the same night. Give the Logbook a page to be proud of. And after the secret ending, let the game go on
 gently for as long as anyone wants.
 
-Needs specs 01 to 09b, since it balances everything they add.
+Needs specs 01 to 09c, since it balances everything they add.
 
 ## Part 1: Economy and unlock pacing
 
@@ -35,10 +35,11 @@ At the truck the roll's 40% is always earned, so only the sauce and garnish can 
 | Longest wait between purchases | 5 days | 4 days | 3 days |
 
 - **What may change:** prices of boats, rods, grills, locations and drink stations; when they become available; side-game pay;
-  smoothie, fresh-bread and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
+  smoothie, fresh-bread, bar and Cat Charm tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
 - **What may not:** fish list prices, the cooking and location pay factors, juice tips, the 1.5x Trending Fish, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
 - **Longer days count.** Spec 02b's days run 90, 120, then 150 seconds, so the same player lands more fish later on, up to what the cooler holds.
+- **The cat is a bonus.** The casual player never cares for him, the typical one keeps him Happy, and the skilled one Overjoyed. Targets still hold for a typical player who skips him.
 - **Volleyball counts as a side game,** tournament prizes included, inside the 40%.
 - **Festivals are a treat, not a chore.** A festival night with a festival fish earns 1.4 to 2 times a normal one. A typical player who skips every festival and serves no regular
   still has everything for the ending by Day 42.
