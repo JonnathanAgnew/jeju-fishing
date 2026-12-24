@@ -11,6 +11,7 @@ import Phaser from 'phaser';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { JUICE_TIP, REEF_GARNISH_TIP } from '../../config/cookingData';
 import { SQUEEZE } from '../../config/fruitStandData';
+import { onUiScale } from '../uiScale';
 import type { TicketLight } from '../../systems/TicketLink';
 import './cookingOverlay.css';
 
@@ -90,8 +91,6 @@ interface TicketEls {
   root: HTMLElement;
   paper: HTMLElement;
   key: string;
-  /** Watches the row of requests, to fit its text. */
-  fit?: ResizeObserver;
 }
 
 /** Shrink a ticket's row of requests until every pill holds its text. How wide the text runs depends on the player's fonts. */
@@ -178,6 +177,13 @@ export class CookingOverlay {
       rail.append(root);
       this.tickets.push({ root, paper, key: '' });
     }
+    // Fit the requests again when the window, UI Scale or the loaded fonts change how wide their text runs.
+    const refit = () => { for (const row of rail.querySelectorAll<HTMLElement>('.cook-ticket__wants')) fitPills(row); };
+    const resized = new ResizeObserver(refit);
+    resized.observe(this.layer);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => resized.disconnect());
+    onUiScale(scene, refit);
+    void document.fonts.ready.then(refit);
 
     // ---------- bottom-left: temperature gauge + lid ----------
     this.gaugeFill = h('div', { class: 'cook-gauge__cover' });
@@ -266,11 +272,7 @@ export class CookingOverlay {
       h('div', { class: 'cook-ticket__fish' }, t.fish),
       wants,
       h('div', { class: `cook-ticket__status is-${t.state}` }, t.status));
-    // Fits it now, and again whenever UI Scale or the window changes its width.
-    el.fit?.disconnect();
-    let width = -1;
-    el.fit = new ResizeObserver(() => { if (wants.clientWidth !== width) { width = wants.clientWidth; fitPills(wants); } });
-    el.fit.observe(wants);
+    fitPills(wants);
   }
 
   /** frac 0..1 of the grill's range; the gauge glows hotter as it fills. */

@@ -503,10 +503,13 @@ async function eveningJourney({ page, scene, shot, click, url }) {
   const ring = await colorAt(page, 240, await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').spotlight.parts[2].y - 1));
   check(ring[0] > 180 && ring[0] - ring[2] > 100, `The ring under the second guest is rgb(${ring}), not their seat's orange. ROOT CAUSE: it is colored with a tint, which Phaser ignores without WebGL. FIX: use dyed() from src/ui/dye.ts.`);
   await shot('ticket-link');
-  for (let i = 0; i < UI_SCALES; i++) {
-    const cut = [...await cutOff(page, '.cook-ticket:not([hidden]) *'), ...await badPills(page, '.cook-ticket', '.cook-ticket__pill', true)];
-    check(!cut.length, `Order pills wrap or are cut off at UI Scale step ${i}: ${JSON.stringify(cut)}. ROOT CAUSE: the pill is narrower than its text. FIX: widen the ticket or shorten the text in cookingOverlay.`);
+  // Once around in this computer's font, then again with wider letters: players' and GitHub's fallback fonts run wider than some.
+  for (let i = 0; i < UI_SCALES * 2; i++) {
+    const wide = i >= UI_SCALES;
+    if (i === UI_SCALES) await page.addStyleTag({ content: '.cook-ticket { letter-spacing: 0.08em; }' });
     await nextUiScale(page);
+    const cut = [...await cutOff(page, '.cook-ticket:not([hidden]) *'), ...await badPills(page, '.cook-ticket', '.cook-ticket__pill', true)];
+    check(!cut.length, `Order pills wrap or are cut off at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(cut)}. ROOT CAUSE: the text runs wider than its pill. FIX: check that fitPills() in cookingOverlay.ts ran after the last change of font, scale or size.`);
   }
 }
 
