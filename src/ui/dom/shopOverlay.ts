@@ -12,7 +12,7 @@
 // Gear previews are pixel-art snapshots shown at an integer multiple of their pixel size.
 import Phaser from 'phaser';
 import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
-import { BOATS, GRILL_UPGRADES, JUICER, LOCKED_LOCATIONS, RODS, rodPerk } from '../../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, JUICER, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
@@ -212,9 +212,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     const at = locs.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.loc : undefined;
     locs.replaceChildren(
       pickTile('grill', 'Beach Grill'),
-      truckRow(),
-      ...LOCKED_LOCATIONS.map((l) => h('div', { class: 'loc loc--soon' },
-        h('span', { class: 'loc__lock' }, lockIcon()), locText(l.name, 'Coming soon'))));
+      truckRow());
     if (at) (locs.querySelector<HTMLElement>(`[data-loc="${at}"]:not(:disabled)`) ?? locs.querySelector<HTMLElement>('[data-loc="truck"]'))?.focus();
     fitBoardwalk();
   };

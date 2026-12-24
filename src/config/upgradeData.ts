@@ -1,4 +1,4 @@
-// Boats (cooler capacity), rods (Lv.1-6 stats), Beach Grill tiers (grill slots), and locked future locations.
+// Boats (cooler capacity), rods (Lv.1-6 stats), and Beach Grill tiers (grill slots).
 export interface BoatDef { level: number; name: string; cooler: string; capacity: number; cost: number; }
 export interface RodDef {
   level: number; name: string; cost: number;
@@ -53,8 +53,3 @@ export const JUICER = {
 
 /** v0.4 added one level at the bottom of BOATS and RODS: older saves shift up by this much. */
 export const GEAR_LEVEL_SHIFT_V04 = 1;
-
-/** Locations still to come. The Food Truck (Location 2) is TRUCK in truckData.ts. */
-export const LOCKED_LOCATIONS = [
-  { id: 3, name: 'Pier Sunset Restaurant', dish: 'Sushi', blurb: 'Fine sushi at golden hour.' },
-];

@@ -3,7 +3,7 @@
 // game imports.
 
 /** Where tonight's service happens. */
-export type NightLocation = 'grill' | 'truck';
+export type NightLocation = 'grill' | 'truck' | 'sushi';
 
 export const TRUCK = {
   name: 'Coastal Food Truck',

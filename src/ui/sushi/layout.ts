@@ -1,0 +1,35 @@
+// Where things sit at the Pier Sunset Restaurant, in world px (480x270), and what the scene tells its 3D set. The 2D
+// Lite art (ui/sushi/), the scene's gameplay sprites and the 3D set (render3d/SushiBackdrop3D.ts) all place themselves
+// from these, so the three line up in both graphics modes.
+//
+// The view is the chef's: guests sit across the counter with the sunset sea behind them, their plates stand on the
+// raised shelf in front of them, and the cutting board, the trays and the bar are on the near side.
+import type { CatCosmetics } from '../../config/catCosmeticsData';
+
+/** The open front of the restaurant. The sea, the sun and the guests show through it. */
+export const OPENING = { x: 0, y: 14, w: 480, h: 98 };
+/** The sun's middle and the waterline under it. */
+export const SUN = { x: 312, y: 56, r: 15 };
+export const HORIZON_Y = 66;
+/** Guest centres (same spacing as the Beach Grill and the truck, so tickets sit in the same places). */
+export const SEAT_X = [84, 240, 396] as const;
+/** Guests are drawn down to this line, behind the shelf. */
+export const GUEST_FEET_Y = 116;
+/** The raised cypress shelf the plates are handed over on: its top, then its front edge. */
+export const SHELF = { y: 112, h: 32, edge: 6 };
+/** Middle of each guest's plate, under their stool. */
+export const PLATE = { y: 127, w: 68, h: 24 };
+/** The cutting board. config/sushiData.ts FILLET lies in the middle of it. */
+export const BOARD = { x: 122, y: 156, w: 236, h: 66 };
+/** Rice tub, nori and wasabi, left of the board. */
+export const TRAYS = { x: 10, y: 156, w: 104, h: 66 };
+/** The Full Bar's shelf of bottles right of the board, when it's owned. Without it, spare plates stand here. */
+export const BAR_AT = { x: 366, y: 152, w: 104, h: 72 };
+/** From here down the HUD's tray covers the counter. */
+export const HUD_Y = 226;
+
+/** What the scene hands the 3D set every frame. */
+export interface SushiLive { /** Tonight's service so far, 0-1: the sun sinks with it. */ dusk: number; }
+
+/** What the 3D set builds from. Changes come through the backdrop handle's sync(). */
+export interface SushiSetState { live: SushiLive; cat: CatCosmetics; fullBar: boolean; }

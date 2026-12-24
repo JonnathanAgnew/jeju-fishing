@@ -35,9 +35,9 @@ export function buySmoothieStation(s: GameState): boolean {
   return true;
 }
 
-/** Pick where tonight is served. The truck needs to be owned. */
+/** Pick where tonight is served. The truck and the restaurant need to be owned. */
 export function chooseLocation(s: GameState, loc: NightLocation): boolean {
-  if (loc === 'truck' && !s.truckOwned) return false;
+  if ((loc === 'truck' && !s.truckOwned) || (loc === 'sushi' && !s.sushiOwned)) return false;
   s.tonightLocation = loc;
   return true;
 }

@@ -20,8 +20,9 @@ import { daySeed, seeded } from '../systems/Weather';
  *  v8 (v0.8 Pass 1) added the Fruit Juicer Stand, three saved surfboards and the pier unlock ladder;
  *  v9 added the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station;
  *  v10 added rival boat races;
- *  v11 added the cat's expression and Quick bake, and moved the derby to one best cast per ring. */
-export const SAVE_VERSION = 11;
+ *  v11 added the cat's expression and Quick bake, and moved the derby to one best cast per ring;
+ *  v12 added the Pier Sunset Restaurant and its Full Bar. */
+export const SAVE_VERSION = 12;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -175,6 +176,8 @@ export interface NightLedger {
   smoothieTips: { count: number; tipEarned: number };
   /** The truck's Batch Bake: Po'Boys that earned a fresh-bread tip and the tips. */
   breadTips: { count: number; tipEarned: number };
+  /** The restaurant's Full Bar: drinks that went out with a plate and their tips. */
+  drinkTips: { count: number; tipEarned: number };
   /** Sea fog catches: plates made from them and the flat tips they earned. */
   fogTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
@@ -184,7 +187,7 @@ export interface NightLedger {
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 export interface SaveData {
@@ -227,6 +230,9 @@ export interface SaveData {
   rivalRaces?: RivalRaces;
   // v11
   bakedBefore?: boolean;
+  // v12
+  sushiOwned?: boolean;
+  hasFullBar?: boolean;
 }
 
 let nextFishId = 1;
@@ -271,12 +277,17 @@ export class GameState {
 
   // Food Truck (saved). Rules live in systems/FoodTruck.ts, numbers in config/truckData.ts.
   truckOwned = false;
-  /** Where the next night is served. Only 'truck' while the truck is owned. */
+  /** Where the next night is served. Always a location you own. */
   tonightLocation: NightLocation = 'grill';
   /** Shrimp kept for Shrimp Po'Boys, up to SHRIMP.stockMax. */
   shrimpStock = 0;
   /** The truck's Smoothie Station. Only while the truck is owned. */
   hasSmoothieStation = false;
+  // Pier Sunset Restaurant (saved). Rules live in systems/SushiCounter.ts, numbers in config/sushiData.ts and barData.ts.
+  sushiOwned = false;
+  /** The restaurant's Full Bar. Only while the restaurant is owned. */
+  hasFullBar = false;
+
   /** Rival boat races won (saved). */
   rivalRaces: RivalRaces = emptyRaces();
 
@@ -308,7 +319,10 @@ export class GameState {
   get capacity() { return this.boat.capacity; }
   get sea() { return seaById(this.seaId); }
   /** The scene that serves tonight's night. */
-  get nightScene(): 'Cooking' | 'FoodTruck' { return this.truckOwned && this.tonightLocation === 'truck' ? 'FoodTruck' : 'Cooking'; }
+  get nightScene(): 'Cooking' | 'FoodTruck' | 'Sushi' {
+    if (this.sushiOwned && this.tonightLocation === 'sushi') return 'Sushi';
+    return this.truckOwned && this.tonightLocation === 'truck' ? 'FoodTruck' : 'Cooking';
+  }
 
   /** Starts a fresh run. The avatar is kept so the customize screen can start from the last look. */
   newGame(): void {
@@ -389,7 +403,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; bread?: number; fog?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; bread?: number; drink?: number; fog?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = p.name ?? speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -410,6 +424,7 @@ export class GameState {
     if (p.juice) { L.juiceTips.count += 1; L.juiceTips.tipEarned += p.juice; }
     if (p.smoothie) { L.smoothieTips.count += 1; L.smoothieTips.tipEarned += p.smoothie; }
     if (p.bread) { L.breadTips.count += 1; L.breadTips.tipEarned += p.bread; }
+    if (p.drink) { L.drinkTips.count += 1; L.drinkTips.tipEarned += p.drink; }
     if (p.fog) { L.fogTips.count += 1; L.fogTips.tipEarned += p.fog; }
     if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
@@ -446,6 +461,7 @@ export class GameState {
       hasJuicer: this.hasJuicer, savedSurfboards: this.savedSurfboards, selectedFruitId: this.selectedFruitId, unlocksSeenDay: this.unlocksSeenDay,
       truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
       rivalRaces: this.rivalRaces, bakedBefore: this.bakedBefore,
+      sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar,
     };
   }
 
@@ -486,7 +502,9 @@ export class GameState {
     this.selectedFruitId = isFruit(d.selectedFruitId) ? d.selectedFruitId : DEFAULT_FRUIT;
     this.unlocksSeenDay = whole(d.unlocksSeenDay);
     this.truckOwned = d.truckOwned === true;
-    this.tonightLocation = this.truckOwned && d.tonightLocation === 'truck' ? 'truck' : 'grill';
+    this.sushiOwned = this.truckOwned && d.sushiOwned === true;
+    this.hasFullBar = this.sushiOwned && d.hasFullBar === true;
+    this.tonightLocation = this.sushiOwned && d.tonightLocation === 'sushi' ? 'sushi' : this.truckOwned && d.tonightLocation === 'truck' ? 'truck' : 'grill';
     this.shrimpStock = whole(d.shrimpStock, SHRIMP.stockMax);
     this.hasSmoothieStation = this.truckOwned && d.hasSmoothieStation === true;
     this.bakedBefore = d.bakedBefore === true;
