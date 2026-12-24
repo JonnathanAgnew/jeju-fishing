@@ -16,8 +16,11 @@ export function addHiResTexture(scene: Phaser.Scene, key: string, canvas: HTMLCa
   if (scene.textures.exists(key)) scene.textures.remove(key);
   const t = scene.textures.addCanvas(key, canvas)!;
   const f = t.get();
-  // The UVs are already worked out from the real size; only the size on screen changes.
-  f.width = f.cutWidth = canvas.width / density; f.height = f.cutHeight = canvas.height / density;
+  f.width = canvas.width / density; f.height = canvas.height / density;
+  // WebGL draws the cut size as is, over UVs already worked out from the real size. The Canvas renderer reads the
+  // cut size as source pixels, and divides it by the source's resolution to get the size on screen.
+  if (scene.sys.renderer.type === Phaser.CANVAS) f.source.resolution = density;
+  else { f.cutWidth = f.width; f.cutHeight = f.height; }
   Object.assign((f as unknown as { data: { sourceSize: object } }).data.sourceSize, { w: f.width, h: f.height }); // realWidth, realHeight
   f.halfWidth = f.width / 2; f.halfHeight = f.height / 2;
   f.centerX = f.width / 2; f.centerY = f.height / 2;
