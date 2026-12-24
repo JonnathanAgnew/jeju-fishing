@@ -754,8 +754,13 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('NightSummary');
   const receipt = await page.locator('.nt-rows').innerText();
   check(receipt.includes('Sushi sold') && receipt.includes('Drink tips'), `The night receipt doesn't list the sushi and the drink: ${JSON.stringify(receipt)}`);
-  const lines = await page.evaluate(() => [...document.querySelectorAll('.nt-line')].filter((l) => l.querySelector('span').scrollWidth > l.querySelector('span').clientWidth || l.offsetHeight > 1.6 * parseFloat(getComputedStyle(l).fontSize)).map((l) => l.textContent));
-  check(!lines.length, `Receipt lines are cut off or wrap: ${JSON.stringify(lines)}. ROOT CAUSE: the label and its amount run wider than the receipt. FIX: shorten the label in NightSummaryScene.receiptRows().`);
+  const wideFont = await page.addStyleTag({ content: '.night-ui .nt-line { letter-spacing: 0.08em; }' });
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.nt-line')].filter((l) => {
+    const [label, amount] = [l.querySelector('span'), l.querySelector('b')];
+    return label.scrollWidth > label.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || amount.getClientRects().length !== 1 || amount.offsetHeight > 2 * parseFloat(getComputedStyle(amount).fontSize);
+  }).map((l) => l.textContent));
+  check(!cut.length, `Receipt lines are cut off in a wide font: ${JSON.stringify(cut)}. ROOT CAUSE: a label can't wrap, or its amount does. FIX: in night.css, let .nt-line span wrap and keep .nt-line b on one line.`);
+  await wideFont.evaluate((el) => el.remove());
   await page.waitForTimeout(1200);
   await shot('sushi-receipt');
 }
