@@ -140,7 +140,7 @@
   font-size: min(0.68em, 10.2px * var(--k, 1));
 }
 .cook-ui .cook-ticket__pill {
-  display: flex; align-items: center; justify-content: center; gap: 0.3em; white-space: nowrap;
+  display: flex; align-items: center; justify-content: safe center; gap: 0.3em; white-space: nowrap;
   padding: 0.16em 0.3em; border-radius: 999px;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 220, 180, 0.2);
 }

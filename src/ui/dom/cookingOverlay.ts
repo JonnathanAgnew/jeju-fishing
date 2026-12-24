@@ -90,6 +90,15 @@ interface TicketEls {
   root: HTMLElement;
   paper: HTMLElement;
   key: string;
+  /** Watches the row of requests, to fit its text. */
+  fit?: ResizeObserver;
+}
+
+/** Shrink a ticket's row of requests until every pill holds its text. How wide the text runs depends on the player's fonts. */
+function fitPills(row: HTMLElement): void {
+  row.style.fontSize = '';
+  const pills = [...row.children], size = parseFloat(getComputedStyle(row).fontSize);
+  for (let k = 0.96; k > 0.5 && pills.some((p) => p.scrollWidth > p.clientWidth); k -= 0.04) row.style.fontSize = `${size * k}px`;
 }
 
 export class CookingOverlay {
@@ -246,16 +255,22 @@ export class CookingOverlay {
     el.root.classList.toggle('is-dim', t.light === 'dim');
     el.root.setAttribute('aria-label', `${t.guest} wants ${t.fish}, ${t.doneness}, ${SEASON_LABELS[t.seasonIdx]}, ${TOPPING_LABELS[t.toppingIdx]}`);
     const extra = (color: string, label: string) => h('span', { class: 'cook-ticket__pill' }, h('span', { class: 'cook-swatch', style: `--sw:${color}` }), label);
+    const wants = h('div', { class: 'cook-ticket__wants' },
+      h('span', { class: `cook-ticket__pill cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness),
+      extra(t.seasonColor, SEASON_LABELS[t.seasonIdx]),
+      extra(t.toppingColor, TOPPING_LABELS[t.toppingIdx]));
     el.paper.replaceChildren(
       h('div', { class: 'cook-ticket__head' },
         h('span', { class: 'cook-ticket__guest' }, t.guest),
         t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
       h('div', { class: 'cook-ticket__fish' }, t.fish),
-      h('div', { class: 'cook-ticket__wants' },
-        h('span', { class: `cook-ticket__pill cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness),
-        extra(t.seasonColor, SEASON_LABELS[t.seasonIdx]),
-        extra(t.toppingColor, TOPPING_LABELS[t.toppingIdx])),
+      wants,
       h('div', { class: `cook-ticket__status is-${t.state}` }, t.status));
+    // Fits it now, and again whenever UI Scale or the window changes its width.
+    el.fit?.disconnect();
+    let width = -1;
+    el.fit = new ResizeObserver(() => { if (wants.clientWidth !== width) { width = wants.clientWidth; fitPills(wants); } });
+    el.fit.observe(wants);
   }
 
   /** frac 0..1 of the grill's range; the gauge glows hotter as it fills. */
