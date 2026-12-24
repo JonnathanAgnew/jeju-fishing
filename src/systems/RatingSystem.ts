@@ -5,6 +5,7 @@ import {
 } from '../config/cookingData';
 import { CRAVING_MULTIPLIER, speciesById, type FishTier } from '../config/fishData';
 import { RATING, REVIEWER_NAMES, REVIEWS, RIVALS } from '../config/rivalData';
+import type { BatchId } from '../config/truckData';
 import type { GameState, ServedPlate } from '../state/GameState';
 
 export interface Order { tier: FishTier; species: string; doneness: Doneness; seasoning: Seasoning; topping: Topping; }
@@ -36,7 +37,7 @@ export function payout(species: string, acc: number, craving: boolean, doneness?
 
 export interface PlateFacts {
   species: string; acc: number; craving: boolean;
-  /** Grill doneness. A Food Truck plate has none: its Burnt rolls never reach a guest. */
+  /** Grill doneness. A Food Truck plate has none. */
   doneness?: Doneness;
   /** See payout(). */
   listPrice?: number;
@@ -84,7 +85,7 @@ export function scoreNight(served: ServedPlate[], prevRating: number): NightResu
 
 export interface Review { author: string; stars: number; text: string; }
 
-export function writeReviews(served: ServedPlate[], avg: number): Review[] {
+export function writeReviews(served: ServedPlate[], avg: number, batch: BatchId | null = null): Review[] {
   const pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
   const names = Phaser.Utils.Array.Shuffle([...REVIEWER_NAMES]);
   if (!served.length) return [{ author: names[0], stars: 1, text: REVIEWS.empty }];
@@ -96,7 +97,10 @@ export function writeReviews(served: ServedPlate[], avg: number): Review[] {
   const happyCraving = served.some((p) => p.craving && p.accuracy >= 0.7);
   if (burnt) out.push({ author: names[1], stars: 1, text: REVIEWS.burnt });
   else if (raw) out.push({ author: names[1], stars: 1, text: REVIEWS.raw });
-  else if (happyCraving) out.push({ author: names[1], stars: 5, text: REVIEWS.craving });
+  else {
+    const treats = [...(happyCraving ? [REVIEWS.craving] : []), ...(batch === 'golden' ? REVIEWS.bread : [])];
+    if (treats.length) out.push({ author: names[1], stars: 5, text: pick(treats) });
+  }
   return out;
 }
 

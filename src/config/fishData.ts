@@ -27,11 +27,11 @@ export interface FishDef {
 
 export const FISH: Record<FishTier, FishDef> = {
   1: {
-    tier: 1, zone: 'Surface', group: 'Surface fish', slots: 1, price: 8, perBand: 7,
+    tier: 1, zone: 'Surface', group: 'Surface fish', slots: 1, price: 8, perBand: 9,
     minigame: { zoneWidth: 0.34, zoneSpeed: 38, retarget: 1.3, rampMult: 1.15, shake: 0, reelRate: 0.34, slipRate: 0.04, tensionDrain: 0.3 },
   },
   2: {
-    tier: 2, zone: 'Shallows', group: 'Shallows fish', slots: 2, price: 20, perBand: 6,
+    tier: 2, zone: 'Shallows', group: 'Shallows fish', slots: 2, price: 20, perBand: 7,
     minigame: { zoneWidth: 0.29, zoneSpeed: 52, retarget: 1.05, rampMult: 1.45, shake: 1, reelRate: 0.27, slipRate: 0.05, tensionDrain: 0.36 },
   },
   3: {
@@ -239,19 +239,28 @@ export const CRAVING_MULTIPLIER = 2.0;
 export const CRAVINGS_PER_DAY = 2;
 export const CRAVING_WEIGHTS: Record<FishTier, number> = { 1: 30, 2: 30, 3: 25, 4: 9, 5: 6 };
 
+/** Seconds before a caught fish in each tier is replaced. */
+export const RESPAWN_DELAY: Record<FishTier, number> = { 1: 3, 2: 3, 3: 4, 4: 4, 5: 4 };
+/** Today's favorites (Taste of the Day) in the water. Rules live in systems/FishStock.ts. */
+export const FAVORITES = {
+  extra: 2, // more fish in a favorite tier's band
+  respawnDelay: 2, // s before a caught favorite is replaced
+  min: 3, // hookable fish always left in a favorite tier
+  fadeInGap: 80, // px between the hook and a favorite that fades in
+  reachTier: 3 as FishTier, // at least one favorite is this tier or shallower
+};
+
 // Ocean layout (world pixels). Surface line, then 5 equal depth bands.
 export const OCEAN = {
   surfaceY: 70,
   bandHeight: 250,
   worldHeight: 70 + 250 * 5 + 40,
-  hookSteerSpeed: 70, // px/s left/right while sinking
   hookBiteRadius: 9,
   surfaceSpawnGap: 64, // Tier 1 fish keep at least this far below the waterline (clear of the boat)
   bandSpawnPad: 24, // other tiers keep this far below their band's top edge
   nearHighlight: 46, // px: fish closer than this to the hook light up
   escapeImmunity: 2.5, // s a fish that snapped the line can't be re-hooked
   biteHitStop: 0.09, // s of frozen frames when a fish bites
-  respawnDelay: 4, // s before a caught fish is replaced
   reelLookAhead: 46, // px the camera leads upward while an empty hook reels up (fish above are easier to read)
   lookAheadRate: 3, // how fast the look-ahead eases in and out (1/s)
 };
@@ -262,6 +271,7 @@ export const MINIGAME = {
   needleAccel: 900, // px/s^2 from A/D
   needleMaxSpeed: 210,
   needleDamping: 5.5, // velocity decay per second
+  // A rod's fightSpeed multiplies both accelerations, both top speeds and the pull (systems/FightNeedle.ts).
   // The needle follows the mouse X automatically (no click needed), with inertia: it steers toward
   // the cursor at up to pointerMaxSpeed, accelerating at most pointerAccel. It never teleports.
   pointerGain: 7, // desired speed per px of distance to the cursor (1/s)

@@ -1,13 +1,16 @@
-// Food Truck rules (Location 2): buying it and picking tonight's location, the shrimp pantry, the oven, the guests
+// Food Truck rules (Location 2): buying it and picking tonight's location, the shrimp pantry, the guests
 // at the window, building a Po'Boy, and what each plate pays. Nothing here draws; FoodTruckScene asks these for
 // every rule. Numbers live in config/truckData.ts.
 import { MAX_SEATED_CUSTOMERS, PERFECT_ACCURACY } from '../config/cookingData';
 import { speciesById } from '../config/fishData';
 import {
-  BLEND, CRUSTS, CRUST_ADJACENT_CREDIT, CRUST_THRESHOLDS, GARNISHES, GARNISH_WEIGHTS, GUEST_NAMES, ORDERABLE_CRUSTS, OVEN, SAUCES, SAUCE_WEIGHTS,
-  SHRIMP, SMOOTHIE_STATION, TRUCK, TRUCK_ACCURACY, type Crust, type Garnish, type NightLocation, type Sauce,
+  BLEND, GARNISHES, GARNISH_WEIGHTS, SAUCES, SAUCE_WEIGHTS,
+  SHRIMP, SMOOTHIE_STATION, TRUCK, TRUCK_ACCURACY, type Garnish, type NightLocation, type Sauce,
 } from '../config/truckData';
+import { GUEST_NAMES } from '../config/guestNames';
 import type { CaughtFish, GameState } from '../state/GameState';
+import { BatchBake } from './BatchBake';
+import { guestNames } from './GuestLine';
 import { platePay, receiptPieces } from './RatingSystem';
 import { fogTip } from './Weather';
 
@@ -45,73 +48,17 @@ export const pantryWith = (s: GameState, shrimp: number): number => Math.min(SHR
 /** Hauled shrimp also stock the pantry. */
 export function stockShrimp(s: GameState, shrimp: number): void { s.shrimpStock = pantryWith(s, shrimp); }
 
-// ---------- Crust ----------
-
-export function crustOf(crust: number): Crust {
-  let c: Crust = 'Doughy';
-  for (const band of CRUSTS) if (crust >= CRUST_THRESHOLDS[band]) c = band;
-  return c;
-}
-
-/** Doughy rolls stay in the oven and Burnt ones are thrown away: neither reaches a guest. */
-export const servable = (c: Crust): boolean => c !== 'Doughy' && c !== 'Burnt';
-
-export function crustScore(got: Crust, want: Crust): number {
-  if (!servable(got)) return 0;
-  const diff = Math.abs(CRUSTS.indexOf(got) - CRUSTS.indexOf(want));
-  return diff === 0 ? 1 : diff === 1 ? CRUST_ADJACENT_CREDIT : 0;
-}
-
-/** Two rolls, one door. Closed bakes fast and hides the crust; open bakes slowly and shows it. */
-export class TruckOven {
-  doorOpen = false;
-  /** Crust 0-100 per rack, null when empty. */
-  readonly rolls: (number | null)[] = Array(OVEN.rolls).fill(null);
-
-  /** Put a fresh roll on the first free rack. Returns the rack, or -1 when the oven is full. */
-  insert(): number {
-    const i = this.rolls.indexOf(null);
-    if (i >= 0) this.rolls[i] = 0;
-    return i;
-  }
-
-  update(dt: number): void {
-    const rate = this.doorOpen ? OVEN.openRate : OVEN.closedRate;
-    for (let i = 0; i < this.rolls.length; i++) {
-      const c = this.rolls[i];
-      if (c !== null) this.rolls[i] = Math.min(OVEN.maxCrust, c + rate * dt);
-    }
-  }
-
-  crustAt(i: number): Crust | null {
-    const c = this.rolls[i];
-    return c === null ? null : crustOf(c);
-  }
-
-  /**
-   * Take the roll off rack i. A Doughy roll stays in (null). A Burnt one is thrown away and a fresh roll goes in
-   * its place for free. Otherwise the rack empties and the roll's crust comes back.
-   */
-  pull(i: number): Crust | null {
-    const crust = this.crustAt(i);
-    if (crust === null || crust === 'Doughy') return null;
-    this.rolls[i] = crust === 'Burnt' ? 0 : null;
-    return crust;
-  }
-}
-
 // ---------- Orders and scoring ----------
 
 export type Filling = { kind: 'fish'; fish: CaughtFish } | { kind: 'shrimp' };
-export interface TruckOrder { filling: Filling; crust: Crust; sauce: Sauce; garnish: Garnish; }
+export interface TruckOrder { filling: Filling; sauce: Sauce; garnish: Garnish; }
 export interface TruckGuest { name: string; order: TruckOrder; }
-/** What is on a guest's board so far. Nothing on it times out. */
-export interface Board { crust: Crust | null; filled: boolean; sauce: Sauce | null; garnish: Garnish | null; }
-export const emptyBoard = (): Board => ({ crust: null, filled: false, sauce: null, garnish: null });
+/** What is on a guest's roll so far. Nothing on it times out. */
+export interface Board { filled: boolean; sauce: Sauce | null; garnish: Garnish | null; }
+export const emptyBoard = (): Board => ({ filled: false, sauce: null, garnish: null });
 
-export function truckAccuracy(made: { crust: Crust; sauce: Sauce | null; garnish: Garnish | null }, order: TruckOrder): number {
-  if (!servable(made.crust)) return 0;
-  const acc = TRUCK_ACCURACY.crust * crustScore(made.crust, order.crust)
+export function truckAccuracy(made: { sauce: Sauce | null; garnish: Garnish | null }, order: TruckOrder): number {
+  const acc = TRUCK_ACCURACY.roll
     + TRUCK_ACCURACY.sauce * (made.sauce === order.sauce ? 1 : 0)
     + TRUCK_ACCURACY.garnish * (made.garnish === order.garnish ? 1 : 0);
   return Math.round(acc * 1e6) / 1e6; // the weights don't add to exactly 1 in floating point
@@ -142,8 +89,7 @@ function weighted<T>(items: readonly T[], weights: number[], rng: Rng): T {
 export function planGuests(cooler: CaughtFish[], shrimpStock: number, rng: Rng = Math.random): TruckGuest[] {
   const fish = [...cooler];
   for (let i = fish.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [fish[i], fish[j]] = [fish[j], fish[i]]; }
-  const names = [...GUEST_NAMES];
-  for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
+  const names = guestNames(GUEST_NAMES.length, rng);
   // A shrimp guest before a fish guest at this rate makes `orderShare` of all guests shrimp.
   const shrimpChance = SHRIMP.orderShare / (1 - SHRIMP.orderShare);
   let reserved = 0;
@@ -152,7 +98,6 @@ export function planGuests(cooler: CaughtFish[], shrimpStock: number, rng: Rng =
     name: names[guests.length % names.length],
     order: {
       filling,
-      crust: ORDERABLE_CRUSTS[Math.min(ORDERABLE_CRUSTS.length - 1, Math.floor(rng() * ORDERABLE_CRUSTS.length))],
       sauce: weighted(SAUCES, SAUCE_WEIGHTS, rng),
       garnish: weighted(GARNISHES, GARNISH_WEIGHTS, rng),
     },
@@ -176,10 +121,12 @@ export interface TruckPlate {
   craving: boolean;
   /** Before streak and Fresh-Packed. */
   base: number;
-  /** After every multiplier, before the smoothie. */
+  /** After every multiplier, before the flat tips. */
   pay: number;
   streakBonus: number;
   smoothie: number;
+  /** Fresh-bread tip. */
+  bread: number;
   /** Flat tip for a sea fog catch's filling (systems/Weather.ts). */
   fog: number;
   /** What the guest pays in all. */
@@ -187,11 +134,12 @@ export interface TruckPlate {
 }
 
 /**
- * One night at the truck. Guests never leave on their own and nothing here depends on time except the oven.
+ * One night at the truck. Guests never leave on their own and nothing here depends on time except the bake.
  * Serving writes the plate to the state's served list and receipt; the money is banked by the Night Summary.
  */
 export class FoodTruckNight {
-  readonly oven = new TruckOven();
+  /** Tonight's Batch Bake once it has started, else null. */
+  bake: BatchBake | null = null;
   readonly queue: TruckGuest[];
   readonly seats: (TruckGuest | null)[] = Array(MAX_SEATED_CUSTOMERS).fill(null);
   readonly boards: Board[] = Array.from({ length: MAX_SEATED_CUSTOMERS }, emptyBoard);
@@ -204,8 +152,15 @@ export class FoodTruckNight {
     this.total = this.queue.length;
   }
 
+  /** Begin the Batch Bake. The window stays shut until it's done. */
+  startBake(): BatchBake { return (this.bake ??= new BatchBake()); }
+
+  /** Orders, fillings and smoothies can be started: no bake is under way. */
+  get open(): boolean { return !this.bake || this.bake.done; }
+
   /** Bring the next guest in line to window seat i. */
   seatNext(i: number): TruckGuest | null {
+    if (!this.open) return null;
     if (this.seats[i]) return this.seats[i];
     const g = this.queue.shift() ?? null;
     this.seats[i] = g;
@@ -213,47 +168,29 @@ export class FoodTruckNight {
     return g;
   }
 
-  update(dt: number): void { this.oven.update(dt); }
+  update(dt: number): void { this.bake?.update(dt); }
 
   /** True once every guest has been served. */
   get done(): boolean { return !this.queue.length && this.seats.every((g) => !g); }
 
-  /**
-   * Pull rack `rack` for the guest at `seat`. A Burnt roll is thrown away (see TruckOven.pull) and the board is
-   * left as it was; a Doughy one stays in. Returns the crust pulled, or null when nothing came out.
-   */
-  pull(rack: number, seat: number): Crust | null {
-    if (!this.seats[seat] || this.boards[seat].crust) return null;
-    const crust = this.oven.pull(rack);
-    if (crust && servable(crust)) this.boards[seat].crust = crust;
-    return crust;
-  }
-
-  /** Throw a Burnt roll out of rack `rack` (a fresh one goes in), whether or not a board is free for it. */
-  toss(rack: number): boolean {
-    if (this.oven.crustAt(rack) !== 'Burnt') return false;
-    this.oven.pull(rack);
-    return true;
-  }
-
   /** Lay the guest's filling on their roll. */
   fill(seat: number): boolean {
     const b = this.boards[seat];
-    if (!this.seats[seat] || !b.crust || b.filled) return false;
+    if (!this.open || !this.seats[seat] || b.filled) return false;
     b.filled = true;
     return true;
   }
 
   sauce(seat: number, sauce: Sauce): boolean {
     const b = this.boards[seat];
-    if (!this.seats[seat] || !b.crust) return false;
+    if (!this.open || !this.seats[seat]) return false;
     b.sauce = sauce;
     return true;
   }
 
   garnish(seat: number, garnish: Garnish): boolean {
     const b = this.boards[seat];
-    if (!this.seats[seat] || !b.crust) return false;
+    if (!this.open || !this.seats[seat]) return false;
     b.garnish = garnish;
     return true;
   }
@@ -261,20 +198,20 @@ export class FoodTruckNight {
   /** The Po'Boy at `seat` can go through the window. */
   ready(seat: number): boolean {
     const g = this.seats[seat], b = this.boards[seat];
-    if (!g || !b.crust || !b.filled || !b.sauce || !b.garnish) return false;
+    if (!this.open || !g || !b.filled || !b.sauce || !b.garnish) return false;
     return g.order.filling.kind !== 'shrimp' || canOrderShrimp(this.s.shrimpStock);
   }
 
   /**
    * Hand the Po'Boy at `seat` through the window. `smoothie` is true while tonight's smoothie jug is full: the plate
-   * then also earns a flat tip after every multiplier, as a sea fog catch's filling does. Uses the shrimp for a shrimp order. Null when not ready.
+   * then also earns a flat tip after every multiplier, as a sea fog catch's filling does. `bread` is the batch's
+   * fresh-bread tip, paid the same way. Uses the shrimp for a shrimp order. Null when not ready.
    */
-  serve(seat: number, opts: { tightPack: boolean; smoothie: boolean; rng?: Rng }): TruckPlate | null {
+  serve(seat: number, opts: { tightPack: boolean; smoothie: boolean; bread?: number; rng?: Rng }): TruckPlate | null {
     if (!this.ready(seat)) return null;
     const guest = this.seats[seat]!, b = this.boards[seat];
-    const crust = b.crust!;
     const { filling } = guest.order;
-    const acc = truckAccuracy({ crust, sauce: b.sauce, garnish: b.garnish }, guest.order);
+    const acc = truckAccuracy({ sauce: b.sauce, garnish: b.garnish }, guest.order);
     const perfect = acc >= PERFECT_ACCURACY;
     this.streak = perfect ? this.streak + 1 : 0;
     const craving = filling.kind === 'fish' && this.s.isCraving(filling.fish.tier);
@@ -284,20 +221,21 @@ export class FoodTruckNight {
       species, listPrice: list, acc, craving, streak: this.streak, tightPack: opts.tightPack, crispy: false,
     });
     const smoothie = opts.smoothie && pay > 0 ? smoothieTip(opts.rng ?? Math.random) : 0;
+    const bread = pay > 0 ? opts.bread ?? 0 : 0;
     const fog = filling.kind === 'fish' && filling.fish.bonus === 'fog' ? fogTip(list, pay) : 0;
     if (filling.kind === 'shrimp') this.s.shrimpStock -= SHRIMP.perPlate;
 
     this.s.served.push({
-      tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: pay + smoothie + fog, craving,
-      doneness: crust, targetDoneness: guest.order.crust, streak: this.streak,
+      tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: pay + smoothie + bread + fog, craving,
+      doneness: 'Golden', targetDoneness: 'Golden', streak: this.streak,
     });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
-    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, fog, perfect, missed: !perfect });
+    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, perfect, missed: !perfect });
 
-    this.earnings += pay + smoothie + fog;
+    this.earnings += pay + smoothie + bread + fog;
     this.seats[seat] = null;
     this.boards[seat] = emptyBoard();
-    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, fog, total: pay + smoothie + fog };
+    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, total: pay + smoothie + bread + fog };
   }
 }
 

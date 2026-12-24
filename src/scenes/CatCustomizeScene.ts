@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import {
   BREEDS, COAT_COLORS, DEFAULT_CAT, PATTERNS, PATTERN_COLORS, SIZES, type CatCosmetics,
+  EXPRESSIONS,
 } from '../config/catCosmeticsData';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { PierSet } from '../render3d/ScreenBackdrops3D';
@@ -124,7 +125,7 @@ export class CatCustomizeScene extends Phaser.Scene {
   private randomize(): void {
     audio.click();
     const r = (n: number) => Math.floor(Math.random() * n);
-    state.catCosmetics = { breed: r(BREEDS.length), size: r(SIZES.length), coat: r(COAT_COLORS.length), pattern: r(PATTERNS.length), patternColor: r(PATTERN_COLORS.length) };
+    state.catCosmetics = { breed: r(BREEDS.length), size: r(SIZES.length), coat: r(COAT_COLORS.length), pattern: r(PATTERNS.length), patternColor: r(PATTERN_COLORS.length), expression: r(EXPRESSIONS.length) };
     this.saved('A brand new dock cat');
     this.pet(true);
   }

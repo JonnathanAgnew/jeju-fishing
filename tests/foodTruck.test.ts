@@ -2,12 +2,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import v8Save from './fixtures/save-v8.json';
 import { SAVE_KEY } from '../src/config/gameConfig';
-import { SHRIMP, SMOOTHIE_STATION, TRUCK, type Crust } from '../src/config/truckData';
+import { SHRIMP, SMOOTHIE_STATION, TRUCK } from '../src/config/truckData';
 import { LOCKED_LOCATIONS } from '../src/config/upgradeData';
 import { state, type CaughtFish } from '../src/state/GameState';
 import { SaveSystem } from '../src/state/SaveSystem';
 import {
-  buySmoothieStation, buyTruck, chooseLocation, crustOf, FoodTruckNight, planGuests, servable, stockShrimp, TruckOven, type TruckGuest,
+  buySmoothieStation, buyTruck, chooseLocation, FoodTruckNight, planGuests, stockShrimp, type TruckGuest,
 } from '../src/systems/FoodTruck';
 import { sellHaul } from '../src/systems/PierActivities';
 
@@ -23,51 +23,13 @@ function nightWith(guests: TruckGuest[]): FoodTruckNight {
   for (let i = 0; i < night.seats.length; i++) night.seatNext(i);
   return night;
 }
-/** Bake a roll to `crust` with the door open and put it on seat 0's board. */
-function bakeFor(night: FoodTruckNight, crust: number, seat = 0): Crust | null {
-  const rack = night.oven.insert();
-  night.oven.rolls[rack] = crust;
-  return night.pull(rack, seat);
-}
-const perfectFish: TruckGuest = { name: 'Mina', order: { filling: { kind: 'fish', fish: bream() }, crust: 'Golden', sauce: 'Remoulade', garnish: 'Slaw' } };
-const perfectShrimp: TruckGuest = { name: 'Jun', order: { filling: { kind: 'shrimp' }, crust: 'Crunchy', sauce: 'Plain', garnish: 'None' } };
+const perfectFish: TruckGuest = { name: 'Mina', order: { filling: { kind: 'fish', fish: bream() }, sauce: 'Remoulade', garnish: 'Slaw' } };
+const perfectShrimp: TruckGuest = { name: 'Jun', order: { filling: { kind: 'shrimp' }, sauce: 'Plain', garnish: 'None' } };
 
 beforeEach(() => { localStorage.clear(); state.newGame(); });
 
-describe('crust bands', () => {
-  it('49 is Soft, 50 is Golden, 70 is Crunchy, 85 is Burnt, and 29 can\'t be served', () => {
-    expect([crustOf(49), crustOf(50), crustOf(70), crustOf(85)]).toEqual(['Soft', 'Golden', 'Crunchy', 'Burnt']);
-    expect(crustOf(29)).toBe('Doughy');
-    expect(servable(crustOf(29))).toBe(false);
-    expect(servable(crustOf(85))).toBe(false);
-    const oven = new TruckOven();
-    oven.insert();
-    oven.rolls[0] = 29;
-    expect(oven.pull(0)).toBeNull();
-    expect(oven.rolls[0]).toBe(29);
-  });
-
-  it.each([16, 50])('a closed oven bakes 0 to 50 in 6.25 s stepped at %i ms', (ms) => {
-    const oven = new TruckOven();
-    oven.insert();
-    let t = 0;
-    while (oven.rolls[0]! < 50) { oven.update(ms / 1000); t += ms / 1000; }
-    expect(t).toBeGreaterThanOrEqual(6.25 - 1e-9);
-    expect(t).toBeLessThan(6.25 + ms / 1000);
-  });
-
-  it('an open door bakes slower', () => {
-    const oven = new TruckOven();
-    oven.insert();
-    oven.doorOpen = true;
-    oven.update(1);
-    expect(oven.rolls[0]).toBe(3);
-  });
-});
-
 describe('Po\'Boy pay', () => {
   const serve = (night: FoodTruckNight, guest: TruckGuest, sauce = guest.order.sauce) => {
-    bakeFor(night, { Soft: 40, Golden: 60, Crunchy: 75 }[guest.order.crust as 'Soft' | 'Golden' | 'Crunchy']);
     night.fill(0);
     night.sauce(0, sauce);
     night.garnish(0, guest.order.garnish);
@@ -107,7 +69,6 @@ describe('Po\'Boy pay', () => {
   it('the smoothie tip is added after the multipliers: a $132 plate with a $10 smoothie totals $142', () => {
     state.cravings = [3];
     const night = nightWith([perfectFish]);
-    bakeFor(night, 60);
     night.fill(0); night.sauce(0, 'Remoulade'); night.garnish(0, 'Slaw');
     const plate = night.serve(0, { tightPack: false, smoothie: true, rng: () => 0.2 });
     expect([plate?.pay, plate?.smoothie, plate?.total]).toEqual([132, 10, 142]);
@@ -118,32 +79,17 @@ describe('Po\'Boy pay', () => {
   it('the receipt pieces add up to what the guest paid', () => {
     state.cravings = [3];
     const night = nightWith([perfectFish]);
-    bakeFor(night, 60);
     night.fill(0); night.sauce(0, 'Remoulade'); night.garnish(0, 'Slaw');
-    night.serve(0, { tightPack: true, smoothie: true, rng: () => 0.99 });
+    night.serve(0, { tightPack: true, smoothie: true, bread: 5, rng: () => 0.99 });
     const L = state.ledger;
     const sum = L.fishSold[0].baseEarned + L.accuracyAdjust + L.cravingBonus + L.perfectTips.reduce((a, t) => a + t.tipEarned, 0)
-      + L.tightPackBonus + L.smoothieTips.tipEarned;
+      + L.tightPackBonus + L.smoothieTips.tipEarned + L.breadTips.tipEarned;
     expect(sum).toBe(state.served[0].payout);
     expect(L.fishSold[0].name).toBe("Red Sea Bream Po'Boy");
   });
 });
 
 describe('nothing is lost at the truck', () => {
-  it('a Burnt roll changes neither the cooler, the shrimp, the queue nor the money', () => {
-    state.cooler = [bream(), { ...bream(), id: 2 }, { ...bream(), id: 3 }, { ...bream(), id: 4 }];
-    state.shrimpStock = 9;
-    const night = new FoodTruckNight(state, () => 0.1);
-    for (let i = 0; i < night.seats.length; i++) night.seatNext(i);
-    const seen = () => JSON.stringify([state.cooler, state.shrimpStock, state.money, night.queue, night.seats, night.boards, state.served]);
-    const before = seen();
-    const rack = night.oven.insert();
-    night.oven.rolls[rack] = 90;
-    expect(night.pull(rack, 0)).toBe('Burnt');
-    expect(night.oven.rolls[rack]).toBe(0);
-    expect(seen()).toBe(before);
-  });
-
   it('ten minutes of game time with three guests waiting changes no guest and no order', () => {
     state.cooler = [bream(), { ...bream(), id: 2 }, { ...bream(), id: 3 }, { ...bream(), id: 4 }];
     const night = new FoodTruckNight(state, () => 0.3);

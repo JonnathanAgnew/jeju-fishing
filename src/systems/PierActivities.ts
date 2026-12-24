@@ -2,9 +2,10 @@
 // Pier Activities hub shows. Every rule that touches money or the save lives here, so the scenes only
 // draw and play. To add an activity, add an entry to pierActivities().
 import { rollOrders } from '../config/ordersData';
-import { TRAP_COSTS } from '../config/trapData';
+import { POT_PITCH, TRAP_COSTS } from '../config/trapData';
 import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type TrapSpot } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+import { medalFor, type DerbyRound } from './DerbyCast';
 import { stockShrimp } from './FoodTruck';
 
 // ---------- Unlock ladder (v0.8) ----------
@@ -164,10 +165,14 @@ export const isDerbyDay = (): boolean => state.day % DERBY_EVERY === 0;
 /** A scoring derby is waiting (otherwise the pier is open for free practice). */
 export const derbyOpen = (): boolean => isDerbyDay() && !playedToday('derbyDay');
 
-/** Record a finished derby: best score and purse. Call once. Saves. */
-export function finishDerby(score: number, purse: number): void {
-  state.derbyBestScore = Math.max(state.derbyBestScore, Math.round(score));
-  payDaily(purse);
+/** Record a scored round's best score and pay its purse on a derby day, once however it ends. Returns the cash. Saves. */
+export function settleDerby(round: DerbyRound, purse: boolean): number {
+  if (round.mode !== 'best3' || !round.casts || round.paidOut) return 0;
+  round.paidOut = true;
+  const cash = purse ? medalFor(round.score).cash : 0;
+  state.derbyBestScore = Math.max(state.derbyBestScore, Math.round(round.score));
+  payDaily(cash);
+  return cash;
 }
 
 // ---------- Harbor hub ----------
@@ -182,6 +187,7 @@ export interface PierActivity {
   tone: PierTone;
   canOpen: boolean;
   action: string; // button label
+  note?: string; // a second line under the blurb
 }
 
 /** Before its day, an activity shows as a locked card that names the day it opens. */
@@ -218,7 +224,7 @@ export function potsActivity(): PierActivity {
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
           : { status: 'POTS ON DECK', tone: 'play', blurb: 'Find good ground, drop them, haul tomorrow morning.' };
-  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
+  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : POT_PITCH, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
 /** The Pier Activities sheet: the four side games, in unlock order. */
@@ -226,7 +232,7 @@ export function pierActivities(): PierActivity[] {
   const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
   const derby: PierActivity = derbyOpen()
-    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Best 3 casts win up to $300. Cast as often as you like.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
+    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Three rings, three casts each. Win up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
     : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
   return [
     daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Roam the beach and dig up coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),

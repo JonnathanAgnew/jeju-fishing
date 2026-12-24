@@ -44,5 +44,10 @@ export const REVIEWS = {
   burnt: 'Asked for seared, got a hockey puck. Great for skipping stones though.',
   raw: 'My fish winked at me. It was still in the ocean, spiritually.',
   craving: 'They had exactly what I was craving tonight. Fate? Maybe.',
+  /** After a Golden Batch at the Food Truck. */
+  bread: [
+    'Came for the fish, stayed for the bread. Still warm. Still thinking about it.',
+    'That roll crackled like a campfire. I would marry the baker.',
+  ],
   empty: 'Walked up to the grill. No fish. The chef just shrugged. Iconic.',
 };
