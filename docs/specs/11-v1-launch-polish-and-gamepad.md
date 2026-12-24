@@ -19,7 +19,7 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Menus and the Harbor | D-pad or left stick moves the focus ring · **A** choose · **B** back · **LB / RB** switch tabs · **View** Logbook · **Menu** pause |
 | Fishing | Hold **RT** or **A** to drop, let go to reel · left stick or D-pad steers · hold **Y** to end the day |
 | The fight | Left stick moves the needle · **A** pops the Tug Bubble |
-| Pack the Cooler | Stick or D-pad moves the hand · **A** pick up and place · **X** rotate · **Y** Auto-Pack · **B** put back · hold **Menu** to leave |
+| Pack the Cooler | Stick or D-pad moves the hand · **A** pick up and place · **X** rotate · **Y** Auto-Pack · the cat's bowl is one more place to put a fish · **B** put back · hold **Menu** to leave |
 | Beach Grill | Left / right picks a guest · **A** starts their fish · **LB** next seasoning · **RB** next topping · **Y** lid · **X** flip · **LT** fan · **RT** serve · **D-pad up** reef garnish · **View** juicer · hold **Menu** to close up |
 | Cutting board, juicer | Left stick moves the knife or fruit · hold **RT** to cut or press |
 | Batch Bake | **A** folds, cuts, slides the tray in and pulls it out · hold **A** to brush · **X** Quick bake |
@@ -33,6 +33,9 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Volleyball | Left stick or D-pad moves and aims · **A** hits and serves · **B** leaves, after asking |
 | Other side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
 | Surfboard, truck, hull and flag studios | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool, sanding included · D-pad picks a paint or decal · **X** undo · **Y** Restore all or Match · hold **X** Clear · **View** Hull or Flag · **Menu** save or leave |
+| The cat, at the Harbor | Move the focus ring to him · **A** pets · hold **A** for a belly rub · **X** gives a treat or leftover fish · **Y** rolls the yarn |
+| The cat, beside your station | In the step where you pick a guest: press the **left stick** to pet, hold it for a belly rub · hold the **right stick** in to give a treat |
+| Laser pointer | Press the **right stick** to switch it on or off, at the Harbor or where you pick a guest · right stick moves the dot |
 | Skipping scenes | **A** skips the morning, the evening and spec 06's cutscenes |
 | Replay Cutscenes | D-pad picks a scene · **A** plays it · **B** back |
 | Gazette | **A** goes fishing · **Y** Slow tide, once it exists · **X** the postcard album, once it exists |
@@ -111,7 +114,7 @@ Unit, in `tests/controls.test.ts`:
 
 - [ ] Every action has a key or mouse control, a pad control and a label.
 - [ ] No step of any scene gives one input two jobs. A tap and a hold are separate inputs, and a hold never also fires its tap.
-- [ ] Every action in specs 01, 02b, 03, 04 and 06 to 10, 09b included, has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board, sanding the truck, replaying a scene, opening the notes wall and the Trophy Wall, opening the postcard album, taking and exporting a photo, clearing a hull, switching Slow tide, and closing up.
+- [ ] Every action in specs 01, 02b, 03, 04 and 06 to 10, 09b and 09c included, has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board, sanding the truck, replaying a scene, opening the notes wall and the Trophy Wall, opening the postcard album, taking and exporting a photo, clearing a hull, switching Slow tide, and closing up.
 - [ ] Photo Mode opens with a pad in every scene that allows it. A tap of View under 0.5 s never opens it, and a hold never does View's other job.
 - [ ] Every scene in `main.ts` is listed in the controls guide, except spec 04's on a save that hasn't sailed. Leaving any other out fails.
 - [ ] On that save, the guide contains none of spec 04's secret words, and nothing about an ending.
