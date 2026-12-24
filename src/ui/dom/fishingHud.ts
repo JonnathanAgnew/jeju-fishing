@@ -32,7 +32,7 @@ export interface FishingHudFrame {
   hint: string;
   endEnabled: boolean;
   endVisible: boolean;
-  /** Weather on its way or under way (spec 02), or null on a clear sky. */
+  /** Weather on its way or under way, or null on a clear sky. */
   weather: { name: string; color: number; label: string } | null;
 }
 
@@ -78,7 +78,7 @@ export class FishingHud {
     const weatherDot = h('span', { class: 'fh-dot' });
     const weatherName = h('span', { class: 'fh-weather__name' });
     const weatherTime = h('span', { class: 'fh-weather__time' });
-    const weather = h('div', { class: 'glass glass-pill fh-sea fh-weather', role: 'status' }, weatherDot, weatherName, weatherTime);
+    const weather = h('div', { class: 'glass glass-pill fh-sea fh-weather' }, weatherDot, weatherName, weatherTime);
     weather.hidden = true;
 
     const chips = state.cravings.map((tier) =>

@@ -11,7 +11,6 @@ import { DEFAULT_FRUIT, isFruit } from '../config/fruitStandData';
 import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
 import { SHRIMP, type NightLocation } from '../config/truckData';
 import { RIVAL_BOATS } from '../config/rivalBoatData';
-import { leaderboardIndex, raceOnDay } from '../systems/RivalBoat';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
  *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
@@ -172,7 +171,7 @@ export interface NightLedger {
   juiceTips: { count: number; tipEarned: number };
   /** Smoothies from the Food Truck's Smoothie Station jug: plates that went out with one and their tips. */
   smoothieTips: { count: number; tipEarned: number };
-  /** Sea fog catches (spec 02): plates made from them and the flat tips they earned. */
+  /** Sea fog catches: plates made from them and the flat tips they earned. */
   fogTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
   reefGarnish: { count: number; tipEarned: number };
@@ -285,6 +284,8 @@ export class GameState {
   /** v0.4 setting: run Auto-Pack as soon as the cooler opens (offered from Boat Lv.3). Saved. */
   autoPackOnArrival = false;
   lastNight = { earnings: 0, stars: 0, prevRating: STARTING_RATING };
+  /** RIVALS index of the rival beaten at sea today, which doesn't climb tonight; -1 for none. */
+  rivalBeatenTonight = -1;
   /** v0.5 itemized receipt. Bounties collect from the morning (catch discoveries count), plates from the night. */
   ledger: NightLedger = emptyLedger();
 
@@ -311,6 +312,7 @@ export class GameState {
     this.served = [];
     this.unserved = 0;
     this.tightPack = false;
+    this.rivalBeatenTonight = -1;
     this.ledger = emptyLedger();
     if (this.cravings.length !== this.cravingsWanted) this.rollCravings();
   }
@@ -402,15 +404,15 @@ export class GameState {
   }
 
   advanceDay(): void {
-    // A rival beaten at sea today doesn't climb tonight.
-    const race = this.rivalRaces.lastDay === this.day ? raceOnDay(this.day) : null;
-    const beaten = race === null ? -1 : leaderboardIndex(race);
+    const beaten = this.rivalBeatenTonight;
+    this.rivalBeatenTonight = -1;
     this.day += 1;
     this.rollCravings();
     this.rollSea();
     // Rivals drift a little each day.
     this.rivalRatings = this.rivalRatings.map((r, i) => {
       const roll = (Math.random() * 2 - 1) * RIVALS[i].drift;
+      // A rival you out-fished today doesn't climb tonight.
       const d = i === beaten ? Math.min(0, roll) : roll;
       return Math.max(1, Math.min(5, Math.round((r + d) * 10) / 10));
     });

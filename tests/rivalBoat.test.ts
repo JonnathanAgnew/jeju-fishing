@@ -24,7 +24,8 @@ function sea(withLegendary = false): FishView[] {
   if (withLegendary) out.push({ id: id++, tier: 5, species: LEGENDARIES[0].id, hooked: false, legendary: true });
   return out;
 }
-const bandCounts = (fish: FishView[]) => FISH_TIERS.map((t) => fish.filter((f) => f.tier === t).length);
+/** Fish the player could still catch, by band: not hooked and not a Legendary. */
+const bandCounts = (fish: FishView[]) => FISH_TIERS.map((t) => fish.filter((f) => f.tier === t && !f.hooked && !f.legendary).length);
 
 beforeEach(() => { localStorage.clear(); state.newGame(); });
 afterEach(() => { vi.restoreAllMocks(); });
@@ -85,12 +86,34 @@ describe('fishing against a rival', () => {
   it('every band keeps at least 2 fish after a full 90 seconds with the best rival', () => {
     const rival = new RivalBoat(BEST, seeded(5));
     let fish = sea(true);
+    // One fish in each of its bands is on the player's line all day: it doesn't count toward what must be left.
+    for (const t of [3, 4, 5]) fish.find((f) => f.tier === t && !f.legendary)!.hooked = true;
     for (let t = 0; t < DAY_LENGTH_SECONDS; t += DT) {
       const id = rival.update(DT, fish);
       if (id !== null) fish = fish.filter((o) => o.id !== id);
       for (const n of bandCounts(fish)) expect(n).toBeGreaterThanOrEqual(RIVAL_RACE.minPerBand);
     }
     expect(rival.landed.length).toBeGreaterThan(0);
+  });
+
+  it('only lands a fish it has been after for its whole catch time, so the marker always shows it first', () => {
+    for (let race = 0; race < RIVAL_BOATS.length; race++) {
+      const rival = new RivalBoat(race, seeded(race + 11));
+      let fish = sea().filter((f) => f.tier > RIVAL_BOATS[race].tiers[1]); // nothing it may take
+      for (let t = 0; t < 30; t += DT) expect(rival.update(DT, fish)).toBeNull();
+      fish = sea(); // now its bands fill up
+      let since = 0, last: number | null = null;
+      for (let t = 0; t < DAY_LENGTH_SECONDS; t += DT) {
+        const id = rival.update(DT, fish);
+        if (rival.target !== last && id === null) { last = rival.target; since = 0; }
+        since += DT;
+        if (id === null) continue;
+        expect(id).toBe(last);
+        expect(since).toBeGreaterThanOrEqual(RIVAL_BOATS[race].catchEvery - DT);
+        fish = fish.filter((o) => o.id !== id);
+        last = null;
+      }
+    }
   });
 
   it('counts what it landed at list price', () => {

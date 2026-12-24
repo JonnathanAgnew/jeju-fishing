@@ -1,4 +1,4 @@
-// A rival restaurant's boat on race days (spec 02): its own hull and skipper on the far side, a name tag with the
+// A rival restaurant's boat on race days: its own hull and skipper on the far side, a name tag with the
 // catch so far, its line dropping toward the fish it's after and a ring round that fish. Decoration only: the
 // rules, including which fish it may take, are in systems/RivalBoat.ts.
 import Phaser from 'phaser';

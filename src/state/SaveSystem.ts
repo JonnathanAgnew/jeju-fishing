@@ -123,6 +123,7 @@ export function migrate(raw: unknown): SaveData {
     const logged = (d.crabTraps as { shrimpLogged?: unknown } | undefined)?.shrimpLogged;
     d.shrimpStock = Math.min(SHRIMP.stockMax, Math.max(0, Math.floor(Number(logged)) || 0));
   }
+  // v9 -> v10: rival boat races are new. Nothing moves: a missing record starts with none won.
   d.version = SAVE_VERSION;
   return d;
 }

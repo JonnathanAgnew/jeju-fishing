@@ -29,7 +29,7 @@ const BAND = OCEAN.bandHeight * U;
 const HAZE = 0xa6d4ec;
 const smooth = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
-/** How each weather event (spec 02) changes the set at full strength: light, grade, haze and water speed. */
+/** How each weather event changes the set at full strength: light, grade, haze and water speed. */
 interface Sky { sun: number; hemi: number; exposure: number; sat: number; fogNear: number; fogFar: number; fog: number; speed: number }
 const SKIES: Record<string, Partial<Sky>> = {
   squall: { sun: 0.4, hemi: 0.65, exposure: -0.22, sat: -0.3, fogNear: 30, fogFar: 140, fog: 0x56667c, speed: 1.8 },
@@ -87,6 +87,7 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
   private legendHalo = halo(0xffc23a, 7, 0);
   private drift = 0;
   private sky: Sky = { ...CLEAR };
+  private readonly clearGrade = { exposure: this.grade.exposure, sat: this.grade.sat };
   private skyK = 0;
   private fog = new THREE.Fog(HAZE, 48, 250);
   private fogTo = new THREE.Color();
@@ -454,7 +455,7 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
     const g = this.grade;
     g.focus = THREE.MathUtils.lerp(0.62, 0.48, smooth(y, 0, 160)); g.blur = THREE.MathUtils.lerp(0.75, 0.55, smooth(y, 0, 160));
     g.bloom = THREE.MathUtils.lerp(0.4, 0.62, deep);
-    g.exposure = 1.05 + w.exposure * k; g.sat = 1.12 + w.sat * k;
+    g.exposure = this.clearGrade.exposure + w.exposure * k; g.sat = this.clearGrade.sat + w.sat * k;
   }
 
   /** Hand the three lamps to the glowing things nearest the view, faded so a swap is never seen. */

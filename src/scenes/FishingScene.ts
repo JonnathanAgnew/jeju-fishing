@@ -297,8 +297,8 @@ export class FishingScene extends Phaser.Scene {
       f.phase += dt;
       f.sprite.x += f.dir * f.speed * fx.swimMult * dt;
       // Whale Swell: deep fish rise a band while it lasts, then sink back.
-      const lift = f.tier >= 4 && !f.legendary ? fx.liftBands * OCEAN.bandHeight : 0;
-      f.lift += (lift - f.lift) * Math.min(1, dt * 1.5);
+      const lift = f.tier >= WEATHER.liftFromTier && !f.legendary ? fx.liftBands * OCEAN.bandHeight : 0;
+      f.lift += (lift - f.lift) * Math.min(1, dt / WEATHER.liftEase);
       f.sprite.y = f.baseY - f.lift + Math.sin(f.phase * 1.4) * 3;
       if (f.sprite.x < -40) f.sprite.x = GAME_WIDTH + 30;
       if (f.sprite.x > GAME_WIDTH + 40) f.sprite.x = -30;
@@ -307,9 +307,9 @@ export class FishingScene extends Phaser.Scene {
       const aiming = this.mode === 'sinking' || this.mode === 'reeling';
       const dist = Phaser.Math.Distance.Between(f.sprite.x, f.sprite.y, this.hookX, this.hookY);
       const near = aiming && dist < OCEAN.nearHighlight * state.sea.visibility * fx.visibility;
-      // Sea Fog: past its radius a fish is only a faint shape.
-      const fogged = fx.fogRadius !== null && dist > fx.fogRadius;
-      f.sprite.setAlpha(fogged ? 0.14 : near || fx.visibility > 1 ? 1 : 0.85);
+      // Sea Fog: fish inside its radius are clear, past it only faint shapes.
+      if (fx.fogRadius !== null) f.sprite.setAlpha(dist > fx.fogRadius ? WEATHER.fogAlpha : 1);
+      else f.sprite.setAlpha(near || fx.visibility > 1 ? 1 : 0.85);
       if (f.legendary) f.sprite.setTint(near ? 0x7a5a4a : 0x2a1e3a);
     }
   }
@@ -480,7 +480,8 @@ export class FishingScene extends Phaser.Scene {
     this.holdMouse = false;
     audio.setTension(0);
     if (success) {
-      const fog = f.fogBite || this.weather.effects.fogCatch;
+      // Fog never starts mid-fight, so a fog catch is one hooked in the fog.
+      const fog = f.fogBite === true;
       state.addCatch(f.species, fog ? 'fog' : undefined);
       const weightKg = rollWeightKg(f.species);
       showAwards(this, recordCatch(f.species, { weightKg, catchSec: catchSec ?? undefined }));
@@ -581,8 +582,8 @@ export class FishingScene extends Phaser.Scene {
       }
       return steer;
     };
-    // Strong Current nudges the hook sideways in a slowly pulsing drift.
-    const drift = (state.sea.hookDrift + this.weather.effects.hookDrift) * this.driftDir * (0.6 + 0.4 * Math.sin(this.elapsed * 0.5)) * dt;
+    // Strong Current nudges the hook sideways in a slowly pulsing drift; a Whale Swell pushes it steadily the same way.
+    const drift = (state.sea.hookDrift * (0.6 + 0.4 * Math.sin(this.elapsed * 0.5)) + this.weather.effects.hookDrift) * this.driftDir * dt;
 
     switch (this.mode) {
       case 'ready':
@@ -665,7 +666,7 @@ export class FishingScene extends Phaser.Scene {
     b.weather(this.weather.def?.id ?? null, this.skyK);
   }
 
-  // ---------- weather and the rival boat (spec 02) ----------
+  // ---------- weather and the rival boat ----------
   /** Both run on the day's clock: they wait through the briefing and stop at nightfall. */
   private updateSea(dt: number) {
     // Debug: window.__weather = 'squall' | 'fog' | 'swell' | 'sunbreak' brings that event in now, after its warning.

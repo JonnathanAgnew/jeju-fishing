@@ -98,7 +98,7 @@ export class WeatherDay {
   get effects(): Readonly<WeatherEffects> {
     const d = this.def;
     if (this.phase !== 'active' || !d) return CALM;
-    return { swimMult: d.swimMult, fogRadius: d.fogRadius, fogCatch: d.fogCatch, hookDrift: d.hookDrift, liftBands: d.liftBands, fightChaos: Math.min(1, d.fightChaos), visibility: d.visibility };
+    return { swimMult: d.swimMult, fogRadius: d.fogRadius, fogCatch: d.fogCatch, hookDrift: d.hookDrift, liftBands: d.liftBands, fightChaos: d.fightChaos, visibility: d.visibility };
   }
 
   /** Extra fish to spawn the moment it starts. */

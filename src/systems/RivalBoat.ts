@@ -33,30 +33,30 @@ export class RivalBoat {
 
   static forDay(day: number, race: number): RivalBoat { return new RivalBoat(race, seeded(daySeed(day, 2))); }
 
-  /** A fish it may take right now. */
+  /** A fish it may take right now. `counts` holds only fish the player could still catch. */
   private canTake(f: FishView, counts: Record<FishTier, number>): boolean {
     const [lo, hi] = this.def.tiers;
     return !f.hooked && !f.legendary && f.tier >= lo && f.tier <= hi && counts[f.tier] > RIVAL_RACE.minPerBand;
   }
 
-  /** Seconds until its next catch is due. */
-  get nextIn(): number { return Math.max(0, this.def.catchEvery - this.t); }
-
   /**
-   * One frame of fishing. Retargets when its fish is hooked or no longer allowed, and lands the target once its
-   * catch is due. Returns the id of the fish it landed, which the caller takes out of the water.
+   * One frame of fishing. Retargets when its fish is hooked or no longer allowed, and lands a target it has been after
+   * for catchEvery seconds, so the marker always shows a fish before it's taken. Returns the id of the fish it landed,
+   * which the caller takes out of the water.
    */
   update(dt: number, fish: FishView[]): number | null {
     const counts = Object.fromEntries(FISH_TIERS.map((t) => [t, 0])) as Record<FishTier, number>;
-    for (const f of fish) counts[f.tier] += 1;
+    for (const f of fish) if (!f.hooked && !f.legendary) counts[f.tier] += 1;
     const current = fish.find((f) => f.id === this.target);
     if (!current || !this.canTake(current, counts)) {
       const options = fish.filter((f) => this.canTake(f, counts));
       this.target = options.length ? options[Math.min(options.length - 1, Math.floor(this.rng() * options.length))].id : null;
+      this.t = 0;
     }
-    this.t = Math.min(this.def.catchEvery, this.t + dt);
     const got = fish.find((f) => f.id === this.target);
-    if (!got || this.t < this.def.catchEvery) return null;
+    if (!got) return null;
+    this.t += dt;
+    if (this.t < this.def.catchEvery) return null;
     this.t = 0;
     this.target = null;
     this.value += speciesById(got.species).price;
@@ -72,12 +72,13 @@ export interface RaceResult { won: boolean; prize: number; }
 
 /**
  * Settle today's race at the day's end. A win pays the prize into the jar, shows on tonight's receipt and keeps that
- * rival's rating from rising tonight (GameState.advanceDay). It pays once a day however often the day's end runs.
- * A loss changes nothing.
+ * rival's rating from rising tonight (GameState.rivalBeatenTonight). It pays once a day however often the day's end
+ * runs. A loss changes nothing.
  */
 export function settleRace(s: GameState, race: number, playerValue: number, rivalValue: number): RaceResult {
   const def = RIVAL_BOATS[race];
   if (playerValue <= rivalValue) return { won: false, prize: 0 };
+  s.rivalBeatenTonight = leaderboardIndex(race);
   if (s.rivalRaces.lastDay === s.day) return { won: true, prize: 0 };
   s.rivalRaces.wins[race] += 1;
   s.rivalRaces.lastDay = s.day;

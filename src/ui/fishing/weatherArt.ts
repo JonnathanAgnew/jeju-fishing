@@ -1,4 +1,4 @@
-// Weather over the fishing scene (spec 02): a darker or paler sky, rain, fog banks, a rolling swell and sun rays.
+// Weather over the fishing scene: a darker or paler sky, rain, fog banks, a rolling swell and sun rays.
 // Pure decoration on top of the coast in 2D Lite and the 3D sea alike, never interactive. The scene says which
 // event and how strong (0-1); the rules are in systems/Weather.ts.
 import Phaser from 'phaser';
@@ -33,6 +33,7 @@ export class WeatherFx {
   private readonly drops: { x: number; y: number; v: number }[] = [];
   private readonly banks: { x: number; y: number; w: number; h: number; v: number }[] = [];
   private t = 0;
+  private still = false;
 
   constructor(scene: Phaser.Scene) {
     // Over the coast and the 3D set (both under 9), under the fish (10) and the boats (20); rain falls in front.
@@ -48,23 +49,24 @@ export class WeatherFx {
 
   /** Draw `id` at strength k (0 hides everything). */
   update(dt: number, id: WeatherId | null, k: number, reducedMotion = false): void {
-    this.t += dt;
+    this.still = reducedMotion;
+    if (!reducedMotion) this.t += dt;
     for (const g of [this.sky, this.water, this.fog, this.rain, this.rays]) g.clear();
     if (!id || k <= 0.001) return;
     const [col, a] = SKY[id];
     this.sky.fillStyle(col, a * k).fillRect(0, 0, GAME_WIDTH, SY + 1);
-    if (id === 'squall') this.drawSquall(dt, k, reducedMotion);
+    if (id === 'squall') this.drawSquall(dt, k);
     else if (id === 'fog') this.drawFog(dt, k);
     else if (id === 'swell') this.drawSwell(k);
     else this.drawSun(k);
   }
 
-  private drawSquall(dt: number, k: number, still: boolean): void {
+  private drawSquall(dt: number, k: number): void {
     this.water.fillStyle(0x0a1424, 0.2 * k).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     const shown = Math.round(RAIN * k);
     for (let i = 0; i < shown; i++) {
       const d = this.drops[i];
-      if (!still) {
+      if (!this.still) {
         d.x -= 70 * d.v * dt; d.y += 300 * d.v * dt;
         if (d.y > GAME_HEIGHT) { d.y -= GAME_HEIGHT + 8; d.x += 30; }
         if (d.x < -4) d.x += GAME_WIDTH + 8;
@@ -77,7 +79,7 @@ export class WeatherFx {
   private drawFog(dt: number, k: number): void {
     this.fog.fillStyle(0xd8e4ea, 0.16 * k).fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     for (const b of this.banks) {
-      b.x += b.v * dt;
+      if (!this.still) b.x += b.v * dt;
       if (b.x - b.w / 2 > GAME_WIDTH) b.x = -b.w / 2;
       this.fog.fillStyle(0xe8f0f2, 0.12 * k).fillEllipse(Math.round(b.x), Math.round(b.y), b.w, b.h);
       this.fog.fillStyle(0xf2f6f8, 0.08 * k).fillEllipse(Math.round(b.x + b.w * 0.2), Math.round(b.y - b.h * 0.2), b.w * 0.6, b.h * 0.7);

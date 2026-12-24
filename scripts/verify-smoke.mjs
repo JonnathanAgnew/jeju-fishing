@@ -109,14 +109,16 @@ async function weatherAndRival({ page, shot }) {
     return s.mode === 'ready' && s.cameras.main.scrollY < 1;
   });
   await atSurface();
-  // Point the rival at a fish in view, so the picture shows its line and marker.
-  const aimed = await page.evaluate(() => {
+  const out = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('Fishing'); return Boolean(s.rival && s.rivalView); });
+  check(out, 'No rival boat came out on a forced race day. ROOT CAUSE: FishingScene.init() ignored window.__rival. FIX: read it before the day starts.');
+  // Point the rival at a surface fish swimming in view, so the picture shows its line and marker.
+  await page.evaluate(() => {
     const s = globalThis.__game.scene.getScene('Fishing');
-    const f = s.fish.find((o) => o.tier === 1 && !o.hooked && o.sprite.y < 250 && o.sprite.x > 60 && o.sprite.x < 360);
-    if (f && s.rival) s.rival.target = f.id;
-    return Boolean(s.rival && s.rivalView && f);
+    const f = s.fish.find((o) => o.tier === 1 && !o.hooked);
+    f.sprite.x = 300;
+    f.baseY = 200;
+    s.rival.target = f.id;
   });
-  check(aimed, 'No rival boat came out on a forced race day. ROOT CAUSE: FishingScene.init() ignored window.__rival. FIX: read it before the day starts.');
   await page.waitForTimeout(1500);
   const rival = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('Fishing'); return { target: s.rival.target, name: s.rival.def.name }; });
   check(rival.target !== null, `The rival dropped its target before the picture: ${JSON.stringify(rival)}`);
@@ -135,13 +137,24 @@ async function weatherAndRival({ page, shot }) {
     await shot(picture);
   };
   await weather('squall', 'Rain squall', 'weather-squall');
+  // Bring one surface fish up close to the hook, so the fog picture shows near fish clear and far ones faint.
+  await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing');
+    const f = s.fish.find((o) => o.tier === 1 && !o.hooked && o.id !== s.rival?.target);
+    f.sprite.x = s.hookX + 24;
+    f.baseY = s.hookY + 66;
+    f.speed = 0;
+  });
   await weather('fog', 'Sea fog', 'weather-fog');
   const fog = await page.evaluate(() => {
     const s = globalThis.__game.scene.getScene('Fishing');
-    const far = s.fish.filter((f) => !f.hooked && Math.hypot(f.sprite.x - s.hookX, f.sprite.y - s.hookY) > 120);
-    return { far: far.length, faint: far.every((f) => f.sprite.alpha < 0.3) };
+    const away = (f) => Math.hypot(f.sprite.x - s.hookX, f.sprite.y - s.hookY);
+    const free = s.fish.filter((f) => !f.hooked);
+    const far = free.filter((f) => away(f) > 120), near = free.filter((f) => away(f) < 80);
+    return { far: far.length, faint: far.every((f) => f.sprite.alpha < 0.3), near: near.length, clear: near.every((f) => f.sprite.alpha === 1) };
   });
   check(fog.far > 0 && fog.faint, `Sea fog left far fish showing: ${JSON.stringify(fog)}. ROOT CAUSE: FishingScene.updateFish() ignores the fog radius. FIX: fade fish past effects.fogRadius.`);
+  check(fog.near > 0 && fog.clear, `Sea fog hid the fish near the hook: ${JSON.stringify(fog)}. ROOT CAUSE: the fog fades fish inside its radius. FIX: fade only fish past effects.fogRadius in FishingScene.updateFish().`);
   await page.evaluate(() => { globalThis.__weather = undefined; });
 }
 
@@ -159,7 +172,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await page.waitForTimeout(600);
   await shot('02-harbor');
 
-  await page.evaluate(() => { globalThis.__weather = 'squall'; globalThis.__rival = 0; });
+  await page.evaluate(() => { globalThis.__rival = 0; });
   await page.locator('.head-out').click();
   await scene('Transition');
   await page.keyboard.press('Space');

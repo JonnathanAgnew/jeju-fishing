@@ -19,7 +19,7 @@ export interface WeatherDef {
   fogCatch: boolean;
   /** px/s sideways drift on the hook. */
   hookDrift: number;
-  /** Tier 4-5 fish swim this many bands higher. */
+  /** Fish from WEATHER.liftFromTier down swim this many bands higher. */
   liftBands: number;
   /** Catch fight zone speed and shake. Never above 1: weather never makes a fight harder. */
   fightChaos: number;
@@ -59,6 +59,12 @@ export const WEATHER = {
   warning: 5,
   /** Seconds the sky takes to clear after it ends. */
   clearTime: 2,
+  /** The shallowest tier a Whale Swell lifts. */
+  liftFromTier: 4,
+  /** Seconds a lifted fish takes to rise or sink most of the way. */
+  liftEase: 0.7,
+  /** How faint a fish past the fog radius is (alpha). */
+  fogAlpha: 0.14,
 };
 
 /** Sea fog catches sell for this much more, paid as a flat tip on top of the plate. */

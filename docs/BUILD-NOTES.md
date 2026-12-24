@@ -187,11 +187,11 @@ Replaces the v0.6 descriptions of these games.
 - **Rules** in `systems/Weather.ts` (which day gets which event, the 5 s warning, waiting out a fight, effects, the fog tip) and
   `systems/RivalBoat.ts` (race days, targeting, catches, settling the race), numbers in `config/weatherData.ts` and
   `config/rivalBoatData.ts`, tests in `tests/weather.test.ts` and `tests/rivalBoat.test.ts`. Both roll from a seed made of the
-  day number, so a reloaded morning brings the same weather and the same rival moves; neither touches `Math.random`.
+  day number, so a reloaded morning brings the same weather; neither touches `Math.random`.
 - **Save format v10:** `rivalRaces` (`wins` per rival in race order, `lastDay` = the last day one was won). Weather isn't saved.
 - **Fishing:** `FishingScene` runs both on the day's clock (`updateSea`, `drawSea`). A fog catch lands as `bonus: 'fog'` and pays
   `fogTip()` (15% of the dish's list price) as its own receipt line at the grill and the truck. A won race pays into the jar on the
-  spot and shows under Bounties; `advanceDay()` keeps that rival from climbing that night. Art: `ui/fishing/weatherArt.ts` (sky
+  spot and shows under Bounties; `rivalBeatenTonight` keeps that rival from climbing in `advanceDay()` that night. Art: `ui/fishing/weatherArt.ts` (sky
   wash, rain, fog banks, swell crests, sun rays, drawn over both looks) and `ui/fishing/rivalBoatArt.ts`; the 3D sea's
   `weather()` dims the light, thickens the haze and speeds the water. HUD: the weather pill in `fishingHud.ts`.
 - **Debug:** `__weather = 'squall' | 'fog' | 'swell' | 'sunbreak'` brings an event in during the day; `__rival = 0..3` before
