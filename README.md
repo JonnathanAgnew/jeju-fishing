@@ -38,7 +38,7 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 | --- | --- |
 | `gameConfig.ts` | Day lengths (90, 120 and 150 s), resolution, palette, save key |
 | `fishData.ts` | Fish prices/slots, craving weights, ocean layout, per-tier catch difficulty, needle physics |
-| `upgradeData.ts` | Boats/coolers, rods, Beach Grill tiers (1-3 slots), locked locations |
+| `upgradeData.ts` | Boats/coolers, rods, Beach Grill tiers (1-3 slots) |
 | `cookingData.ts` | Grill heat rates, doneness thresholds, seasonings/toppings, accuracy weights |
 | `rivalData.ts` | Rival restaurants, star-rating blend, review text |
 | `avatarData.ts` | Hairstyles, hair colors, skin tones, outfits, clothing colors |

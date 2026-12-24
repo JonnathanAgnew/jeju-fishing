@@ -233,7 +233,11 @@ export class SushiNight {
     return { line, slice };
   }
 
-  canWipe(seat: number): boolean { const p = this.plates[seat]; return !!this.sushi(seat) && !p.wiped && p.slices.some(Boolean); }
+  /** A fresh fillet is still to be had, until the cut fish is on the plate. */
+  canWipe(seat: number): boolean {
+    const p = this.plates[seat], laid = p.style ? STYLE_PARTS[p.style].slice(0, p.parts) : [];
+    return !!this.sushi(seat) && !p.wiped && p.slices.some(Boolean) && !laid.includes('Fish');
+  }
 
   /** Wipe the board and start over on a fresh fillet. Once per plate. */
   wipe(seat: number): boolean {

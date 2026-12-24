@@ -15,7 +15,7 @@ export const HORIZON_Y = 66;
 export const SEAT_X = [84, 240, 396] as const;
 /** Guests are drawn down to this line, behind the shelf. */
 export const GUEST_FEET_Y = 116;
-/** The raised cypress shelf the plates are handed over on: its top, then its front edge. */
+/** The raised cypress shelf the plates are handed over on. The last `edge` px of its height are its front edge. */
 export const SHELF = { y: 112, h: 32, edge: 6 };
 /** Middle of each guest's plate, under their stool. */
 export const PLATE = { y: 127, w: 68, h: 24 };

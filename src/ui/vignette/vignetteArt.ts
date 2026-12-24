@@ -63,15 +63,15 @@ function sun(scene: Phaser.Scene, key: string, r: number, core: number, rim: num
   done(scene, key);
 }
 
-/** Soft dithered disc in white, tinted and blended additively for lamp and coal glows. */
-function glow(scene: Phaser.Scene) {
-  const ctx = canvas(scene, 'vig-glow', 32, 32);
+/** Soft dithered disc, blended additively for lamp and coal glows. The white one is tinted where it's used. */
+function glow(scene: Phaser.Scene, key: string, color: number, w = 32, h = w) {
+  const ctx = canvas(scene, key, w, h);
   if (!ctx) return;
-  for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-    const d = Math.sqrt((x - 15.5) ** 2 + (y - 15.5) ** 2) / 16;
-    if (d < 1 && bayer(x, y) < Math.pow(1 - d, 1.4)) px(ctx, x, y, 0xffffff);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = Math.hypot((x - w / 2 + 0.5) / (w / 2), (y - h / 2 + 0.5) / (h / 2));
+    if (d < 1 && bayer(x, y) < Math.pow(1 - d, 1.4)) px(ctx, x, y, color);
   }
-  done(scene, 'vig-glow');
+  done(scene, key);
 }
 
 function dawn(scene: Phaser.Scene) {
@@ -228,6 +228,10 @@ function dusk(scene: Phaser.Scene) {
   grill(scene);
   foodTruck(scene);
   truckWindow(scene);
+  sushiHouse(scene);
+  sushiRooms(scene);
+  sushiLantern(scene, 'vig-lantern-off', [0x4a4048, 0x5e5054, 0x3a3240]);
+  sushiLantern(scene, 'vig-lantern-on', [0xffd68a, 0xfff2c8, 0xf2a048]);
 }
 
 /** Sand to the right of the shoreline, wet band at the water's edge, a few basalt rocks. */
@@ -415,12 +419,119 @@ function truckWindow(scene: Phaser.Scene) {
   done(scene, 'vig-truck-window');
 }
 
+/** The Pier Sunset Restaurant on its low cypress pier, at the top of the sand: x,y = bottom-left in world. */
+export const SUSHI_HOUSE = { x: 165, y: 117, w: 75, h: 62 };
+/** In house pixels: the deck's top row, where the avatar stands on it, the lit rooms, and the lanterns' top middles. */
+export const SUSHI_DECK_Y = 55;
+export const SUSHI_STAND_X = 9;
+export const SUSHI_ROOMS = { x: 22, y: 31, w: 45, h: 22 };
+export const SUSHI_LANTERNS = [{ x: 19, y: 28 }, { x: 34, y: 28 }, { x: 56, y: 28 }, { x: 70, y: 28 }] as const;
+const HINOKI = 0xe6c795, HINOKI_MID = 0xc99a62, HINOKI_DARK = 0x8a5f38, NOREN = 0x27356b;
+/** In house pixels: the doorway, and the noren across the top of it. */
+const DOORWAY = { x: 37, y: 31, w: 17, h: 24 };
+const NOREN_H = 9;
+
+/** Front view: a wide dark tiled roof with lifted eaves over pale cypress, paper windows either side of an indigo noren. */
+function sushiHouse(scene: Phaser.Scene) {
+  const { w, h } = SUSHI_HOUSE;
+  const ctx = canvas(scene, 'vig-sushi-house', w, h);
+  if (!ctx) return;
+  // Pier: posts, then the planked deck with a sunlit edge.
+  for (const x of [4, 26, 48, 69]) { px(ctx, x - 1, SUSHI_DECK_Y + 4, OUTLINE, 4, h - SUSHI_DECK_Y - 4); px(ctx, x, SUSHI_DECK_Y + 4, HINOKI_DARK, 1, h - SUSHI_DECK_Y - 5); }
+  px(ctx, 0, SUSHI_DECK_Y, OUTLINE, w, 5);
+  px(ctx, 1, SUSHI_DECK_Y, HINOKI, w - 2, 1);
+  px(ctx, 1, SUSHI_DECK_Y + 1, HINOKI_MID, w - 2, 2);
+  px(ctx, 1, SUSHI_DECK_Y + 3, HINOKI_DARK, w - 2, 1);
+  for (let x = 6; x < w - 2; x += 8) { px(ctx, x, SUSHI_DECK_Y + 1, HINOKI_DARK, 1, 2); }
+  // Walls: cypress boards on a basalt footing, framed by posts.
+  px(ctx, 19, 25, OUTLINE, 51, SUSHI_DECK_Y - 25);
+  px(ctx, 20, 25, HINOKI_MID, 49, SUSHI_DECK_Y - 25);
+  for (let y = 27; y < SUSHI_DECK_Y - 2; y += 3) px(ctx, 20, y, 0xb58550, 49, 1);
+  px(ctx, 20, 25, HINOKI_DARK, 49, 3); // the eaves' shadow
+  px(ctx, 20, SUSHI_DECK_Y - 2, 0x2a2632, 49, 2);
+  for (let x = 21; x < 68; x += 5) px(ctx, x, SUSHI_DECK_Y - 2, 0x4a4556, 2, 1);
+  for (const x of [20, 36, 54, 68]) { px(ctx, x, 28, HINOKI, 1, SUSHI_DECK_Y - 30); }
+  // Rooms, dark until the lanterns light (see sushiRooms).
+  paintRooms(ctx, 0, 0, [0x3a3044, 0x3a3044], 0x2a2238);
+  // Noren: four indigo panels, a row of white crests along the top.
+  const n = DOORWAY;
+  px(ctx, n.x - 1, n.y - 1, OUTLINE, n.w + 2, 1);
+  for (let i = 0; i < n.w; i++) {
+    const slit = i % 4 === 0 && i > 0 && i < n.w - 1;
+    px(ctx, n.x + i, n.y, NOREN, 1, slit ? 4 : NOREN_H);
+    if (!slit) px(ctx, n.x + i, n.y + NOREN_H - 1, 0x1a244e);
+    px(ctx, n.x + i, n.y + [2, 1, 2, 3][i % 4], 0xf4ecd8);
+  }
+  // The house crest: a coral sun going down.
+  px(ctx, n.x + 7, n.y + 4, 0xf08060, 3, 1); px(ctx, n.x + 6, n.y + 5, 0xf08060, 5, 2);
+  // Roof: a short upper gable on a wide lower skirt whose eaves lift at the corners.
+  const mid = 44.5;
+  for (let y = 4; y <= 23; y++) {
+    const k = (y - 4) / 19, half = Math.round(13 + 17.5 * Math.pow(k, 1.5));
+    const x0 = Math.round(mid - half), n2 = half * 2;
+    px(ctx, x0 - 1, y, OUTLINE, n2 + 2, 1);
+    for (let x = x0; x < x0 + n2; x++) {
+      const rib = (x - Math.round(mid)) % 3 === 0;
+      const base = y < 7 ? 0x6e6a86 : y > 19 ? 0x3a3650 : bayer(x, y) < 1 - k ? 0x56526e : 0x464260;
+      px(ctx, x, y, rib && y > 6 ? 0x34304a : base);
+    }
+  }
+  px(ctx, 31, 2, OUTLINE, 28, 3); // ridge
+  px(ctx, 32, 3, 0x8a86a2, 26, 1);
+  for (const x of [30, 58]) { px(ctx, x, 0, OUTLINE, 2, 4); px(ctx, x, 1, 0xe8b45a, 2, 1); }
+  // Eave: a thin cypress fascia, its tips turned up.
+  px(ctx, 13, 23, OUTLINE, 62, 4);
+  px(ctx, 14, 24, HINOKI, 60, 1);
+  px(ctx, 14, 25, HINOKI_DARK, 60, 1);
+  for (const [x, d] of [[12, -1], [74, 1]] as const) { px(ctx, x, 21, OUTLINE, 1, 4); px(ctx, x - d, 22, HINOKI, 1, 2); }
+  // The last sun catches the west slope.
+  for (let y = 6; y < 22; y++) { const half = Math.round(13 + 17.5 * Math.pow((y - 4) / 19, 1.5)); px(ctx, Math.round(mid - half), y, 0xa06a86); }
+  done(scene, 'vig-sushi-house');
+}
+
+/** Paper windows and the doorway below the noren. (ox, oy) moves house pixels into the texture being painted. */
+function paintRooms(ctx: CanvasRenderingContext2D, ox: number, oy: number, paper: [number, number], room: number) {
+  for (const x of [23, 57]) {
+    px(ctx, x - 1 - ox, 32 - oy, HINOKI_DARK, 11, 15);
+    for (let yy = 0; yy < 13; yy++) for (let xx = 0; xx < 9; xx++) px(ctx, x + xx - ox, 33 + yy - oy, bayer(xx, yy) < yy / 13 ? paper[1] : paper[0]);
+    for (const k of [3, 6]) px(ctx, x + k - ox, 33 - oy, HINOKI_DARK, 1, 13);
+    for (const k of [4, 8]) px(ctx, x - ox, 33 + k - oy, HINOKI_DARK, 9, 1);
+  }
+  px(ctx, DOORWAY.x - ox, DOORWAY.y + 4 - oy, room, DOORWAY.w, DOORWAY.h - 6);
+}
+
+/** The rooms lit from inside: glowing paper, and the counter seen under the noren. Faded in over the dark house. */
+function sushiRooms(scene: Phaser.Scene) {
+  const { x: ox, y: oy, w, h } = SUSHI_ROOMS;
+  const ctx = canvas(scene, 'vig-sushi-rooms', w, h);
+  if (!ctx) return;
+  paintRooms(ctx, ox, oy, [0xffe6b0, 0xffc068], 0xffcf80);
+  const x = DOORWAY.x - ox, top = DOORWAY.y + NOREN_H - oy, foot = DOORWAY.y + DOORWAY.h - 2 - oy;
+  ditherGradient(ctx, x, top, DOORWAY.w, foot - top, [0xffe0a0, 0xffbc60, 0xe88a3c], 3);
+  px(ctx, x + 1, foot - 6, HINOKI_DARK, 15, 6); // counter with two plates on it
+  px(ctx, x + 1, foot - 6, HINOKI, 15, 1);
+  px(ctx, x + 3, foot - 7, 0xf08060, 3, 1); px(ctx, x + 10, foot - 7, 0xf4ecd8, 3, 1);
+  for (const sx of [2, 7, 12]) px(ctx, x + sx, foot - 3, 0x2a2632, 3, 1); // stools
+  for (const sx of [3, 8, 13]) px(ctx, x + sx, foot - 2, 0x2a2632, 1, 2);
+  // Clear what the noren covers, so it keeps its indigo in front of the light.
+  ctx.clearRect(x, 0, DOORWAY.w, top);
+  done(scene, 'vig-sushi-rooms');
+}
+
+/** A round paper lantern on a short cord. `tones`: paper, highlight, shade. */
+function sushiLantern(scene: Phaser.Scene, key: string, [paper, hi, low]: [number, number, number]) {
+  rows(scene, key, ['..k..', '.kkk.', 'pphpl', 'phhpl', 'pphpl', 'ppppl', '.kkk.', '..r..'], { k: 0x2a2036, p: paper, h: hi, l: low, r: 0xb04838 });
+}
+
 function rows(scene: Phaser.Scene, key: string, r: string[], pal: Record<string, number>) {
   if (!scene.textures.exists(key)) fromRows(scene, key, r, pal);
 }
 
 export function ensureVignetteArt(scene: Phaser.Scene, kind: 'morning' | 'evening'): void {
-  glow(scene);
+  glow(scene, 'vig-glow', 0xffffff);
+  // Phaser's Canvas renderer ignores tints, so the restaurant's lantern light has its colour painted in.
+  glow(scene, 'vig-lantern-glow', 0xb86430, 20);
+  glow(scene, 'vig-sushi-pool', 0xc07038, 68, 16);
   rows(scene, 'vig-glint', ['.w.', 'wyw', '.w.'], { w: 0xffffff, y: 0xfff6d8 });
   if (kind === 'morning') dawn(scene); else dusk(scene);
 }

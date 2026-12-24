@@ -227,6 +227,21 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Batch Bake:** rules in `systems/BatchBake.ts`, played in `ui/truck/bakeView.ts` (art in `bakeArt.ts`, the panel in `bakeCard.ts`, the
   window in `windowSash.ts`). `press(since)` takes the time since the last frame, so grades don't depend on the frame rate.
 
+## Spec 03 (built): Location 3, the Pier Sunset Restaurant
+- **Rules** in `systems/SushiCounter.ts` (buying, guests, slicing, building, pay) and `systems/Bar.ts` (drinks, pours, tips), numbers in
+  `config/sushiData.ts` and `config/barData.ts`, tests in `tests/sushi.test.ts` and `tests/bar.test.ts`. Plates pay through `platePay()` with
+  a `listPrice` (list price x 1.6). The drink tip is flat and has its own receipt line.
+- **Save format v12:** `sushiOwned`, `hasFullBar`, and `tonightLocation: 'sushi'`. `fromSave` drops the restaurant without the truck, and the bar
+  without the restaurant.
+- **Slicing:** `slashFrom()` fits a straight line to a drag, weighted by height travelled, so speed and pointer rate don't change the score.
+  A cut counts for the nearest guide line; one that lands on a finished line, or doesn't cross the fillet, changes nothing.
+- **Small plates:** up to three Tier 1 fish share one, at the sum of their list prices. It counts as 100% accurate but leaves the streak alone.
+- **Pours** settle on their line once scored, so one slip never spoils the next. A plate goes out only once its drink is made.
+- **Scene** `SushiScene` (key `Sushi`): the 2D art (`ui/sushi/`), the scene and the 3D set (`render3d/SushiBackdrop3D.ts`) share `ui/sushi/layout.ts`.
+  DOM: `sushiOverlay.ts` (order tags and tray) and `barOverlay.ts` (the bar up close). Knife strokes use the browser's own pointer events, which
+  carry every sample between two frames. The sun sinks with the share of guests served.
+- **Evening Transition:** `ShoreState.location` picks the grill, the truck or the restaurant (`screens/sushiHouse.ts`).
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

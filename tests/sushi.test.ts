@@ -98,6 +98,13 @@ describe('slicing', () => {
     sliceAll(night, 0);
     expect(night.wipe(0)).toBe(false);
   });
+
+  it('has no fresh fillet once the cut fish is on the plate', () => {
+    const night = nightWith(grouper());
+    sliceAll(night, 0);
+    build(night, 0);
+    expect([night.canWipe(0), night.wipe(0)]).toEqual([false, false]);
+  });
 });
 
 describe('what a plate pays', () => {

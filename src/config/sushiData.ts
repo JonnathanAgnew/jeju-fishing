@@ -39,8 +39,8 @@ export const SLICE = {
   perfect: 0.95,
 };
 
-/** The knife on the keyboard: arrows held move and tilt it at these speeds, and a tap always moves one step. */
-export const KNIFE = { pxPerSec: 70, degPerSec: 40, stepPx: 1, stepDeg: 1, maxTilt: 40 };
+/** The knife on the keyboard: a tap moves it one step, and an arrow held for `holdDelay` seconds moves or tilts it at these speeds. */
+export const KNIFE = { pxPerSec: 70, degPerSec: 40, stepPx: 1, stepDeg: 1, maxTilt: 40, holdDelay: 0.2 };
 
 export const STYLES = ['Nigiri', 'Maki', 'Sashimi'] as const;
 export type SushiStyle = (typeof STYLES)[number];

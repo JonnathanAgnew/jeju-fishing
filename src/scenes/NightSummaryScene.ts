@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { PERFECT_ACCURACY } from '../config/cookingData';
 import { RIVALS } from '../config/rivalData';
+import { SMALL_PLATE } from '../config/sushiData';
 import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
 import type { ShoreSet } from '../render3d/ScreenBackdrops3D';
 import type { ShoreState } from '../render3d/screens/shore';
@@ -116,7 +117,7 @@ export class NightSummaryScene extends Phaser.Scene {
     // line, then bounties down to two lines, then fish sold down to two ("+N more").
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
-    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.fogTips].filter((t) => t.count).length;
+    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips].filter((t) => t.count).length;
     const tipLines = () => (L.cravingBonus ? 1 : 0) + perfectCap + flatTips;
     const count = () => {
       const tips = tipLines();
@@ -133,7 +134,8 @@ export class NightSummaryScene extends Phaser.Scene {
     const fold = <T,>(items: T[], cap: number) => (items.length > cap ? { shown: items.slice(0, cap - 1), rest: items.slice(cap - 1) } : { shown: items, rest: [] as T[] });
 
     const rows: ReceiptRow[] = [];
-    rows.push(head(L.fishSold.some((f) => f.name.endsWith("Po'Boy")) ? "Po'Boys sold" : 'Fish sold'));
+    const sold = (is: (name: string) => boolean) => L.fishSold.some((f) => is(f.name));
+    rows.push(head(sold((n) => n.endsWith("Po'Boy")) ? "Po'Boys sold" : sold((n) => n.endsWith(' sushi') || n === SMALL_PLATE.name) ? 'Sushi sold' : 'Fish sold'));
     if (!L.fishSold.length) rows.push(line('Nothing served tonight', 0, 'soft', '$0'));
     const fish = fold([...L.fishSold].sort((a, b) => b.baseEarned - a.baseEarned), fishCap);
     for (const f of fish.shown) rows.push(line(`${f.count}× ${f.name}`, f.baseEarned, undefined, undefined, true));
@@ -145,12 +147,13 @@ export class NightSummaryScene extends Phaser.Scene {
       if (perfectCap < L.perfectTips.length) {
         const n = L.perfectTips.reduce((a, t) => a + t.count, 0), tip = L.perfectTips.reduce((a, t) => a + t.tipEarned, 0);
         rows.push(line(`Perfect plates, ${L.perfectTips.length} kinds (×${n})`, tip, 'mint', tip ? undefined : 'full price'));
-      } else for (const t of L.perfectTips) rows.push(line(`Perfect ${t.name} (×${t.count})`, t.tipEarned, 'mint', t.tipEarned ? undefined : 'full price'));
+      } else for (const t of L.perfectTips) rows.push(line(`Perfect ${t.name.replace(/ sushi$/, '')} (×${t.count})`, t.tipEarned, 'mint', t.tipEarned ? undefined : 'full price'));
       if (L.flipTips.count) rows.push(line(`Crispy flips (×${L.flipTips.count})`, L.flipTips.tipEarned, 'mint'));
       if (L.reefGarnish.count) rows.push(line(`Luxury Reef Garnish (×${L.reefGarnish.count})`, L.reefGarnish.tipEarned, 'coral'));
       if (L.juiceTips.count) rows.push(line(`Fresh Juice Tips (×${L.juiceTips.count})`, L.juiceTips.tipEarned, 'juice'));
       if (L.smoothieTips.count) rows.push(line(`Smoothie Tips (×${L.smoothieTips.count})`, L.smoothieTips.tipEarned, 'smoothie'));
       if (L.breadTips.count) rows.push(line(`Fresh bread tips (×${L.breadTips.count})`, L.breadTips.tipEarned, 'bread'));
+      if (L.drinkTips.count) rows.push(line(`Drink tips (×${L.drinkTips.count})`, L.drinkTips.tipEarned, 'drink'));
       if (L.fogTips.count) rows.push(line(`Sea fog catches (×${L.fogTips.count})`, L.fogTips.tipEarned, 'fog'));
     }
     if (L.tightPackBonus) { rows.push(head('Tight-Pack freshness')); rows.push(line('Fresh-Packed tips (+10%)', L.tightPackBonus, 'teal')); }

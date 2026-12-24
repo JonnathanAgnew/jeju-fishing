@@ -330,10 +330,9 @@
 .shop-ui .loc--buy { background: rgba(79, 224, 164, 0.12); border-color: rgba(79, 224, 164, 0.45); }
 .shop-ui .loc--buy .loc__name { color: var(--ink-next); }
 .shop-ui .loc__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
-.shop-ui .loc__name { max-width: 100%; font-size: 0.8em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shop-ui .loc__status { font-size: 0.7em; font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; }
+.shop-ui .loc__name { max-width: 100%; font-size: max(0.8em, 9.5px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-ui .loc__status { font-size: max(0.7em, 8.5px); font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; }
 .shop-ui .loc--tonight .loc__status { color: #ffd78a; }
-.shop-ui .loc--soon .loc__name { color: var(--glass-text-soft); }
 .shop-ui .loc__dot {
   flex: none; width: 0.6em; height: 0.6em; border-radius: 50%;
   box-shadow: inset 0 0 0 0.12em rgba(255, 215, 138, 0.55);
@@ -343,8 +342,6 @@
   box-shadow: 0 0 0.5em 0.1em rgba(255, 190, 90, 0.75);
   animation: shop-flicker 2.8s ease-in-out infinite;
 }
-.shop-ui .loc__lock { flex: none; display: inline-flex; color: var(--glass-text-soft); opacity: 0.8; }
-.shop-ui .loc__lock svg { width: 0.85em; height: 0.85em; display: block; }
 .shop-ui .loc__price {
   display: inline-block; margin-top: 0.15em;
   padding: 0.12em 0.6em; border-radius: 999px;
@@ -359,7 +356,7 @@
 }
 .shop-ui .locs .is-locked .loc__name { color: var(--glass-text-soft); }
 
-/* The Food Truck with its Smoothie Station, side by side. */
+/* A location with its add-on, side by side. */
 .shop-ui .loc-row { flex: none; display: flex; align-items: center; gap: 0.3em; }
 .shop-ui .loc-add {
   padding: 0.3em 0.65em; border-radius: 0.8em;
@@ -371,7 +368,7 @@
   flex: none;
   display: inline-flex; align-items: center; gap: 0.35em;
   padding: 0.35em 0.75em; border-radius: 999px;
-  font-size: 0.7em; font-weight: 800; white-space: nowrap;
+  font-size: max(0.7em, 8.5px); font-weight: 800; white-space: nowrap;
   color: var(--ink-next);
   background: rgba(79, 224, 164, 0.12);
   border: 1px solid rgba(79, 224, 164, 0.4);

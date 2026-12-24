@@ -1,0 +1,97 @@
+/* The Full Bar's close-up over the restaurant, scoped under .bar-ui. The picture is the sheet: the glass on the basalt bar
+   top fills it, the order runs along the top and the work sits on the right. Type follows UI Scale only inside a readable
+   range so everything always fits; positions follow --k, and the art follows --art (whole screen pixels). */
+.ui-layer.bar-ui { transition: opacity 140ms ease, visibility 140ms; font-size: clamp(12px * var(--k, 1), 1em, 16px * var(--k, 1)); }
+.ui-layer.bar-ui:not(.is-open) { opacity: 0; visibility: hidden; }
+
+.bar-ui {
+  --glass-bg: rgba(34, 28, 42, 0.86);
+  --glass-rim: rgba(255, 206, 160, 0.34);
+  --glass-text: #fff6ea;
+  --glass-text-soft: rgba(255, 240, 224, 0.74);
+  --accent: #ffd95a;
+  --primary-top: #ffe07a; --primary-bot: #f2a840; --primary-rim: rgba(255, 246, 206, 0.8); --primary-text: #33182a;
+  --good: #a6e08c; --near: #ffd95a; --off: #ff9c86;
+}
+.bar-ui [hidden] { display: none !important; }
+.bar-ui .bar-scrim { position: absolute; inset: 0; background: rgba(16, 8, 24, 0.6); }
+.bar-ui .bar-sheet {
+  position: absolute; left: calc(24px * var(--k, 1)); top: calc(20px * var(--k, 1)); width: calc(912px * var(--k, 1)); height: calc(500px * var(--k, 1));
+  /* Clip, not hidden: the art is larger than the sheet, and focusing a button would scroll a hidden overflow. */
+  overflow: clip; border-radius: 1.1em; outline: none; user-select: none; background: #2a2632;
+  box-shadow: 0 0 0 1px rgba(255, 206, 160, 0.4), 0 1.4em 3em rgba(10, 4, 18, 0.7);
+}
+.bar-ui .bar-art {
+  position: absolute; image-rendering: pixelated;
+  left: calc(290px * var(--k, 1) - var(--glass-x) * var(--art)); top: calc(380px * var(--k, 1) - var(--glass-y) * var(--art));
+}
+.bar-ui kbd { margin-left: 0.3em; font: inherit; font-size: 0.8em; font-weight: 700; opacity: 0.7; }
+
+.bar-ui .bar-head {
+  position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1em; height: 3.7em; padding: 0 1em 0 1.2em;
+}
+.bar-ui .bar-order { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
+.bar-ui .bar-title { margin: 0; font: 700 1.5em/1.15 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #fff2da; white-space: nowrap; text-shadow: 0 1px 0 #2a1638, 0 0.1em 0.5em rgba(30, 12, 44, 0.8); }
+.bar-ui .bar-zero { flex: none; padding: 0.24em 0.75em; border-radius: 0.5em; font-size: 0.84em; font-weight: 700; color: #16321c; background: #b4e69a; }
+.bar-ui .bar-back { flex: none; font-size: 0.84em; padding: 0.5em 0.95em; }
+
+.bar-ui .bar-panel {
+  position: absolute; right: calc(16px * var(--k, 1)); bottom: calc(16px * var(--k, 1)); width: calc(372px * var(--k, 1));
+  display: flex; flex-direction: column; gap: 0.7em; padding: 0.9em; border-radius: 0.9em;
+}
+.bar-ui .bar-parts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 0.15em; }
+.bar-ui .bar-parts li { display: flex; align-items: center; gap: 0.65em; min-height: 2.35em; padding: 0 0.6em; border-radius: 0.5em; font-weight: 600; color: var(--glass-text-soft); }
+.bar-ui .bar-parts li.is-now { color: var(--glass-text); font-weight: 700; background: rgba(255, 217, 90, 0.14); }
+.bar-ui .bar-parts li.is-in { color: var(--glass-text); }
+.bar-ui .bar-parts em { margin-left: auto; font-style: normal; font-weight: 700; }
+.bar-ui .bar-parts em.is-good { color: var(--good); }
+.bar-ui .bar-parts em.is-near { color: var(--near); }
+.bar-ui .bar-parts em.is-off { color: var(--off); }
+.bar-ui .bar-swatch { flex: none; width: 1em; height: 1em; border-radius: 0.2em; background: var(--c); box-shadow: 0 0 0 1px rgba(20, 10, 26, 0.7), inset 0 0.18em 0 rgba(255, 255, 255, 0.35); }
+.bar-ui .bar-hint { margin: 0.2em 0 0; min-height: 1.3em; text-align: center; font-weight: 700; color: var(--glass-text); }
+
+.bar-ui .bar-actions { display: flex; height: 4.2em; }
+.bar-ui .bar-actions > * { flex: 1; min-width: 0; }
+.bar-ui .bar-pour, .bar-ui .bar-mix, .bar-ui .bar-done__btn { border-radius: 0.8em; text-shadow: none; }
+.bar-ui .bar-pour { gap: 0.7em; padding: 0 1em; touch-action: none; }
+.bar-ui .bar-pour .bar-swatch { width: 1.6em; height: 1.6em; }
+.bar-ui .bar-pour__text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
+.bar-ui .bar-pour__text b { font: 700 1.3em/1.15 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; }
+.bar-ui .bar-pour__text span { font-size: 0.84em; }
+.bar-ui .bar-pour kbd { margin-left: auto; }
+.bar-ui .bar-pour.is-held { transform: translateY(2px); filter: brightness(0.93); }
+.bar-ui .bar-mixes { display: flex; gap: 0.6em; }
+.bar-ui .bar-mix { flex: 1; font-size: 1.2em; }
+.bar-ui .bar-mix:disabled { opacity: 0.5; cursor: default; filter: saturate(0.5); }
+.bar-ui .bar-done { display: flex; align-items: center; gap: 0.8em; }
+.bar-ui .bar-done p { flex: 1; margin: 0; display: flex; align-items: baseline; justify-content: center; gap: 0.4em; font-weight: 700; }
+.bar-ui .bar-tip { font: 700 2.4em/1 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--accent); }
+.bar-ui .bar-done__btn { flex: 1.2; align-self: stretch; font-size: 1.2em; }
+
+/* A cypress tray: warm wood against the dark stone, dimmed until it's time for it. */
+.bar-ui .bar-tray {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.3em; padding: 0.4em; border-radius: 0.6em;
+  background: linear-gradient(180deg, #d8b07c, #c99a62); box-shadow: inset 0 0 0 1px #8a5f38, inset 0 0.2em 0 rgba(255, 236, 200, 0.4), inset 0 -0.25em 0 rgba(92, 56, 30, 0.5);
+}
+.bar-ui .bar-garnish {
+  display: flex; flex-direction: column; align-items: center; gap: 0.15em; min-width: 0; padding: 0.25em 0 0.45em;
+  font: inherit; color: #38200f; background: none; border: 0; border-radius: 0.45em; cursor: pointer;
+}
+.bar-ui .bar-garnish img { width: calc(20 * var(--art)); height: calc(20 * var(--art)); image-rendering: pixelated; }
+.bar-ui .bar-garnish span { font-size: 0.78em; font-weight: 700; line-height: 1.1; min-height: 2.2em; display: flex; align-items: center; text-align: center; }
+.bar-ui .bar-garnish:disabled { cursor: default; }
+.bar-ui .bar-tray:not(.is-ready) { filter: brightness(0.62) saturate(0.75); }
+.bar-ui .bar-tray.is-ready .bar-garnish { background: rgba(255, 244, 218, 0.35); }
+.bar-ui .bar-tray.is-ready .bar-garnish:hover { background: rgba(255, 248, 230, 0.65); }
+.bar-ui .bar-garnish:focus-visible { outline: 2px solid #33182a; outline-offset: -2px; }
+.bar-ui .bar-garnish.is-used img { visibility: hidden; }
+
+.bar-ui .bar-mix.is-wrong { animation: bar-wobble 360ms ease; }
+.bar-ui .bar-garnish.is-wrong img { animation: bar-drop-back 460ms ease-in-out; }
+@keyframes bar-wobble { 20%, 60% { transform: translateX(-0.3em) rotate(-1.5deg); } 40%, 80% { transform: translateX(0.3em) rotate(1.5deg); } }
+@keyframes bar-drop-back { 40% { transform: translateY(-1em) rotate(-12deg); } 75% { transform: translateY(0.1em) rotate(4deg); } 100% { transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-layer.bar-ui { transition: none; }
+  .bar-ui .bar-mix.is-wrong, .bar-ui .bar-garnish.is-wrong img { animation: none; }
+}
