@@ -74,7 +74,10 @@ Needs spec 06 for its Miami-style beach, spec 07 for the regulars and the Gazett
 
 - **Skill** sets how fast locals run and how often they return a ball. Easy: 110 px/s, 72%. Medium: 130 px/s, 80%. Hard: 145 px/s, 86%. A Perfect spike takes 20 points off
   that chance.
-- **You** run at 150 px/s. Nico runs at 140 and never misses a ball he can reach, so points are yours to win.
+- **Digging a spike** is where you lose points. Locals spike every ball they return. A Perfect dig holds 95% of the time, Good 85%, Loose 60%. Otherwise the ball flies off
+  the court and they score. Digs off a serve, and sets, always hold.
+- **A Loose spike** adds 10 points to their chance.
+- **You** run at 150 px/s. Nico runs at 140, always digs what's on his side as Good, and always sets.
 - **Ball:** 1.3 s in the air for a set, 1.1 s for a serve, 0.85 s for a spike. Never less than 0.8 s, so every ball can be reached.
 - Everything runs on the frame's delta, and the match's dice are seeded.
 - **Save (next version):** `volleyball`: last paid day, best stars, titles, ball designs, and today's bracket.
@@ -99,7 +102,8 @@ Unit, in `tests/volleyball.test.ts`:
 - [ ] A match ends at 7-5, not at 7-6, and always by 9.
 - [ ] Every ball can be reached from anywhere on your half, across 10,000 seeded shots, and none is in the air for less than 0.8 s.
 - [ ] The same match played at 30, 60 and 144 frames a second ends with the same score.
-- [ ] A made-up player hitting Good every time beats Easy in at least 80% of 1,000 matches, Medium in 60% and Hard in 40%. One hitting Perfect beats Hard in at least 85%.
+- [ ] Over 5,000 seeded matches, a made-up player hitting Good every time beats Easy in 85-96% of them, Medium in 65-80% and Hard in 36-52%. One hitting Perfect beats Hard in at least 90%.
+- [ ] Volleyball opens at the pier on Day 10 and not before, and no other pier activity opens that day.
 - [ ] Waiting ten minutes before a serve changes nothing.
 - [ ] Each row of the rewards table pays its cash and stars, once a day. A friendly pays $0.
 - [ ] Losing changes neither rating, gear nor day.
@@ -108,7 +112,7 @@ Unit, in `tests/volleyballCup.test.ts`:
 
 - [ ] Over 2,000 days, no tournament falls on a festival, the day before one, a derby or a rival-boat race.
 - [ ] The first is on Day 15, and every gap after it is 5 to 10 days.
-- [ ] The Gazette announces each one the day before, and never one that doesn't come.
+- [ ] The Gazette announces each one the day before, and never one that doesn't come. The Harbor banner flies on that day only.
 - [ ] The three opponents are Easy, Medium and Hard in that order, no team appears twice, and the same day gives the same draw.
 - [ ] Each finish pays its prize once, even after a reload. A tournament day can't also pay a normal match.
 - [ ] Closing the game between rounds keeps the bracket. The next morning it is gone, and the best finish so far has been paid.

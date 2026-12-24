@@ -39,8 +39,9 @@ starts with 60 to 30 seconds left. A rival boat fishes for the whole day, as you
 
 - Tier 1 goes from 7 fish to 9, Tier 2 from 6 to 7, and both come back after 3 seconds instead of 4.
 - Taste of the Day picks two **tiers**. Each gets 2 extra fish, wears a soft gold shimmer in the water, and is replaced after 2 seconds.
-- **There are always at least 3 of each favorite tier in the water** that you could hook, from the first second to the last. Rivals leave them at that number. A fish
-  that just snapped your line doesn't count.
+- **There are always at least 3 of each favorite tier in the water** that you could hook, from the first second to the last. The one
+  on your line and one that just snapped it don't count. If the number drops below 3, a new fish fades in at once, already in view and at least 80 px from the hook,
+  without waiting for the 2 seconds. Rivals never take a favorite that would leave fewer than 3.
 - **One favorite is always easy to reach.** At least one of the two tiers is Tier 1-3, at every rod and boat level. A saved day with two deep favorites keeps its first one and
   rerolls the second.
 
@@ -55,8 +56,10 @@ starts with 60 to 30 seconds left. A rival boat fishes for the whole day, as you
 
 **Three rivals cast beside you:** Layla, Kenji and Kwame stand along the pier with their own rods, bobbers and colors, and quick-cast while you aim.
 
-- They play the same three rings by the same rules, wind and flight. The day decides their throws, so a reload changes nothing.
-- A live board shows all four scores and places. When you finish a ring, they finish theirs within a second. Nobody ever waits, and nobody hurries you.
+- They play the same three rings by the same rules and in the same wind. The day and the number of the round decide everything random in a scored round: ring positions, wind and
+  their throws. Their results are worked out when the round starts, against the ring as it floats at a fixed moment, so your pace can't change them.
+- What you see is a quick-cast: a flick, a half-second flight and a splash on the right spot of the ring, one rival after another while you aim.
+- A live board shows all four scores and places. When you finish a ring, any casts they have left splash down together within a second. Nobody ever waits, and nobody hurries you.
 - Kwame is the easiest, Layla is steady, and Kenji is hard to beat. Beating them is for pride: the purse still depends only on your own score.
 
 **A slower power bar.** Holding for the near ring takes about **2 seconds**, the middle ring about 3, the far ring about 3.6 and a full bar 4.2. The bar's
@@ -79,7 +82,7 @@ A new row in the cat customizer: **Normal, Happy, Angry, Grumpy, Big Eyes.** The
 | --- | --- |
 | `src/config/guestNames.ts` | The 32 names |
 | `src/config/upgradeData.ts` | `steerSpeed` and `fightSpeed` for each rod |
-| `src/config/gameConfig.ts` | `DAY_LENGTHS`, replacing `DAY_LENGTH_SECONDS` |
+| `src/config/gameConfig.ts` | `DAY_LENGTHS`. `DAY_LENGTH_SECONDS` stays as the shortest day, since `weather.test.ts` and `rivalBoat.test.ts` use it. Both also get the longer days |
 | `src/config/fishData.ts` | Fish in each band, return times, 2 extra favorites, at least 3 |
 | `src/config/derbyData.ts` | 3 rings x 3 casts, rivals, a 4.2 s fill |
 | `src/config/catCosmeticsData.ts` | The 5 expressions |
@@ -87,7 +90,8 @@ A new row in the cat customizer: **Normal, Happy, Angry, Grumpy, Big Eyes.** The
 - **Power curve:** the bar fills evenly, and the cast's power is `fill ^ 2.5`. Reach at a given power doesn't change.
 - **Purses:** the best possible score falls from 1,950 to 1,800, so Bronze, Silver and Gold move to 450 / 900 / 1,400. They still pay $75 / $160 / $300.
 - **Derby rivals:** median scores of about 550 (Kwame), 850 (Layla) and 1,150 (Kenji), set by how far each one's aim strays.
-- **Save (next version):** `catCosmetics.expression` (0-4, Normal for older saves). `derbyBestScore` is multiplied by 0.8 (1,400 / 1,750) and capped at 1,800.
+- **Save (next version):** `catCosmetics.expression` (0-4, Normal for older saves). `derbyBestScore` is multiplied by 0.8 (1,400 / 1,750), and `DERBY_MAX_SCORE` in
+  `GameState.ts` drops from 1,950 to 1,800.
 
 ## Where it goes
 
@@ -113,6 +117,7 @@ Unit, in `tests/rodFeel.test.ts`:
 
 - [ ] Every rod moves the hook faster sideways than the one before: 70 at Lv.1, 110 at Lv.6, both sinking and reeling.
 - [ ] Holding a key for a second in a fight, each rod's line moves faster than the last one's, and Lv.6 is at least 1.4 times Lv.1. The same is true chasing the mouse.
+- [ ] Every rod's Harbor card mentions the faster steering.
 - [ ] After letting go at full speed, no rod's line slides further than Lv.1's (within 1 px).
 - [ ] Lv.1 feels as it does today: the same position after 2 seconds of the same keys.
 - [ ] Stepped at 60 and 144 frames a second, one second of the same keys lands within 10 px.
@@ -120,9 +125,10 @@ Unit, in `tests/rodFeel.test.ts`:
 Unit, in `tests/daySpawns.test.ts`:
 
 - [ ] Days 1 and 5 last 90 seconds, 6 and 10 last 120, 11 and 500 last 150.
+- [ ] The mornings of Days 6 and 11 announce the longer day, once each, and no other morning does.
 - [ ] Every weather event still starts with 60 to 30 seconds left, on all three day lengths.
-- [ ] On 1,000 seeded days, each favorite tier has at least 3 fish that could be hooked at every moment, at all rod and boat levels, with the best rival fishing and a player who catches one every
-      8 seconds.
+- [ ] On 1,000 seeded days, each favorite tier has at least 3 fish that could be hooked at every moment, at all rod and boat levels, with the best rival fishing and a player who fights a favorite for
+      5 seconds, then lands it or snaps the line, over and over.
 - [ ] On 1,000 rolls, at least one favorite is Tier 1-3. A saved day with Tiers 4 and 5 loads with one of them and one from Tiers 1-3.
 - [ ] Tiers 1 and 2 start with 9 and 7 fish on a day without favorites. The other tiers start with as many as before.
 - [ ] A Legendary never counts toward the 3.
@@ -135,11 +141,12 @@ Unit, in `tests/derby.test.ts`:
 - [ ] Landing in a ring other than the one you're on scores 0.
 - [ ] The wind is the same for every cast at one ring.
 - [ ] In calm air at a middle angle, the hold that reaches the near ring is 1.7 to 2.3 seconds, wherever it floats. The middle and far rings each take longer.
-- [ ] Holding for 0.4 seconds never reaches the near ring.
-- [ ] Rivals follow the same limits, and the same day gives the same throws. Over 1,000 days their median scores are in the listed order, each within 100 of its number.
+- [ ] In calm air at a middle angle, holding for under 1.5 seconds never reaches the near ring.
+- [ ] Rivals follow the same limits, and a day's round gives the same rival scores whether the player takes 20 seconds or 5 minutes. Over 1,000 days their median scores are in the listed order, each within 100 of its number.
 - [ ] Every rival finishes a ring within 1 second of the player, and the player never waits for one.
 - [ ] Purses are $75, $160 and $300 at 450, 900 and 1,400, whatever the rivals score. Leaving early pays for the rings already scored, once.
-- [ ] An older best of 1,750 loads as 1,400, and 1,950 as 1,560.
+- [ ] An older best of 1,750 loads as 1,400, and 1,950 as 1,560. A current save claiming 9,999 loads as 1,800.
+- [ ] Practice allows 20 casts at any ring, with no rivals, no score and nothing saved.
 
 Unit, in `tests/catExpression.test.ts`:
 
@@ -156,7 +163,8 @@ Screenshots:
 - [ ] `derby-selector.png`: the glass power tube part full with its tick, and the angle dial.
 - [ ] `cat-expressions.png`: the customizer with its five faces and Grumpy picked.
 - [ ] `cat-grumpy-harbor.png`: the same cat on the Harbor.
-- [ ] The smoke run checks that no ticket pill wraps or is cut off for the longest order, at all four UI Scales, then plays one derby round by real holds and clicks, with 0 errors.
+- [ ] The smoke run checks that no ticket pill wraps or is cut off for the longest order, and that the derby selector never overlaps any of the three
+      rings, at all four UI Scales. Then it plays one derby round by real holds and clicks, with 0 errors.
 
 By hand, in 3D: the spotlight on the right guest, the rivals on the pier, and the cat's face at the Harbor, the grill and the truck.
 
