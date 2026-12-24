@@ -5,6 +5,8 @@
 // Rules: systems/ReefDive.ts. Tuning: config/reefData.ts. Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
 import { BREATH, DIVE, JELLY, LOOT, PRY, REEF, SWIM, type ReefKind } from '../config/reefData';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { ReefState } from '../render3d/MinigameBackdrops3D';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { beginDaily, payDaily, playedToday, stockReef } from '../systems/PierActivities';
@@ -15,6 +17,7 @@ import { Diver, type DiverPose } from '../ui/reef/diverArt';
 import { Reef } from '../ui/reef/reefArt';
 import { goTo, onKey, onKeyUp, text } from '../ui/widgets';
 
+const REEF_3D = backdropModule<ReefState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.ReefBackdrop3D));
 const VIEW_W = 480, VIEW_H = 270, FLOAT_Y = REEF.water + 1, FLOAT_GAP = 25;
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
@@ -91,6 +94,7 @@ export class ReefDiveScene extends Phaser.Scene {
     this.ui.air(this.sim.breath, 0, '');
     this.ui.clock(this.sim.left);
     this.bindInput();
+    attachBackdrop<ReefState>(this, { module: REEF_3D, state: () => this.reef.flora(), on3d: (on) => { this.reef.in3d = on; showArt(this, this.reef.scenery, !on); } });
   }
 
   // ------------------------------------------------------------------ input

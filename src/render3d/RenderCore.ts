@@ -6,12 +6,23 @@ import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import type { Grade } from './kit3d';
 
+/** ACES filmic tone mapping (Stephen Hill's fit of the RRT and ODT): linear HDR in, linear display out. */
+const ACES = `
+    vec3 aces(vec3 c) {
+      const mat3 IN = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
+      const mat3 OUT = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
+      c = IN * (c * 1.5);
+      c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.4329510) + 0.238081);
+      return clamp(OUT * c, 0.0, 1.0);
+    }`;
+
 /** One direction of the tilt-shift blur: sharp band at uFocus, softer toward the top (horizon) and bottom. */
 const LENS = (final: boolean) => ({
-  uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() }, uFocus: { value: 0.45 }, uBlur: { value: 1 }, uExposure: { value: 1 }, uSat: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } },
+  uniforms: { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() }, uFocus: { value: 0.45 }, uBlur: { value: 1 }, uExposure: { value: 1 }, uSat: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) }, uCool: { value: new THREE.Color(0.5, 0.5, 0.5) }, uWarm: { value: new THREE.Color(0.5, 0.5, 0.5) } },
   vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform vec2 uDir; uniform float uFocus, uBlur, uExposure, uSat; uniform vec3 uTint; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform vec2 uDir; uniform float uFocus, uBlur, uExposure, uSat; uniform vec3 uTint, uCool, uWarm; varying vec2 vUv;
+    ${final ? ACES : ''}
     void main() {
       float up = smoothstep(0.20, 0.56, vUv.y - uFocus), down = smoothstep(0.26, 0.52, uFocus - vUv.y) * 0.7;
       vec2 s = uDir * (up + down) * uBlur;
@@ -24,10 +35,12 @@ const LENS = (final: boolean) => ({
       c *= uTint * uExposure;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = max(vec3(0.0), mix(vec3(l), c, uSat));
-      // Filmic curve, half per channel and half on the peak, so hot lamps stay orange instead of going yellow-white.
-      float pk = max(max(c.r, max(c.g, c.b)), 1e-4), tk = (pk * (2.2 * pk + 0.05)) / (pk * (2.1 * pk + 0.58) + 0.12);
-      vec3 hue = c * (tk / pk);
-      c = mix((c * (2.2 * c + 0.05)) / (c * (2.1 * c + 0.58) + 0.12), hue, 0.6);
+      // ACES filmic curve. Part of it runs on the peak only, so hot lamps stay orange instead of going yellow-white.
+      float pk = max(max(c.r, max(c.g, c.b)), 1e-4), tk = aces(vec3(pk)).g;
+      c = mix(aces(c), c * (tk / pk), 0.45);
+      // Split toning: uCool colours the shadows and uWarm the highlights (mid grey = no change).
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722)), hi = smoothstep(0.12, 0.75, lum);
+      c = max(vec3(0.0), c + ((uCool - 0.5) * (1.0 - hi) * (0.10 + lum) + (uWarm - 0.5) * hi * 0.35) * 0.55);
       vec2 v = vUv - 0.5; c *= 1.0 - dot(v, v) * 0.55;
       c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));` : ''}
       gl_FragColor = vec4(c, 1.0);
@@ -87,7 +100,7 @@ export class RenderCore {
   render(dt: number, g: Grade, blur = g.blur): void {
     this.bloom.strength = g.bloom;
     const v = this.lensV.uniforms;
-    v.uTint.value.set(g.tint); v.uSat.value = g.sat; v.uExposure.value = g.exposure;
+    v.uTint.value.set(g.tint); v.uCool.value.set(g.cool ?? 0x808080).convertLinearToSRGB(); v.uWarm.value.set(g.warm ?? 0x808080).convertLinearToSRGB(); v.uSat.value = g.sat; v.uExposure.value = g.exposure;
     for (const l of [this.lensH, this.lensV]) { l.uniforms.uFocus.value = g.focus; l.uniforms.uBlur.value = blur; }
     this.composer.render(dt);
   }

@@ -30,7 +30,7 @@ export interface PlacementHooks { onPlaced(grades: SpotGrade[]): void; onLeave()
 
 export class PotPlacement {
   private map: Seafloor;
-  private view: SeafloorView;
+  readonly view: SeafloorView;
   private ui: PotSpotOverlay;
   private skiff: Phaser.GameObjects.Image;
   private sonarG: Phaser.GameObjects.Graphics;

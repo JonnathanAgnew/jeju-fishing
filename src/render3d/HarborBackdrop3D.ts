@@ -11,10 +11,10 @@ import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../st
 import type { BoatLook } from '../ui/boatArt';
 import type { CatKind, HarborCats } from '../ui/shop/harborArt';
 import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops';
-import { playerBoat, playerCat } from './art/gameArt';
+import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
-import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, makeWater, piling, pixTex, shack, skyDome, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { SurfRack3D } from './surfRack3d';
 import { toPhaser } from './windowCamera';
@@ -62,7 +62,7 @@ const FLOWER = ['.y.y.', 'yYyYy', '.gyg.', '..g..', '.gg..'];
 export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(38, 16 / 9, 0.5, 420);
-  readonly grade: Grade = { focus: 0.35, blur: 1, exposure: 1.0, sat: 1.18, bloom: 0.42, tint: 0xfff4ec };
+  readonly grade: Grade = { ...RIGS.sunset.grade };
 
   private frame: typeof FRAMES.harbor = FRAMES.harbor;
   private arm = new THREE.Vector3();
@@ -107,11 +107,14 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.buildProps(s);
     this.rodG.position.set(-2.72, DECK_Y + 0.1, 1.42);
     this.scene.add(this.boatG, this.rodG, this.surf, this.bits);
+    // Where the fisher and the cats stand.
+    this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
     if (s.mode === 'harbor') this.buildCats(s.cats);
     else {
-      this.titleCat = this.stand(playerCat(s.cat), 0.55, 1.35, DECK_Y, 1.35, 0.45);
-      this.titleCat.add2('sit', playerCat(s.cat)).add2('swish', playerCat(s.cat, { t: 0.5 })).add2('blink', playerCat(s.cat, { blink: true }));
+      const cat = this.titleCat = new Billboard(playerCat(s.cat), 0.55, DECK_Y, 1.35, 0.45, 1.05 / CAT_DENSITY); this.scene.add(cat); this.faces.push(cat);
+      for (const [name, c] of swish((i) => playerCat(s.cat, { t: i / 5 + 0.01 }))) cat.add2(name, c);
+      cat.add2('blink', playerCat(s.cat, { blink: true }));
       this.haenyeo();
     }
   }
@@ -126,17 +129,9 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
 
   // ---------- the set ----------
   private buildLight(): void {
-    const s = this.scene, sun = new THREE.Vector3(6.3, 3.6, -68);
-    s.fog = new THREE.Fog(0xe08a80, 52, 210);
-    s.add(skyDome([0xffcf8a, 0xf89a68, 0xd86a78, 0x8c4c86, 0x453a7e, 0x2a2a5e], sun, 0xffd890, 0.0011, 0.5));
-    s.add(new THREE.HemisphereLight(0xc8a8e0, 0x86505c, 1.45));
-    const key = new THREE.DirectionalLight(0xffa468, 3.3);
-    key.position.set(11, 12, -20); key.castShadow = true; key.shadow.mapSize.set(2048, 2048);
-    Object.assign(key.shadow.camera, { left: -22, right: 22, top: 20, bottom: -20, near: 1, far: 70 });
-    key.shadow.bias = -0.0006; key.shadow.normalBias = 0.05; key.shadow.radius = 3;
-    const fill = new THREE.DirectionalLight(0xdcd2ee, 1.45); fill.position.set(-6, 7, 18);
-    s.add(key, key.target, fill);
-    this.water = makeWater({ w: 300, d: 230, x: 0, z: -70, deep: 0x1c3a5c, shallow: 0x2f7a88, sun: new THREE.Vector3(6.3, 5.6, -68), sunColor: 0xc8804e, alpha: 0.82, posts: POSTS, sky: 0xf0a080 });
+    const s = this.scene;
+    lightRig(s, 'sunset', { area: 22 });
+    this.water = rigWater('sunset', { w: 300, d: 230, z: -70, posts: POSTS });
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(110, 70), flat(0x1a3044, 1)); bed.rotation.x = -Math.PI / 2; bed.position.set(0, -3, -10);
     s.add(this.water, bed);
     this.embers = new Embers(70, { x: [-13, 15], y: [0.4, 9], z: [-12, 8] }, [0xffa040, 0xffd27a, 0xff7a3a], 0.045, 0.08);
@@ -269,7 +264,8 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   // ---------- cats ----------
   private buildCats(cats: HarborCats): void {
     this.cats = cats;
-    const c = makeCanvas(CATS.w, CATS.h), ctx = this.catCtx = c.getContext('2d')!, k = U * CATS.scale;
+    const c = makeCanvas(CATS.w * CAT_DENSITY, CATS.h * CAT_DENSITY), ctx = this.catCtx = c.getContext('2d')!, k = U * CATS.scale;
+    ctx.scale(CAT_DENSITY, CAT_DENSITY);
     const pen = {
       fillStyle(col: number, a = 1) { ctx.fillStyle = rgba(col, a); return pen; },
       fillRect(x: number, y: number, w: number, h: number) { ctx.fillRect(x - CATS.x, y - CATS.y, w, h); return pen; },
@@ -278,7 +274,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     const map = this.catTex = pixTex(c);
     const g = new THREE.PlaneGeometry(CATS.w * k, CATS.h * k);
     g.translate((CATS.x + CATS.w / 2 - CATS.mid) * k, (CATS.deck - CATS.y - CATS.h / 2) * k, 0);
-    const plane = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.55 }));
+    const plane = new THREE.Mesh(g, rimLit(new THREE.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.1, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.55 })));
     plane.castShadow = true;
     // The painter draws the cooler's front; a solid box behind it gives it a lid and sides.
     const at = ((cats.mode === 1 || cats.mode === 3 ? 296 : 273) + 8 - CATS.mid) * k;
@@ -327,7 +323,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     const yaw = Math.atan2(cam.position.x - f.at.x, cam.position.z - f.at.z);
     for (const o of this.faces) o.rotation.y = yaw;
     this.player.frame(t % 3.7 < 0.13 ? 'blink' : Math.floor(t * 1.8) % 2 ? 'idle1' : 'idle0');
-    this.titleCat?.frame(t % 4.9 < 0.14 ? 'blink' : t % 5.3 > 3 && t % 1 < 0.5 ? 'swish' : 'sit');
+    this.titleCat?.frame(t % 4.9 < 0.14 ? 'blink' : `s${Math.floor(t * 5) % 8}`);
     const step = Math.floor(t * 12);
     if (this.cats && step !== this.catStep) { this.catStep = step; this.paintCats(); }
     for (const g of this.gulls) g.b.scale.x = Math.sin(t * 0.31 + g.phase * 2) > 0.2 ? -1 : 1;

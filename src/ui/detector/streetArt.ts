@@ -2,7 +2,7 @@
 // one strip. Stepped parapets, racing stripes, window eyebrows, neon fins and striped awnings.
 import { BEACH } from '../../config/detectorData';
 import { bayer, lerpRGB, rgb } from '../art';
-import { hash, type Px } from '../hallabong/px';
+import { hash, Px } from '../hallabong/px';
 import { PASTEL, soft } from './propArt';
 
 // A 3x5 sign alphabet, one octal digit per row.
@@ -97,8 +97,8 @@ function front(p: Px, x0: number, f: Front, seed: number): void {
 
 const mixed = (stops: number[], t: number, x: number, y: number) => { const k = Math.min(stops.length - 2, Math.floor(t * (stops.length - 1))), f = Math.floor((t * (stops.length - 1) - k) * 5 + bayer(x, y)) / 5; return lerpRGB(rgb(stops[k]), rgb(stops[k + 1]), Math.min(1, f)); };
 
-/** Sky and buildings, from the top of the map down to the pavement. */
-export function paintStreet(p: Px): void {
+/** Sky, clouds and the hazy towers behind the row. */
+function paintSky(p: Px): void {
   const w = BEACH.width;
   for (let y = 0; y < BEACH.street; y++) for (let x = 0; x < w; x++) p.set(x, y, mixed([0x4fb4ea, 0x8fd4f2, 0xd6f0ee, 0xfde9d2], y / 110, x, y));
   for (let i = 0; i < 17; i++) { // puffs of cloud
@@ -110,6 +110,20 @@ export function paintStreet(p: Px): void {
     p.rect(x, BEACH.street - h, ww, h, c); p.rect(x + ww - 3, BEACH.street - h, 3, h, 0xa9cfe0);
     for (let y = BEACH.street - h + 4; y < BEACH.street - 40; y += 5) p.rect(x + 2, y, ww - 6, 1, 0xa9cfe0);
   }
+}
+function paintRow(p: Px): void {
   let x = 2;
   ROW.forEach((f, i) => { front(p, x, f, i); x += f.w; });
+}
+/** Sky and buildings, from the top of the map down to the pavement. */
+export function paintStreet(p: Px): void { paintSky(p); paintRow(p); }
+
+/** For the 3D street: the fronts on a clear strip, the sky by itself, and each building's size. */
+export interface StreetSet { row: HTMLCanvasElement; sky: HTMLCanvasElement; fronts: { x: number; w: number; h: number; wall: number; trim: number; round: boolean }[] }
+export function streetSet(): StreetSet {
+  const row = new Px(BEACH.width, BEACH.street), sky = new Px(BEACH.width, BEACH.street);
+  paintRow(row); paintSky(sky);
+  let x = 2;
+  const fronts = ROW.map((f) => { const o = { x, w: f.w - 6, h: f.h, wall: f.wall, trim: f.trim, round: !!f.round }; x += f.w; return o; });
+  return { row: row.canvas(), sky: sky.canvas(), fronts };
 }

@@ -12,7 +12,10 @@
 // objects are the small hit zones that follow the pettable cats (v0.4); the DOM cards never cover them.
 import Phaser from 'phaser';
 import { DEFAULT_CAT, type CatCosmetics } from '../../config/catCosmeticsData';
-import { catPalette, drawCat } from './catStyle';
+import { buildCat, QUEEN, reachPaw, type CatBuild, type CatEyes, type CatView } from '../cat/paintCat';
+import { paintFish } from '../fish/paintFish';
+import { dot, mix, raster } from '../fish/raster';
+import { catRuns, drawCat, drawRuns, idle, runsOf } from './catStyle';
 import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
 import { drawRodPreview } from '../gearPreview';
 import { state } from '../../state/GameState';
@@ -259,32 +262,6 @@ const GULL_FLY = [
   ['g.....g', '.w...w.', '..wkw..'],
   ['...k...', 'gwwwwwg', 'g.....g'],
 ];
-const CAT_SLEEP = [
-  '..........o...o...',
-  '.........opo.opo..',
-  '..oooooooobbbbbbo.',
-  '.obdbbdbbbbbbbbbbo',
-  'obbbbbbbbbbkkbkkbo',
-  'obdbbdbbbbbbbplbbo',
-  'obbbbbbbbbbllllbo.',
-  '.oddddooooooooooo.',
-];
-const CAT_PERK = [
-  '.o......o...',
-  'opo....opo..',
-  'obboooobbo..',
-  'obbbbbbbbo..',
-  'obekbbekbo..',
-  'obbbplbbbo..',
-  '.obllllbo...',
-  '.obbbbbbo..o',
-  'obdbbbbdbo.o',
-  'obbbllbbbobo',
-  'obdbllbdbobo',
-  'obbbllbbbobo',
-  'obbbbbbbbooo',
-  '.owwoooowwo.',
-];
 const PAL: Record<string, number> = {
   w: 0xf4f4f0, g: 0x9aa4b0, s: 0xc8ccd4, k: 0x1a1a22, o: 0xf0a030, y: 0xe08a30,
 };
@@ -312,6 +289,8 @@ function glow(g: Phaser.GameObjects.Graphics, cx: number, cy: number, r: number,
     }
   }
 }
+
+const shade = (c: number) => mix(c, 0x1c1034, 0.4);
 
 function lantern(g: Phaser.GameObjects.Graphics, hx: number, hy: number, swing: number, flicker: number): void {
   const lx = hx + swing, ly = hy + 2;
@@ -345,106 +324,17 @@ export interface CatHooks {
   meow(kind: CatKind, volume?: number): void;
 }
 
-/** Orange tom walking in profile, facing right (18x11; the head is drawn separately). Two leg frames. */
-const TOM_WALK_BODY = (legs: 'a' | 'b') => [
-  '.o................',
-  'od................',
-  'od................',
-  '.od...............',
-  '..ooooooooooo.....',
-  '.obdbbdbbbbbbo....',
-  '.obdbbdbbbbllbo...',
-  '.obbbbbbbbbllbo...',
-  '..obdoooooobdo....',
-  ...(legs === 'a'
-    ? ['.obo........obo...', '.ow.........ow....']
-    : ['..obo......obo....', '..owo......owo....']),
-];
-const TOM_WALK = { a: TOM_WALK_BODY('a'), b: TOM_WALK_BODY('b') };
-/** Tom's small 3/4 head (8x6). Row 3 holds the eyes, row 5 the mouth. Pupils point right. */
-const TOM_HEAD = ['.o....o.', 'opo..opo', 'obboobbo', 'obekbeko', 'obbplbbo', '.obllbo.'];
-const TOM_HEAD_EYES = { open: 'obekbeko', shut: 'oboobooo' };
-const TOM_HEAD_MOUTH = '.obkkbo.';
-/** Tom sitting, facing you (= CAT_PERK). Row 4 eyes, row 5 nose/cheeks, row 6 mouth. */
-const TOM_SIT_EYES = { right: 'obekbbekbo..', left: 'obkebbkebo..', shut: 'oboobboobo..' };
-const TOM_SIT_BLUSH = 'opbbplbbpo..';
-const TOM_SIT_MOUTH = '.oblkklbo...';
-
-/** The girlfriend: a sleek black cat with golden-amber eyes, sitting (11x15), rim-lit by the sunset. */
-const QUEEN_SIT = [
-  '.o.....o...',
-  'opo...opo..',
-  'orbooobbo..',
-  'orbbbbbbo..',
-  'orekbekbo..',
-  'obbbpbbbo..',
-  '.obbbbbo...',
-  '..obbbo....',
-  '.orbbbbo..o',
-  '.orbbbbdo.o',
-  'orbbbbbdo.o',
-  'orbbbbbdo.o',
-  'orbbbbbdooo',
-  'orbbbbbbbo.',
-  '.ollooollo.',
-];
-const QUEEN_SIT_EYES = { right: 'orekbekbo..', left: 'orkebkebo..', shut: 'orllbllbo..' };
-const QUEEN_SIT_BLUSH = 'opbbpbbpo..';
-const QUEEN_SIT_MOUTH = '.obbkbbo...';
-/** Her small head for the stretch frames (7x6), pupils pointing right. */
-const QUEEN_HEAD = ['.o...o.', 'opo.opo', 'orbobbo', 'oekbeko', 'obbpbbo', '.obbbo.'];
-const QUEEN_HEAD_EYES = { open: 'oekbeko', shut: 'ollbllo' };
-const QUEEN_HEAD_MOUTH = '.obkbo.';
-/** The classic stretch, in profile facing right (flipped to face him): stand, play-bow, arched back. */
-const QUEEN_STAND = [
-  'o...................',
-  'od..................',
-  'od..................',
-  '.od.................',
-  '..ooooooooooo.......',
-  '.ollllllllbbbo......',
-  '.obbbbbbbbbbbo......',
-  '.odbbbbbbbbbbo......',
-  '..oddoooooodbo......',
-  '..obo.....obo.......',
-  '..ooo.....ooo.......',
-];
-const QUEEN_BOW = [
-  '.o..................',
-  '.od.oooo............',
-  '..oolllloo..........',
-  '..obbbbbllloo.......',
-  '..obbbbbbbbblo......',
-  '..odbbbbbbbbbbo.....',
-  '..obdoooobbbbbbo....',
-  '..obo...oobbbbbbo...',
-  '..obo.....oobbbbbo..',
-  '..obo......obbbbbbbo',
-  '..ooo......ooooooooo',
-];
-const QUEEN_ARCH = [
-  '.oo......oooo.......',
-  'o..o...oollllo......',
-  'o..o..olbbbbbblo....',
-  '.o.o.olbbbbbbbbbo...',
-  '...oolbbbooobbbbo...',
-  '...obdbo...obbbo....',
-  '....obo.....obbo....',
-  '....obo.....obo.....',
-  '....obo.....obo.....',
-  '....obo.....obo.....',
-  '....ooo.....ooo.....',
-];
-/** Where her head sits on each stretch frame (frame-local, before flipping). */
-const QUEEN_HEAD_AT = { stand: [11, 0], bow: [13, 3], arch: [13, 3] } as const;
-
-const QUEEN_PAL: Record<string, number> = {
-  o: 0x0c0a14, b: 0x262438, d: 0x17151f, l: 0x4a4766, r: 0xb0607a, p: 0xb86a84,
-  e: 0xffc23a, k: 0x120e18,
-};
-const HEART = ['.oo.oo.', 'ohppppo', 'opppppo', '.opppo.', '..opo..', '...o...'];
+/** A 7x6 heart, lit from the upper left. */
+const HEART = (() => {
+  const r = raster(14, 12), inside = (x: number, y: number) => { const X = (x - 6.5) / 5.6, Y = (4.6 - y) / 5.6; return Math.pow(X * X + Y * Y - 1, 3) - X * X * Y * Y * Y * 1.5 <= 0; };
+  for (let y = 0; y < 12; y++) for (let x = 0; x < 14; x++) {
+    if (!inside(x, y)) { if (inside(x + 1, y) || inside(x - 1, y) || inside(x, y + 1) || inside(x, y - 1)) dot(r, x, y, 0x6a1630); continue; }
+    const l = x + y * 1.2; dot(r, x, y, (x === 3 || x === 4) && (y === 2 || y === 3) ? 0xffe8ee : l < 8 ? 0xff8ea6 : l < 14 ? 0xff5c80 : 0xd8385e);
+  }
+  return runsOf(r);
+})();
 const NOTE = ['..##', '..#.', '..#.', '###.', '###.'];
-const SARDINE = ['a.bbb.', '.bwwwk', 'a.bbb.'];
+const SARDINE = (() => { const f = paintFish('sardine', 0, 0.6); return runsOf(f, -Math.round(f.w / 2), -Math.round(f.h / 2)); })();
 const FX_PAL: Record<string, number> = {
   o: 0x6a1630, p: 0xff6688, h: 0xffd6e0, a: 0x5a86b0, b: 0x8ab8d8, w: 0xeef6fa, k: 0x1a1a22, '#': 0xfff0c0,
 };
@@ -464,11 +354,6 @@ function drawCooler(g: Phaser.GameObjects.Graphics, x: number): void {
 function line(x0: number, y0: number, x1: number, y1: number, plot: (x: number, y: number, i: number) => void): void {
   const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
   for (let i = 0; i <= n; i++) plot(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), i);
-}
-
-/** Copy a sprite with some rows replaced. */
-function withRows(rows: string[], patch: Partial<Record<number, string>>): string[] {
-  return rows.map((r, i) => patch[i] ?? r);
 }
 
 interface Particle { kind: 'heart' | 'note' | 'drop'; x: number; y: number; age: number; life: number; vx: number; vy: number; }
@@ -513,8 +398,7 @@ const HANG_QUEEN_X = 257, HANG_TOM_X = 274, HANG_STRETCH_X = 254, HANG_COOLER_X 
 
 function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, look0: CatCosmetics = DEFAULT_CAT): HarborCats {
   let t = 0;
-  let look = { ...look0 };
-  let pal = catPalette(look);
+  let build = buildCat(look0);
   let pets = 0, meows = 0;
   const particles: Particle[] = [];
 
@@ -584,7 +468,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       const b = kind === 'tom' ? tomBox() : queenBox();
       puff('heart', b.x + b.w / 2, b.y + 1, 2 + (pets % 2));
     },
-    setLook(l) { look = { ...l }; pal = catPalette(look); },
+    setLook(l) { build = buildCat(l); },
     perk() {
       if (mode === 0) { perkT = perkDur = 1.9; tom.happyT = 0; return; } // hop + "!" on the cooler
       tom.hopT = 0.5;
@@ -683,14 +567,15 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       if (queen) { const qb = queenBox(); queen.zone.setPosition(qb.x, qb.y).setSize(qb.w, qb.h); }
     },
     draw(g, time) {
-      const tomEyes = (dir: 'left' | 'right') => (tom.happyT > 0 || tom.blinkT < 0 ? 'shut' : dir);
-      const tomSit = (x: number, y: number, dir: 'left' | 'right') => {
-        const patch: Record<number, string> = { 4: TOM_SIT_EYES[tomEyes(dir)] };
-        if (tom.happyT > 0) patch[5] = TOM_SIT_BLUSH;
-        if (tom.mouthT > 0) patch[6] = TOM_SIT_MOUTH;
-        const hop = tom.hopT > 0 ? -Math.round(Math.sin((1 - tom.hopT / 0.5) * Math.PI) * 4) : 0;
-        drawCat(g, withRows(CAT_PERK, patch), 'sit', look, x, y + hop);
+      // The 3D set casts its own shadows; on the flat pier each cat gets a soft one under the paws.
+      const flat = g instanceof Phaser.GameObjects.Graphics;
+      const cat = (who: CatBuild, a: CatActor, view: Partial<CatView>, x: number, y: number, flip = false) => {
+        const hop = a.hopT > 0 ? -Math.sin((1 - a.hopT / 0.5) * Math.PI) * 4 : 0, half = catRuns(who, view).w / 2 - 2;
+        if (flat) for (const [w, h] of [[half, 1], [half - 1.5, 1.5]]) g.fillStyle(0x1c1034, 0.2).fillRect(x - w, y - h / 2, w * 2, h);
+        drawCat(g, who, { ...idle(time + (who === QUEEN ? 1.7 : 0)), blush: a.happyT > 0, mouth: a.mouthT > 0, ...view }, x, y + Math.round(hop * 2) / 2, flip);
       };
+      const eyes = (a: CatActor): CatEyes => (a.happyT > 0 ? 'happy' : a.blinkT < -0.045 && a.blinkT > -0.1 ? 'shut' : a.blinkT < 0 ? 'half' : 'open');
+      const tomSit = (x: number, y: number, dir: 'left' | 'right', more: Partial<CatView> = {}) => cat(build, tom, { eyes: eyes(tom), look: dir === 'left' ? -1 : 1, ...more }, x, y);
 
       drawCooler(g, mode === 1 || mode === 3 ? HANG_COOLER_X : COOLER_X);
 
@@ -699,18 +584,11 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         if (perkT > 0) {
           const age = perkDur - perkT;
           const hop = age < 0.28 ? -Math.round(Math.sin((age / 0.28) * Math.PI) * 4) : 0;
-          const patch: Record<number, string> = { 4: TOM_SIT_EYES[tom.happyT > 0 && age > 0.3 ? 'shut' : 'right'] };
-          if (tom.happyT > 0 && age > 0.3) patch[5] = TOM_SIT_BLUSH;
-          if (tom.mouthT > 0) patch[6] = TOM_SIT_MOUTH;
-          drawCat(g, withRows(CAT_PERK, patch), 'sit', look, 275, 152 + hop);
-          if (tom.happyT <= 0 && age > 0.1 && age < 1.4) g.fillStyle(0xffd24a).fillRect(280, 146 + hop, 1, 3).fillRect(280, 150 + hop, 1, 1);
+          const pleased = tom.happyT > 0 && age > 0.3;
+          cat(build, tom, { eyes: pleased ? 'happy' : age < 1.4 && tom.happyT <= 0 ? 'wide' : 'open', blush: pleased }, 281, 166 + hop);
+          if (tom.happyT <= 0 && age > 0.1 && age < 1.4) g.fillStyle(0xffd24a).fillRect(280.5, 141 + hop, 1, 3).fillRect(280.5, 145 + hop, 1, 1);
         } else {
-          const sl = drawCat(g, CAT_SLEEP, 'sleep', look, 271, 158);
-          if (Math.floor(time / 1.4) % 2 === 0) {
-            // Breathing: the back rises a pixel.
-            const bx = 271 + sl.dx + (sl.dx < 0 ? 1 : 0);
-            g.fillStyle(pal.o).fillRect(bx + 2, 158 + sl.dy + (sl.rows.length - CAT_SLEEP.length) + 1, 8, 1);
-          }
+          cat(build, tom, { body: 'nap', eyes: 'shut', mouth: false, ear: 0 }, 280, 166);
           // Two z's drifting up, out of phase.
           for (const off of [0, 1.3]) {
             const zf = ((zT + off) % 2.6) / 2.6;
@@ -728,26 +606,12 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         const s = STROLL_STOPS[stop];
         const x = Math.round(walkX);
         if (strollSitting()) {
-          tomSit(x - 6, DECK - 14, (tom.glanceT > 0 ? -face : face) < 0 ? 'left' : 'right');
-          // Tail swish beside him.
-          if (Math.sin(time * 3) > 0.3) g.fillStyle(pal.o).fillRect(x + 6, DECK - 6, 1, 1);
+          tomSit(x, DECK, (tom.glanceT > 0 ? -face : face) < 0 ? 'left' : 'right');
         } else {
           const walking = waitT <= 0 && pauseT <= 0;
-          const legs = walking && Math.floor(time * 5.5) % 2 === 0 ? TOM_WALK.a : TOM_WALK.b;
           const sniff = !walking && s.act === 'sniff';
-          const lookBack = !walking && s.act === 'look' && waitT < s.dur - 0.4;
-          const bob = sniff && Math.floor(time * 3) % 2 === 0 ? 1 : 0;
-          const head = withRows(TOM_HEAD, {
-            3: sniff || tom.happyT > 0 || tom.blinkT < 0 ? TOM_HEAD_EYES.shut : TOM_HEAD_EYES.open,
-            ...(tom.mouthT > 0 ? { 5: TOM_HEAD_MOUTH } : {}),
-          });
-          const flip = face < 0;
-          const bx = x - 9, by = DECK - 11 + (walking && legs === TOM_WALK.b ? -1 : 0);
-          const body = drawCat(g, legs, 'walk', look, bx, by, flip);
-          const hx = sniff ? 11 : 10, hy = sniff ? 3 + bob : 0;
-          // The head rides the front of the (maybe wider) body; a look over the shoulder flips it back.
-          const grow = -body.dx, lift = -body.dy;
-          drawCat(g, head, 'head', look, flip ? bx + 18 - hx - 8 - grow : bx + hx + grow, by + hy - lift, lookBack ? !flip : flip);
+          const back = !walking && s.act === 'look' && waitT < s.dur - 0.4;
+          cat(build, tom, { body: walking ? 'walk' : 'stand', gait: walking ? Math.floor(time * 9) % 8 : Math.floor(time * 3) % 2, sniff, back, look: back ? -1 : 1, eyes: sniff ? 'half' : eyes(tom) }, x, DECK, face < 0);
         }
       }
 
@@ -755,14 +619,14 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         // Perched on the cooler with a stick rod; the line drops off the front of the pier to a bobber.
         const tug = fishPhase === 'tug' || (fishPhase === 'fly' && fishAge < 0.25);
         const tipX = tug ? BOBBER.x + 3 : BOBBER.x + 1, tipY = tug ? 150 : 154;
-        tomSit(FISH_X, 152, fishPhase === 'hold' ? 'right' : 'left');
+        tomSit(FISH_X + 6, 166, fishPhase === 'hold' ? 'right' : 'left', { reach: true });
         // Stick: paw to tip, a 1px brown line with a lighter top edge.
-        const px0 = FISH_X + 2, py0 = 164;
+        const paw = reachPaw(build), px0 = Math.round(FISH_X + 6 + paw.x), py0 = Math.round(166 + paw.y);
         line(px0, py0, tipX, tipY, (x, y, i) => {
           g.fillStyle(0x6a4424).fillRect(x, y, 1, 1);
           if (i % 3 === 1) g.fillStyle(0xb08050).fillRect(x, y - 1, 1, 1);
         });
-        g.fillStyle(pal.b).fillRect(px0, py0, 2, 1).fillStyle(pal.w).fillRect(px0, py0 + 1, 2, 1); // paw on the stick
+        g.fillStyle(build.paw).fillRect(px0 - 0.5, py0 - 0.5, 2, 1.5).fillStyle(shade(build.paw)).fillRect(px0 - 0.5, py0 + 0.5, 2, 0.5); // paw on the stick
         const dip = fishPhase === 'bite' ? (Math.floor(fishAge * 7) % 3 === 0 ? 2 : 0) : fishPhase === 'tug' ? 2 : 0;
         const bobY = BOBBER.y + Math.round(Math.sin(time * 2.2) * 0.6) + dip;
         const flying = fishPhase === 'fly';
@@ -776,7 +640,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         }
         // The sardine: flicked up out of the water in an arc, caught in his mouth, then gobbled.
         if (flying || fishPhase === 'hold' || fishPhase === 'fade') {
-          const mouth = { x: FISH_X + 1, y: 158 };
+          const mouth = { x: FISH_X + 4, y: 157 };
           let fx = mouth.x, fy = mouth.y, flip = false, alpha = 1;
           if (flying) {
             const f = Math.min(1, fishAge / 0.75);
@@ -787,35 +651,20 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
             flip = fishPhase === 'hold' && Math.floor(fishAge * 6) % 2 === 0; // still wriggling
             if (fishPhase === 'fade') alpha = Math.max(0, 1 - fishAge / 0.45);
           }
-          sprite(g, SARDINE, Math.round(fx), Math.round(fy), FX_PAL, flip, alpha);
+          drawRuns(g, SARDINE, Math.round(fx), Math.round(fy), flip, alpha);
         }
       }
 
       if (mode === 3) {
         // Side by side at the end of the pier, watching the sun go down.
         const q = queen!;
-        const qShut = q.happyT > 0 || q.blinkT < 0;
-        if (stretchAge < 0) {
-          const patch: Record<number, string> = { 4: QUEEN_SIT_EYES[qShut ? 'shut' : q.glanceT > 0 ? 'right' : 'left'] };
-          if (q.happyT > 0) patch[5] = QUEEN_SIT_BLUSH;
-          if (q.mouthT > 0) patch[6] = QUEEN_SIT_MOUTH;
-          sprite(g, withRows(QUEEN_SIT, patch), HANG_QUEEN_X, DECK - 15, QUEEN_PAL);
-          // Her tail tip flicks now and then.
-          if (Math.sin(time * 1.7) > 0.6) g.fillStyle(QUEEN_PAL.o).fillRect(HANG_QUEEN_X + 9, DECK - 8, 1, 1);
-        } else {
-          const frame = stretchFrame(stretchAge);
-          const body = frame === 'bow' ? QUEEN_BOW : frame === 'arch' ? QUEEN_ARCH : QUEEN_STAND;
-          const [hx, hy] = QUEEN_HEAD_AT[frame];
-          const head = withRows(QUEEN_HEAD, {
-            3: qShut || frame === 'bow' ? QUEEN_HEAD_EYES.shut : QUEEN_HEAD_EYES.open,
-            ...(q.mouthT > 0 || frame === 'arch' ? { 5: QUEEN_HEAD_MOUTH } : {}), // a little yawn at the top of the arch
-          });
-          // In profile facing the sunset (the frames are drawn facing right, so flip them).
-          const y = DECK - 11;
-          sprite(g, body, HANG_STRETCH_X, y, QUEEN_PAL, true);
-          sprite(g, head, HANG_STRETCH_X + 20 - hx - 7, y + hy, QUEEN_PAL, true);
+        if (stretchAge < 0) cat(QUEEN, q, { eyes: eyes(q), look: q.glanceT > 0 ? 1 : -1 }, HANG_QUEEN_X + 5, DECK);
+        else {
+          // In profile facing the sunset, with a little yawn at the top of the arch.
+          const body = stretchFrame(stretchAge);
+          cat(QUEEN, q, { body, eyes: body === 'bow' ? 'shut' : eyes(q), mouth: body === 'arch' || q.mouthT > 0, look: 1 }, HANG_STRETCH_X + 11, DECK, true);
         }
-        tomSit(HANG_TOM_X, DECK - 14, 'left');
+        tomSit(HANG_TOM_X + 7, DECK, 'left');
       }
 
       // Floating hearts, notes and splash drops.
@@ -824,7 +673,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         const f = p.age / p.life;
         const a = f < 0.6 ? 1 : Math.max(0, 1 - (f - 0.6) / 0.4);
         const sway = p.kind === 'drop' ? 0 : Math.round(Math.sin(p.age * 5 + p.x) * 1);
-        if (p.kind === 'heart') sprite(g, HEART, Math.round(p.x - 3 + sway), Math.round(p.y - 6), FX_PAL, false, a);
+        if (p.kind === 'heart') drawRuns(g, HEART, Math.round(p.x - 3 + sway), Math.round(p.y - 6), false, a);
         else if (p.kind === 'note') sprite(g, NOTE, Math.round(p.x - 2 + sway), Math.round(p.y - 5), FX_PAL, false, a);
         else g.fillStyle(0xd8eef8, a).fillRect(Math.round(p.x), Math.round(p.y), 1, 1);
       }
@@ -1092,35 +941,27 @@ export interface CatPoseState {
   t: number; // seconds, for the tail swish and breathing
 }
 
+/** The player's cat at rest in a pose: its size, and where the middle of its paws is. */
+export const restCat = (look: CatCosmetics, body: CatPose) => catRuns(buildCat(look), { body, eyes: body === 'nap' ? 'shut' : 'open', look: body === 'walk' ? 1 : 0 });
+
+/** When each pen last saw a blink start or end, for the half-closed lids on either side of it. */
+const blinks = new WeakMap<object, { shut: boolean; at: number }>();
+
 /**
- * Draw the dock tom in a pose with the player's look, bottom-left anchored at (x, y) in sprite pixels
- * (scale the Graphics for a big preview). Returns the drawn size so a caller can center or hit-test it.
+ * Draw the player's cat in a pose, standing on y with its left side at x (world units; scale the Graphics
+ * for a big preview). Returns the drawn size, so a caller can center or hit-test it.
  */
 export function drawCatPose(g: Phaser.GameObjects.Graphics, look: CatCosmetics, x: number, y: number, st: CatPoseState): { w: number; h: number } {
-  const pal = catPalette(look);
-  if (st.pose === 'nap') {
-    const s = drawCat(g, CAT_SLEEP, 'sleep', look, x, y - CAT_SLEEP.length);
-    if (Math.floor(st.t / 1.4) % 2 === 0) g.fillStyle(pal.o).fillRect(x + s.dx + 3, y - CAT_SLEEP.length + s.dy - 1 + (s.rows.length - CAT_SLEEP.length) + 1, 8, 1);
-    return { w: s.rows[0].length, h: s.rows.length };
-  }
-  if (st.pose === 'walk') {
-    const legs = st.step ? TOM_WALK.a : TOM_WALK.b;
-    const head = withRows(TOM_HEAD, { 3: st.happy || st.blink ? TOM_HEAD_EYES.shut : TOM_HEAD_EYES.open, ...(st.mouth ? { 5: TOM_HEAD_MOUTH } : {}) });
-    const by = y - legs.length - (st.step ? 0 : 1);
-    const body = drawCat(g, legs, 'walk', look, x, by, false);
-    drawCat(g, head, 'head', look, x + 10 - body.dx, by + body.dy, false);
-    return { w: body.rows[0].length + 2, h: body.rows.length + 1 };
-  }
-  const patch: Record<number, string> = { 4: TOM_SIT_EYES[st.happy || st.blink ? 'shut' : 'right'] };
-  if (st.happy) patch[5] = TOM_SIT_BLUSH;
-  if (st.mouth) patch[6] = TOM_SIT_MOUTH;
-  const s = drawCat(g, withRows(CAT_PERK, patch), 'sit', look, x, y - CAT_PERK.length);
-  // Tail-tip swish.
-  if (Math.sin(st.t * 3) > 0.3) g.fillStyle(pal.o).fillRect(x + s.dx + s.rows[0].length, y - 6, 1, 1);
-  return { w: s.rows[0].length, h: s.rows.length };
+  let b = blinks.get(g);
+  if (!b) blinks.set(g, b = { shut: st.blink, at: -9 });
+  if (b.shut !== st.blink) { b.shut = st.blink; b.at = st.t; }
+  const lid = st.t - b.at, eyes: CatEyes = st.pose === 'nap' ? (st.happy ? 'happy' : 'shut') : st.happy ? 'happy' : lid >= 0 && lid < 0.045 ? 'half' : st.blink ? 'shut' : 'open';
+  const cat = buildCat(look), body = st.pose, rest = restCat(look, body); // measured at rest, so it stays put while it swishes and breathes
+  drawCat(g, cat, { ...idle(st.t), body, eyes, blush: st.happy, mouth: st.mouth && body !== 'nap', look: body === 'walk' ? 1 : 0, gait: body === 'walk' ? (Math.floor(st.t * 9) + (st.t === 0 && st.step ? 4 : 0)) % 8 : 0 }, x + rest.left, y);
+  return { w: rest.w, h: rest.h };
 }
 
 /** Pixel heart for pet feedback (same art as the harbor). */
 export function drawHeart(g: Phaser.GameObjects.Graphics, x: number, y: number, alpha: number): void {
-  sprite(g, HEART, Math.round(x), Math.round(y), FX_PAL, false, alpha);
+  drawRuns(g, HEART, x, y, false, alpha);
 }

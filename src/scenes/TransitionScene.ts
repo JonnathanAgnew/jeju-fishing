@@ -2,17 +2,29 @@
 //   morning: sunrise harbor. The avatar walks the dock, hops into the boat, and heads out to sea.
 //   evening: sunset beach. The boat runs ashore, the avatar walks to tonight's location (the Beach Grill, or
 //            the Food Truck parked on the sand) and its lights come on.
-// The world is a 240x135 stage drawn at camera zoom 2 (chunky pixels, a big readable avatar);
+// In 3D the same story plays on a real set (DawnSet, ShoreSet) that reads this scene's clock.
+// The 2D world is a 240x135 stage drawn at camera zoom 2 (chunky pixels, a big readable avatar);
 // the glass caption card lives on a second UI camera (zoom RENDER_ZOOM, like every other scene). All motion runs off one delta-driven clock.
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
+import { attachBackdrop, backdropModule, type BackdropHandle } from '../render3d/backdrop';
+import { getGraphicsMode } from '../render3d/graphicsMode';
+import type { DawnSet, ShoreSet } from '../render3d/ScreenBackdrops3D';
+import type { DawnState } from '../render3d/screens/dawn';
+import type { ShoreState } from '../render3d/screens/shore';
 import { state } from '../state/GameState';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
-import { BoatView, boatDims } from '../ui/boatArt';
-import { glassPanel, glassPill, goTo, onKey, text } from '../ui/widgets';
+import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
+import { frostBehind, light, Shimmer, uiFont, warmCard } from '../ui/screens/shine';
+import { goTo, onKey, text } from '../ui/widgets';
 import {
-  DECK_Y, DOCK_END, DOCK_X, FOOD_TRUCK, HZ, PAN, STALL, TRUCK_HEM, TRUCK_VENT, TRUCK_WINDOW, VH, VW, WATER, ensureVignetteArt, shoreX,
+  DECK_Y, DOCK_END, DOCK_X, FOOD_TRUCK, HZ, PAN, SKY_W, STALL, TRUCK_HEM, TRUCK_VENT, TRUCK_WINDOW, VH, VW, WATER, ensureVignetteArt, shoreX,
 } from '../ui/vignette/vignetteArt';
+
+const DAWN_3D = backdropModule<DawnState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DawnSet));
+const DUSK_3D = backdropModule<ShoreState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.ShoreSet));
+/** A set that isn't ready this soon (ms) sits the vignette out, so the picture never changes mid-story. */
+const READY_MS = 150;
 
 export interface TransitionData { kind: 'morning' | 'evening'; next: string; nextData?: object; }
 
@@ -65,6 +77,10 @@ export class TransitionScene extends Phaser.Scene {
   /** Where the avatar walks to, and where smoke or steam rises from, at tonight's location. */
   private stand: Point = { x: 0, y: 0 };
   private smoke = { x: 0, y: 0, tint: 0, alpha: 0 };
+  private set3d: BackdropHandle<never, DawnSet | ShoreSet> | null = null;
+  private frost: { show(on: boolean): void } | null = null;
+  private shimmer: Shimmer | null = null;
+  private sunGlow: Phaser.GameObjects.Image | null = null;
 
   constructor() { super('Transition'); }
 
@@ -76,7 +92,7 @@ export class TransitionScene extends Phaser.Scene {
     this.t = 0; this.glintScale = 1; this.leaving = false; this.phase = 0; this.wakeClock = 0; this.smokeClock = 0;
     this.particles = []; this.glints = []; this.streaks = []; this.gulls = [];
     this.duskLayers = []; this.bulbs = []; this.glows = [];
-    this.walker = null; this.rider = null;
+    this.walker = null; this.rider = null; this.set3d = null; this.shimmer = null; this.sunGlow = null;
 
     const kind = this.data0.kind;
     ensureVignetteArt(this, kind);
@@ -89,6 +105,7 @@ export class TransitionScene extends Phaser.Scene {
 
     if (kind === 'morning') this.buildMorning(); else this.buildEvening();
     this.buildUi();
+    this.attach3d();
 
     // Skip: any click, Space or Enter (ignoring the first instant so the press that opened us can't).
     this.input.on('pointerdown', () => this.skip());
@@ -96,6 +113,26 @@ export class TransitionScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ shared
+
+  private attach3d(): void {
+    if (getGraphicsMode() !== '3d') return;
+    const morning = this.data0.kind === 'morning', set = morning ? DAWN_3D : DUSK_3D;
+    // Never setVisible(false) here: an invisible camera stops its fades too, and goTo() waits for one.
+    const on3d = (on: boolean) => {
+      this.cameras.main.setAlpha(on ? 0 : 1).setBackgroundColor(on ? 'rgba(0,0,0,0)' : PALETTE.basaltDark);
+      this.frost?.show(on);
+    };
+    const mount = () => {
+      const look = { boat: currentBoatLook(), avatar: state.avatar };
+      this.set3d = (morning
+        ? attachBackdrop<DawnState, DawnSet>(this, { module: DAWN_3D, state: () => look, on3d })
+        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', truck: this.toTruck, cat: state.catCosmetics }), on3d })) as unknown as typeof this.set3d;
+    };
+    if (set.get()) { mount(); return; } // fetched while the title was up
+    let late = false;
+    setTimeout(() => { late = true; }, READY_MS);
+    void set.load().then(() => { if (!late && this.sys.isActive() && !this.leaving) mount(); }).catch(() => { /* 2D tells the story */ });
+  }
 
   private buildUi(): void {
     const kind = this.data0.kind;
@@ -111,22 +148,19 @@ export class TransitionScene extends Phaser.Scene {
     const title = kind === 'morning' ? `Day ${state.day}` : `Night ${state.day}`;
     const sub = kind === 'morning' ? 'Heading out at sunrise' : this.toTruck ? 'The Food Truck opens' : 'The Beach Grill opens';
     const cardY = y0 + GAME_HEIGHT - 8 - CARD_H;
-    const t = text(this, 18, cardY + 12, title, { scale: 1.9, origin: [0, 0.5], color: GLASS.navy, shadow: false });
-    const st = text(this, 18 + t.width + 8, cardY + 13.5, sub, { origin: [0, 0.5], color: GLASS.navySoft, shadow: false });
-    const cardW = Math.round(18 + t.width + 8 + st.width + 12 - 8);
-    const g = this.add.graphics();
-    g.fillStyle(GLASS.ice, 0.35).fillRoundedRect(8, cardY, cardW, CARD_H, 9);
-    glassPanel(g, 8, cardY, cardW, CARD_H, { tone: 'ice', radius: 9 });
-    this.trackW = cardW - 20;
-    g.fillStyle(GLASS.navy, 0.15).fillRoundedRect(18, cardY + CARD_H - 6, this.trackW, 2, 1);
-    g.setDepth(-1);
-    this.progress = this.add.rectangle(18, cardY + CARD_H - 6, 0, 2, kind === 'morning' ? GLASS.teal : PALETTE.tangerine).setOrigin(0);
+    const t = uiFont(text(this, 20, cardY + 12, title, { scale: 2, origin: [0, 0.5], color: 0xfff0da }), true);
+    const st = uiFont(text(this, 20 + t.width + 8, cardY + 13, sub, { scale: 1.05, origin: [0, 0.5], color: 0xf4e2cc }));
+    const cardW = Math.round(20 + t.width + 8 + st.width + 14 - 8);
+    warmCard(this, 8, cardY, cardW, CARD_H, 11, 'rgba(22,20,40,0.62)').setDepth(-1);
+    this.trackW = cardW - 24;
+    this.add.graphics().fillStyle(0xfff0da, 0.2).fillRoundedRect(20, cardY + CARD_H - 6, this.trackW, 1.5, 0.75);
+    this.progress = this.add.rectangle(20, cardY + CARD_H - 6, 0, 1.5, kind === 'morning' ? 0xffd27a : 0xff9a4a).setOrigin(0);
 
     // Skip hint: a small navy glass pill, bottom right.
-    const skip = text(this, 0, 0, 'Click or Space to skip', { origin: [1, 0.5], color: 0xcfeeff, scale: 0.9 });
-    const pw = skip.width + 16, ph = 14, px = GAME_WIDTH - 8 - pw, py = y0 + GAME_HEIGHT - 8 - ph;
-    const pg = this.add.graphics().setDepth(-1);
-    glassPill(pg, px, py, pw, ph, { tone: 'navy', alpha: 0.85 });
+    const skip = uiFont(text(this, 0, 0, 'Click or Space to skip', { origin: [1, 0.5], color: 0xf4e2cc, scale: 0.9 }));
+    const pw = Math.round(skip.width + 18), ph = 15, px = GAME_WIDTH - 8 - pw, py = y0 + GAME_HEIGHT - 8 - ph;
+    warmCard(this, px, py, pw, ph, ph / 2, 'rgba(22,20,40,0.62)').setDepth(-1);
+    this.frost = frostBehind(this, [[8, cardY - y0, cardW, CARD_H, 11], [px, py - y0, pw, ph, ph / 2]]);
     skip.setPosition(px + pw - 8, py + ph / 2);
   }
 
@@ -150,6 +184,10 @@ export class TransitionScene extends Phaser.Scene {
     const len = LENGTH[this.data0.kind];
     this.progress.width = this.trackW * clamp01(this.t / len);
 
+    const set = this.set3d?.current;
+    if (set) { set.clock = this.t; if (this.t >= len) this.finish(); return; }
+
+    this.shimmer?.update(dt);
     for (const g of this.glints) {
       g.phase += dt * g.speed;
       const s = Math.sin(g.phase);
@@ -220,6 +258,13 @@ export class TransitionScene extends Phaser.Scene {
     }
   }
 
+  /** Glow around the low sun and its broken path on the water. */
+  private addSunlight(x: number, glow: number, swell: number, sf: number): void {
+    this.sunGlow = light(this, x, HZ, 64, glow, 0.5).setDepth(1.5).setScrollFactor(sf, 1);
+    this.shimmer = new Shimmer(this, { x, top: HZ, bottom: VH, color: 0xffe8b0, swell, k: 0.6, width: SKY_W });
+    this.shimmer.g.setDepth(4).setScrollFactor(sf, 1);
+  }
+
   private addStreaks(color: number, alpha: number): void {
     for (let i = 0; i < 9; i++) {
       const y = WATER + 4 + Math.round(Math.random() * (VH - WATER - 8));
@@ -239,6 +284,7 @@ export class TransitionScene extends Phaser.Scene {
     this.add.image(0, HZ, 'vig-dawn-sea').setOrigin(0).setScrollFactor(sf, 1).setDepth(3);
     this.addGlints(SUNRISE_X, 4, sf);
     this.addStreaks(0xbfeaf0, 0.35);
+    this.addSunlight(SUNRISE_X, 0xffb868, 0xbfeaf0, sf);
     for (let i = 0; i < 2; i++) {
       const img = this.add.image(-10 - i * 22, 22 + i * 9, 'vig-gull-0').setDepth(6).setScrollFactor(0.5, 1);
       this.gulls.push({ img, vx: 22 + i * 5, flap: i * 0.1 });
@@ -256,6 +302,7 @@ export class TransitionScene extends Phaser.Scene {
     const t = this.t;
     const WALK_END = 0.85, HOP_END = 1.12, DEPART = 1.22;
     this.sun.y = Math.round(HZ + 8 - 20 * easeOut(clamp01(t / 2.4)));
+    this.sunGlow?.setY(this.sun.y).setAlpha(0.45 + 0.3 * clamp01(t / 1.6));
     for (const g of this.gulls) {
       g.img.x += g.vx * dt;
       g.img.y += Math.sin((t + g.flap) * 3) * 2 * dt;
@@ -309,6 +356,7 @@ export class TransitionScene extends Phaser.Scene {
     this.duskLayers = [duskSky, duskSea];
     this.addGlints(50, 4, 1);
     this.addStreaks(0xffb880, 0.3);
+    this.addSunlight(50, 0xff8a50, 0xffc8a0, 1);
 
     this.add.image(0, HZ, 'vig-beach').setOrigin(0).setDepth(10);
     this.foam = this.add.graphics().setDepth(11);
@@ -388,6 +436,8 @@ export class TransitionScene extends Phaser.Scene {
     this.shade.setAlpha(night * 0.38);
     this.sun.y = Math.round(HZ - 8 + 20 * clamp01(t / 2.2));
     this.sun.setAlpha(1 - night * 0.4);
+    this.sunGlow?.setY(this.sun.y).setAlpha(0.7 * (1 - night));
+    this.shimmer?.g.setAlpha(1 - night * 0.7);
 
     // Waves wash up and down the sand.
     const wash = (Math.sin(t * 3.2) + 1) * 1.6;

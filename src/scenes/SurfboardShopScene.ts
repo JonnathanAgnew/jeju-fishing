@@ -8,6 +8,7 @@ import {
   type BoardSale, type BoardWish, type BrushId, type FinId, type PatternId, type ShapeId, type StampId,
 } from '../config/surfboardData';
 import { RENDER_ZOOM } from '../config/gameConfig';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
 import { state, type SurfboardDesign } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { beginDaily, payDaily, playedToday } from '../systems/PierActivities';
@@ -30,6 +31,8 @@ const DIRS: Record<string, [number, number]> = {
 const KEY_SPEED = 120; // world px per second for the keyboard brush
 const LIFT = 114; // how far the finished board rises, clear of the card
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
+
+const SHACK_3D = backdropModule<void>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.SurfShackBackdrop3D));
 
 export class SurfboardShopScene extends Phaser.Scene {
   private ui!: SurfboardOverlay;
@@ -87,6 +90,7 @@ export class SurfboardShopScene extends Phaser.Scene {
     this.wish = rollBoardWish(state.day);
     this.paint = PAINTS.findIndex((p) => p.hex === this.wish.color.hex);
     this.bay = new ShapingBay(this, this.still);
+    attachBackdrop<void>(this, { module: SHACK_3D, state: () => undefined, on3d: (on) => showArt(this, this.bay.scenery, !on) });
     this.showRack();
     this.surfer = new SurferBust(this, this.wish.surfer.id, 200, WIN.y + WIN.h, this.still);
     this.board = new WorkBoard(this, BOARD.x, BOARD.y);

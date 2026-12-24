@@ -32,6 +32,31 @@ export function box(w: number, h: number, d: number, mat: THREE.Material | THREE
   return m;
 }
 
+/** Sun or moon light catching the edge of every Billboard. The stage loads it from the set being drawn. */
+export const RIM = { uRimColor: { value: new THREE.Color(0, 0, 0) }, uRimDir: { value: new THREE.Vector2(0.7, 0.7) } };
+/** Choose a set's rim light (lightRig does it for you). `dir` points toward the light on screen, +y up. */
+export function setRim(scene: THREE.Scene, color: number, power: number, dir: [number, number] = [0.7, 0.7]): void { scene.userData.rim = { color, power, dir }; }
+export function loadRim(scene: THREE.Scene): void {
+  const r = scene.userData.rim as RigPreset['rim'] | undefined;
+  RIM.uRimColor.value.set(r?.color ?? 0).multiplyScalar(r?.power ?? 0);
+  if (r) RIM.uRimDir.value.set(...r.dir).normalize();
+}
+/** Give a sprite material (with an alpha-tested `map`) the shared rim light. */
+export function rimLit<M extends THREE.MeshLambertMaterial | THREE.MeshStandardMaterial>(mat: M): M {
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, RIM);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRimColor; uniform vec2 uRimDir;')
+      .replace('#include <opaque_fragment>', `
+        vec2 rimAt = vMapUv + uRimDir * 1.1 / vec2(textureSize(map, 0));
+        float rimOut = any(greaterThan(abs(rimAt - 0.5), vec2(0.5))) ? 1.0 : step(texture2D(map, rimAt).a, 0.5);
+        outgoingLight += uRimColor * rimOut * (0.22 + diffuseColor.rgb);
+        #include <opaque_fragment>`);
+  };
+  mat.customProgramCacheKey = () => 'rim';
+  return mat;
+}
+
 /** Upright pixel sprite standing on its base; turns only around Y to face the camera. */
 export class Billboard extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial> {
   private frames = new Map<string, THREE.Texture>();
@@ -39,7 +64,7 @@ export class Billboard extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambert
     const g = new THREE.PlaneGeometry(first.width * U * scale, first.height * U * scale);
     g.translate(0, (first.height * U * scale) / 2, 0);
     const map = pixTex(first);
-    super(g, new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: selfLit }));
+    super(g, rimLit(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: selfLit })));
     this.position.set(x, y, z);
     this.castShadow = true;
   }
@@ -378,7 +403,11 @@ export class Bits extends THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasic
 }
 
 /** Colour grade and lens settings for one set. `focus` is the sharp band's height on screen (0 bottom, 1 top). */
-export interface Grade { focus: number; blur: number; exposure: number; sat: number; bloom: number; tint: number }
+export interface Grade {
+  focus: number; blur: number; exposure: number; sat: number; bloom: number; tint: number;
+  /** Split toning: the colour pushed into the shadows and the highlights. 0x808080 changes nothing. */
+  cool?: number; warm?: number;
+}
 /** Gradient sky dome with a painted sun or moon. */
 export function skyDome(stops: number[], sunDir: THREE.Vector3, sunColor: number, sunSize: number, sunGlow = 0.55): THREE.Mesh {
   const cols = stops.map((c) => new THREE.Color(c));
@@ -400,4 +429,100 @@ export function skyDome(stops: number[], sunDir: THREE.Vector3, sunColor: number
         gl_FragColor = vec4(c, 1.0);
       }`,
   }));
+}
+
+// ---------- lighting rigs ----------
+export type RigName = 'morning' | 'sunset' | 'night' | 'underwater' | 'beach';
+export interface RigPreset {
+  /** Sky dome, horizon first. */
+  sky: number[]; sun: [number, number, number]; sunColor: number; sunSize: number; sunGlow: number;
+  hemi: [sky: number, ground: number, power: number];
+  key: { color: number; power: number; from: [number, number, number] };
+  fill: { color: number; power: number; from: [number, number, number] };
+  fog: [color: number, near: number, far: number];
+  rim: { color: number; power: number; dir: [number, number] };
+  water: { deep: number; shallow: number; sunColor: number; sky: number; alpha: number };
+  grade: Grade;
+}
+/** One look per time and place, so every screen set at sunset shares the same sunset. */
+export const RIGS: Record<RigName, RigPreset> = {
+  morning: {
+    sky: [0xffe6c4, 0xf6d6cc, 0xb4dcee, 0x7cbce6, 0x4f98d4, 0x3a7cc0], sun: [16, 9, -60], sunColor: 0xffe2a0, sunSize: 0.0012, sunGlow: 0.42,
+    hemi: [0xdcefff, 0x6a8a86, 1.5], key: { color: 0xffdca4, power: 3.0, from: [12, 15, -10] }, fill: { color: 0xc4e0f4, power: 1.15, from: [-8, 8, 16] },
+    fog: [0xd6e2e8, 55, 230], rim: { color: 0xffe4b0, power: 0.55, dir: [0.7, 0.7] },
+    water: { deep: 0x14607e, shallow: 0x3fb8b8, sunColor: 0xffe0a0, sky: 0xd4e8f0, alpha: 0.86 },
+    grade: { focus: 0.42, blur: 0.9, exposure: 1.0, sat: 1.14, bloom: 0.36, tint: 0xfffaf2, cool: 0x7a8490, warm: 0x8a826e },
+  },
+  sunset: {
+    sky: [0xffcf8a, 0xf89a68, 0xd86a78, 0x8c4c86, 0x453a7e, 0x2a2a5e], sun: [6.3, 3.6, -68], sunColor: 0xffd890, sunSize: 0.0011, sunGlow: 0.5,
+    hemi: [0xc8a8e0, 0x86505c, 1.45], key: { color: 0xffa468, power: 3.3, from: [11, 12, -20] }, fill: { color: 0xdcd2ee, power: 1.45, from: [-6, 7, 18] },
+    fog: [0xe08a80, 52, 210], rim: { color: 0xffb070, power: 0.8, dir: [0.6, 0.8] },
+    water: { deep: 0x1c3a5c, shallow: 0x2f7a88, sunColor: 0xc8804e, sky: 0xf0a080, alpha: 0.82 },
+    grade: { focus: 0.35, blur: 1, exposure: 1.0, sat: 1.16, bloom: 0.42, tint: 0xfff4ec, cool: 0x7c7a90, warm: 0x8e806c },
+  },
+  night: {
+    sky: [0x4a4478, 0x2c2c60, 0x181c4a, 0x0e1236, 0x090b26, 0x070820], sun: [-22, 24, -60], sunColor: 0xe8ecff, sunSize: 0.0016, sunGlow: 0.16,
+    hemi: [0x6a78c0, 0x2a2440, 1.15], key: { color: 0xa4b8ff, power: 1.7, from: [-12, 16, -10] }, fill: { color: 0xffb070, power: 0.7, from: [7, 5, 16] },
+    fog: [0x1c1e48, 46, 200], rim: { color: 0xa8c0ff, power: 0.6, dir: [-0.6, 0.8] },
+    water: { deep: 0x0c1838, shallow: 0x1c4468, sunColor: 0xc4d4ff, sky: 0x3a4078, alpha: 0.88 },
+    grade: { focus: 0.4, blur: 0.9, exposure: 1.05, sat: 1.12, bloom: 0.55, tint: 0xf6f4ff, cool: 0x767c94, warm: 0x90806a },
+  },
+  underwater: {
+    sky: [0x06243c, 0x0a3a56, 0x10566e, 0x1c8492, 0x4cc4bc, 0xa8f0dc], sun: [4, 60, -14], sunColor: 0xd8fff0, sunSize: 0.02, sunGlow: 0.5,
+    hemi: [0xa0ece4, 0x163c50, 1.6], key: { color: 0xd4fff0, power: 2.2, from: [5, 22, 4] }, fill: { color: 0x5cb4d0, power: 0.9, from: [-8, 4, 16] },
+    fog: [0x10506a, 14, 74], rim: { color: 0xb8fff0, power: 0.5, dir: [0.15, 1] },
+    water: { deep: 0x0c5a74, shallow: 0x4cc4bc, sunColor: 0xe0fff4, sky: 0xa8f0dc, alpha: 0.9 },
+    grade: { focus: 0.5, blur: 0.8, exposure: 1.05, sat: 1.12, bloom: 0.5, tint: 0xf0fffc, cool: 0x708690, warm: 0x86867a },
+  },
+  beach: {
+    sky: [0xfff0d0, 0xc8ecf0, 0x86d4ee, 0x4cb4e4, 0x2e94d4, 0x2480c4], sun: [-14, 34, -40], sunColor: 0xfff4cc, sunSize: 0.0014, sunGlow: 0.3,
+    hemi: [0xe8f8ff, 0xd8b488, 1.55], key: { color: 0xfff0cc, power: 3.3, from: [-10, 18, 6] }, fill: { color: 0xb8e4f4, power: 0.8, from: [10, 6, 14] },
+    fog: [0xd8eef0, 60, 240], rim: { color: 0xfff4d4, power: 0.5, dir: [-0.6, 0.8] },
+    water: { deep: 0x0f86a4, shallow: 0x54dcd0, sunColor: 0xfff0c8, sky: 0xdcf4f4, alpha: 0.8 },
+    grade: { focus: 0.45, blur: 0.7, exposure: 0.98, sat: 1.16, bloom: 0.3, tint: 0xfffaf0, cool: 0x788492, warm: 0x8a826e },
+  },
+};
+
+export interface LightRig { preset: RigPreset; hemi: THREE.HemisphereLight; key: THREE.DirectionalLight; fill: THREE.DirectionalLight; sky: THREE.Mesh | null; /** A fresh copy, safe to change. */ grade: Grade }
+/**
+ * Light a set: sky dome, fog, shadow-casting sun or moon, cool or warm fill, and the rim on sprites.
+ * `area` is half the width the shadows cover, centred on `at` (keep it tight: that is what makes them crisp).
+ */
+export function lightRig(scene: THREE.Scene, name: RigName, o: { area?: number; at?: THREE.Vector3; shadowMap?: number; sky?: boolean; fog?: boolean } = {}): LightRig {
+  const p = RIGS[name], area = o.area ?? 20, at = o.at ?? new THREE.Vector3();
+  const sky = o.sky === false ? null : skyDome(p.sky, new THREE.Vector3(...p.sun), p.sunColor, p.sunSize, p.sunGlow);
+  const hemi = new THREE.HemisphereLight(...p.hemi);
+  const key = new THREE.DirectionalLight(p.key.color, p.key.power), fill = new THREE.DirectionalLight(p.fill.color, p.fill.power);
+  // The light backs off with the area, so tall props never fall behind the shadow camera.
+  const dir = new THREE.Vector3(...p.key.from).normalize();
+  key.position.copy(at).addScaledVector(dir, area * 1.5 + 8); key.target.position.copy(at);
+  fill.position.set(...p.fill.from);
+  key.castShadow = true; key.shadow.mapSize.setScalar(o.shadowMap ?? 2048);
+  Object.assign(key.shadow.camera, { left: -area, right: area, top: area, bottom: -area, near: 0.5, far: area * 3.4 + 18 });
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.04; key.shadow.radius = 3;
+  if (o.fog !== false) scene.fog = new THREE.Fog(...p.fog);
+  if (sky) scene.add(sky);
+  scene.add(hemi, key, key.target, fill);
+  setRim(scene, p.rim.color, p.rim.power, p.rim.dir);
+  return { preset: p, hemi, key, fill, sky, grade: { ...p.grade } };
+}
+
+/** The reflective sea in a rig's colours. Drive it with waterTime(). */
+export function rigWater(name: RigName, o: { w: number; d: number; x?: number; z?: number; alpha?: number; posts?: [number, number, number][] }): Reflector {
+  const p = RIGS[name];
+  return makeWater({ w: o.w, d: o.d, x: o.x ?? 0, z: o.z ?? 0, posts: o.posts, sun: new THREE.Vector3(...p.sun), ...p.water, alpha: o.alpha ?? p.water.alpha });
+}
+
+let contactTex: THREE.Texture | null = null;
+/** Soft dark pool where something touches the ground. Lay it a hair above the surface (y + 0.02). */
+export function contactShadow(w: number, d: number, x: number, y: number, z: number, alpha = 0.45, color = 0x140c1c): THREE.Mesh {
+  // Shared by every set: a clone survives disposeTree(), which frees each material's own texture.
+  contactTex ??= tex(makeCanvas(64, 64, (c) => {
+    const g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(255,255,255,0.62)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+  }), { smooth: true });
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: contactTex.clone(), color, transparent: true, opacity: alpha, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.renderOrder = 1;
+  return m;
 }

@@ -34,7 +34,7 @@ function disc(ctx: Ctx, cx: number, cy: number, r: number, c: string): void {
 export const seongsan = (x: number, cx: number, half: number, h: number): number => {
   const d = Math.abs(x - cx) / half;
   if (d > 1) return 0;
-  return Math.max(0, h * (d < 0.42 ? 0.94 + 0.06 * Math.cos(d * 30) : Math.pow(1 - (d - 0.42) / 0.58, 0.7)) + (d > 0.42 ? Math.sin(x * 1.3) * 1.2 : 0));
+  return Math.max(0, h * (d < 0.42 ? 0.94 + 0.06 * Math.cos(d * 30) : Math.pow(Math.max(0, 1 - (d - 0.42) / 0.58), 0.7)) + (d > 0.42 ? Math.sin(x * 1.3) * 1.2 : 0));
 };
 export const hallasan = (x: number, cx: number, half: number, h: number): number => {
   const d = (x - cx) / half;

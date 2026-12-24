@@ -281,10 +281,14 @@ export class Reef {
   private drops: Drop[] = [];
   private foam: { x: number; u: number }[] = [];
   private fill = 0;
+  /** Painted scenery the 3D set replaces; everything else is part of the dive. */
+  readonly scenery: Phaser.GameObjects.GameObject[] = [];
+  /** While the 3D set is up, the light on the rock and the water's body come from there. */
+  in3d = false;
   private tx = REEF.startX - 40;
 
   constructor(private scene: Phaser.Scene) {
-    const add = scene.add;
+    const add = scene.add, had = new Set(scene.children.list);
     add.image(-8, 0, texture(scene, 'reef-back', paintBack)).setOrigin(0).setScrollFactor(0, 1).setDepth(-10);
     add.image(-6, 0, texture(scene, 'reef-far', paintFar)).setOrigin(0).setScrollFactor(0.5, 0.86).setDepth(-8);
     texture(scene, 'reef-shaft', paintShaft);
@@ -297,6 +301,7 @@ export class Reef {
     }
     add.image(0, 0, texture(scene, 'reef-rock', paintReef)).setOrigin(0).setDepth(5);
     for (const [x, d] of [[118, 6], [262, 4], [345, 6], [520, 4], [560, 6], [628, 6], [722, 6], [800, 4]]) this.fans.push({ img: add.image(x, topAt(x) + 2, 'reef-fan-0').setOrigin(0.5, 1).setDepth(d).setFlipX(x % 4 === 0).setTint(mixHex(0xffffff, 0x8cc0d0, clamp01((topAt(x) - 240) / 420))), ph: x });
+    this.scenery.push(...scene.children.list.filter((o) => !had.has(o)));
     this.light = add.graphics().setDepth(7).setBlendMode(Phaser.BlendModes.ADD);
     this.rope = add.graphics().setDepth(12);
     this.bub = add.graphics().setDepth(18);
@@ -312,6 +317,13 @@ export class Reef {
     };
     school('jari', 11, 250, 160, 150, 18, 34, 62); school('damsel', 7, 380, 290, 70, 20, 26, 44); school('wrasse', 2, 150, 200, 60, 10, 19, 40);
     school('damsel', 6, 660, 380, 80, 40, 30, 40); school('wrasse', 3, 640, 470, 70, 10, 23, 60); school('jari', 8, 700, 230, 120, 26, 38, 54);
+  }
+
+  /** The plants' art and places, for the 3D set. */
+  flora(): { kelp: HTMLCanvasElement[]; fan: HTMLCanvasElement; plants: { art: number; x: number; y: number; d: number; flip: boolean }[]; fans: { art: number; x: number; y: number; d: number; flip: boolean }[] } {
+    const art = (key: string) => this.scene.textures.get(key).getSourceImage() as HTMLCanvasElement;
+    const spot = (o: { img: Phaser.GameObjects.Image; v?: number }) => ({ art: o.v ?? 0, x: o.img.x, y: o.img.y, d: o.img.depth, flip: o.img.flipX });
+    return { kelp: [0, 1, 2].map((v) => art(`reef-kelp-${v}-0`)), fan: art('reef-fan-0'), plants: this.kelp.map(spot), fans: this.fans.map(spot) };
   }
 
   /** Seen from the diver: puff n bubbles out here. */
@@ -371,6 +383,7 @@ export class Reef {
   /** Sunlight through the ripples, sliding over the tops and down the faces of the columns. */
   private drawCaustics(t: number, sx: number, sy: number): void {
     const g = this.light.clear();
+    if (this.in3d) return;
     for (let i = Math.max(0, Math.floor(sx / C)); i <= Math.min(COLUMNS.length - 1, (sx + VW) / C); i++) {
       const top = COLUMNS[i];
       if (top > sy + VH) continue;

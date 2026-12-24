@@ -60,6 +60,9 @@ export function text(scene: Phaser.Scene, x: number, y: number, str: string, o: 
 
 // ---------- glass surfaces ----------
 
+/** The warm light along the top edge of dark glass, matching --rim-hi in glass.css. */
+export const GLASS_WARM = 0xffdca4;
+
 export type GlassTone = 'ice' | 'sky' | 'deep' | 'navy' | 'night' | 'slate';
 const TONE: Record<GlassTone, { fill: number; alpha: number; sheen: number; rim: number }> = {
   ice: { fill: GLASS.ice, alpha: 0.82, sheen: 0.35, rim: GLASS.edge },
@@ -67,8 +70,8 @@ const TONE: Record<GlassTone, { fill: number; alpha: number; sheen: number; rim:
   deep: { fill: GLASS.deep, alpha: 0.8, sheen: 0.16, rim: 0x0f3d5e },
   navy: { fill: GLASS.navy, alpha: 0.82, sheen: 0.1, rim: 0x06182a },
   // v0.4: dark translucent Liquid Glass to match the HTML overlay (white type on it).
-  night: { fill: GLASS.night, alpha: 0.72, sheen: 0.07, rim: 0x5f93b8 },
-  slate: { fill: 0x1c3048, alpha: 0.62, sheen: 0.05, rim: 0x4f7fa0 }, // inner card on night glass
+  night: { fill: GLASS.night, alpha: 0.74, sheen: 0.06, rim: 0xc8a878 },
+  slate: { fill: 0x1c3048, alpha: 0.62, sheen: 0.05, rim: 0x9a8a78 }, // inner card on night glass
 };
 
 export interface GlassOpts {
@@ -88,7 +91,9 @@ export function glassPanel(g: Phaser.GameObjects.Graphics, x: number, y: number,
   const t = TONE[o.tone ?? 'ice'];
   const k = o.alpha ?? 1;
   const r = Math.max(0, Math.min(o.radius ?? 6, h / 2, w / 2));
+  const dark = o.tone === 'night' || o.tone === 'slate';
   if (o.shadow !== false) {
+    if (o.tone === 'night') g.fillStyle(0x040a14, 0.1 * k).fillRoundedRect(x - 2.5, y + 2, w + 5, h + 4.5, r + 2.5);
     g.fillStyle(GLASS.shadow, 0.1 * k).fillRoundedRect(x - 1, y + 1.5, w + 2, h + 2, r + 1);
     g.fillStyle(GLASS.shadow, 0.16 * k).fillRoundedRect(x, y + 1, w, h + 0.5, r);
   }
@@ -99,7 +104,7 @@ export function glassPanel(g: Phaser.GameObjects.Graphics, x: number, y: number,
   else g.fillStyle(0xffffff, t.sheen * k).fillRect(x + 0.5, y + 0.5, w - 1, sh);
   // Rim: cool outline, then a bright specular line along the top edge.
   g.lineStyle(0.5, t.rim, 0.55 * k).strokeRoundedRect(x, y, w, h, r);
-  g.fillStyle(0xffffff, (o.tone === 'night' || o.tone === 'slate' ? 0.28 : 0.95) * k).fillRect(x + r * 0.8, y + 0.5, Math.max(0, w - r * 1.6), 0.5);
+  g.fillStyle(dark ? GLASS_WARM : 0xfff8ea, (o.tone === 'night' ? 0.62 : dark ? 0.34 : 0.95) * k).fillRect(x + r * 0.8, y + 0.5, Math.max(0, w - r * 1.6), 0.5);
 }
 
 /** A glass pill (fully rounded ends), e.g. a badge, chip or tag. */
@@ -184,8 +189,8 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
     g.fillStyle(GLASS.shadow, hover ? 0.28 : 0.18).fillRoundedRect(0, 1, w, h, r);
     g.fillStyle(fill, selected ? 1 : st.alpha).fillRoundedRect(0, 0, w, h, r);
     g.fillStyle(0xffffff, dark && !selected ? 0.08 : variant === 'secondary' && !selected ? 0.45 : 0.22).fillRoundedRect(0.5, 0.5, w - 1, h * 0.48, { tl: r, tr: r, bl: 0, br: 0 });
-    g.lineStyle(0.5, dark && !selected ? 0x6fa3c8 : variant === 'secondary' && !selected ? GLASS.edge : 0xffffff, 0.7).strokeRoundedRect(0, 0, w, h, r);
-    g.fillStyle(0xffffff, dark && !selected ? 0.3 : 0.95).fillRect(r * 0.8, 0.5, Math.max(0, w - r * 1.6), 0.5);
+    g.lineStyle(0.5, dark && !selected ? 0xd0b080 : variant === 'secondary' && !selected ? GLASS.edge : 0xffffff, 0.7).strokeRoundedRect(0, 0, w, h, r);
+    g.fillStyle(dark && !selected ? GLASS_WARM : 0xfff8ea, dark && !selected ? 0.6 : 0.95).fillRect(r * 0.8, 0.5, Math.max(0, w - r * 1.6), 0.5);
     if (selected) g.lineStyle(1, GLASS.navy, 0.9).strokeRoundedRect(-1, -1, w + 2, h + 2, r + 1);
     t.setTint(selected ? GLASS.white : st.text);
   }

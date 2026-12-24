@@ -49,12 +49,17 @@ function paintGround(p: Px, seed: number): void {
   }
 }
 
+/** One basalt column: its top's middle on the map. A pit is the floor of a crevice. */
+export interface RockCell { x: number; y: number; tone: number; pit: boolean }
+/** For the 3D set: the map without its rocks, and where they and the kelp stand. */
+export interface FloorSet { bare: Px; cells: RockCell[]; kelp: { x: number; y: number; h: number }[] }
+
 /**
  * A basalt outcrop: the tops of packed columns, a dark side face, a shadow on the sand. `crack` opens a
  * crevice across it. Returns the crack's points, where kelp takes root.
  */
-function paintRock(p: Px, cx: number, cy: number, rx: number, ry: number, rise: number, seed: number, crack: boolean): Point[] {
-  const cells: { x: number; y: number; tone: number; pit: boolean }[] = [];
+function paintRock(p: Px, cx: number, cy: number, rx: number, ry: number, rise: number, seed: number, crack: boolean, set: FloorSet): Point[] {
+  const cells: RockCell[] = [];
   const lean = (hash(seed, 5) - 0.5) * 0.7;
   const crackY = (x: number) => cy + (x - cx) * lean + Math.sin((x - cx) * 0.35 + seed) * 2;
   const CW = 7, CH = 5;
@@ -78,6 +83,7 @@ function paintRock(p: Px, cx: number, cy: number, rx: number, ry: number, rise: 
   const shade = new Set<number>();
   each((x, y) => { for (let s = 1; s <= 4; s++) shade.add((y + rise + s - 1) * W + x + s); });
   for (const k of shade) p.set(k % W, Math.floor(k / W), 0x0e3c4c, 0.42);
+  set.cells.push(...cells);
   each((x, y) => { for (let s = rise; s > 0; s--) p.set(x, y + s, s === rise ? 0x14303a : (x + Math.floor(seed)) % 6 === 0 ? 0x18343e : 0x2a4c55); });
   each((x, y, k) => {
     const c = cells[top[k]];
@@ -235,6 +241,8 @@ interface Bubble { x: number; y: number; top: number; r: number; ph: number; }
 const KELP = [[0x4c5a2c, 0x7a7c34, 0xc4ac4c], [0x3c5a34, 0x5f7c38, 0xa9b850], [0x5a4a28, 0x8a6c30, 0xd8a84a]];
 
 export class SeafloorView {
+  /** What the 3D set replaces: the ground and the light on it. Clues that move, murk and tackle stay. */
+  readonly scenery: Phaser.GameObjects.GameObject[];
   private life: Phaser.GameObjects.Graphics;
   private kelpG: Phaser.GameObjects.Graphics;
   private bubbleG: Phaser.GameObjects.Graphics;
@@ -252,9 +260,10 @@ export class SeafloorView {
     this.grow();
     const key = 'spot-floor';
     if (scene.textures.exists(key)) scene.textures.remove(key);
-    scene.add.image(0, 0, texture(scene, key, () => this.paintFloor())).setOrigin(0).setDepth(0);
+    const floor = scene.add.image(0, 0, texture(scene, key, () => this.paintFloor())).setOrigin(0).setDepth(0);
     texture(scene, 'spot-light', paintLight);
     this.light = [0, 1].map((i) => scene.add.tileSprite(0, 0, W, H, 'spot-light').setOrigin(0).setDepth(1).setBlendMode(Phaser.BlendModes.ADD).setAlpha(i ? 0.1 : 0.15));
+    this.scenery = [floor, ...this.light];
     this.life = scene.add.graphics().setDepth(2);
     this.kelpG = scene.add.graphics().setDepth(4);
     this.bubbleG = scene.add.graphics().setDepth(8);
@@ -278,18 +287,21 @@ export class SeafloorView {
     }
   }
 
+  set!: FloorSet;
   private paintFloor(): Px {
     const p = new Px(W, H), { map } = this;
     paintGround(p, map.seed);
     for (const [c, paths] of this.trails) paintBurrow(p, c, paths);
     for (const c of map.clues) if (c.kind === 'bubbles') paintVent(p, c); else if (c.kind === 'wreck') paintWreck(p, c);
+    const set: FloorSet = (this.set = { bare: new Px(W, H), cells: [], kelp: this.kelp });
+    set.bare.data.set(p.data);
     // Bare rock, and the reef's edge crowding in at the corners of the map.
     const rocks = map.stones.map((s, i) => ({ ...s, rx: 10 + (i % 3) * 5, ry: 6 + (i % 3) * 3 }));
     for (const [x, y, rx, ry] of [[4, 20, 46, 20], [474, 14, 40, 22], [-2, 262, 44, 20], [482, 256, 46, 22]]) rocks.push({ x, y, rx, ry });
-    for (const r of rocks) paintRock(p, r.x, r.y, r.rx, r.ry, 5, r.x + r.y, false);
+    for (const r of rocks) paintRock(p, r.x, r.y, r.rx, r.ry, 5, r.x + r.y, false, set);
     for (const { rock, rx, ry } of this.roots) {
       const rng = seeded(rock.seed + 3);
-      for (const at of paintRock(p, rock.x, rock.y, rx, ry, 5, rock.seed % 97, true)) for (let i = 0; i < 2; i++) {
+      for (const at of paintRock(p, rock.x, rock.y, rx, ry, 5, rock.seed % 97, true, set)) for (let i = 0; i < 2; i++) {
         this.kelp.push({ x: at.x + Math.round((rng() - 0.5) * 4), y: at.y, h: 13 + Math.floor(rng() * 13), ph: rng() * 6, tone: Math.floor(rng() * 3) });
       }
     }

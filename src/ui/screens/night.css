@@ -1,0 +1,68 @@
+/* Night Summary (theme-ember). Cards hug the sides; the middle 26% of the canvas belongs to the shack.
+   Type follows UI Scale up to the largest size at which both columns still fit the canvas height. */
+.night-ui {
+  --edge: calc(14px * var(--k, 1));
+  font-size: min(1em, calc(14.6px * var(--k, 1)));
+  --glass-bg: rgba(20, 20, 40, 0.6);
+}
+.night-ui .nt-card { border-radius: 1.15em; padding: 0.75em 0.95em 0.8em; overflow: hidden; }
+.night-ui h1, .night-ui h2 { margin: 0; font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; line-height: 1.1; color: #fff0da; }
+.night-ui h1 { font-weight: 700; font-size: 1.6em; text-shadow: 0 0.06em 0 rgba(110, 48, 14, 0.6), 0 0 0.7em rgba(255, 160, 80, 0.35); }
+.night-ui h2 { font-weight: 600; font-size: 1.1em; }
+.night-ui p { margin: 0; }
+
+.night-ui .nt-receipt {
+  position: absolute; left: var(--edge); top: var(--edge); bottom: var(--edge); width: calc(346px * var(--k, 1));
+  display: flex; flex-direction: column; gap: 0.5em;
+}
+.night-ui .nt-rows {
+  flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; margin: 0; padding: 0.35em 0.7em 0.5em; list-style: none;
+  border-radius: 0.75em; background: rgba(6, 6, 18, 0.28); box-shadow: inset 0 0.12em 0.4em rgba(0, 0, 0, 0.35);
+}
+.night-ui .nt-rows:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.night-ui .nt-head { margin-top: 0.45em; font-size: 0.82em; font-weight: 700; color: var(--accent); }
+.night-ui .nt-line { display: flex; align-items: baseline; gap: 0.45em; line-height: 1.5; font-size: 0.95em; }
+.night-ui .nt-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.night-ui .nt-line i { flex: 1 0 1em; border-bottom: 2px dotted rgba(255, 220, 180, 0.24); transform: translateY(-0.22em); }
+.night-ui .nt-line b { font-weight: 700; }
+.night-ui .is-rose, .night-ui .is-down { color: #ff9c8e; }
+.night-ui .is-mint b, .night-ui .is-up { color: #6ff0b0; }
+.night-ui .is-amber b { color: #ffcd5a; }
+.night-ui .is-teal b { color: #74e4ea; }
+.night-ui .is-coral b { color: #ff9ab0; }
+.night-ui .is-juice b { color: #ffa83c; }
+.night-ui .is-smoothie b { color: #ff8ab8; }
+.night-ui .is-fog b { color: #d6e2e8; }
+.night-ui .is-soft { color: var(--glass-text-soft); }
+.night-ui .nt-total, .night-ui .nt-jar { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0.3em; }
+.night-ui .nt-total { padding-top: 0.45em; border-top: 2px dashed rgba(255, 220, 180, 0.34); font-weight: 700; font-size: 1.12em; }
+.night-ui .nt-total__num { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.75em; line-height: 1; color: #ffd98c; text-shadow: 0 0 0.6em rgba(255, 170, 80, 0.5); }
+.night-ui .nt-jar { color: var(--glass-text-soft); margin-top: -0.2em; }
+.night-ui .nt-jar b { color: #ffcd5a; font-size: 1.1em; }
+.night-ui .nt-go { margin-top: 0.15em; font-size: 1.08em; }
+
+.night-ui .nt-side {
+  position: absolute; right: var(--edge); top: var(--edge); bottom: var(--edge); width: calc(346px * var(--k, 1));
+  display: flex; flex-direction: column; gap: 0.6em;
+}
+.night-ui .nt-score { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; font-size: 0.95em; line-height: 1.4; }
+.night-ui .nt-delta { font-weight: 700; }
+.night-ui .is-flat { color: var(--glass-text-soft); }
+.night-ui .nt-stars { display: inline-flex; align-items: center; gap: 0.1em; white-space: nowrap; }
+.night-ui .nt-stars img { width: 1.12em; height: 1.12em; image-rendering: pixelated; display: block; }
+.night-ui .nt-stars b { margin-left: 0.35em; font-weight: 700; }
+.night-ui .nt-score .nt-stars { margin: 0.35em 0 0.25em; font-size: 1.18em; }
+.night-ui .nt-reviews { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 0.45em; }
+.night-ui .nt-reviews__list { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; gap: 0.4em; }
+.night-ui blockquote { flex: none; margin: 0; padding: 0.45em 0.7em 0.55em; border-radius: 0.75em; font-size: 0.92em; line-height: 1.35; background: rgba(255, 226, 190, 0.075); box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.22); }
+.night-ui blockquote header { display: flex; align-items: center; gap: 0.5em; margin-bottom: 0.15em; }
+.night-ui cite { font-style: normal; font-weight: 700; color: var(--accent); }
+.night-ui .nt-stickers { flex: none; display: flex; align-items: center; gap: 0.5em; font-size: 0.85em; color: var(--glass-text-soft); }
+.night-ui .nt-stickers img { width: 1.7em; height: 1.7em; image-rendering: pixelated; }
+.night-ui .nt-ranks { flex: none; }
+.night-ui ol { margin: 0.35em 0 0; padding: 0; list-style: none; counter-reset: r; }
+.night-ui ol li { counter-increment: r; display: flex; align-items: center; gap: 0.6em; padding: 0.2em 0.6em; font-size: 0.95em; border-radius: 999px; }
+.night-ui ol li::before { content: counter(r); width: 1em; text-align: center; color: var(--glass-text-soft); font-weight: 700; }
+.night-ui ol .nt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.night-ui ol .is-you { font-weight: 700; color: #fff; background: linear-gradient(180deg, rgba(242, 154, 74, 0.62), rgba(201, 98, 42, 0.6)); box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.55), 0 0 1em -0.3em rgba(255, 150, 70, 0.7); }
+.night-ui ol .is-you::before { color: inherit; }

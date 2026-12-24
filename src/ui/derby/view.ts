@@ -1,9 +1,10 @@
 // The derby's camera: a real pinhole view of the bay, so rings, swell and flights share one
 // perspective. World metres: X out along the casting line, Z away from the viewer, Y up.
 export const W = 480, H = 270, HORIZON = 74;
-const F = 260, AXIS = 275; // focal length and the optical axis on screen
-const YAW = 0.438, C = Math.cos(YAW), S = Math.sin(YAW);
-const D0 = 29.2, X0 = -16.5; // the angler's spot in camera space
+export const F = 260, AXIS = 275; // focal length and the optical axis on screen
+export const YAW = 0.438;
+const C = Math.cos(YAW), S = Math.sin(YAW);
+export const D0 = 29.2, X0 = -16.5; // the angler's spot in camera space
 export const CAM_H = 15.2;
 export const DECK = 2; // pier deck above the water
 

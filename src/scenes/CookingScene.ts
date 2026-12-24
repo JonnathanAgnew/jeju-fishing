@@ -9,13 +9,14 @@ import {
   AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
   JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
-import { fishTexture, speciesById } from '../config/fishData';
+import { fishTexture, isLegendary, speciesById, type FishTier } from '../config/fishData';
 import { fruitById } from '../config/fruitStandData';
 import { GLASS, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf, type FlipGrade } from '../systems/GrillMinigame';
 import { recordPlate } from '../systems/JournalSystem';
+import { cookedFish } from '../ui/art';
 import { makeAvatar } from '../ui/avatarArt';
 import { showAwards } from '../ui/milestonePopup';
 import { accuracy, platePay, receiptPieces, type Order } from '../systems/RatingSystem';
@@ -63,9 +64,9 @@ const GUEST_NAMES = ['Mina', 'Jun', 'Soo-ah', 'Dae-ho', 'Hana', 'Kai', 'Lena', '
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
   Raw: 0xe89aa0, 'Light Sear': 0xf0c070, Medium: 0xc8803a, 'Well-Blackened': 0x6a3a20, Burnt: 0x201818,
 };
-const DONENESS_TINT: Record<Doneness, number> = {
-  Raw: 0xffffff, 'Light Sear': 0xffd8a8, Medium: 0xd89a60, 'Well-Blackened': 0x8a5a3a, Burnt: 0x3a2a2a,
-};
+
+/** Small fish are painted bigger on the grate, so their sear reads at a glance. */
+const grillSize = (f: { tier: FishTier; species: string }) => (f.tier === 1 ? 1.5 : isLegendary(f.species) ? 1 : 1.25);
 
 const shadeColor = (c: number, t: number) => {
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(t >= 0 ? v + (255 - v) * t : v * (1 + t))));
@@ -424,7 +425,7 @@ export class CookingScene extends Phaser.Scene {
     if (placed < 0) { this.flash('The grill is full. Serve a fish first.', 'warn'); return; }
     this.dressing[placed] = emptyDressing();
     guest.status = 'cooking';
-    const img = this.add.image(this.layout.slotX[placed], GRATE_Y - 2, fishTexture(guest.fish.species)).setScale(guest.fish.tier >= 4 ? 0.9 : 1.2);
+    const img = this.add.image(this.layout.slotX[placed], GRATE_Y - 2, cookedFish(this, guest.fish.species, 'Raw', grillSize(guest.fish)));
     this.fishOnGrill[placed] = img;
     this.grillG.setDepth(0); img.setDepth(1);
     this.select(placed);
@@ -490,7 +491,7 @@ export class CookingScene extends Phaser.Scene {
     const pg = this.add.graphics();
     pg.fillStyle(PALETTE.basaltDark).fillEllipse(0, 4, 30, 9);
     pg.fillStyle(0xf4ecd8).fillEllipse(0, 3, 28, 7);
-    const pf = this.add.image(0, 0, fishTexture(fish.species)).setTint(DONENESS_TINT[done]).setScale(fish.tier >= 4 ? 0.8 : 1);
+    const pf = this.add.image(0, 0, cookedFish(this, fish.species, done));
     plate.add([pg, pf]);
     const tx = v.sprite.x, ty = v.sprite.y - 26;
     const sx = plate.x, sy = plate.y;
@@ -796,7 +797,8 @@ export class CookingScene extends Phaser.Scene {
     const board = this.add.graphics().setPosition(cx, cy);
     drawCuttingBoard(board, bw, bh);
     const fish = this.add.image(cx, cy + 2, fishTexture(guest.fish.species));
-    fish.setScale(Math.min(150 / fish.width, 54 / fish.height));
+    const fit = Math.min(150 / fish.width, 54 / fish.height);
+    fish.setTexture(cookedFish(this, guest.fish.species, 'Raw', fit / 2)).setScale(2);
     const title = text(this, cx, cy - bh / 2 - 12, `Trophy prep · ${speciesById(guest.fish.species).name}`, { origin: [0.5, 0.5], bold: true, color: 0xfff0c0, scale: 1.3 });
     title.setStroke('#140c10', 2);
     const hint = text(this, cx, cy + bh / 2 + 10, 'Swipe or click across the dotted lines to fillet it', { origin: [0.5, 0.5], color: GLASS.ink, shadow: true });
@@ -973,17 +975,16 @@ export class CookingScene extends Phaser.Scene {
       const cx = this.layout.slotX[i];
       if (img && s.fish) {
         const d = donenessOf(s.cook);
-        img.setTint(DONENESS_TINT[d]).setVisible(!this.grill.lidClosed);
+        img.setTexture(cookedFish(this, s.fish.species, d, grillSize(s.fish))).setVisible(!this.grill.lidClosed);
         img.y = GRATE_Y + 3 + (s.cook > 5 ? Math.round(Math.sin(this.elapsed * 20 + i) * 0.6) : 0);
         // v0.5 flip arc: up and over (scaleY folds through 0) and back down onto the grate.
-        const base = s.fish.tier >= 4 ? 0.9 : 1.2;
         const ft = this.dressing[i].flipT;
         if (ft > 0) {
           const k = 1 - ft / (FLIP.arcMs / 1000);
           img.y -= Math.sin(k * Math.PI) * 22;
-          img.setScale(base, base * Math.max(0.08, Math.abs(Math.cos(k * Math.PI))));
+          img.setScale(1, Math.max(0.08, Math.abs(Math.cos(k * Math.PI))));
           img.setAngle(Math.sin(k * Math.PI) * 14);
-        } else img.setScale(base).setAngle(0);
+        } else img.setScale(1).setAngle(0);
         if (frames) g.fillStyle(SEAT_COLORS[s.seat]).fillRect(cx - 36, GRATE_Y - 18, 3, 6);
         if (!this.grill.lidClosed) {
           // Exact cook bar, segmented by doneness thresholds (hidden entirely under the lid).
@@ -1025,10 +1026,12 @@ export class CookingScene extends Phaser.Scene {
       const cx = img.x, cy = img.y;
       const hw = img.displayWidth / 2, hh = Math.abs(img.displayHeight) / 2;
       if (s.flip) {
-        const crispy = s.flip === 'crispy';
+        // The fish has its own grill marks from Medium on, so these thin out to a glaze.
+        const crispy = s.flip === 'crispy', seared = s.cook >= DONENESS_THRESHOLDS.Medium;
         for (let k = -1; k <= 1; k++) {
           const x = cx + k * hw * 0.42;
-          g.lineStyle(crispy ? 1.5 : 1, 0x24120a, crispy ? 0.85 : 0.6).lineBetween(x - 2.5, cy - hh * 0.6, x + 2.5, cy + hh * 0.6);
+          if (seared) { if (crispy) g.lineStyle(0.5, 0xffd890, 0.45).lineBetween(x + 0.5, cy - hh * 0.4, x + 2.5, cy + hh * 0.2); continue; }
+          g.lineStyle(crispy ? 1 : 0.75, 0x3c1c0e, crispy ? 0.8 : 0.55).lineBetween(x - 2.5, cy - hh * 0.6, x + 2.5, cy + hh * 0.6);
         }
       }
       for (const p of d.specks) g.fillStyle(p.c, 0.95).fillRect(Math.round(cx + p.x), Math.round(cy + p.y), 1, 1);
