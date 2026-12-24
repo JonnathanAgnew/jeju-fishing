@@ -1,6 +1,6 @@
 // Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, the Fruit Juicer Stand (v0.8), the pier
-// buttons (Special Orders, pots, Pier Activities), and the Locations strip: buy the Food Truck and its
-// Smoothie Station, pick where tonight is served, and the locked Coming Soon locations. Esc or P pauses.
+// buttons (Special Orders, pots, Pier Activities), and the Locations strip: buy the Food Truck, the Pier Sunset
+// Restaurant and their add-ons, and pick where tonight is served. Esc or P pauses.
 // v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
 // v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
@@ -11,6 +11,7 @@ import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { buySmoothieStation, buyTruck, chooseLocation } from '../systems/FoodTruck';
+import { buyFullBar, buySushi } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -70,6 +71,8 @@ export class UpgradeShopScene extends Phaser.Scene {
       buyJuicer: () => this.buy('juicer'),
       buyTruck: () => { if (buyTruck(state)) this.bought(); },
       buySmoothie: () => { if (buySmoothieStation(state)) this.bought(); },
+      buySushi: () => { if (buySushi(state)) this.bought(); },
+      buyFullBar: () => { if (buyFullBar(state)) this.bought(); },
       pickLocation: (loc) => {
         if (state.tonightLocation === loc || !chooseLocation(state, loc)) return;
         audio.click();

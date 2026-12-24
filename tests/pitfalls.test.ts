@@ -29,6 +29,7 @@ describe('pitfalls that lint blocks', () => {
     ['src/scenes/CookingScene.ts', "// eslint-disable-next-line\nthis.scene.start('Title');", 'Direct scene.start()'],
     ['src/ui/truck/poboyArt.ts', 'roll.setTint(0xdc9036);', 'Tint on art whose color means something'],
     ['src/ui/cooking/guestSpotlight.ts', 'ring.setTint(color);', 'Tint on art whose color means something'],
+    ['src/ui/sushi/plateArt.ts', 'slice.setTint(0xf08060);', 'Tint on art whose color means something'],
     ['tests/invariants.test.ts', "it.skip('x', () => {});", 'Test switched off'],
     ['src/ui/dom/truckOverlay.ts', "h('div', { class: `truck-ticket seat-${i}`, role: 'button' });", 'Clickable HTML that never gets the click'],
     ['src/ui/dom/truckOverlay.ts', "h('div', { class: 'tile', role: 'button' });", 'Clickable HTML that never gets the click'],

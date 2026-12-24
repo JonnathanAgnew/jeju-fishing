@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import v8Save from './fixtures/save-v8.json';
 import { SAVE_KEY } from '../src/config/gameConfig';
 import { SHRIMP, SMOOTHIE_STATION, TRUCK } from '../src/config/truckData';
-import { LOCKED_LOCATIONS } from '../src/config/upgradeData';
 import { state, type CaughtFish } from '../src/state/GameState';
 import { SaveSystem } from '../src/state/SaveSystem';
 import {
@@ -150,9 +149,5 @@ describe('saves and the Harbor', () => {
     expect([state.money, state.shrimpStock, state.crabTraps.shrimpLogged]).toEqual([12, 4, 4]);
     stockShrimp(state, 100);
     expect(state.shrimpStock).toBe(SHRIMP.stockMax);
-  });
-
-  it('only the Pier Sunset Restaurant is still locked', () => {
-    expect(LOCKED_LOCATIONS.map((l) => l.name)).toEqual(['Pier Sunset Restaurant']);
   });
 });

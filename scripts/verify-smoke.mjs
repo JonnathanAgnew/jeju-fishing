@@ -1,7 +1,8 @@
 // Plays the built game headlessly through the real buttons: Title -> Harbor -> Fishing (through a forced rain squall and
 // sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
-// and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale.
+// and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale. On a v11 save it buys the
+// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -14,6 +15,7 @@ const PORT = 4319;
 const STEP_TIMEOUT = 30_000;
 const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
+const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
@@ -60,7 +62,9 @@ function check(ok, message) { if (!ok) throw new Error(message); }
 function prepare({ save, webgl }) {
   if (!localStorage.getItem('jeju-fishing-save-v1')) localStorage.setItem('jeju-fishing-save-v1', save);
   let seed = 20260;
+  // A journey that needs one exact roll sets __dice while it's made.
   Math.random = () => {
+    if (typeof globalThis.__dice === 'number') return globalThis.__dice;
     seed = (seed + 0x6d2b79f5) | 0;
     let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
@@ -117,15 +121,15 @@ async function play(browser, url, run, save, label, journey) {
   return { run: `${run.name} ${label}`, passed: !failure && !errors.length, failure, errors, shots };
 }
 
+const EVERYDAY_FISH = ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail'];
 /** Pack four fish nobody ordered and end the day, so it goes straight to the cooler. */
-async function endDayWithFish({ page, click }) {
-  await page.evaluate(() => {
+async function endDayWithFish({ page, click }, species = EVERYDAY_FISH) {
+  await page.evaluate((ids) => {
     const s = globalThis.__state;
     const ordered = s.specialOrders.orders.map((o) => o.speciesId);
     s.caught = [];
-    ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail']
-      .filter((id) => !ordered.includes(id)).slice(0, 4).forEach((id) => s.addCatch(id));
-  });
+    ids.filter((id) => !ordered.includes(id)).slice(0, 4).forEach((id) => s.addCatch(id));
+  }, species);
   await click('End day early');
 }
 
@@ -596,6 +600,171 @@ async function derbyRound({ page, scene, shot, click }) {
   await backAtHarbor();
 }
 
+/** The fillet and a Thin cut's guide lines in world px (config/sushiData.ts): six lines leaning 24 degrees. */
+const FILLET = { x: 150, y: 166, w: 180, h: 46 };
+const THIN_LINES = [1, 2, 3, 4, 5, 6].map((i) => FILLET.x + (FILLET.w * i) / 7);
+const thinX = (at, y) => at - (y - FILLET.y - FILLET.h / 2) * Math.tan((24 * Math.PI) / 180);
+
+/** v11 save: buy the restaurant and the bar, then slice, build and serve one perfect Nigiri with a zero-proof drink. */
+async function sushiJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.rating, s.truckOwned, s.sushiOwned, s.hasFullBar]; });
+  check(JSON.stringify(before) === '[24,7450,4.2,true,false,false]', `The v11 save came back as [day, money, rating, truck, restaurant, bar] = ${JSON.stringify(before)}, expected [24,7450,4.2,true,false,false].`);
+  await click(/Buy Pier Sunset Restaurant/);
+  await click(/Buy Full Bar/);
+  const bought = await page.evaluate(() => { const s = globalThis.__state; return [s.money, s.sushiOwned, s.hasFullBar, s.nightScene]; });
+  check(JSON.stringify(bought) === '[250,true,true,"Sushi"]', `After buying, [money, restaurant, bar, tonight's scene] = ${JSON.stringify(bought)}, expected [250,true,true,"Sushi"].`);
+  await page.waitForTimeout(600);
+  await shot('sushi-harbor');
+  for (let i = 0; i < UI_SCALES; i++) {
+    const strip = await page.evaluate(() => {
+      const el = document.querySelector('.boardwalk');
+      return { over: el.scrollWidth - el.clientWidth, cut: [...el.querySelectorAll('.loc__name')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent) };
+    });
+    check(strip.over <= 1 && !strip.cut.length, `The Locations strip with everything owned doesn't fit at UI Scale step ${i}: ${JSON.stringify(strip)}. ROOT CAUSE: its tiles are wider than the strip. FIX: shorten a label in shopOverlay.ts.`);
+    await nextUiScale(page);
+  }
+
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click }, ['grouper', 'sea-bream', 'red-tilefish', 'yellowtail', 'spanish-mackerel', 'black-rockfish', 'amberjack', 'flying-fish']);
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  // Hold the walk on its own clock, after the last lantern and before it hands over to the restaurant.
+  await page.waitForFunction(() => {
+    if (globalThis.__game.scene.getScene('Transition').t < 2.42) return false;
+    globalThis.__game.loop.sleep();
+    return true;
+  }, null, { polling: 'raf' });
+  const lanterns = await page.evaluate(() => globalThis.__game.scene.getScene('Transition').children.list.filter((o) => o.texture?.key === 'vig-lantern-on').map((o) => o.alpha));
+  check(lanterns.length === 4 && lanterns.every((a) => a === 1), `The restaurant opens with its lanterns at ${JSON.stringify(lanterns)}, expected four fully lit. ROOT CAUSE: a lantern lights after the walk ends. FIX: move its \`at\` in TransitionScene.buildSushi() earlier.`);
+  await shot('sushi-evening');
+  await page.evaluate(() => globalThis.__game.loop.wake());
+  // Every guest orders a Thin Nigiri with Yuzu and a zero-proof Omija Spritz.
+  await page.evaluate(() => { globalThis.__dice = 0.3; });
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Sushi').night?.total === 4);
+  await page.evaluate(() => { globalThis.__dice = undefined; });
+  await scene('Sushi');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Sushi').night.seats.every(Boolean));
+  const waited = await page.evaluate((minutes) => {
+    const s = globalThis.__game.scene.getScene('Sushi');
+    const seen = () => JSON.stringify([s.night.seats, s.night.queue, s.night.plates, s.night.drinks, globalThis.__state.served.length]);
+    const was = seen();
+    let now = s.time.now;
+    for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
+    return { was, now: seen() };
+  }, GUEST_WAIT_MINUTES);
+  check(waited.was === waited.now, `Sushi guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.was} After: ${waited.now}`);
+  // The other two ask for the other styles and the longest words, so the tags' width gets tested.
+  await page.evaluate(() => {
+    const { seats } = globalThis.__game.scene.getScene('Sushi').night;
+    Object.assign(seats[1].order, { style: 'Maki', finish: 'Chili Oil' });
+    Object.assign(seats[2].order, { style: 'Sashimi', finish: 'Chili Oil' });
+    seats[1].drink = { id: 'highball', zeroProof: true };
+  });
+  for (let i = 0; i < UI_SCALES * 2; i++) {
+    const wide = i >= UI_SCALES;
+    if (i === UI_SCALES) await page.addStyleTag({ content: '.sushi-tag, .sushi-tray { letter-spacing: 0.08em; }' });
+    await nextUiScale(page); // changing the scale also fits the text again
+    const fit = await page.evaluate((f) => {
+      const r = globalThis.__game.canvas.getBoundingClientRect(), k = r.width / 480;
+      const cut = [...document.querySelectorAll('.sushi-tag:not([hidden]) .sushi-fit, .sushi-rail, .sushi-tray')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
+      return { cut, trayTop: (document.querySelector('.sushi-tray').getBoundingClientRect().top - r.top) / k, bottom: f.y + f.h };
+    }, FILLET);
+    const at = `UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}`;
+    check(!fit.cut.length, `Restaurant text is cut off at ${at}: ${JSON.stringify(fit.cut)}. ROOT CAUSE: the row runs wider than its box. FIX: check that fitRow() in sushiOverlay.ts ran after the last change of font, scale or size.`);
+    check(fit.trayTop >= fit.bottom, `The tray covers the fillet at ${at}: its top is at ${fit.trayTop}, the fillet ends at ${fit.bottom}. ROOT CAUSE: the tray outgrew the counter. FIX: cap its size in sushiOverlay.css.`);
+  }
+  await page.addStyleTag({ content: '.sushi-tag, .sushi-tray { letter-spacing: normal !important; }' });
+
+  await page.locator('.sushi-tag.seat-0').click();
+  const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+  const go = (x, y, steps = 1) => page.mouse.move(at.x + x * at.k, at.y + y * at.k, { steps });
+  const top = FILLET.y - 8, bottom = FILLET.y + FILLET.h + 6;
+  for (const [i, line] of THIN_LINES.entries()) {
+    if (i === 2) {
+      await go(thinX(line, FILLET.y + 4), FILLET.y + 4);
+      await page.waitForTimeout(900); // the last cut's word fades
+      await shot('sushi-slicing');
+    }
+    await go(thinX(line, top), top);
+    await page.mouse.down();
+    await go(thinX(line, bottom), bottom, 6);
+    await page.mouse.up();
+    await page.waitForFunction((n) => globalThis.__game.scene.getScene('Sushi').night.plates[0].slices.filter(Boolean).length === n, i + 1);
+  }
+  const scores = await page.evaluate(() => globalThis.__game.scene.getScene('Sushi').night.plates[0].slices.map((s) => s.score));
+  check(scores.every((s) => s >= 0.95), `Dragging along every guide line scored ${JSON.stringify(scores)}, expected at least 0.95 each.`);
+  await exact('Nigiri');
+  await exact('Nori'); // the wrong part goes back in its tray
+  check(await page.evaluate(() => globalThis.__game.scene.getScene('Sushi').night.plates[0].parts) === 0, 'A wrong part landed on the plate.');
+  for (const name of ['Rice', 'Wasabi', 'Fish', 'Yuzu']) await exact(name);
+  await page.waitForTimeout(2200); // the hint about the wrong part is gone
+  await shot('sushi-counter');
+
+  await exact('Make drink');
+  const pour = page.getByRole('button', { name: 'Pour', exact: true });
+  const mixAt = (share) => page.waitForFunction((s) => {
+    const m = globalThis.__game.scene.getScene('Sushi').night.drinks[0], from = m.scores.length ? m.parts[m.scores.length - 1].line : 0;
+    if (m.level < from + (m.part.line - from) * s - (s < 1 ? 0 : 0.01)) return false;
+    if (s < 1) globalThis.__game.loop.sleep();
+    return true;
+  }, share, { polling: 'raf' });
+  for (let i = 0; i < 3; i++) {
+    await pour.hover();
+    await page.mouse.down();
+    if (i === 1) {
+      await mixAt(0.5);
+      await shot('sushi-bar');
+      await page.evaluate(() => globalThis.__game.loop.wake());
+    }
+    await mixAt(1);
+    await page.mouse.up();
+    await page.waitForFunction((n) => globalThis.__game.scene.getScene('Sushi').night.drinks[0].scores.length === n, i + 1);
+  }
+  await exact('Stir');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Sushi').night.drinks[0].step === 'garnish');
+  await exact('Mint sprig');
+  await exact('Done');
+  for (const key of ['Enter', 'Space']) {
+    await page.locator('.sushi-ui .pause-hud').focus();
+    await page.keyboard.press(key);
+    const did = await page.evaluate(() => ({ paused: globalThis.__game.scene.getScene('Sushi').pause.paused, served: globalThis.__state.served.length }));
+    check(did.paused && did.served === 0, `${key} on the focused Pause button gave ${JSON.stringify(did)}, expected a pause and nothing served. ROOT CAUSE: the scene's own key ran as well as, or instead of, the button. FIX: SushiOverlay.focused must cover every button in the rail and tray.`);
+    await page.keyboard.press('Escape');
+  }
+  await exact('Serve');
+  await page.waitForFunction(() => globalThis.__state.served.length === 1);
+  const paid = await page.evaluate(() => ({ plate: globalThis.__state.served[0], drinks: globalThis.__state.ledger.drinkTips }));
+  check(paid.plate.accuracy === 1 && paid.plate.payout > 0, `A perfect Nigiri scored ${paid.plate.accuracy} and paid $${paid.plate.payout}.`);
+  check(paid.drinks.count === 1 && paid.drinks.tipEarned >= 12 && paid.drinks.tipEarned <= 20, `The drink earned ${JSON.stringify(paid.drinks)}, expected one tip of $12-20.`);
+  await page.waitForTimeout(1200);
+  await exact('Close up');
+  await scene('NightSummary');
+  const receipt = await page.locator('.nt-rows').innerText();
+  check(receipt.includes('Sushi sold') && receipt.includes('Drink tips'), `The night receipt doesn't list the sushi and the drink: ${JSON.stringify(receipt)}`);
+  const wideFont = await page.addStyleTag({ content: '.night-ui .nt-line { letter-spacing: 0.08em; }' });
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.nt-line')].filter((l) => {
+    const [label, amount] = [l.querySelector('span'), l.querySelector('b')];
+    return label.scrollWidth > label.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || amount.getClientRects().length !== 1 || amount.offsetHeight > 2 * parseFloat(getComputedStyle(amount).fontSize);
+  }).map((l) => l.textContent));
+  check(!cut.length, `Receipt lines are cut off in a wide font: ${JSON.stringify(cut)}. ROOT CAUSE: a label can't wrap, or its amount does. FIX: in night.css, let .nt-line span wrap and keep .nt-line b on one line.`);
+  await wideFont.evaluate((el) => el.remove());
+  await page.waitForTimeout(1200);
+  await shot('sushi-receipt');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -609,7 +778,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

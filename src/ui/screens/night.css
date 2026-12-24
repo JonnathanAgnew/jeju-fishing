@@ -22,9 +22,10 @@
 .night-ui .nt-rows:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .night-ui .nt-head { margin-top: 0.45em; font-size: 0.82em; font-weight: 700; color: var(--accent); }
 .night-ui .nt-line { display: flex; align-items: baseline; gap: 0.45em; line-height: 1.5; font-size: 0.95em; }
-.night-ui .nt-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A long label wraps, since the fonts' width differs between devices and the list scrolls. */
+.night-ui .nt-line span { min-width: 0; }
 .night-ui .nt-line i { flex: 1 0 1em; border-bottom: 2px dotted rgba(255, 220, 180, 0.24); transform: translateY(-0.22em); }
-.night-ui .nt-line b { font-weight: 700; }
+.night-ui .nt-line b { font-weight: 700; white-space: nowrap; }
 .night-ui .is-rose, .night-ui .is-down { color: #ff9c8e; }
 .night-ui .is-mint b, .night-ui .is-up { color: #6ff0b0; }
 .night-ui .is-amber b { color: #ffcd5a; }
@@ -33,6 +34,7 @@
 .night-ui .is-juice b { color: #ffa83c; }
 .night-ui .is-smoothie b { color: #ff8ab8; }
 .night-ui .is-bread b { color: #f0b870; }
+.night-ui .is-drink b { color: #c8a4ff; }
 .night-ui .is-fog b { color: #d6e2e8; }
 .night-ui .is-soft { color: var(--glass-text-soft); }
 .night-ui .nt-total, .night-ui .nt-jar { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0.3em; }

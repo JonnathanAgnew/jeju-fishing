@@ -1,16 +1,19 @@
-// The Beach Grill shack on its pier. Two uses: the evening vignette (boat in, up to the grill or the Food Truck,
-// lanterns on as dusk falls) and the night summary (after closing, moon up, coals dying down).
+// The Beach Grill shack on its pier. Two uses: the evening vignette (boat in, up to tonight's location, which can be
+// the Food Truck or the Pier Sunset Restaurant instead, lanterns on as dusk falls) and the night summary (after
+// closing, moon up, coals dying down).
 import * as THREE from 'three';
 import type { CatCosmetics } from '../../config/catCosmeticsData';
+import type { NightLocation } from '../../config/truckData';
 import type { AvatarSettings } from '../../state/GameState';
 import type { BoatLook } from '../../ui/boatArt';
 import type { PhaserView } from '../backdrop';
 import { box, contactShadow, darkWood, deck, halo, type Lantern, lightRig, piling, setRim, rigWater, shack, Smoke, U, wire } from '../kit3d';
 import { Boat, type Cat, Dusk, type Fisher, kettle, ScreenSet, stars } from './base';
-import { foodTruck3D, type FoodTruck3D } from './foodTruck';
+import { foodTruck3D } from './foodTruck';
+import { sushiHouse3D } from './sushiHouse';
 
-/** `truck` parks the Food Truck where the shack stands (evening only). */
-export type ShoreState = { mode: 'evening' | 'night'; truck?: boolean; boat: BoatLook; avatar: AvatarSettings; cat: CatCosmetics };
+/** `location` is what stands on the pier in the evening, the shack unless given. At night it's always the shack. */
+export type ShoreState = { mode: 'evening' | 'night'; location?: NightLocation; boat: BoatLook; avatar: AvatarSettings; cat: CatCosmetics };
 
 const DY = 1.25, HOUSE = 6.9, GRILL = new THREE.Vector3(7.6, DY, -0.2);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -35,7 +38,8 @@ export class ShoreSet extends ScreenSet<ShoreState> {
   private boat!: Boat;
   private dusk!: Dusk;
   private fire: ReturnType<typeof kettle> | null = null;
-  private truck: FoodTruck3D | null = null;
+  /** The truck's window or the restaurant's rooms, lit from 0 to 1. The shack's coals and panes are driven on their own. */
+  private glow: ((k: number) => void) | null = null;
   /** Where the evening's walk ends, and where smoke or steam rises. */
   private stop = new THREE.Vector3(GRILL.x - 1.35, DY, GRILL.z + 0.35);
   private rise = new THREE.Vector3(GRILL.x, DY + 1.5, GRILL.z);
@@ -66,12 +70,9 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     this.scene.add(this.sky);
 
     this.scene.add(deck(-0.1, 17, -6.6, 2.6, DY, 6));
-    if (s.truck && !night) this.park(); else this.build(night);
+    if (!night && s.location === 'truck') this.park(); else if (!night && s.location === 'sushi') this.restaurant(); else this.build(night);
 
-    // Lanterns: along the front of the pier, sagging from mast to mast.
-    const post = darkWood([0.2, 1]), mast = (x: number, z: number, h: number) => { this.scene.add(box(0.18, h, 0.18, post, x, DY + h / 2, z)); return new THREE.Vector3(x, DY + h, z); };
-    const a = mast(0.35, 1.9, night ? 5.6 : 4.3), b = mast(HOUSE + 5.2, 1.9, night ? 5.6 : 4.3), w = wire(a, b, night ? 0.5 : 1.05); this.scene.add(w.mesh);
-    for (let i = 0; i < 9; i++) { const p = w.at((i + 0.5) / 9), l = this.lamp(p.x, p.y, p.z, i === 2 || i === 6 ? (night ? 8 : 9) : 0, 12); this.lights.push({ l, at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0) }); }
+    if (night || s.location !== 'sushi') this.stringLanterns(night);
 
     this.smoke = this.add(new Smoke(16));
     this.crate(HOUSE + 3.6, DY, 0.9, 0.9, 0.3); this.float(1.0, DY, -1.2, 0xf39a2b); this.float(1.5, DY, -1.5, 0xe0402a); this.ropeCoil(1.1, DY, 1.6);
@@ -110,9 +111,25 @@ export class ShoreSet extends ScreenSet<ShoreState> {
   }
 
   private park(): void {
-    const t = (this.truck = foodTruck3D()); t.g.position.set(HOUSE + 0.6, DY, -2.6); this.scene.add(t.g);
+    const t = foodTruck3D(); this.glow = t.glow; t.g.position.set(HOUSE + 0.6, DY, -2.6); this.scene.add(t.g);
     this.stop.copy(t.g.position).add(t.step); this.rise.copy(t.g.position).add(t.vent);
     this.scene.add(contactShadow(12, 4.6, HOUSE + 1.6, DY + 0.02, -2.4, 0.5));
+  }
+
+  /** Lanterns along the front of the pier, sagging from mast to mast. The restaurant hangs its own under the eaves. */
+  private stringLanterns(night: boolean): void {
+    const post = darkWood([0.2, 1]), mast = (x: number, z: number, h: number) => { this.scene.add(box(0.18, h, 0.18, post, x, DY + h / 2, z)); return new THREE.Vector3(x, DY + h, z); };
+    const a = mast(0.35, 1.9, night ? 5.6 : 4.3), b = mast(HOUSE + 5.2, 1.9, night ? 5.6 : 4.3), w = wire(a, b, night ? 0.5 : 1.05); this.scene.add(w.mesh);
+    for (let i = 0; i < 9; i++) { const p = w.at((i + 0.5) / 9), l = this.lamp(p.x, p.y, p.z, i === 2 || i === 6 ? (night ? 8 : 9) : 0, 12); this.lights.push({ l, at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0) }); }
+  }
+
+  private restaurant(): void {
+    const h = sushiHouse3D(), at = h.g.position; this.glow = h.glow; at.set(HOUSE + 0.9, DY, -3.1); this.scene.add(h.g);
+    this.stop.copy(at).add(h.step); this.rise.copy(at).add(h.vent);
+    this.lampPost(0.45, DY, 1.7, 3.1, 7);
+    this.lights.push({ l: this.lamps[this.lamps.length - 1], at: 1.82 });
+    h.lanterns.forEach((p, i) => this.lights.push({ l: this.lamp(at.x + p.x, at.y + p.y, at.z + p.z, i % 3 ? 0 : 6), at: 1.9 + i * 0.1 }));
+    this.scene.add(contactShadow(9.6, 5.4, at.x, DY + 0.02, at.z + 0.2, 0.5));
   }
 
   protected tick(dt: number, t: number, v: PhaserView): void {
@@ -150,10 +167,10 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     const warm = 0.25 + 0.75 * seg(t, 1.85, 2.1), heat = seg(t, 1.9, 2.4), f = 0.88 + Math.sin(t * 23) * 0.08 + Math.sin(t * 37) * 0.05;
     for (const q of this.pane) q.m.color.copy(q.c).multiplyScalar(warm);
     if (this.houseLamp) this.houseLamp.intensity = 9 * warm;
-    this.truck?.glow(heat * f);
+    this.glow?.(heat * f);
     if (this.fire) { this.fire.coals.color.set(0xff6a24).multiplyScalar(0.12 + 2 * heat * f); this.fireLight.intensity = 8 * heat * f; this.fireGlow.material.opacity = 0.55 * heat * f; }
     if (heat > 0 && Math.random() < dt * 14) this.smoke!.puff(this.rise.x, this.rise.y, this.rise.z, 0.34, 0.5);
-    // The camera leans in toward the grill or the truck.
+    // The camera leans in toward tonight's location.
     if (!v.reducedMotion) { const c = -(Math.cos(Math.PI * seg(t, 0.2, 2.5)) - 1) / 2; this.shot.at.x = lerp(-0.4, 2.8, c); this.shot.scale = lerp(24, 27.5, c); }
   }
 }

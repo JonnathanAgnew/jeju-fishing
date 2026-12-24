@@ -1,7 +1,7 @@
 // Day/night transition vignettes (~2.5 s, skippable with click, Space or Enter).
 //   morning: sunrise harbor. The avatar walks the dock, hops into the boat, and heads out to sea.
-//   evening: sunset beach. The boat runs ashore, the avatar walks to tonight's location (the Beach Grill, or
-//            the Food Truck parked on the sand) and its lights come on.
+//   evening: sunset beach. The boat runs ashore, the avatar walks to tonight's location (the Beach Grill, the
+//            Food Truck parked on the sand, or the Pier Sunset Restaurant) and its lights come on.
 // In 3D the same story plays on a real set (DawnSet, ShoreSet) that reads this scene's clock.
 // The 2D world is a 240x135 stage drawn at camera zoom 2 (chunky pixels, a big readable avatar);
 // the glass caption card lives on a second UI camera (zoom RENDER_ZOOM, like every other scene). All motion runs off one delta-driven clock.
@@ -12,13 +12,14 @@ import { getGraphicsMode } from '../render3d/graphicsMode';
 import type { DawnSet, ShoreSet } from '../render3d/ScreenBackdrops3D';
 import type { DawnState } from '../render3d/screens/dawn';
 import type { ShoreState } from '../render3d/screens/shore';
+import type { NightLocation } from '../config/truckData';
 import { state } from '../state/GameState';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
 import { frostBehind, light, Shimmer, uiFont, warmCard } from '../ui/screens/shine';
 import { goTo, onKey, text } from '../ui/widgets';
 import {
-  DECK_Y, DOCK_END, DOCK_X, FOOD_TRUCK, HZ, PAN, SKY_W, STALL, TRUCK_HEM, TRUCK_VENT, TRUCK_WINDOW, VH, VW, WATER, ensureVignetteArt, shoreX,
+  DECK_Y, DOCK_END, DOCK_X, FOOD_TRUCK, HZ, PAN, SKY_W, STALL, SUSHI_DECK_Y, SUSHI_HOUSE, SUSHI_LANTERNS, SUSHI_ROOMS, SUSHI_STAND_X, TRUCK_HEM, TRUCK_VENT, TRUCK_WINDOW, VH, VW, WATER, ensureVignetteArt, shoreX,
 } from '../ui/vignette/vignetteArt';
 
 const DAWN_3D = backdropModule<DawnState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DawnSet));
@@ -34,6 +35,8 @@ const UI_Y = 4000; // UI objects live far below the stage, where only the UI cam
 const SCRIM = 46; // height of the soft navy fade behind the caption
 const CARD_H = 30;
 const FADE = { r: 23, g: 20, b: 28 }; // matches goTo()
+
+const OPENS: Record<NightLocation, string> = { grill: 'The Beach Grill opens', truck: 'The Food Truck opens', sushi: 'The Pier Sunset opens' };
 
 interface Point { x: number; y: number; }
 interface Particle { obj: Phaser.GameObjects.Image; vx: number; vy: number; age: number; life: number; a0: number; grow: number; }
@@ -70,7 +73,8 @@ export class TransitionScene extends Phaser.Scene {
   private duskLayers: Phaser.GameObjects.Image[] = [];
   private shade!: Phaser.GameObjects.Rectangle;
   private foam!: Phaser.GameObjects.Graphics;
-  private bulbs: { dot: Phaser.GameObjects.Rectangle; halo: Phaser.GameObjects.Image; color: number; at: number }[] = [];
+  /** String lights or lanterns, each switched on at its own moment. */
+  private bulbs: { show(on: boolean): void; at: number }[] = [];
   /** Light that warms up once the bulbs are on: alpha = heat x peak, flickering like coals where asked. */
   private glows: { img: Phaser.GameObjects.Image; peak: number; flicker: boolean }[] = [];
   private smokeClock = 0;
@@ -126,7 +130,7 @@ export class TransitionScene extends Phaser.Scene {
       const look = { boat: currentBoatLook(), avatar: state.avatar };
       this.set3d = (morning
         ? attachBackdrop<DawnState, DawnSet>(this, { module: DAWN_3D, state: () => look, on3d })
-        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', truck: this.toTruck, cat: state.catCosmetics }), on3d })) as unknown as typeof this.set3d;
+        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', location: this.location, cat: state.catCosmetics }), on3d })) as unknown as typeof this.set3d;
     };
     if (set.get()) { mount(); return; } // fetched while the title was up
     let late = false;
@@ -146,7 +150,7 @@ export class TransitionScene extends Phaser.Scene {
     // Caption: a frosted ice glass card, the day or night number large, with a progress track that
     // fills while the vignette plays so the wait reads as finite.
     const title = kind === 'morning' ? `Day ${state.day}` : `Night ${state.day}`;
-    const sub = kind === 'morning' ? 'Heading out at sunrise' : this.toTruck ? 'The Food Truck opens' : 'The Beach Grill opens';
+    const sub = kind === 'morning' ? 'Heading out at sunrise' : OPENS[this.location];
     const cardY = y0 + GAME_HEIGHT - 8 - CARD_H;
     const t = uiFont(text(this, 20, cardY + 12, title, { scale: 2, origin: [0, 0.5], color: 0xfff0da }), true);
     const st = uiFont(text(this, 20 + t.width + 8, cardY + 13, sub, { scale: 1.05, origin: [0, 0.5], color: 0xf4e2cc }));
@@ -164,7 +168,7 @@ export class TransitionScene extends Phaser.Scene {
     skip.setPosition(px + pw - 8, py + ph / 2);
   }
 
-  private get toTruck(): boolean { return this.data0.next === 'FoodTruck'; }
+  private get location(): NightLocation { return this.data0.next === 'FoodTruck' ? 'truck' : this.data0.next === 'Sushi' ? 'sushi' : 'grill'; }
 
   private skip(): void {
     if (this.t < 0.15) return;
@@ -360,7 +364,7 @@ export class TransitionScene extends Phaser.Scene {
 
     this.add.image(0, HZ, 'vig-beach').setOrigin(0).setDepth(10);
     this.foam = this.add.graphics().setDepth(11);
-    if (this.toTruck) this.buildTruck(); else this.buildStall();
+    ({ grill: () => this.buildStall(), truck: () => this.buildTruck(), sushi: () => this.buildSushi() })[this.location]();
 
     // Night falls over the foreground too; the lamps and glow sit above this shade.
     this.shade = this.add.rectangle(0, 0, VW, VH, PALETTE.indigo).setOrigin(0).setAlpha(0).setDepth(40);
@@ -408,6 +412,26 @@ export class TransitionScene extends Phaser.Scene {
     this.smoke = { x: FOOD_TRUCK.x + TRUCK_VENT.x + 1, y: top + TRUCK_VENT.y, tint: 0xf0eef4, alpha: 0.5 };
   }
 
+  /** The Pier Sunset Restaurant: paper lanterns under the eaves light one by one, then the rooms behind the noren. */
+  private buildSushi(): void {
+    const { x, y, h } = SUSHI_HOUSE, top = y - h;
+    this.add.image(x, y, 'vig-sushi-house').setOrigin(0, 1).setDepth(12);
+    const glow = (key: string, gx: number, gy: number) => this.add.image(gx, gy, key)
+      .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41);
+    SUSHI_LANTERNS.forEach((l, i) => {
+      const lx = x + l.x, ly = top + l.y;
+      this.add.image(lx, ly, 'vig-lantern-off').setOrigin(0.5, 0).setDepth(13);
+      const lit = this.add.image(lx, ly, 'vig-lantern-on').setOrigin(0.5, 0).setDepth(43).setAlpha(0), halo = glow('vig-lantern-glow', lx, ly + 4);
+      this.bulbs.push({ show: (on) => { lit.setAlpha(on ? 1 : 0); halo.setAlpha(on ? 0.6 : 0); }, at: 1.86 + i * 0.12 });
+    });
+    const middle = x + SUSHI_ROOMS.x + SUSHI_ROOMS.w / 2;
+    // Above the night shade, like the lanterns, so the windows read as light sources.
+    const rooms = this.add.image(x + SUSHI_ROOMS.x, top + SUSHI_ROOMS.y, 'vig-sushi-rooms').setOrigin(0).setAlpha(0).setDepth(42);
+    this.glows = [{ img: rooms, peak: 1, flicker: false }, { img: glow('vig-sushi-pool', Math.round(middle), top + SUSHI_DECK_Y + 2), peak: 0.5, flicker: false }];
+    this.stand = { x: x + SUSHI_STAND_X, y: top + SUSHI_DECK_Y + 1 };
+    this.smoke = { x: x + 52, y: top + 2, tint: 0xf0eef4, alpha: 0.28 };
+  }
+
   /** A sagging wire from p0 to p1 with eight bulbs, dark until the location opens. */
   private stringLights(p0: Point, p1: Point, sagPx: number): void {
     const wire = this.add.graphics().setDepth(42);
@@ -423,7 +447,10 @@ export class TransitionScene extends Phaser.Scene {
         .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41);
       const dot = this.add.rectangle(Math.round(q.x), Math.round(q.y) + 1, 2, 2, 0x4a4352).setOrigin(0.5, 0).setDepth(43);
       // Bulbs flick on left to right; the fifth one stutters before catching.
-      this.bulbs.push({ dot, halo, color, at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0) });
+      this.bulbs.push({
+        show: (on) => { dot.setFillStyle(on ? color : 0x4a4352); halo.setAlpha(on ? 0.45 : 0); },
+        at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0),
+      });
     }
   }
 
@@ -472,18 +499,16 @@ export class TransitionScene extends Phaser.Scene {
       this.walker.y = Math.round(lerp(this.hopFrom.y, land.y, p) - Math.sin(p * Math.PI) * 8);
       if (p >= 1) { this.phase = 2; playAvatar(this.walker, 'walk'); }
     }
-    // Beat 3: walk up to the grill or the truck.
+    // Beat 3: walk up to tonight's location.
     if (this.phase === 2 && this.walker) {
       const p = seg(t, HOP_END, WALK_END);
       this.walker.x = Math.round(lerp(land.x, this.stand.x, p));
       this.walker.y = Math.round(lerp(land.y, this.stand.y, p));
       if (p >= 1) { this.phase = 3; playAvatar(this.walker, 'idle'); }
     }
-    // Beat 4: lights on, coals or the serving window glowing, first smoke or steam.
+    // Beat 4: lights on, coals or windows glowing, first smoke or steam.
     for (const b of this.bulbs) {
-      const on = t >= b.at && !(b.at > 2.1 && t < b.at + 0.06 && t > b.at + 0.02);
-      b.dot.setFillStyle(on ? b.color : 0x4a4352);
-      b.halo.setAlpha(on ? 0.45 : 0);
+      b.show(t >= b.at && !(b.at > 2.1 && t < b.at + 0.06 && t > b.at + 0.02));
     }
     const heat = seg(t, 1.9, 2.4);
     const flicker = 0.85 + Math.sin(t * 23) * 0.08 + Math.sin(t * 37) * 0.07;

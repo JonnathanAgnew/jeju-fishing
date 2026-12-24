@@ -59,6 +59,6 @@ export default [
   only(['src/render3d/{backdrop,graphicsMode}.ts'], storage, three, everywhere),
   only(['src/state/SaveSystem.ts'], three, set3d, sceneStart, everywhere),
   only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], storage, three, set3d, everywhere),
-  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/cooking/guestSpotlight.ts'], storage, three, set3d, sceneStart, deadClick, deadTint, everywhere),
+  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/sushi/**/*.ts', 'src/scenes/SushiScene.ts', 'src/ui/cooking/guestSpotlight.ts'], storage, three, set3d, sceneStart, deadClick, deadTint, everywhere),
   only(['tests/**/*.ts'], skipped),
 ];

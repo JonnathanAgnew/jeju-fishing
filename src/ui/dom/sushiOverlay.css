@@ -1,0 +1,178 @@
+/* Pier Sunset Restaurant: indigo cloth, cypress order tags, quiet type. Everything is scoped under .sushi-ui.
+   Positions are canvas-anchored (Npx * --k, N = canvas px, 1 world unit = 2 px); type and controls are in em so they
+   follow UI Scale. Every panel stops growing where it would reach a guest's face or the fillet (min() against --k). */
+
+.sushi-ui {
+  --indigo: #27356b;
+  --indigo-deep: #1a2349;
+  --wave: #f3efe4;
+  --hinoki: #ecd2a4;
+  --hinoki-light: #f8e8c8;
+  --hinoki-dark: #8a5f38;
+  --basalt: #2a2632;
+  --salmon: #e8705a;
+  --yuzu: #f6cf52;
+  --shiso: #3f8a4c;
+  --glass-bg: rgba(243, 239, 228, 0.1);
+  --glass-rim: rgba(243, 239, 228, 0.32);
+  --glass-text: var(--wave);
+  --glass-text-soft: rgba(243, 239, 228, 0.74);
+  --accent: var(--yuzu);
+  --accent-ink: #2e2408;
+  --shadow-tint: 16, 14, 36;
+  --primary-top: #f08468; --primary-bot: #cf5140; --primary-rim: rgba(255, 220, 200, 0.6); --primary-text: #fff8f0;
+}
+.sushi-ui [hidden] { display: none !important; }
+.sushi-ui .g-btn { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sushi-ui .g-btn:disabled { opacity: 0.45; cursor: default; }
+.sushi-ui kbd {
+  font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.3em;
+  border: 1px solid currentColor; opacity: 0.6;
+}
+.sushi-ui img { image-rendering: pixelated; flex: none; }
+
+/* ---------- rail ------------------------------------------------------------------------------------ */
+.sushi-ui .sushi-rail {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(38px * var(--k, 1));
+  padding: 0 calc(10px * var(--k, 1)) calc(4px * var(--k, 1)) calc(14px * var(--k, 1));
+  display: flex; align-items: center; justify-content: space-between; gap: 1em;
+  font-size: min(1em, calc(16.5px * var(--k, 1)));
+  color: var(--wave);
+  background: linear-gradient(180deg, var(--indigo-deep), var(--indigo));
+  /* The cypress pole the tags hang from. */
+  border-bottom: calc(4px * var(--k, 1)) solid #c99a62;
+  box-shadow: 0 calc(2px * var(--k, 1)) 0 var(--hinoki-dark), 0 calc(6px * var(--k, 1)) calc(10px * var(--k, 1)) rgba(16, 14, 36, 0.3);
+}
+.sushi-ui .sushi-rail__facts, .sushi-ui .sushi-rail__end { display: flex; align-items: center; flex: none; white-space: nowrap; }
+.sushi-ui .sushi-rail__facts { gap: 1.5em; font-size: 0.92em; }
+.sushi-ui .sushi-rail__end { gap: 0.4em; }
+.sushi-ui .sushi-stat { display: inline-flex; align-items: baseline; gap: 0.35em; }
+.sushi-ui .sushi-night { font-weight: 700; font-size: 1.1em; margin-right: 0.15em; }
+.sushi-ui .sushi-num { font-weight: 700; }
+.sushi-ui .sushi-soft { color: var(--glass-text-soft); font-weight: 600; }
+.sushi-ui .sushi-star { color: var(--yuzu); }
+.sushi-ui .sushi-streak { padding: 0.1em 0.65em; border-radius: 0.3em; font-weight: 700; color: var(--accent-ink); background: var(--yuzu); }
+.sushi-ui .sushi-close { font-size: 0.86em; padding: 0.36em 0.95em; border-radius: 0.5em; }
+.sushi-ui .sushi-pause { display: flex; }
+.sushi-ui .sushi-pause .pause-hud { width: 1.85em; height: 1.85em; border-radius: 0.5em; }
+
+/* ---------- cypress order tags ----------------------------------------------------------------------- */
+.sushi-ui .sushi-line { position: absolute; left: 0; top: calc(44px * var(--k, 1)); font-size: min(1em, calc(16px * var(--k, 1))); }
+.sushi-ui .sushi-tag {
+  position: absolute; top: 0; width: 16.6em; transform: translateX(-50%);
+  padding: 0.3em 0.65em 0.45em;
+  color: var(--basalt); cursor: pointer;
+  border: 1px solid var(--hinoki-dark); border-radius: 0.15em 0.15em 0.4em 0.4em;
+  /* Straight cypress grain. */
+  background:
+    repeating-linear-gradient(90deg, rgba(138, 95, 56, 0.09) 0 1px, transparent 1px 0.55em, rgba(138, 95, 56, 0.05) 0.55em calc(0.55em + 1px), transparent calc(0.55em + 1px) 1.3em),
+    linear-gradient(180deg, var(--hinoki-light), var(--hinoki));
+  box-shadow: 0 0.12em 0 var(--hinoki-dark), 0 0.6em 1em -0.3em rgba(16, 14, 36, 0.55);
+  transition: top 140ms ease;
+  animation: sushi-tag-in 280ms ease-out both;
+}
+/* Two cords over the pole. */
+.sushi-ui .sushi-tag::before, .sushi-ui .sushi-tag::after {
+  content: ''; position: absolute; bottom: 100%; width: calc(2px * var(--k, 1)); height: calc(12px * var(--k, 1)); background: var(--wave);
+}
+.sushi-ui .sushi-tag::before { left: 1.1em; }
+.sushi-ui .sushi-tag::after { right: 1.1em; }
+.sushi-ui .seat-0 { left: calc(168px * var(--k, 1)); }
+.sushi-ui .seat-1 { left: calc(480px * var(--k, 1)); }
+.sushi-ui .seat-2 { left: calc(792px * var(--k, 1)); }
+.sushi-ui .sushi-tag.is-selected { top: calc(5px * var(--k, 1)); outline: 0.16em solid var(--yuzu); outline-offset: 0; }
+.sushi-ui .sushi-tag > div { display: flex; align-items: center; white-space: nowrap; overflow: hidden; }
+.sushi-ui .sushi-tag__head { gap: 0.4em; font-size: 0.76em; font-weight: 700; color: #6d4a2c; }
+.sushi-ui .sushi-tag__key { min-width: 1.35em; text-align: center; border-radius: 0.25em; color: var(--wave); background: #6d4a2c; }
+.sushi-ui .is-selected .sushi-tag__key { background: var(--indigo); }
+.sushi-ui .sushi-tag__ready { margin-left: auto; padding: 0 0.5em; border-radius: 0.25em; color: #fff; background: var(--shiso); }
+.sushi-ui .sushi-tag__dish { gap: 0.4em; margin-top: 0.1em; font-size: 1.1em; font-weight: 700; line-height: 1.3; }
+.sushi-ui .sushi-tag__dish img { height: 1.2em; width: auto; max-width: 2.6em; object-fit: contain; }
+.sushi-ui .sushi-tag__crave { margin-left: auto; padding: 0 0.45em; border-radius: 0.25em; font-size: 0.84em; color: #fff; background: #c4432f; }
+.sushi-ui .sushi-tag__facts { justify-content: space-between; gap: 0.6em; margin-top: 0.15em; font-size: 0.82em; font-weight: 700; }
+.sushi-ui .sushi-fact { display: inline-flex; align-items: center; gap: 0.3em; flex: none; }
+.sushi-ui .sushi-fact.is-done { color: #2a6a36; }
+.sushi-ui .sushi-fact.is-off { color: #b03a22; }
+.sushi-ui .sushi-mark {
+  width: 1em; height: 1em; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 0.2em; font-size: 0.9em; line-height: 1; font-weight: 800; border: 1px solid rgba(42, 38, 50, 0.45);
+}
+.sushi-ui .sushi-mark.is-done { color: #fff; border-color: var(--shiso); background: var(--shiso); }
+.sushi-ui .sushi-mark.is-off { color: #fff; border-color: #b03a22; background: #b03a22; }
+.sushi-ui .sushi-swatch { width: 0.72em; height: 0.72em; border-radius: 50%; flex: none; background: var(--sw); box-shadow: 0 0 0 1px rgba(42, 38, 50, 0.6); }
+.sushi-ui .sushi-tag__drink { gap: 0.35em; margin-top: 0.25em; padding-top: 0.2em; border-top: 1px solid rgba(138, 95, 56, 0.45); font-size: 0.82em; font-weight: 700; }
+.sushi-ui .sushi-tag__drink img { height: calc(20px * var(--k, 1)); width: auto; }
+.sushi-ui .sushi-tag__zero { margin-left: auto; padding: 0 0.45em; border-radius: 0.25em; font-size: 0.88em; color: #1f5a2c; border: 1px solid currentColor; }
+.sushi-ui .sushi-tag .sushi-fit > * { flex: none; }
+
+/* ---------- tray: what the picked plate needs next ------------------------------------------------------ */
+.sushi-ui .sushi-tray {
+  position: absolute; left: calc(10px * var(--k, 1)); right: calc(10px * var(--k, 1)); bottom: 0;
+  height: calc(82px * var(--k, 1));
+  display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0 1em; overflow: hidden;
+  font-size: min(1em, calc(16px * var(--k, 1)));
+  color: var(--wave); border-radius: 0.5em 0.5em 0 0;
+  border: 1px solid #46558f; border-bottom: 0; border-top: calc(3px * var(--k, 1)) solid #c99a62;
+  background: linear-gradient(180deg, var(--indigo), var(--indigo-deep));
+  box-shadow: 0 0.4em 1.2em -0.2em rgba(16, 14, 36, 0.6);
+}
+.sushi-ui .sushi-tray > * { flex: none; }
+.sushi-ui .sushi-work { display: flex; flex-direction: column; gap: 0.4em; }
+.sushi-ui .sushi-say { font-size: 0.9em; font-weight: 600; white-space: nowrap; }
+.sushi-ui .sushi-row { display: flex; align-items: center; gap: 0.35em; }
+.sushi-ui .sushi-chip { font-size: 0.86em; padding: 0.4em 0.85em; border-radius: 0.5em; box-shadow: none; gap: 0.4em; }
+.sushi-ui .sushi-chip[aria-pressed='true'] { color: var(--basalt); border-color: var(--hinoki-light); background: linear-gradient(180deg, var(--hinoki-light), var(--hinoki)); }
+/* One mark per slice, leaning the way the guide lines do. */
+.sushi-ui .sushi-marks { display: inline-flex; align-items: center; gap: 0.4em; padding-left: 0.4em; font-weight: 700; }
+.sushi-ui .sushi-marks i { width: 0.62em; height: 1.35em; transform: skewX(calc(var(--tilt) * -1)); border-radius: 0.12em; border: 1px dashed rgba(243, 239, 228, 0.6); }
+.sushi-ui .sushi-marks i.is-cut { border: 1px solid #ffb8a4; background: var(--salmon); }
+.sushi-ui .sushi-marks i.is-clean { border: 1px solid #fff0b0; background: var(--yuzu); }
+.sushi-ui .sushi-marks span { margin-left: 0.7em; font-size: 0.9em; }
+.sushi-ui .sushi-parts { display: flex; gap: 0.35em; }
+.sushi-ui .sushi-part {
+  flex-direction: column; gap: 0.1em; padding: calc(4px * var(--k, 1)) 0.4em 0.2em; min-width: 3.9em; border-radius: 0.5em;
+  color: var(--basalt); border-color: var(--hinoki-dark); box-shadow: inset 0 -0.18em 0 rgba(138, 95, 56, 0.5);
+  background: linear-gradient(180deg, var(--hinoki-light), var(--hinoki));
+}
+.sushi-ui .sushi-part img { width: calc(40px * var(--k, 1)); height: calc(32px * var(--k, 1)); }
+.sushi-ui .sushi-part span { font-size: 0.78em; }
+.sushi-ui .sushi-part.is-laid { background: #b9d3a4; border-color: var(--shiso); }
+.sushi-ui .sushi-part.is-wrong { animation: sushi-drop-back 420ms ease-in-out; }
+.sushi-ui .sushi-part.is-wrong img { animation: sushi-hop 420ms cubic-bezier(0.3, 0, 0.5, 1); }
+.sushi-ui .sushi-acts { display: flex; align-items: center; gap: 0.5em; }
+.sushi-ui .sushi-acts__side { display: flex; flex-direction: column; align-items: stretch; gap: 0.35em; }
+.sushi-ui .sushi-act { font-size: 0.82em; padding: 0.36em 0.8em; border-radius: 0.5em; box-shadow: none; justify-content: space-between; }
+.sushi-ui .sushi-poured { font-size: 0.82em; font-weight: 700; text-align: center; color: #b9dca8; }
+.sushi-ui .sushi-serve { padding: 0.75em 1.3em; border-radius: 0.55em; }
+.sushi-ui .sushi-serve.is-ready { outline: 0.16em solid var(--yuzu); outline-offset: 0.1em; }
+
+/* ---------- toast and empty night ---------------------------------------------------------------------- */
+.sushi-ui .sushi-toast {
+  position: absolute; left: 50%; top: calc(283px * var(--k, 1)); transform: translate(-50%, 0.3em);
+  padding: 0.25em 0.95em; border-radius: 0.4em; white-space: nowrap; font-size: min(0.92em, calc(15.5px * var(--k, 1)));
+  color: var(--wave); background: rgba(26, 35, 73, 0.94); border: 1px solid rgba(243, 239, 228, 0.35);
+  opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
+}
+.sushi-ui .sushi-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.sushi-ui .sushi-toast[data-tone='warn'] { color: #ffd6c8; border-color: var(--salmon); }
+.sushi-ui .sushi-toast[data-tone='good'] { color: #d8f4c8; border-color: #8cc47c; }
+
+.sushi-ui .sushi-empty {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 23em; padding: 1.3em 1.6em 1.2em; text-align: center;
+  color: var(--basalt); border: 1px solid var(--hinoki-dark); border-radius: 0.5em;
+  background: linear-gradient(180deg, var(--hinoki-light), var(--hinoki)); box-shadow: 0 0.2em 0 var(--hinoki-dark), 0 1.2em 2.4em -0.6em rgba(16, 14, 36, 0.8);
+}
+.sushi-ui .sushi-empty h2 { margin: 0 0 0.35em; font-weight: 700; font-size: 1.5em; }
+.sushi-ui .sushi-empty p { margin: 0 0 1em; font-weight: 500; line-height: 1.45; }
+
+/* The bar is open on top: the HUD steps back. */
+.sushi-ui.is-busy > * { opacity: 0.3; transition: opacity 140ms ease; }
+.sushi-ui.is-busy button, .sushi-ui.is-busy .sushi-tag { pointer-events: none !important; }
+
+@keyframes sushi-tag-in { from { opacity: 0; margin-top: -0.6em; } to { opacity: 1; margin-top: 0; } }
+@keyframes sushi-drop-back { 0%, 100% { translate: 0; } 20%, 60% { translate: -0.22em; } 40%, 80% { translate: 0.22em; } }
+@keyframes sushi-hop { 0%, 100% { translate: 0; } 35% { translate: 0 -0.7em; } 75% { translate: 0 0.12em; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .sushi-ui *, .sushi-ui *::before { animation: none !important; transition: none !important; }
+}

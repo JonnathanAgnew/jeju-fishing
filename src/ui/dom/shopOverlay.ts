@@ -4,16 +4,19 @@
 //   header bar (Harbor Shop + brass wallet + pause) / glass gear cards (Boat over Beach Grill on the
 //   left, Rod over the Fruit Juicer Stand on the right) with a canvas-anchored clear column between them
 //   for the dock art / boardwalk strip (Locations, then the pier buttons) / bottom nav row.
-// Locations: the Beach Grill, the Food Truck (buy it, then its Smoothie Station) and the locked Pier Sunset
-// Restaurant. Every owned location is a toggle that picks where tonight is served.
+// Locations: the Beach Grill, the Food Truck (buy it, then its Smoothie Station) and the Pier Sunset Restaurant
+// (buy it, then its Full Bar). Every owned location is a toggle that picks where tonight is served.
 // Both card columns follow UI Scale in width too, so Mini opens the view up. Each one is measured and
 // fitted by fitColumn(), so nothing clips. The strip stays on one row: fitStrip() shrinks its type when the
 // tiles would otherwise run past the edge or cut a name short.
 // Gear previews are pixel-art snapshots shown at an integer multiple of their pixel size.
 import Phaser from 'phaser';
+import { FULL_BAR } from '../../config/barData';
+import { SUSHI } from '../../config/sushiData';
 import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
-import { BOATS, GRILL_UPGRADES, JUICER, LOCKED_LOCATIONS, RODS, rodPerk } from '../../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, JUICER, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
+import { sushiNeeds } from '../../systems/SushiCounter';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
 import { snapshotGrill } from '../shop/grillPreview';
@@ -32,6 +35,8 @@ export interface ShopActions {
   buyJuicer(): void;
   buyTruck(): void;
   buySmoothie(): void;
+  buySushi(): void;
+  buyFullBar(): void;
   /** Serve tonight at an owned location. */
   pickLocation(loc: NightLocation): void;
   title(): void;
@@ -103,8 +108,10 @@ function fitStrip(strip: HTMLElement): void {
   strip.style.fontSize = '';
   if (!strip.clientWidth) return;
   const names = [...strip.querySelectorAll<HTMLElement>('.loc__name')];
-  // 1px of slack: both widths are rounded to whole pixels.
-  const fits = () => strip.scrollWidth <= strip.clientWidth + 1 && names.every((n) => n.scrollWidth <= n.clientWidth + 1);
+  // The last tile's edge, not scrollWidth: tiles can run into the strip's end padding without counting as overflow.
+  // 1px of slack: names' widths are rounded to whole pixels.
+  const fits = () => strip.lastElementChild!.getBoundingClientRect().right
+    <= strip.getBoundingClientRect().right - parseFloat(getComputedStyle(strip).paddingRight) + 1 && names.every((n) => n.scrollWidth <= n.clientWidth + 1);
   if (fits()) return;
   let lo = 4, hi = parseFloat(getComputedStyle(strip).fontSize);
   for (let i = 0; i < 7; i++) {
@@ -189,22 +196,35 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     return b;
   };
 
-  /** Something for sale on the strip: its price, or how much is still missing. Unaffordable buys are disabled. */
-  const buyTile = (name: string, cost: number, buy: () => void, cls: string, key: string): HTMLElement => {
-    const short = cost - state.money;
-    const status = short > 0 ? h('span', { class: 'loc__need' }, `need ${money(short)} more`) : h('span', { class: 'loc__price' }, money(cost));
-    const b = glassButton(locText(name, status), buy, { class: `${cls} ${short > 0 ? 'is-locked' : ''}`.trim(), ariaLabel: `Buy ${name} ${money(cost)}` });
-    b.disabled = short > 0;
+  /** Something for sale on the strip: its price, or the one thing still missing, which also disables it. */
+  const buyTile = (name: string, cost: number, buy: () => void, cls: string, key: string, needs?: string | null): HTMLElement => {
+    const short = cost - state.money, missing = needs ?? (short > 0 ? `need ${money(short)} more` : null);
+    const status = missing ? h('span', { class: 'loc__need' }, missing) : h('span', { class: 'loc__price' }, money(cost));
+    const b = glassButton(locText(name, status), buy, { class: `${cls} ${missing ? 'is-locked' : ''}`.trim(), ariaLabel: `Buy ${name} ${money(cost)}` });
+    b.disabled = !!missing;
     b.dataset.loc = key;
     return b;
   };
 
+  /** An owned add-on beside its location. */
+  const chip = (name: string): HTMLElement => h('span', { class: 'loc-chip' }, h('span', { class: 'loc-chip__icon' }, checkIcon()), name);
+
   const truckRow = (): HTMLElement => {
     if (!state.truckOwned) return buyTile('Food Truck', TRUCK.cost, act.buyTruck, 'loc loc--buy', 'truck');
     const extra = state.hasSmoothieStation
-      ? h('span', { class: 'loc-chip' }, h('span', { class: 'loc-chip__icon' }, checkIcon()), SMOOTHIE_STATION.name)
+      ? chip('Smoothies')
       : buyTile(SMOOTHIE_STATION.name, SMOOTHIE_STATION.cost, act.buySmoothie, 'loc-add', 'smoothie');
     return h('div', { class: 'loc-row' }, pickTile('truck', 'Food Truck'), extra);
+  };
+
+  const sushiRow = (): HTMLElement => {
+    if (!state.sushiOwned) {
+      const need = sushiNeeds(state);
+      const missing = need === 'truck' ? 'needs the Food Truck' : need === 'rating' ? `needs a ${SUSHI.minRating.toFixed(1)} rating` : null;
+      return buyTile(SUSHI.name, SUSHI.cost, act.buySushi, 'loc loc--buy', 'sushi', missing);
+    }
+    return h('div', { class: 'loc-row' }, pickTile('sushi', 'Pier Sunset'),
+      state.hasFullBar ? chip(FULL_BAR.name) : buyTile(FULL_BAR.name, FULL_BAR.cost, act.buyFullBar, 'loc-add', 'bar'));
   };
 
   /** Rebuild the strip after a buy or a pick. Keyboard focus stays on the same location. */
@@ -213,9 +233,10 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     locs.replaceChildren(
       pickTile('grill', 'Beach Grill'),
       truckRow(),
-      ...LOCKED_LOCATIONS.map((l) => h('div', { class: 'loc loc--soon' },
-        h('span', { class: 'loc__lock' }, lockIcon()), locText(l.name, 'Coming soon'))));
-    if (at) (locs.querySelector<HTMLElement>(`[data-loc="${at}"]:not(:disabled)`) ?? locs.querySelector<HTMLElement>('[data-loc="truck"]'))?.focus();
+      sushiRow());
+    // A bought add-on leaves a chip, which can't take focus, so focus goes to the location it belongs to.
+    const home = at === 'bar' ? 'sushi' : at === 'smoothie' ? 'truck' : at;
+    if (at) (locs.querySelector<HTMLElement>(`[data-loc="${at}"]:not(:disabled)`) ?? locs.querySelector<HTMLElement>(`[data-loc="${home}"]`))?.focus();
     fitBoardwalk();
   };
 
