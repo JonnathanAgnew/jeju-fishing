@@ -6,17 +6,17 @@ Tune the whole climb, from a raft and a camping grill to a sunset restaurant, so
 a week of repeating the same night. Give the Logbook a page to be proud of. And after the secret ending, let the game go on
 gently for as long as anyone wants.
 
-Needs specs 01 to 09, since it balances everything they add.
+Needs specs 01 to 09b, since it balances everything they add.
 
 ## Part 1: Economy and unlock pacing
 
 Every upgrade, location and drink station together costs about $22,400, leaving out crab pots, boat paint and decals. Spec 06's truck studio is free, so it doesn't count. A rough estimate puts today's prices at 32 to 42 days to own it
 all, with the longest waits at the very end. The targets below shorten that tail.
 
-**The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, regulars, Trending Fish, festivals, shop. It reads
+**The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, regulars, Trending Fish, festivals, volleyball, shop. It reads
 the real config tables and calls the real pay functions, so a changed price changes its answer. Three players, 200 seeded runs each:
 
-| Player | Fish a day | Plate accuracy | Side games | Regulars and festivals |
+| Player | Fish per 90 seconds at sea | Plate accuracy | Side games | Regulars and festivals |
 | --- | --- | --- | --- | --- |
 | Casual | 5 | 75%, rising to 92% by Day 25 | One every third day | Serves whoever comes, ignores favorites |
 | Typical | 7 | 87%, rising to 95% by Day 20 | Two days in three | Hits a favorite or Trending Fish one night in three |
@@ -38,6 +38,8 @@ Accuracy varies by up to 8 points from night to night, so ratings rise and fall 
   smoothie and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
 - **What may not:** fish list prices, the cooking and location pay factors, juice tips, the 1.5x Trending Fish, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
+- **Longer days count.** Spec 02b's days run 90, 120, then 150 seconds, so the same player lands more fish later on, up to what the cooler holds.
+- **Volleyball counts as a side game,** tournament prizes included, inside the 40%.
 - **Festivals are a treat, not a chore.** A festival night with a festival fish earns 1.4 to 2 times a normal one. A typical player who skips every festival and serves no regular
   still has everything for the ending by Day 42.
 - **Every purchase shows.** The Harbor card says what gets better in one line, and the next night's receipt makes it visible.
@@ -71,9 +73,9 @@ Starts when the player sails home from the cove (spec 04). The save is the same 
 
 - **It looks different.** The Harbor keeps a long golden evening, and a small framed Polaroid hangs in the boathouse window. The title's Continue
   button shows a tiny gold sun.
-- **Slow tide:** a switch on the morning Gazette that turns off the 90-second clock (key **T**). The day ends when you say so. It holds at most 40 fish.
+- **Slow tide:** a switch on the morning Gazette that turns off the day's clock (key **T**). The day ends when you say so. It holds at most 40 fish.
   Weather runs on time spent at sea instead of time left: an event starts 30 to 60 seconds in, at most one a day. A rival boat packs up after
-  its usual 90 seconds, and the race counts only what you both caught by then.
+  the day's usual length, and the race counts only what you both caught by then.
 - **Postcards:** each morning one of spec 07's regulars writes with a small wish, tucked into the Gazette, such as "Cook something from the reef tonight" or "Land a Sardine over 0.4 kg".
   Granting it adds the card to an album, opened from the Gazette. Ignoring it does nothing, and none is ever lost.
 - **Legendaries** appear on 30% of days instead of 15%. This is a deliberate gift of the mode, not a reward for watching the ending.
@@ -124,12 +126,12 @@ Unit, in `tests/trophies.test.ts`:
 Unit, in `tests/goldenRetirement.test.ts`:
 
 - [ ] It is off until the player has sailed home, and then stays on through save and load.
-- [ ] A Slow tide day has at most one weather event, starting 30 to 60 seconds in, and a rival catches nothing after 90 seconds.
+- [ ] A Slow tide day has at most one weather event, starting 30 to 60 seconds in, and a rival catches nothing after the day's usual length.
 - [ ] Over 2,000 days Legendaries appear on 30% of them (within 3 points), and on 15% before sailing.
 - [ ] The title's gold sun shows for a save that has sailed, and for no other.
 - [ ] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
 - [ ] Turning it on changes no money, day, gear, rating or trophy.
-- [ ] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day is 90 seconds.
+- [ ] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day has its usual length.
 - [ ] A granted postcard joins the album once, and the Gazette has a button for the album on a sailed save only. An ignored one changes nothing.
 - [ ] Three hundred days in a row each offer a postcard the player can grant with the gear they own.
 - [ ] A save from the version before loads with its progress intact.

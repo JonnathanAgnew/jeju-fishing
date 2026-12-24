@@ -41,6 +41,7 @@ Needs specs 01 to 03, and spec 07 for the Gazette.
 - **A Burnt dish** counts as accuracy 0 in the average and still completes the platter.
 - **Festival fish** cook, pack and slice like others of their tier. They're never a craving, a Trending Fish, a regular's favorite or a Special Order.
 - **They have their own Logbook page.** Existing counts, medals and seals don't need them, so nothing already finished becomes unfinished.
+- **A festival on a derby or race day** keeps both. Spec 09b's tournaments stay out of a festival's way.
 - **Skipping is fine.** Nothing at a festival is needed for an upgrade, a location or the ending. Everything comes round again.
 - **Calm motion:** with the device's reduced motion setting on, fireworks are slow glows with no flash.
 - **Save (next version):** `festivals: { market: number; surf: number }` (nights played). Dates come from the seed. Festival fish use the journal's existing species records.
