@@ -15,7 +15,7 @@ Needs specs 01 and 03.
 2. **When the last condition is met**, the next visit to the Harbor finds the latch hanging open. Nothing announces it.
 3. **Opening it** dims the Harbor and stops the music. Two things lie on faded cloth, and each can be picked up:
    - a **necklace**
-   - a **Polaroid**, showing the cove at sunset. Turn it over to find handwriting on the back, exactly:
+   - a **Polaroid**, showing the cove with the sun low between the palms. Turn it over to find handwriting on the back, exactly:
 
      > Let’s Retire here together… 20 Feb 2020
 
@@ -72,7 +72,7 @@ Screenshots, from a smoke run with a finished save:
 - [ ] `palawan-cove.png`: the lagoon, the house and the Polaroid by the door.
 - [ ] The smoke run opens the box, sails, sails home and heads out for the next day with 0 errors.
 
-The owner looks at all four screenshots before this merges. A passing verifier isn't enough for this one.
+The owner looks at all the screenshots before this merges. A passing verifier isn't enough for this one.
 
 ## Decided by the owner
 

@@ -1,12 +1,14 @@
 // What is inside the old box, and everything after it. Only src/ui/ending/, the two scenes it adds and their 3D
 // sets may import this at runtime, so it stays in chunks that load once the box is opened.
 
-/** Handwritten on the photo's border. Fixed by the owner: never reworded, translated or retyped with plain quotes. */
+/** Handwritten on the photo's back. Fixed by the owner: never reworded, translated or retyped with plain quotes. */
 export const INSCRIPTION = 'Let’s Retire here together… 20 Feb 2020';
-/** The same words as they sit on the border: the line, then the date under it. */
+/** The same words as they sit on the back: the line, then the date under it. */
 export const INSCRIPTION_LINES: [string, string] = ['Let’s Retire here together…', '20 Feb 2020'];
 
 export const SAIL_LABEL = 'Set sail';
+/** Seconds the box takes to fade once its lid shuts. Longer than the gap in a double click, which must not land on the Harbor. */
+export const LID_SEC = 0.45;
 export const TURN_LABEL = 'Turn it over';
 export const STAY_LABEL = 'Not yet';
 
@@ -46,7 +48,7 @@ export const COVE = {
   hammock: { x0: 215, x1: 276, y: 199, sag: 12 },
   house: { x: 352, floor: 215, w: 106, door: 392, frame: { x: 409, y: 188 } },
 };
-/** The piece of the cove that the photo shows: the sunset between the palms, over the hammock. Nobody is in it. */
+/** The piece of the cove that the photo shows: the low sun between the palms, over the hammock. Nobody is in it. */
 export const PHOTO = { x: 170, y: 60, w: 152, h: 152 };
 /** What you see from the door with the photo held up. It stops short of the door, so you aren't in your own view. */
 export const PHOTO_VIEW = { x: 60, y: 45, w: 360, h: 202.5 };

@@ -25,7 +25,7 @@ export function polaroid(): { el: HTMLElement; picture: HTMLElement } {
 export function polaroidBack(): HTMLElement {
   const [line, date] = INSCRIPTION_LINES;
   // One text node per line with a real space between, so the words read, copy and are spoken exactly as written.
-  return h('div', { class: 'keep-polaroid keep-back' }, h('p', { class: 'keep-writing' }, h('span', {}, line), ' ', h('span', {}, date)));
+  return h('div', { class: 'keep-polaroid keep-back', 'aria-hidden': 'true' }, h('p', { class: 'keep-writing' }, h('span', {}, line), ' ', h('span', {}, date)));
 }
 
 /** The pendant: a little rose heart on a silver ring. (x, y) is where it hangs from, in canvas pixels; `s` pixels per step. */

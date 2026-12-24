@@ -841,8 +841,11 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await page.locator('.keep--necklace').focus();
   await page.keyboard.press('Space');
   check(await page.locator('.keep--necklace').getAttribute('aria-pressed') === 'true', "Space didn't pick up the necklace. ROOT CAUSE: onKey() cancels Space, so a button never clicks itself. FIX: click the focused button in boxOverlay.ts.");
-  await click('Not yet');
+  await page.getByRole('button', { name: 'Not yet' }).dblclick({ delay: 40 });
   await page.locator('.keepbox').waitFor({ state: 'detached' });
+  await page.waitForTimeout(300);
+  const under = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.offsetParent !== null).map((d) => d.getAttribute('aria-label') ?? d.className));
+  check(!under.length && await page.evaluate(() => globalThis.__game.scene.isActive('UpgradeShop')), `A double click on "Not yet" also pressed the Harbor behind it: ${JSON.stringify(under)}. ROOT CAUSE: the box's layer went away on the first click. FIX: close() in boxOverlay.ts keeps covering the Harbor for LID_SEC.`);
   await pressBox();
   await click('Set sail');
 

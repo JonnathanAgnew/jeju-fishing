@@ -1,7 +1,7 @@
 // The open box over the dimmed Harbor. Two things lie on the cloth and either can be picked up;
 // the photo turns over. Then set sail, or not yet.
 import type Phaser from 'phaser';
-import { INSCRIPTION, SAIL_LABEL, STAY_LABEL, TURN_LABEL } from '../../config/endingData';
+import { INSCRIPTION, LID_SEC, SAIL_LABEL, STAY_LABEL, TURN_LABEL } from '../../config/endingData';
 import { SaveSystem } from '../../state/SaveSystem';
 import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
@@ -39,6 +39,7 @@ export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => v
   }
   function face(back: boolean): void {
     if (photo.classList.toggle('is-turned', back)) audio.clink();
+    photo.querySelector('.keep-back')!.setAttribute('aria-hidden', String(!back));
     photo.setAttribute('aria-label', back ? `Back of the photo. ${INSCRIPTION}` : 'Photo');
   }
   /** Only one thing is in your hand at a time. */
@@ -55,11 +56,15 @@ export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => v
   const close = () => {
     if (gone) return;
     gone = true;
-    cover(false);
     audio.hinge(false);
-    layer.remove();
-    before?.focus?.({ preventScroll: true });
-    hooks.closed();
+    layer.style.setProperty('--lid', `${LID_SEC}s`);
+    layer.classList.add('is-shutting');
+    scene.time.delayedCall(LID_SEC * 1000, () => {
+      cover(false);
+      layer.remove();
+      before?.focus?.({ preventScroll: true });
+      hooks.closed();
+    });
   };
   const sail = () => {
     if (gone) return;
