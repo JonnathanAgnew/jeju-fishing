@@ -10,8 +10,9 @@ npm run verify
 ```
 
 It runs the type check, lint and repo rules, Vitest, the build, then a headless playthrough that saves screenshots
-to `artifacts/verify/`. Nothing is done, and no pull request opens, until it passes. While working, run just the part
-you need: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run smoke` (needs a fresh `npm run build`).
+to `artifacts/verify/`. Nothing is done, and no pull request opens, until it passes. GitHub runs it again on every
+pull request: merge only when its `verify` check is green. While working, run just the part you need:
+`npm run typecheck`, `npm run lint`, `npm run test`, `npm run smoke` (needs a fresh `npm run build`).
 On a new computer, run `npx playwright install chromium` once.
 
 ## How we work
