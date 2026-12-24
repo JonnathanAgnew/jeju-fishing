@@ -67,14 +67,29 @@
 
 /* ---------- diner tickets -------------------------------------------------------------------------- */
 .cook-ui .cook-ticket {
+  --lift: 0px;
   position: absolute; top: 0;
-  width: 16em;
-  font-size: min(1em, calc(16px * var(--k, 1) * 1.1));
-  transform: translateX(-50%);
-  padding: 0.55em 0.75em 0.45em 0.95em;
+  /* Guests stand 312 canvas px apart, so 304 leaves a gap between tickets at every UI Scale. */
+  width: min(20em, 304px * var(--k, 1));
+  /* Capped so the tallest ticket still ends above the marker over a guest's head (world y 70). */
+  font-size: min(1em, 15.8px * var(--k, 1));
+  line-height: 1.2;
+  transform: translate(-50%, var(--lift));
+  cursor: pointer;
+  transition: transform 140ms ease;
+  animation: cook-ticket-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+/* The paper's torn-edge mask clips everything outside it, so the lit glow hangs on the unmasked ticket. */
+.cook-ui .cook-ticket::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 0.35em 0.35em 0.8em 0.8em;
+  opacity: 0; transition: opacity 160ms ease;
+  box-shadow: 0 0 0.3em 0.05em var(--seat), 0 0 1.5em 0.15em var(--seat);
+}
+.cook-ui .cook-ticket__paper {
+  position: relative;
+  padding: 0.5em 0.7em 0.35em 0.9em;
   border-radius: 0.35em 0.35em 0.8em 0.8em;
   color: var(--paper-ink);
-  cursor: pointer;
   /* Frosted ember glass with a warm wash from the string lights. */
   background:
     linear-gradient(180deg, rgba(255, 214, 160, 0.14) 0%, rgba(255, 255, 255, 0.03) 40%, rgba(0, 0, 0, 0.1) 100%),
@@ -87,24 +102,24 @@
   /* Perforated top edge, torn off the order pad. */
   -webkit-mask: radial-gradient(circle at 50% 0, transparent 0.2em, #000 0.23em) 0 0 / 0.62em 100% repeat-x;
   mask: radial-gradient(circle at 50% 0, transparent 0.2em, #000 0.23em) 0 0 / 0.62em 100% repeat-x;
-  transition: transform 140ms ease, box-shadow 160ms ease;
-  animation: cook-ticket-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+  transition: box-shadow 160ms ease, border-color 160ms ease;
 }
 .cook-ui .cook-ticket[hidden] { display: none; }
 .cook-ui .cook-ticket.seat-0 { left: calc(168px * var(--k, 1)); --seat: #3fc6c0; }
 .cook-ui .cook-ticket.seat-1 { left: calc(480px * var(--k, 1)); --seat: #f39a2b; }
 .cook-ui .cook-ticket.seat-2 { left: calc(792px * var(--k, 1)); --seat: #e86a8a; }
 /* Seat color stripe, matching the marker on that guest's grate. */
-.cook-ui .cook-ticket::before {
+.cook-ui .cook-ticket__paper::before {
   content: ''; position: absolute; left: 0.32em; top: 0.55em; bottom: 0.5em; width: 0.22em;
   border-radius: 1em; background: var(--seat);
   box-shadow: 0 0 0.5em var(--seat);
 }
-.cook-ui .cook-ticket:hover { transform: translateX(-50%) translateY(-1px); }
-.cook-ui .cook-ticket.is-selected {
-  border-color: rgba(106, 244, 255, 0.75);
-  box-shadow: inset 0 0 0 1px rgba(106, 244, 255, 0.45), 0 0 1.1em -0.1em rgba(106, 244, 255, 0.45), 0 0.7em 1.6em -0.5em rgba(6, 4, 18, 0.7);
-}
+.cook-ui .cook-ticket:hover { --lift: -1px; }
+.cook-ui .cook-ticket.is-lit { --lift: -0.3em; z-index: 1; }
+.cook-ui .cook-ticket.is-lit::after { opacity: 1; }
+.cook-ui .cook-ticket.is-lit .cook-ticket__paper { border-color: var(--seat); box-shadow: inset 0 0 0 0.1em var(--seat), inset 0 0 1.1em -0.3em var(--seat); }
+.cook-ui .cook-ticket.is-dim .cook-ticket__paper { border-color: rgba(255, 210, 160, 0.2); }
+.cook-ui .cook-ticket.is-dim .cook-ticket__paper > *, .cook-ui .cook-ticket.is-dim .cook-ticket__paper::before { opacity: 0.68; }
 .cook-ui .cook-ticket__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; font-size: 0.78em; }
 .cook-ui .cook-ticket__guest { color: var(--glass-text-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cook-ui .cook-ticket__tier { color: var(--glass-text-soft); font-weight: 700; }
@@ -117,23 +132,24 @@
 .cook-ui .cook-ticket__fish {
   font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 600;
   font-size: 1.08em; line-height: 1.15;
-  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-top: 0.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.cook-ui .cook-ticket__line { display: flex; align-items: center; justify-content: space-between; gap: 0.4em; margin-top: 0.08em; }
-.cook-ui .cook-ticket__line .cook-ticket__done { flex: none; font-size: 0.7em; }
-.cook-ui .cook-ticket__chips { display: flex; flex-wrap: wrap; gap: 0.25em; margin-top: 0.25em; font-size: 0.72em; }
-.cook-ui .cook-ticket__done, .cook-ui .cook-ticket__add {
-  display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap;
-  padding: 0.12em 0.6em; border-radius: 999px;
+/* Three equal pills. The type stops growing where "Well-Blackened" fills its third of the widest ticket. */
+.cook-ui .cook-ticket__wants {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3em; margin-top: 0.35em;
+  font-size: min(0.68em, 10.2px * var(--k, 1));
+}
+.cook-ui .cook-ticket__pill {
+  display: flex; align-items: center; justify-content: center; gap: 0.3em; white-space: nowrap;
+  padding: 0.16em 0.3em; border-radius: 999px;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 220, 180, 0.2);
 }
-.cook-ui .cook-ticket__add { padding-left: 0.35em; }
 .cook-ui .cook-ticket__done { font-weight: 700; border-color: currentColor; background: rgba(0, 0, 0, 0.18); }
 .cook-ui .done-lightsear { color: #ffd89a; }
 .cook-ui .done-medium { color: #f4a862; }
 .cook-ui .done-wellblackened { color: #e8957a; }
 .cook-ui .cook-ticket__status {
-  margin-top: 0.38em; padding-top: 0.3em;
+  margin-top: 0.36em; padding-top: 0.28em;
   border-top: 1px dashed rgba(255, 220, 180, 0.28);
   font-size: 0.74em; font-weight: 600; color: var(--glass-text-soft);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;

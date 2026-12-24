@@ -1,27 +1,29 @@
-// Harbor Casting Derby: cast at three floating rings, as often as you like, through a wind that changes
-// every time. Hold Space or the left button and let go to set the power, press once more to set the arc.
-// Two modes: Best of 3 (the three best casts are the score; every 7th day it pays a purse) and Practice.
-// Rules and flight: systems/DerbyCast.ts. Tuning: config/derbyData.ts. Money: systems/PierActivities.ts.
+// Harbor Casting Derby: three floating rings, near to far, up to three casts at each, with Kwame, Layla and Kenji
+// casting beside you. Hold Space or the left button and let go to set the power, press once more to set the angle.
+// Every 7th day your score wins a purse. Practice is any ring, no limit, no rivals and nothing saved.
+// Rules and flight: systems/DerbyCast.ts and DerbyRivals.ts. Tuning: config/derbyData.ts. Money: systems/PierActivities.ts.
 import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
 import { CAST, RINGS } from '../config/derbyData';
 import { RENDER_ZOOM } from '../config/gameConfig';
-import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import { attachBackdrop, backdropModule, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { DerbyState } from '../render3d/MinigameBackdrops3D';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
-import { DerbyRound, arcAt, calmPower, medalFor, tri, type CastResult } from '../systems/DerbyCast';
-import { DERBY_EVERY, beginDaily, derbyOpen, finishDerby } from '../systems/PierActivities';
+import { DerbyRound, arcAt, calmPower, fillAfter, fillFor, medalFor, powerAt, tri, type CastResult, type DerbyMode } from '../systems/DerbyCast';
+import { DerbyRivals } from '../systems/DerbyRivals';
+import { DERBY_EVERY, beginDaily, derbyOpen, settleDerby } from '../systems/PierActivities';
 import { makeAvatar } from '../ui/avatarArt';
 import { ROD_COLORS } from '../ui/boatArt';
-import { drawAimLine, drawArm, drawBobber, drawLine, drawMarker, drawRing, drawRod, drawSmear, type Pt } from '../ui/derby/castArt';
+import { drawAimLine, drawArm, drawBobber, drawLine, drawMarker, drawRing, drawRod, drawSmear, type Box, type Pt } from '../ui/derby/castArt';
 import { Port } from '../ui/derby/portArt';
+import { RivalCrew } from '../ui/derby/rivalArt';
 import { DECK, project, screenDir } from '../ui/derby/view';
-import { DerbyOverlay, type DerbyMode } from '../ui/dom/derbyOverlay';
+import { DerbyOverlay } from '../ui/dom/derbyOverlay';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
 const DERBY_3D = backdropModule<DerbyState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.DerbyBackdrop3D));
-const WHIP = 0.2; // seconds from the arc press to the bobber leaving the rod
+const WHIP = 0.2; // seconds from the angle press to the bobber leaving the rod
 const SHOW = 0.8; // a landing stays on show this long
 const REEL = 0.4;
 
@@ -36,7 +38,10 @@ interface Ripple { x: number; z: number; u: number; size: number; }
 export class CastingDerbyScene extends Phaser.Scene {
   private ui!: DerbyOverlay;
   private port!: Port;
+  private set3d!: BackdropHandle<DerbyState>;
   private round!: DerbyRound;
+  private rivals: DerbyRivals | null = null; // null in practice
+  private crew!: RivalCrew;
   private me!: Phaser.GameObjects.Sprite;
   private bay!: Phaser.GameObjects.Graphics; // rings, ripples, markers
   private rod!: Phaser.GameObjects.Graphics;
@@ -45,13 +50,11 @@ export class CastingDerbyScene extends Phaser.Scene {
   private u = 0; // seconds in this phase
   private t = 0;
   private derby = false; // a purse is waiting today
-  private mode: DerbyMode = 'best3';
-  private begun = false;
-  private paid = false;
+  private begun = false; // a cast has left the rod
   private leaving = false;
   private still = false;
   private holder: 'key' | 'mouse' | null = null;
-  private power = 0;
+  private fill = 0; // how full the power tube is; powerAt() of it is the cast's power
   private arc = 0.5;
   private tip: Pt = { x: 0, y: 0 };
   private from: Pt = { x: 0, y: 0 };
@@ -61,6 +64,8 @@ export class CastingDerbyScene extends Phaser.Scene {
   private rest: { x: number; z: number; ring: number; at: { x: number; z: number } } | null = null; // the bobber on the water; on a ring it rides along
   private landed!: CastResult; // the last cast
   private marker: { x: number; z: number } | null = null;
+  /** What each ring covers on screen this frame, in world pixels. The smoke run holds the selector against it. */
+  private ringBoxes: Box[] = [];
   private flash = [0, 0, 0];
   private slow = 1;
   private freeze = 0;
@@ -75,22 +80,22 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cameras.main.fadeIn(300, 240, 248, 240);
     audio.setAmbient('day');
-    this.round = new DerbyRound();
     this.port = new Port(this, this.derby, this.still);
-    attachBackdrop<DerbyState>(this, { module: DERBY_3D, state: () => ({ festive: this.port.festive }), on3d: (on) => { this.port.in3d = on; showArt(this, this.port.scenery, !on); } });
+    this.crew = new RivalCrew(this, this.still);
+    this.set3d = attachBackdrop<DerbyState>(this, { module: DERBY_3D, state: () => ({ festive: this.port.festive, rivals: this.crew.out }), on3d: (on) => { this.port.in3d = on; showArt(this, this.port.scenery, !on); } });
     this.bay = this.add.graphics().setDepth(4);
     const at = project(0, 0, DECK);
     this.me = makeAvatar(this, at.x, at.y).setDepth(15);
     this.rod = this.add.graphics().setDepth(16);
     this.air = this.add.graphics().setDepth(18);
-    this.ui = new DerbyOverlay(this, { onMode: (m) => this.play(m), onLeave: () => this.stop(), onMain: () => this.main(), onAgain: () => this.again() });
+    this.ui = new DerbyOverlay(this, { onMode: (m) => this.play(m), onLeave: () => this.stop(), onMain: () => this.main(), onAgain: () => this.again(), onFreshWind: () => this.freshWind() }, this.still);
     this.menu();
     this.bindInput();
   }
 
   /** The start card with the two modes. */
   private menu(): void {
-    this.reset();
+    this.reset('best3');
     this.setPhase('menu');
     this.ui.showStart({ purse: this.derby, best: state.derbyBestScore, nextDay: this.nextDerby });
   }
@@ -99,25 +104,37 @@ export class CastingDerbyScene extends Phaser.Scene {
   private play(mode: DerbyMode): void {
     if (this.leaving || this.phase !== 'menu') return;
     audio.click();
-    this.mode = mode;
-    this.begin();
+    this.begin(mode);
   }
-  private begin(): void {
-    this.reset();
-    this.ui.start(this.mode);
+  private begin(mode: DerbyMode): void {
+    this.reset(mode);
+    this.ui.start(mode);
     this.ui.board(this.round);
-    this.toReady('Hold Space or the mouse, let go to set the power');
+    if (mode === 'best3') {
+      this.rivals = DerbyRivals.forDay(this.round, state.day, state.derbyRounds);
+      this.rivals.startRing(this.round.aim);
+      this.crew.show(true);
+      this.set3d.sync();
+      this.showStandings();
+    }
+    this.toReady(mode === 'best3' ? 'Hold Space or the mouse, then let go' : 'Point at a ring, hold and let go');
   }
 
   /** A fresh round in place (playing again never restarts the scene). */
-  private reset(): void {
-    this.begun = this.paid = false;
-    this.u = 0; this.holder = null; this.power = 0; this.arc = 0.5;
+  private reset(mode: DerbyMode): void {
+    this.round = mode === 'best3' ? DerbyRound.forDay(state.day, state.derbyRounds) : new DerbyRound('practice');
+    this.rivals = null;
+    this.crew.show(false);
+    this.set3d.sync();
+    this.begun = false;
+    this.u = 0; this.holder = null; this.fill = 0; this.arc = 0.5;
     this.trail = []; this.bits = []; this.ripples = []; this.rest = this.marker = null;
     this.flash = [0, 0, 0]; this.slow = 1; this.freeze = 0;
-    this.round.reset();
-    this.ui.wind(this.round.wind, screenDir(this.round.wind.angle));
+    this.showWind();
   }
+
+  private showWind(fresh = false): void { this.ui.wind(this.round.wind, screenDir(this.round.wind.angle), fresh); }
+  private showStandings(): void { if (this.rivals) this.ui.standings(this.rivals.standings(this.round.score)); }
 
   // ------------------------------------------------------------------ input
 
@@ -163,22 +180,29 @@ export class CastingDerbyScene extends Phaser.Scene {
     });
   }
 
-  /** Face the ring nearest to a spot on screen. */
+  /** Practice: face the ring nearest to a spot on screen. */
   private pick(p: Pt): void {
-    if (this.phase !== 'ready' || p.y < 104 || p.y > 216 || p.x < 170) return;
+    if (this.phase !== 'ready' || this.round.mode !== 'practice' || p.y < 104 || p.y > 216 || p.x < 170) return;
     let best = this.round.aim, bd = 1e9;
     this.round.rings.forEach((r, i) => { const c = r.at(this.round.clock), q = project(c.x, c.z), d = Math.hypot(p.x - q.x, (p.y - q.y) * 1.8); if (d < bd) { bd = d; best = i; } });
     this.setAim(best);
   }
   private setAim(i: number): void {
-    if (this.phase !== 'ready' || i === this.round.aim) return;
-    this.round.aim = i;
+    if (this.phase !== 'ready' || this.round.mode !== 'practice' || i === this.round.aim) return;
+    this.round.face(i);
+    this.showWind(true);
     audio.click();
+  }
+  private freshWind(): void {
+    if (this.phase !== 'ready' || this.round.mode !== 'practice') return;
+    audio.click();
+    this.round.freshWind();
+    this.showWind(true);
   }
 
   private press(by: 'key' | 'mouse'): void {
     if (this.leaving || this.holder) return;
-    if (this.phase === 'ready') { this.holder = by; this.setPhase('power'); this.ui.step('power'); this.ui.message('Let go to set the power'); return; }
+    if (this.phase === 'ready') { this.holder = by; this.setPhase('power'); this.ui.selector.step('power'); this.ui.message('Let go to set the power'); return; }
     if (this.phase === 'arc' && this.u > 0.1) { this.holder = by; this.lockArc(); }
   }
 
@@ -186,34 +210,27 @@ export class CastingDerbyScene extends Phaser.Scene {
     if (this.holder !== by) return;
     this.holder = null;
     if (this.phase !== 'power') return;
-    if (this.u < CAST.tapGrace) { this.toReady('Hold it down a moment to load the rod'); return; }
-    this.power = tri(this.u / CAST.powerSweep);
-    this.ui.power(this.power);
+    if (this.u < CAST.tapGrace) { this.toReady('Hold longer to load the rod'); return; }
+    this.fill = fillAfter(this.u);
+    this.ui.selector.power(this.fill);
     audio.click();
     this.setPhase('arc');
-    this.ui.step('arc');
-    this.ui.message('Press again to set the arc');
+    this.ui.selector.step('arc');
+    this.ui.message('Press again to set the angle');
   }
 
   /** The window lost focus: put the rod down, nothing is spent. */
   private cancel(): void {
     this.holder = null;
-    if (this.phase === 'power' || this.phase === 'arc') this.toReady('Hold to load the rod, let go to set the power');
+    if (this.phase === 'power' || this.phase === 'arc') this.toReady('Hold, then let go to set the power');
   }
 
   private lockArc(): void {
     this.arc = tri(this.u / CAST.arcSweep);
-    this.ui.arc(this.arc);
-    if (!this.begun) {
-      this.begun = true;
-      if (this.mode === 'best3') {
-        if (this.derby) beginDaily('derbyDay'); // today's derby is spent from the first scored cast on
-        this.ui.setStarted();
-      }
-    }
-    audio.whoosh(this.power);
+    this.ui.selector.arc(this.arc);
+    audio.whoosh(this.fill);
     this.setPhase('whip');
-    this.ui.step('off');
+    this.ui.selector.step('off');
     this.ui.message('');
   }
 
@@ -223,8 +240,8 @@ export class CastingDerbyScene extends Phaser.Scene {
   /** Ready for a cast. Without a message, the last landing's lesson stays up. */
   private toReady(msg?: string): void {
     this.setPhase('ready');
-    this.power = 0;
-    this.ui.step('ready');
+    this.fill = 0;
+    this.ui.selector.step('ready');
     if (msg) this.ui.message(msg);
   }
 
@@ -236,12 +253,14 @@ export class CastingDerbyScene extends Phaser.Scene {
     const dt = this.freeze > 0 ? 0 : real * this.slow;
     this.u += dt;
     if (this.phase === 'flight') this.runFlight(dt); else this.round.update(real);
-    if (this.phase === 'power') { this.power = tri(this.u / CAST.powerSweep); this.ui.power(this.power); audio.ratchet(this.power); }
-    else if (this.phase === 'arc') { this.arc = tri(this.u / CAST.arcSweep); this.ui.arc(this.arc); }
+    this.runRivals(real);
+    if (this.phase === 'power') { this.fill = fillAfter(this.u); this.ui.selector.power(this.fill); audio.ratchet(this.fill); }
+    else if (this.phase === 'arc') { this.arc = tri(this.u / CAST.arcSweep); this.ui.selector.arc(this.arc); }
     else if (this.phase === 'whip' && this.u >= WHIP) this.letFly();
     else if (this.phase === 'landed' && this.u >= SHOW) this.setPhase('reel');
     else if (this.phase === 'reel') { audio.ratchet(0.8); if (this.u >= REEL) this.nextCast(); }
-    if (this.phase === 'ready' || this.phase === 'power') this.ui.calm(calmPower(this.round.distanceTo()));
+    if (this.phase === 'ready' || this.phase === 'power') this.ui.selector.calm(fillFor(calmPower(this.round.distanceTo())));
+    this.ui.selector.update(this.t, real);
     if (this.phase === 'summary') this.runSummary(real);
     this.flash = this.flash.map((f) => Math.max(0, f - real * 1.6));
     this.port.update(this.t, real, this.round.wind);
@@ -250,8 +269,30 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.paintAir(dt);
   }
 
+  /** The rivals' quick-casts, on their own clock: nothing here waits for you or holds you up. */
+  private runRivals(dt: number): void {
+    if (this.rivals && this.phase !== 'summary') for (const e of this.rivals.update(dt)) {
+      if (e.kind === 'throw') { this.crew.throw(e.rival, e.ring, e.cast); continue; }
+      this.crew.splash(e.rival, e.cast);
+      const at = this.round.rings[e.ring].at(this.round.clock), x = at.x + e.cast.dx, z = at.z + e.cast.dz;
+      audio.splash(0.08);
+      this.ripples.push({ x, z, u: 0, size: 1.9 });
+      this.spray(x, z, 7, 0.55);
+      this.showStandings();
+    }
+    this.crew.update(this.t, dt, this.round.rings, this.round.clock);
+  }
+
   private letFly(): void {
-    this.round.launch(this.power, arcAt(this.arc));
+    if (!this.begun) {
+      this.begun = true;
+      if (this.round.mode === 'best3') {
+        state.derbyRounds += 1; // from the first cast on, so backing out before it can't fish for kinder rings
+        if (this.derby) beginDaily('derbyDay');
+        this.ui.setStarted();
+      }
+    }
+    this.round.launch(powerAt(this.fill), arcAt(this.arc));
     this.from = { ...this.tip };
     this.trail = [];
     this.setPhase('flight');
@@ -285,8 +326,10 @@ export class CastingDerbyScene extends Phaser.Scene {
     audio.splash(gold ? 0.9 : 0.55);
     this.spray(r.x, r.z, gold ? 46 : hit ? 24 : 18, gold ? 1.5 : 1);
     for (let i = 0; i < 3; i++) this.ripples.push({ x: r.x, z: r.z, u: -i * 0.16, size: gold ? 5 : 3.2 });
-    this.ui.pop(p.x, p.y - 12, r);
+    this.ui.pop(p.x, p.y - 12, r, this.round.best[r.ring]?.points ?? 0);
     this.ui.board(this.round, r);
+    this.showStandings();
+    if (this.round.ringDone) this.rivals?.finishRing();
     if (this.derby) { this.port.judge(r.zone); if (hit) { const joy = gold ? 1 : r.zone === 'inner' ? 0.62 : 0.34; this.port.cheer(joy); audio.cheer(joy); } }
     if (gold) {
       audio.perfect();
@@ -302,18 +345,30 @@ export class CastingDerbyScene extends Phaser.Scene {
   private explain(r: CastResult): string {
     const off = Math.round(Math.abs(r.long)), side = Math.round(Math.abs(r.wide)), push = Math.round(Math.abs(r.drift));
     const wind = push >= 2 ? `the wind ${r.drift > 0 ? 'added' : 'took'} ${push} m` : '';
-    if (r.zone === 'gold') return wind ? `Dead center, and ${wind}` : 'Dead center';
-    const where = side > off ? `${side} m wide` : off < 1 ? 'Nearly dead center' : `${off} m too ${r.long > 0 ? 'long' : 'short'}`;
+    if (r.zone === 'gold') return wind ? `Dead center, ${wind}` : 'Dead center';
+    const where = side > off ? `${side} m wide` : off < 1 ? 'Nearly center' : `${off} m too ${r.long > 0 ? 'long' : 'short'}`;
     if (side > off && side > 1) return r.skipped ? where : `${where}. Lower casts drift less`;
-    if (r.skipped) return `${where}, with a skip off the water`;
+    if (r.skipped) return `${where}, after a skip`;
     return wind ? `${where}, ${wind}` : where;
   }
 
   private nextCast(): void {
     this.rest = null;
-    if (this.landed.zone !== 'miss') this.round.shuffle(this.landed.ring);
-    this.round.newWind();
-    this.ui.wind(this.round.wind, screenDir(this.round.wind.angle));
+    const next = this.round.next();
+    if (next === 'over') { this.showSummary(); return; }
+    if (next === 'ring') {
+      this.marker = null;
+      this.rivals?.startRing(this.round.aim);
+      this.ui.board(this.round);
+      this.showWind(true);
+      this.toReady(`${RINGS[this.round.aim].name}. The wind has changed`);
+      return;
+    }
+    if (this.round.mode === 'practice' && this.landed.zone !== 'miss') { // a hit sets a new puzzle; a miss lets you try again
+      this.round.shuffle(this.landed.ring);
+      this.round.freshWind();
+      this.showWind(true);
+    }
     this.toReady();
   }
 
@@ -325,7 +380,9 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.setPhase('summary');
     this.slow = 1; this.freeze = 0; this.holder = null; this.rest = null; this.trail = [];
     const { medal, cash } = medalFor(this.round.score);
-    this.ui.showCard({ purse: this.derby, medal, cash: this.derby ? cash : 0, round: this.round, best: state.derbyBestScore, nextDay: this.nextDerby, still: this.still });
+    this.crew.show(false);
+    this.set3d.sync();
+    this.ui.showCard({ purse: this.derby, medal, cash: this.derby ? cash : 0, round: this.round, standings: this.rivals!.standings(this.round.score, true), best: state.derbyBestScore, nextDay: this.nextDerby, still: this.still });
     if (!this.derby) { audio.chime(); return; }
     const joy = { none: 0.15, bronze: 0.4, silver: 0.7, gold: 1 }[medal];
     this.port.cheer(joy);
@@ -346,20 +403,17 @@ export class CastingDerbyScene extends Phaser.Scene {
     if (c.u > 2) { this.count = null; this.exit(); }
   }
 
-  /** Save the score, and pay the purse on a derby day: once a round, however it ends. Practice saves nothing. */
-  private settle(): boolean {
-    if (this.mode !== 'best3' || !this.begun || this.paid) return false;
-    this.paid = true;
+  /** Save the score and pay the purse, once a round, however it ends. Practice saves nothing. Returns the cash. */
+  private settle(): number {
     this.round.settle(); // a bobber still in the air counts
-    finishDerby(this.round.score, this.derby ? medalFor(this.round.score).cash : 0);
-    return true;
+    return settleDerby(this.round, this.derby);
   }
 
   /** The card's button: collect, then (by itself, or on a second press) back to the harbor. */
   private main(): void {
     if (this.leaving || this.phase !== 'summary') return;
-    const from = state.money, cash = this.derby ? medalFor(this.round.score).cash : 0;
-    if (!this.settle() || !cash) { this.exit(); return; }
+    const from = state.money;
+    if (!this.settle()) { this.exit(); return; }
     audio.coin();
     const set = this.ui.paid();
     set(from);
@@ -370,15 +424,15 @@ export class CastingDerbyScene extends Phaser.Scene {
     if (this.leaving || this.derby || this.phase !== 'summary') return;
     audio.click();
     this.settle();
-    this.begin();
+    this.begin('best3');
   }
 
-  /** Escape or the corner button: finish a scored round, or go back to the modes, or leave from a card. */
+  /** Escape or the corner button: finish a scored round early, or go back to the modes, or leave from a card. */
   private stop(): void {
     if (this.leaving) return;
     if (this.phase === 'menu' || this.phase === 'summary') { this.exit(); return; }
     audio.click();
-    if (this.mode === 'best3' && this.begun) this.showSummary(); else this.menu();
+    if (this.round.mode === 'best3' && this.begun) this.showSummary(); else this.menu();
   }
 
   private exit(): void {
@@ -397,7 +451,8 @@ export class CastingDerbyScene extends Phaser.Scene {
     const picking = this.phase === 'ready' || this.phase === 'power' || this.phase === 'arc' || this.phase === 'whip';
     const blow = Math.sign(screenDir(r.wind.angle).x) * r.wind.knots / 14;
     if (picking) drawAimLine(g, r.rings[r.aim].at(clock), t);
-    for (let i = r.rings.length - 1; i >= 0; i--) drawRing(g, r.rings[i].def, r.rings[i].at(clock), t, { aimed: picking && i === r.aim, flash: this.flash[i], blow });
+    const only = r.mode === 'best3' && this.phase !== 'menu' && this.phase !== 'summary';
+    for (let i = r.rings.length - 1; i >= 0; i--) this.ringBoxes[i] = drawRing(g, r.rings[i].def, r.rings[i].at(clock), t, { aimed: picking && i === r.aim, flash: this.flash[i], blow, dim: only && i !== r.aim });
     if (this.marker && picking) drawMarker(g, this.marker.x, this.marker.z, t, 1);
     for (const p of this.ripples) {
       p.u += dt * 0.85;
@@ -413,10 +468,10 @@ export class CastingDerbyScene extends Phaser.Scene {
     // Rod angle: 50 = resting over the water, past 90 = back over the shoulder, loaded.
     const arcLift = (this.arc - 0.5) * 22;
     let angle = 52, bend = -14, lean = 0, smear = 0;
-    const loaded = 96 + this.power * 52;
-    if (this.phase === 'power') { angle = mix(60, loaded, clamp01(this.u / 0.16)); bend = 10 + this.power * 34; lean = -Math.round(this.power * 2); if (this.power > 0.9 && !this.still) angle += Math.sin(this.t * 60) * 0.8; }
-    else if (this.phase === 'arc') { angle = loaded + arcLift; bend = 10 + this.power * 30; lean = -Math.round(this.power * 2); }
-    else if (this.phase === 'whip') { const k = clamp01(this.u / WHIP) ** 1.7; angle = mix(loaded + arcLift, arcAt(this.arc) * 0.75, k); bend = mix(10 + this.power * 30, 74 * (0.5 + this.power * 0.5), Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.62)); lean = Math.round(k * 3); smear = Math.sin(k * Math.PI); }
+    const loaded = 96 + this.fill * 52;
+    if (this.phase === 'power') { angle = mix(60, loaded, clamp01(this.u / 0.16)); bend = 10 + this.fill * 34; lean = -Math.round(this.fill * 2); if (this.fill > 0.9 && !this.still) angle += Math.sin(this.t * 60) * 0.8; }
+    else if (this.phase === 'arc') { angle = loaded + arcLift; bend = 10 + this.fill * 30; lean = -Math.round(this.fill * 2); }
+    else if (this.phase === 'whip') { const k = clamp01(this.u / WHIP) ** 1.7; angle = mix(loaded + arcLift, arcAt(this.arc) * 0.75, k); bend = mix(10 + this.fill * 30, 74 * (0.5 + this.fill * 0.5), Math.sin(Math.min(1, k * 1.25) * Math.PI * 0.62)); lean = Math.round(k * 3); smear = Math.sin(k * Math.PI); }
     else if (this.phase === 'flight') { const k = Math.min(1, this.u / 0.5), wob = Math.exp(-this.u * 5) * Math.cos(this.u * 26); angle = mix(arcAt(this.arc) * 0.75, 40, ease(k)); bend = -10 + wob * 42; lean = Math.round(3 * (1 - k * 0.6)); }
     else if (this.phase === 'landed') { angle = 40; bend = -12; lean = 1; }
     else if (this.phase === 'reel') { angle = 58; bend = -34 + Math.sin(this.t * 30) * 3; lean = -1; }

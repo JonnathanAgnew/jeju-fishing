@@ -1,16 +1,17 @@
 // Casting Derby: the harbour mouth on a clear morning, built to the derby's own camera (ui/derby/view), so
 // a point of the bay in metres lands on the same pixel here as project() gives it. Rings, bobber, wind
-// lines, flags, windsock and the crowd stay Phaser. One unit is two metres.
+// lines, flags, windsock, the crowd and the rivals stay Phaser. One unit is two metres.
 import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { AXIS, CAM_H, D0, DECK, F, HORIZON, X0, YAW } from '../../ui/derby/view';
 import { FANS, PIER, POLES } from '../../ui/derby/portArt';
+import { RIVAL_SPOTS } from '../../ui/derby/rivalArt';
 import { boat, makeCanvas, rng, speckle } from '../art/sprites';
 import type { Backdrop3D, PhaserView } from '../backdrop';
 import { boatHull, flat, type Grade, halo, lightRig, lit, RIGS, makeWater, skyDome, tex, waterTime } from '../kit3d';
 import { Boxes, Clouds, merged, put, ridge, shadowOnly, smooth } from './shared';
 
-export interface DerbyState { festive: boolean }
+export interface DerbyState { festive: boolean; rivals: boolean }
 
 const K = 0.5;
 
@@ -39,6 +40,7 @@ export class DerbyBackdrop3D implements Backdrop3D<DerbyState> {
   private moored: { o: THREE.Object3D; ph: number }[] = [];
   private lamps: THREE.Sprite[] = [];
   private crowd!: THREE.Object3D;
+  private rivals!: THREE.Object3D;
   private t = 0;
 
   mount(s: DerbyState): void {
@@ -52,9 +54,10 @@ export class DerbyBackdrop3D implements Backdrop3D<DerbyState> {
     rig.key.position.copy(rig.key.target.position).add(new THREE.Vector3(18, 21, -14));
     this.water = makeWater({ w: 420, d: 300, x: 0, z: -148, sun: new THREE.Vector3(...p.sun), deep: 0x0e5a7c, shallow: 0x35b4b4, sunColor: 0xffe0a0, sky: 0xc4e4ec, alpha: 1 }); scene.add(this.water);
     this.clouds = new Clouds([[-58, 30, 0.5], [-12, 33, 0.7], [52, 28, 0.45], [98, 34, 0.6], [-110, 36, 0.55], [20, 21, 0.3]], -150, 150, 0.62, 0xffffff); scene.add(this.clouds);
-    this.buildTown(); this.buildMoles(); this.buildPier(s.festive); this.buildSails();
+    this.buildTown(); this.buildMoles(); this.buildPier(); this.buildSails();
+    this.syncState(s);
   }
-  syncState(s: DerbyState): void { this.crowd.visible = s.festive; }
+  syncState(s: DerbyState): void { this.crowd.visible = s.festive; this.rivals.visible = s.rivals; }
 
   private buildTown(): void {
     const { scene } = this, r = rng(4), bell = (x: number, c: number, w: number, h: number) => h * Math.exp(-(((x - c) / w) ** 2));
@@ -115,7 +118,7 @@ export class DerbyBackdrop3D implements Backdrop3D<DerbyState> {
     tower(260, 94, 5.2, 0xd8402f); tower(364, 95, 5.5, 0xf8f2e2);
   }
 
-  private buildPier(festive: boolean): void {
+  private buildPier(): void {
     const g = new THREE.Group(); g.position.set(X0 * K, 0, -D0 * K); g.rotation.y = YAW; this.scene.add(g); // local x runs out along the cast, local -z away from the viewer
     const x0 = -44, len = PIER.end - x0, wide = PIER.far - PIER.near;
     const concrete = makeCanvas(len * 8, Math.round(wide * 8), (c, w, h) => {
@@ -143,13 +146,14 @@ export class DerbyBackdrop3D implements Backdrop3D<DerbyState> {
     for (const x of [-2.4, -6.2, -10, -13.8]) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.1, 7, 14), rubber); o.position.set(x * K, 1.05 * K, near + 0.07); o.castShadow = true; g.add(o); rope.add(x * K, 1.72 * K, near + 0.03, 0.05, 0.4, 0.05, 0xd8c8a0); }
     for (const dx of [-0.28, 0.28]) rope.add((-0.2 + dx) * K, 1.05 * K, near + 0.08, 0.06, 2.5 * K, 0.06, 0xe07038);
     for (let i = 0; i < 5; i++) rope.add(-0.2 * K, (0.1 + i * 0.45) * K, near + 0.08, 0.3, 0.05, 0.05, 0xf09a58);
-    for (const [x, z] of [[-2.3, 3.1], [-9.6, 3.1], [-0.9, -3.3], [-14, -3.3]]) { rope.add(x * K, (DECK + 0.42) * K, z * K, 0.36, 0.42, 0.36, 0xd84f30).add(x * K, (DECK + 0.92) * K, z * K, 0.48, 0.14, 0.48, 0xff8a60); }
+    for (const [x, z] of [[-1.25, 3.1], [-9.6, 3.1], [-0.9, -3.3], [-14, -3.3]]) { rope.add(x * K, (DECK + 0.42) * K, z * K, 0.36, 0.42, 0.36, 0xd84f30).add(x * K, (DECK + 0.92) * K, z * K, 0.48, 0.14, 0.48, 0xff8a60); }
     g.add(rope.mesh());
     // Shadows of whoever stands on the deck in Phaser.
     const ghost = shadowOnly(), man = (x: number, z: number) => put(new THREE.CylinderGeometry(0.2, 0.17, 1.4, 7), x * K, DECK * K + 0.7, -z * K), stick = (x: number, z: number, h: number) => put(new THREE.CylinderGeometry(0.035, 0.035, h * K, 5), x * K, (DECK + h / 2) * K, -z * K);
     const fixed = new THREE.Mesh(merged([man(0, 0), stick(1.05, 4, 8.6)]), ghost);
     this.crowd = new THREE.Mesh(merged([...FANS.map(([x, z]) => man(x, z)), ...POLES.map((x) => stick(x, 4, 9.6))]), ghost);
-    fixed.castShadow = this.crowd.castShadow = true; this.crowd.visible = festive; g.add(fixed, this.crowd);
+    this.rivals = new THREE.Mesh(merged(RIVAL_SPOTS.map(([x, z]) => man(x, z))), ghost);
+    fixed.castShadow = this.crowd.castShadow = this.rivals.castShadow = true; g.add(fixed, this.crowd, this.rivals);
   }
 
   /** Yachts out past the lighthouses. */

@@ -1,7 +1,7 @@
 /* Coastal Food Truck: brushed-steel glass and paper order tickets. Everything is scoped under .truck-ui.
-   Distances to the window, boards and oven are canvas-anchored (Npx * --k, N = canvas px, 1 world unit = 2 px);
-   type and controls are in em so they follow UI Scale. Panels that would reach the boards or the oven at the
-   largest UI Scales stop growing at --cap. */
+   Distances to the window, boards and counter are canvas-anchored (Npx * --k, N = canvas px, 1 world unit = 2 px);
+   type and controls are in em so they follow UI Scale. Panels that would reach the boards at the largest UI
+   Scales stop growing at --cap. */
 
 .truck-ui {
   --glass-bg: rgba(22, 30, 40, 0.72);
@@ -105,17 +105,11 @@
   min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .truck-ui .truck-ticket__chips { display: flex; flex-wrap: wrap; gap: 0.22em; margin-top: 0.22em; font-size: 0.72em; }
-.truck-ui .truck-ticket__crust, .truck-ui .truck-ticket__add {
+.truck-ui .truck-ticket__add {
   display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap;
-  padding: 0.1em 0.55em; border-radius: 999px; font-weight: 700;
+  padding: 0.1em 0.55em 0.1em 0.32em; border-radius: 999px; font-weight: 700;
   background: rgba(35, 38, 46, 0.06); border: 1px solid rgba(35, 38, 46, 0.18);
 }
-.truck-ui .truck-ticket__add { padding-left: 0.32em; }
-/* The crust wanted, in the colour of its band on the oven's crust bar. */
-.truck-ui .truck-ticket__crust { color: #2a1404; border-color: rgba(60, 30, 8, 0.4); }
-.truck-ui .truck-ticket__crust.crust-soft { background: #f4d496; }
-.truck-ui .truck-ticket__crust.crust-golden { background: #eaa84a; }
-.truck-ui .truck-ticket__crust.crust-crunchy { background: #b8703a; color: #fff6ea; }
 .truck-ui .truck-ticket__ticks {
   display: flex; flex-wrap: wrap; gap: 0.15em 0.6em; margin-top: 0.32em; padding-top: 0.28em;
   border-top: 1px dashed rgba(35, 38, 46, 0.3);
@@ -134,36 +128,18 @@
   box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(10, 6, 20, 0.45);
 }
 
-/* ---------- shared bits of the lower panels ------------------------------------------------------- */
-.truck-ui .truck-oven, .truck-ui .truck-tray { border-radius: 0.9em; font-size: min(1em, var(--cap)); }
-.truck-ui .truck-oven kbd, .truck-ui .truck-tray kbd, .truck-ui .truck-stand kbd {
+/* ---------- tray: sauces, garnishes, filling, serve ------------------------------------------------- */
+.truck-ui .truck-tray kbd, .truck-ui .truck-stand kbd {
   margin-left: auto; font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
   background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(220, 236, 245, 0.25); color: inherit; opacity: 0.8;
 }
-.truck-ui .truck-oven .g-btn:disabled, .truck-ui .truck-tray .g-btn:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
-
-/* ---------- oven panel, right of the oven ---------------------------------------------------------- */
-.truck-ui .truck-oven {
-  position: absolute; left: calc(270px * var(--k, 1)); bottom: calc(8px * var(--k, 1)); width: calc(150px * var(--k, 1));
-  padding: 0.45em; display: flex; flex-direction: column; gap: 0.28em;
-}
-.truck-ui .truck-oven__note { margin: 0 0 0.05em; padding: 0 0.3em; font-size: 0.7em; font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.truck-ui .truck-oven .g-btn { width: 100%; justify-content: flex-start; gap: 0.4em; padding: 0.42em 0.7em; font-size: 0.8em; white-space: nowrap; }
-.truck-ui .truck-oven__pulls { display: flex; flex-direction: column; gap: 0.28em; }
-/* The door toggle glows like the oven window when it's open. */
-.truck-ui .truck-door.is-open {
-  color: #fff6ec; border-color: rgba(255, 190, 130, 0.65);
-  background: linear-gradient(180deg, #a8461c 0%, #d86a2a 100%);
-  box-shadow: inset 0 0.16em 0.35em rgba(60, 14, 0, 0.55), 0 0 1em -0.2em rgba(255, 120, 40, 0.6);
-}
-
-/* ---------- tray: sauces, garnishes, filling, serve ------------------------------------------------- */
+.truck-ui .truck-tray .g-btn:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
 .truck-ui .truck-tray {
   position: absolute; left: calc(428px * var(--k, 1)); bottom: calc(8px * var(--k, 1)); width: calc(348px * var(--k, 1));
-  padding: 0.45em 0.5em; display: flex; flex-direction: column; gap: 0.3em;
+  border-radius: 0.9em; font-size: min(1em, var(--cap)); padding: 0.45em 0.5em; display: flex; flex-direction: column; gap: 0.3em;
 }
 .truck-ui .truck-tray__row { display: flex; align-items: flex-start; gap: 0.3em; }
-.truck-ui .truck-tray__label { width: 3.9em; flex: none; padding: 0.55em 0 0 0.25em; font-size: 0.72em; font-weight: 700; color: var(--glass-text-soft); }
+.truck-ui .truck-tray__label { width: 4.3em; flex: none; padding: 0.55em 0 0 0.25em; font-size: 0.72em; font-weight: 700; color: var(--glass-text-soft); }
 .truck-ui .truck-tray__chips { display: flex; flex-wrap: wrap; gap: 0.25em; min-width: 0; }
 .truck-ui .truck-chip {
   font-size: 0.76em; padding: 0.38em 0.7em 0.38em 0.45em; gap: 0.38em;
@@ -179,6 +155,16 @@
 .truck-ui .truck-tray__actions .g-btn { font-size: 0.82em; padding: 0.48em 0.9em; gap: 0.5em; }
 .truck-ui .truck-serve { min-width: 7.5em; }
 .truck-ui .truck-serve.is-ready { box-shadow: 0 0 0 0.12em #3cc070, 0 0 1.1em -0.1em rgba(60, 192, 112, 0.8); }
+
+/* ---------- tonight's batch, over the cooling rack at the counter's left end ------------------------- */
+.truck-ui .truck-batch {
+  position: absolute; left: calc(6px * var(--k, 1)); top: calc(248px * var(--k, 1));
+  display: inline-flex; gap: 0.45em; padding: 0.28em 0.75em; white-space: nowrap;
+  font-size: clamp(10px * var(--k, 1), 0.78em, 12.5px * var(--k, 1)); font-weight: 700; color: #f4e2c0;
+}
+.truck-ui .truck-batch[hidden] { display: none; }
+.truck-ui .truck-batch .truck-num { color: #ffd46a; }
+.truck-ui .truck-batch[data-batch='golden'] { color: var(--neon); border-color: rgba(255, 224, 130, 0.8); }
 
 /* ---------- label on the Smoothie Station's cart (world 429, 238) ----------------------------------- */
 .truck-ui .truck-stand {
@@ -214,6 +200,9 @@
 @media (prefers-reduced-motion: reduce) {
   .truck-ui *, .truck-ui *::before { animation: none !important; transition: none !important; }
 }
+
+/* Bread first: nothing to dress or blend until the window opens. */
+.truck-ui.is-baking .truck-tray, .truck-ui.is-baking .truck-stand { display: none; }
 
 /* The Smoothie Station is open on top: the HUD steps back. */
 .truck-ui.is-busy > * { opacity: 0.3; transition: opacity 140ms ease; }

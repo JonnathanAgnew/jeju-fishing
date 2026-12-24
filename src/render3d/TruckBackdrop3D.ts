@@ -1,6 +1,6 @@
 // The Coastal Food Truck in 3D: the view from inside the kitchen, out through the serving window onto a moonlit
-// promenade, a basalt seawall, palms and the sea. Phaser still draws the guests, the rolls in the oven, the crust
-// bars, the prep boards, the Po'Boys and every popup on top, so the set is laid out in Phaser pixels from
+// promenade, a basalt seawall, palms and the sea. Phaser still draws the guests, the window's sash, the
+// dough and loaves, the crust bar, the prep boards, the Po'Boys and every popup on top, so the set is laid out in Phaser pixels from
 // ui/truck/layout: the cabinet fronts and the oven are the plane z = 0, the counter runs back from them to the
 // window wall, and everything outside is placed by where it must show up through the window. Colours and places
 // follow the 2D Lite truck (ui/truck/truckArt), so a graphics switch keeps the same room.
@@ -9,13 +9,13 @@ import type { CatCosmetics } from '../config/catCosmeticsData';
 import { fruitById, type FruitId } from '../config/fruitStandData';
 import { GARNISH_COLORS, GARNISHES, SAUCE_COLORS, SAUCES } from '../config/truckData';
 import { fruitIcon } from '../ui/fruit/fruitArt';
-import { BOARD, LEDGE, OVEN, OVEN_GLASS, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
+import { BENCH, BOARD, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { label, seongsan } from './art/backdrops';
-import { playerCat } from './art/gameArt';
+import { playerCat, swish } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, hex, makeCanvas, rng, speckle } from './art/sprites';
-import { Billboard, box, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U } from './kit3d';
+import { Billboard, box, darkWood, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { WindowCamera } from './windowCamera';
 
@@ -46,8 +46,6 @@ const SEAWALL = onLevel(0, 90, PROMENADE).z, SEAWALL_TOP = at(0, 80, SEAWALL).y;
 const PALMS = SEAWALL - 3;
 const MOON = { x: 432, y: 40 };
 const LAMP_X = 318, PALM_X = [30, 170];
-const DOOR = { x: OVEN.x + 6, top: OVEN.y + 11, hinge: OVEN.y + OVEN.h - 2, w: OVEN.w - 12 };
-const DOOR_OPEN = 1.45;
 const BULB_COLORS = [0xffd27a, 0xff9a5a, 0x8ae8ff, 0xffe8b0, 0xff7aa0];
 const SKY = [0x3a3a7a, 0x262870, 0x161a4c, 0x0a0c2a];
 
@@ -279,68 +277,80 @@ class SmoothieStation extends THREE.Group {
 
 // ---------- the oven ----------
 interface Oven {
-  door: THREE.Group;
   light: THREE.PointLight;
   halo: THREE.Sprite;
-  cavity: THREE.MeshStandardMaterial;
+  brick: THREE.MeshStandardMaterial;
   coils: THREE.MeshBasicMaterial;
-  glass: THREE.MeshStandardMaterial;
   pilot: THREE.MeshBasicMaterial;
 }
 
-/** The oven under the counter: control strip on top, a cavity with two racks, and a glass door hinged at the bottom. */
+function bricks(): Canvas {
+  return makeCanvas(56, 20, (c) => {
+    const r = rng(33);
+    c.fillStyle = '#241612'; c.fillRect(0, 0, 56, 20);
+    for (let row = 0; row < 4; row++) for (let i = -1; i < 4; i++) {
+      c.fillStyle = ['#7a4838', '#6a3e30', '#845040'][Math.floor(r() * 3)]; c.fillRect(i * 14 + (row % 2) * 7 + 1, row * 5 + 1, 13, 4);
+    }
+  });
+}
+
+/** The deck oven under the counter: control strip on top, and an open brick mouth over a pale stone deck. */
 function buildOven(root: THREE.Object3D): Oven {
-  const o = OVEN, g = OVEN_GLASS, F = 0.25;
+  const o = OVEN, m = OVEN_MOUTH, F = 0.25;
   const body = steel(0x5a6672, [1, 1]), dark = flat(0x1c2228, 0.6), chrome = new THREE.MeshStandardMaterial({ color: 0xd4dee4, roughness: 0.25, metalness: 0.4 });
-  // Housing round the door, proud of the cupboards.
-  root.add(slab(o.x, o.y, o.x + o.w, DOOR.top, F, 0.5, body), slab(o.x, DOOR.top, DOOR.x, DOOR.hinge, F, 0.5, body),
-    slab(DOOR.x + DOOR.w, DOOR.top, o.x + o.w, DOOR.hinge, F, 0.5, body), slab(o.x, DOOR.hinge, o.x + o.w, o.y + o.h, F, 0.5, body));
-  root.add(slab(o.x + 2, o.y + 2, o.x + o.w - 2, o.y + 10, F + 0.02, 0.04, dark));
-  for (const x of [o.x + 12, o.x + 26]) {
-    const d = new THREE.Mesh(new THREE.CylinderGeometry(3.2 * U, 3.2 * U, 0.16, 14).rotateX(Math.PI / 2), chrome); d.position.set(wx(x), wy(o.y + 6.5), F + 0.1); root.add(d);
+  // Housing round the mouth, proud of the cupboards.
+  root.add(slab(o.x, o.y, o.x + o.w, m.y, F, 0.5, body), slab(o.x, m.y, m.x, m.y + m.h, F, 0.5, body),
+    slab(m.x + m.w, m.y, o.x + o.w, m.y + m.h, F, 0.5, body), slab(o.x, m.y + m.h, o.x + o.w, o.y + o.h, F, 0.5, body));
+  root.add(slab(o.x + 2, o.y + 1, o.x + o.w - 2, o.y + 8, F + 0.02, 0.04, dark));
+  for (const x of [o.x + 14, o.x + 28]) {
+    const d = new THREE.Mesh(new THREE.CylinderGeometry(1.8 * U, 1.8 * U, 0.12, 14).rotateX(Math.PI / 2), chrome); d.position.copy(at(x, o.y + 6.2, F + 0.08)); root.add(d);
   }
   const pilot = glowing(0xff8a2a, 1);
-  root.add(slab(o.x + o.w - 12, o.y + 5, o.x + o.w - 8, o.y + 8, F + 0.05, 0.02, pilot));
+  root.add(slab(o.x + o.w - 12, o.y + 3, o.x + o.w - 8, o.y + 6, F + 0.05, 0.02, pilot));
+  // A bright lip round the mouth, thickest along the bottom where the tray slides over it.
+  root.add(slab(m.x - 2, m.y - 2, m.x + m.w + 2, m.y, F + 0.06, 0.1, chrome), slab(m.x - 2, m.y, m.x, m.y + m.h, F + 0.06, 0.1, chrome),
+    slab(m.x + m.w, m.y, m.x + m.w + 2, m.y + m.h, F + 0.06, 0.1, chrome), slab(m.x - 2, m.y + m.h, m.x + m.w + 2, m.y + m.h + 2, F + 0.1, 0.14, chrome));
+  root.add(slab(OVEN_BAR.x, OVEN_BAR.y + 1, OVEN_BAR.x + OVEN_BAR.w, OVEN_BAR.y + OVEN_BAR.h, F + 0.16, 0.12, chrome));
 
-  // The cavity, built to real size so the eye looks into it and onto the racks. Its walls meet the housing, so the
-  // open door shows no slit to the sky.
-  const cavity = new THREE.MeshStandardMaterial({ color: 0x3a2a26, roughness: 0.7, emissive: 0xff5a1a, emissiveIntensity: 0 });
-  const xL = wx(DOOR.x), xR = wx(DOOR.x + DOOR.w), yT = wy(DOOR.top), yB = wy(DOOR.hinge), z0 = -F, z1 = -2.4;
+  // Built to real size, so the eye looks down onto the stone. Its walls meet the housing, so no sky shows through.
+  const brick = new THREE.MeshStandardMaterial({ map: tex(bricks(), { repeat: [3, 1] }), roughness: 0.9, emissive: 0xff5a1a, emissiveIntensity: 0 });
+  const stone = new THREE.MeshStandardMaterial({ map: tex(speckle(['#b89a7c', '#c8ac8c', '#a4866a', '#927458'], 32, 12, 0.6), { repeat: [4, 1] }), roughness: 0.95 });
+  const xL = wx(m.x), xR = wx(m.x + m.w), yT = wy(m.y), yB = wy(m.y + m.h), z0 = -F, z1 = -2.8;
   const cw = xR - xL, ch = yT - yB, cd = z0 - z1, mx = (xL + xR) / 2, my = (yT + yB) / 2, mz = (z0 + z1) / 2;
-  root.add(box(cw, ch, 0.1, cavity, mx, my, z1), box(0.1, ch, cd, cavity, xL, my, mz), box(0.1, ch, cd, cavity, xR, my, mz), box(cw, 0.1, cd, cavity, mx, yT, mz), box(cw, 0.1, cd, cavity, mx, yB, mz));
-  // Rack rails sit where the 2D ones are, 6 px under each rack line.
-  const rods = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.03, 0.03, 1, 5).rotateX(Math.PI / 2), chrome, o.rackY.length * 13);
-  const m4 = new THREE.Matrix4();
-  o.rackY.forEach((ry, r) => {
-    const y = wy(ry + 6);
-    root.add(box(cw, 0.06, 0.06, chrome, mx, y, z0 - 0.1), box(cw, 0.06, 0.06, chrome, mx, y, z1 + 0.15));
-    for (let i = 0; i < 13; i++) rods.setMatrixAt(r * 13 + i, m4.makeScale(1, 1, cd - 0.25).setPosition(xL + 0.25 + (i * (cw - 0.5)) / 12, y, mz));
-  });
-  root.add(rods);
+  root.add(box(cw, ch, 0.1, brick, mx, my, z1), box(0.1, ch, cd, brick, xL, my, mz), box(0.1, ch, cd, brick, xR, my, mz), box(cw, 0.1, cd, brick, mx, yT, mz), box(cw, 0.1, cd, stone, mx, yB, mz));
   const coils = new THREE.MeshBasicMaterial({ color: 0x141010 });
-  const coil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, cw - 0.4, 6).rotateZ(Math.PI / 2), coils, 4);
-  [[yT - 0.15, -0.8], [yT - 0.15, -1.7], [yB + 0.15, -0.8], [yB + 0.15, -1.7]].forEach(([y, z], i) => coil.setMatrixAt(i, m4.makeTranslation(mx, y, z)));
+  const coil = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, cw - 0.4, 6).rotateZ(Math.PI / 2), coils, 3), m4 = new THREE.Matrix4();
+  [-0.7, -1.4, -2.1].forEach((z, i) => coil.setMatrixAt(i, m4.makeTranslation(mx, yT - 0.15, z)));
   root.add(coil);
-  const light = new THREE.PointLight(0xff8236, 0, 10, 1.5); light.position.set(mx, my, -1.0); root.add(light);
-  const glow = halo(0xff7a2a, 7, 0); glow.position.set(mx, my, 0.6); root.add(glow);
+  const light = new THREE.PointLight(0xff8236, 0, 12, 1.4); light.position.set(mx, my + 0.4, -1.0); root.add(light);
+  const glow = halo(0xff7a2a, 9, 0); glow.position.set(mx, my, 0.6); root.add(glow);
+  return { light, halo: glow, brick, coils, pilot };
+}
 
-  // Door, built from its hinge: frame round the smoked glass, the handle along its top.
-  const door = new THREE.Group(); door.position.set(wx(DOOR.x + DOOR.w / 2), wy(DOOR.hinge), F + 0.06); root.add(door);
-  const W = DOOR.w * U, ly = (py: number) => (DOOR.hinge - py) * U, frame = steel(0x6a7682), T = 0.12;
-  const gx0 = (g.x - DOOR.x - DOOR.w / 2) * U, gx1 = (g.x + g.w - DOOR.x - DOOR.w / 2) * U;
-  door.add(box(W, ly(DOOR.top) - ly(g.y), T, frame, 0, (ly(DOOR.top) + ly(g.y)) / 2, 0), box(W, ly(g.y + g.h), T, frame, 0, ly(g.y + g.h) / 2, 0));
-  door.add(box(gx0 + W / 2, ly(g.y) - ly(g.y + g.h), T, frame, (gx0 - W / 2) / 2, (ly(g.y) + ly(g.y + g.h)) / 2, 0));
-  door.add(box(W / 2 - gx1, ly(g.y) - ly(g.y + g.h), T, frame, (gx1 + W / 2) / 2, (ly(g.y) + ly(g.y + g.h)) / 2, 0));
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1a0e0c, transparent: true, opacity: 0.5, roughness: 0.08, metalness: 0.1, emissive: 0xff7a24, emissiveIntensity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const pane = new THREE.Mesh(new THREE.PlaneGeometry(gx1 - gx0, ly(g.y) - ly(g.y + g.h)), glass); pane.position.set((gx0 + gx1) / 2, (ly(g.y) + ly(g.y + g.h)) / 2, 0); pane.renderOrder = 3; door.add(pane);
-  const shine = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.08, depthWrite: false });
-  for (const [x, w] of [[16, 6], [26, 3], [72, 5]]) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(w * U, (g.h - 2) * U), shine); s.position.set(gx0 + x * U, pane.position.y, 0.01); s.rotation.z = -0.28; s.renderOrder = 4; door.add(s);
-  }
-  const hy = ly(DOOR.top + 2.5);
-  door.add(box(W - 16 * U, 0.14, 0.14, chrome, 0, hy, 0.3));
-  for (const s of [-1, 1]) door.add(box(0.1, 0.1, 0.26, chrome, s * (W / 2 - 10 * U), hy, 0.15));
-  return { door, light, halo: glow, cavity, coils, glass, pilot };
+// ---------- the workbench ----------
+/**
+ * Floured maple boards on a stout frame, for the Batch Bake. Its top is level and covers the same pixels as the 2D bench,
+ * so the dough and loaves Phaser draws lie on it; that puts its front edge well out in the kitchen.
+ */
+function buildBench(): THREE.Group {
+  const g = new THREE.Group(), b = BENCH, back = 0.5, eyeDrop = (py: number) => EYE.up - wy(py);
+  const front = EYE.back - (EYE.back - back) * (eyeDrop(b.y) / eyeDrop(b.y + b.h)), lip = b.y + b.h;
+  const near = at(b.x, lip, front), top = near.y, right = wx(720) * depthScale(front), w = right - near.x, mid = near.x + w / 2;
+  const boards = new THREE.MeshStandardMaterial({ map: tex(maple(), { repeat: [2, 1] }), roughness: 0.85 }), side = wood([3, 0.4]);
+  g.add(box(w, 0.4, front - back, [side, side, boards, side, side, side], mid, top - 0.2, (front + back) / 2));
+  g.add(slab(b.x, lip + 1, 720, lip + b.edge, front + 0.02, 0.2, side));
+  const leg = darkWood([0.3, 1]);
+  g.add(slab(b.x + 8, lip + b.edge, b.x + 22, 330, front - 0.1, 0.6, leg), slab(b.x + 150, lip + b.edge, b.x + 164, 330, front - 0.1, 0.6, leg));
+  return g;
+}
+/** Long planks dusted with flour where the dough goes. */
+function maple(): Canvas {
+  return makeCanvas(128, 70, (c) => {
+    const r = rng(45);
+    for (let y = 0; y < 70; y++) { c.fillStyle = y % 14 === 13 ? '#8e6030' : y % 28 < 14 ? '#c08c50' : '#b88448'; c.fillRect(0, y, 128, 1); }
+    for (let i = 0; i < 150; i++) { c.fillStyle = r() < 0.5 ? '#a87440' : '#cc9a5e'; c.fillRect(Math.floor(r() * 128), Math.floor(r() * 5) * 14 + Math.floor(r() * 13), 6 + Math.floor(r() * 18), 1); }
+    for (let i = 0; i < 260; i++) { c.fillStyle = '#f0e2c4'; c.fillRect(Math.floor(r() * 128), Math.floor(r() * 70), 1, 1); }
+  });
 }
 
 // ---------- the set ----------
@@ -351,13 +361,11 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   readonly grade: Grade = { focus: 0.36, blur: 0.7, exposure: 0.84, sat: 1.1, bloom: 0.42, tint: 0xfff4ec, cool: 0x787c92, warm: 0x90806c };
 
   private t = 0;
-  private lit = true;
-  private live: TruckLive = { doorOpen: false, glow: 0, guests: [] };
-  /** False until the scene's first setLive(): the door and glow snap to it then, so a graphics switch shows no swing. */
-  private steered = false;
-  private doorK = 0;
+  private live!: TruckLive;
   private glow = 0;
   private oven!: Oven;
+  private bench!: THREE.Group;
+  private lamp!: THREE.PointLight;
   private station: SmoothieStation | null = null;
   private cat: Card | null = null;
   private catKey = '';
@@ -377,13 +385,15 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     this.buildAwning(bulbs);
     this.buildKitchen();
     this.oven = buildOven(this.scene);
+    this.bench = buildBench();
+    this.scene.add(this.bench);
     this.buildBulbs(bulbs);
+    this.live = s.live;
+    this.glow = s.live.glow;
     this.syncState(s);
   }
 
   syncState(s: TruckSetState): void {
-    this.lit = s.lit;
-    if (!this.steered) { this.live = { ...this.live, doorOpen: s.doorOpen }; this.snapDoor(s.doorOpen); }
     if (s.smoothie) {
       if (!this.station) { this.station = new SmoothieStation(); this.scene.add(this.station); }
       this.station.visible = true;
@@ -393,23 +403,17 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   }
 
   /** Everything that changes from frame to frame. */
-  setLive(l: TruckLive): void {
-    if (!this.steered) { this.steered = true; this.glow = this.lit ? THREE.MathUtils.clamp(l.glow, 0, 1) : 0; this.snapDoor(l.doorOpen); }
-    this.live = l;
-  }
+  setLive(l: TruckLive): void { this.live = l; }
 
-  private snapDoor(open: boolean): void { this.doorK = open ? 1 : 0; this.poseDoor(); }
-  private poseDoor(): void { const k = this.doorK; this.oven.door.rotation.x = k * k * (3 - 2 * k) * DOOR_OPEN; }
-
-  /** Your cat naps at the far end of the counter, past the last prep board. */
+  /** Your cat sits at the far end of the counter, past the last prep board. */
   private setCat(look: CatCosmetics): void {
     const key = JSON.stringify(look);
     if (key === this.catKey) return;
     this.catKey = key;
     if (this.cat) { this.scene.remove(this.cat); this.cat.free(); disposeTree(this.cat); }
     const p = onLevel(SEAT_X[2] + BOARD.w / 2 + 16, OVEN.y - 5, COUNTER);
-    this.cat = new Card(40, 28, depthScale(p.z), 0.42, 'a', () => playerCat(look, { pose: 'nap' }));
-    this.cat.show('b', () => playerCat(look, { pose: 'nap', t: 0.7 }));
+    this.cat = new Card(40, 28, depthScale(p.z), 0.42, 'blink', () => playerCat(look, { blink: true }));
+    for (const [name, frame] of swish((i) => playerCat(look, { t: i / 5 + 0.01 }))) this.cat.show(name, () => frame);
     this.cat.position.copy(p); this.scene.add(this.cat);
   }
 
@@ -505,7 +509,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   private buildKitchen(): void {
     const s = this.scene, wall = steel(0x4a5662, [8, 1]), trim = steel(0xd0dae0, [12, 1]);
     // Warm kitchen light that dies out before the promenade, so the night outside stays moonlit.
-    const lamp = new THREE.PointLight(0xffd6a8, 60, 30, 1.2); lamp.position.set(0, 1, 6); s.add(lamp);
+    this.lamp = new THREE.PointLight(0xffd6a8, 60, 30, 1.2); this.lamp.position.set(0, 1, 6); s.add(this.lamp);
 
     // Window wall: steel round the opening, a warm strip light over it, the ledge under it.
     s.add(slab(-40, -40, 520, WINDOW.y, WALL, 0.3, wall), slab(-40, WINDOW.y, WINDOW.x, LEDGE.y + LEDGE.h, WALL, 0.3, wall), slab(WINDOW.x + WINDOW.w, WINDOW.y, 520, LEDGE.y + LEDGE.h, WALL, 0.3, wall));
@@ -526,7 +530,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     // Cold rail in the first gap: a steel well of crushed ice for the filling.
     const rx0 = SEAT_X[0] + BOARD.w / 2 + 5, rx1 = SEAT_X[1] - BOARD.w / 2 - 5;
     const ice = new THREE.MeshStandardMaterial({ map: tex(speckle(['#a8cce6', '#ffffff', '#d4ecfa', '#7ea4c4'], 16, 3, 0.7), { repeat: [4, 2] }), roughness: 0.3, emissive: 0x1a3a5a, emissiveIntensity: 0.4 });
-    this.inset(rx0, rx1, BOARD.y - 6, OVEN.y, ice, 0.06);
+    this.inset(rx0, rx1, BOARD.y - 6, OVEN.y, ice);
     // Sauce corner: squeeze bottles at the back, the garnishes in pans at the front.
     const rim = steel(0xc8d4dc);
     SAUCES.forEach((sauce, i) => {
@@ -538,7 +542,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     });
     GARNISHES.filter((g) => g !== 'None').forEach((g, i) => {
       const top = new THREE.MeshStandardMaterial({ map: tex(speckle([hex(GARNISH_COLORS[g]), '#f4f0dc', hex(GARNISH_COLORS[g]), '#2a3a2a'], 16, 7 + i, 0.6)), roughness: 0.8 });
-      this.inset(mx0 + 4 + i * 24, mx0 + 26 + i * 24, OVEN.y - 10, OVEN.y, top, 0.02, rim);
+      this.inset(mx0 + 4 + i * 24, mx0 + 26 + i * 24, OVEN.y - 10, OVEN.y, top, rim);
     });
 
     // Cupboards under the counter, with the oven's hole left open, and a diamond-plate kick plate.
@@ -549,11 +553,11 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     s.add(slab(-40, 254, 520, 300, 0.14, 0.14, new THREE.MeshStandardMaterial({ map: tile(diamondPlate(), 70, 6), roughness: 0.5, metalness: 0.3 })));
   }
 
-  /** A pan sunk into the counter top, flush with it, covering Phaser x0-x1 and y0-y1 (y1 at the front edge). */
-  private inset(x0: number, x1: number, y0: number, y1: number, fill: THREE.Material, drop: number, rim: THREE.Material = steel(0x262e36)): void {
+  /** A pan set in the counter top, its filling just proud of the steel so it shows, covering Phaser x0-x1 and y0-y1 (y1 at the front edge). */
+  private inset(x0: number, x1: number, y0: number, y1: number, fill: THREE.Material, rim: THREE.Material = steel(0x262e36)): void {
     const back = onLevel((x0 + x1) / 2, y0, COUNTER).z, fz = onLevel((x0 + x1) / 2, y1, COUNTER).z, mz = (back + fz) / 2, k = depthScale(mz);
     const w = (x1 - x0) * U * k, d = fz - back, x = at((x0 + x1) / 2, 0, mz).x, l = 1.5 * U * k;
-    this.scene.add(box(w, 0.1, d, [rim, rim, fill, rim, rim, rim], x, COUNTER - drop - 0.05, mz));
+    this.scene.add(box(w, 0.1, d, [rim, rim, fill, rim, rim, rim], x, COUNTER - 0.04, mz));
     for (const [bw, bd, bx, bz] of [[w, l, x, back], [w, l, x, fz], [l, d, x - w / 2, mz], [l, d, x + w / 2, mz]]) this.scene.add(box(bw, 0.05, bd, rim, bx, COUNTER + 0.01, bz));
   }
 
@@ -573,23 +577,26 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     this.t += dt;
     const t = this.t, still = view.reducedMotion, o = this.oven;
     // The eye drifts a little with the pointer: the night slides behind the window while the kitchen stays put.
-    this.camera.eye.set(still ? 0 : view.look.x * 0.45, EYE.up + (still ? 0 : view.look.y * 0.18), EYE.back);
+    // It holds nearly still at the workbench, which stands so close that the dough would slide about on it.
+    const { bench, glow } = this.live, sway = still ? 0 : 1 - 0.85 * bench;
+    this.camera.eye.set(view.look.x * 0.45 * sway, EYE.up + view.look.y * 0.18 * sway, EYE.back);
     this.camera.frame(view);
 
-    this.doorK += THREE.MathUtils.clamp((this.live.doorOpen ? 1 : 0) - this.doorK, -dt * 4, dt * 4);
-    this.poseDoor();
-    const open = this.doorK * this.doorK * (3 - 2 * this.doorK);
-    const target = this.lit ? THREE.MathUtils.clamp(this.live.glow, 0, 1) : 0;
-    this.glow += (target - this.glow) * Math.min(1, dt * 3);
+    // The bench rolls away downward as the Smoothie Station it hid comes up.
+    this.bench.visible = bench > 0;
+    this.bench.position.y = -5 * (1 - bench);
+    // At its usual height the kitchen light would burn a hole in boards this close to it.
+    this.lamp.position.set(5 * bench, 1 + 4.5 * bench, 6);
+    if (this.station) this.station.position.y = -7 * bench;
+    this.glow += (glow - this.glow) * Math.min(1, dt * 3);
     const g = this.glow, flick = g > 0 ? 0.94 + Math.sin(t * 9) * 0.03 + Math.sin(t * 23) * 0.03 : 0;
     o.light.intensity = 24 * g * flick;
-    o.cavity.emissiveIntensity = 0.55 * g * flick;
+    o.brick.emissiveIntensity = 0.3 * g * flick;
     o.coils.color.setRGB(0.08 + 2.3 * g, 0.06 + 0.6 * g, 0.06 + 0.12 * g);
-    o.glass.emissiveIntensity = (0.08 + 0.4 * g) * flick * (1 - open);
-    o.halo.material.opacity = 0.2 * g * flick * (1 - open * 0.5);
-    o.pilot.color.setHex(this.lit ? 0xff8a2a : 0x3a2420).multiplyScalar(this.lit ? 1.8 : 1);
+    o.halo.material.opacity = 0.16 * g * flick;
+    o.pilot.color.setHex(glow > 0 ? 0xff8a2a : 0x3a2420).multiplyScalar(glow > 0 ? 1.8 : 1);
 
-    this.cat?.frame(Math.floor(t / 1.6) % 2 ? 'b' : 'a');
+    this.cat?.frame(t % 6.1 < 0.15 ? 'blink' : `s${Math.floor(t * 5) % 8}`);
     if (!still) this.palms.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.5 + i * 1.7) * 0.025; });
     this.lamps.forEach((l, i) => l.tick(t, i));
     this.bulbBase.forEach((c, i) => this.bulbs.setColorAt(i, this.col.copy(c).multiplyScalar(0.86 + 0.14 * Math.sin(t * 2 + i * 1.9))));

@@ -75,6 +75,8 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v10 -> v11: adds the cat's expression (fromSave() starts it at Normal) and `bakedBefore`. The derby scores one best cast per ring, so gold
+ * went from 1,750 points to 1,400 and best scores shrink with it.
  * v9 -> v10: adds rival boat races. Nothing moves: fromSave() starts with none won.
  * v8 -> v9: adds the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station. Shrimp already
  * logged from the pots were kept for the truck, so they stock the pantry.
@@ -115,7 +117,7 @@ export function migrate(raw: unknown): SaveData {
     d.money = (Number(d.money) || 0) + glasses * 8;
     delete d.hallabongStock;
     d.unlocksSeenDay = Number(d.day) || 1;
-    // The derby now scores the best three casts, without a combo: gold went from 2,750 points to 1,750.
+    // v8's derby scored the best three casts, without a combo: gold went from 2,750 points to 1,750.
     d.derbyBestScore = Math.round((Number(d.derbyBestScore) || 0) * (1750 / 2750));
   }
   // v8 -> v9: the Food Truck opens. Shrimp logged from the pots fill its pantry, up to the pantry's size.
@@ -124,6 +126,8 @@ export function migrate(raw: unknown): SaveData {
     d.shrimpStock = Math.min(SHRIMP.stockMax, Math.max(0, Math.floor(Number(logged)) || 0));
   }
   // v9 -> v10: rival boat races are new. Nothing moves: a missing record starts with none won.
+  // v10 -> v11: the derby scores one cast per ring, so its best possible score fell from 1,950 and gold from 1,750 to 1,400.
+  if (version < 11) d.derbyBestScore = Math.round(Math.min(1950, Math.max(0, Number(d.derbyBestScore) || 0)) * (1400 / 1750));
   d.version = SAVE_VERSION;
   return d;
 }

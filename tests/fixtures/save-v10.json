@@ -1,0 +1,124 @@
+{
+  "version": 10,
+  "day": 19,
+  "money": 2615,
+  "boatLevel": 4,
+  "rodLevel": 3,
+  "rating": 3.4,
+  "totalEarned": 4410,
+  "cravings": [
+    1,
+    3
+  ],
+  "sea": "calm",
+  "rivalRatings": [
+    4.3,
+    3.8,
+    4.6,
+    3.2
+  ],
+  "avatar": {
+    "body": "female",
+    "hair": 4,
+    "hairColor": 2,
+    "skin": 3,
+    "outfit": 1,
+    "top": 2,
+    "bottom": 4
+  },
+  "boatCosmetics": {
+    "ownedPaints": [
+      2
+    ],
+    "paints": {
+      "4": 2
+    },
+    "decals": {}
+  },
+  "journal": {
+    "caught": {
+      "1": 14,
+      "2": 9,
+      "3": 5,
+      "4": 1,
+      "5": 0
+    },
+    "species": {
+      "sardine": 14,
+      "red-tilefish": 9,
+      "sea-bream": 5,
+      "grouper": 1
+    },
+    "stats": {
+      "sea-bream": {
+        "count": 5,
+        "maxWeightKg": 3.1,
+        "fastestCatchSec": 9.4,
+        "bestPlatePayout": 121
+      }
+    },
+    "bestPlate": 121,
+    "perfectPlates": 8,
+    "badges": []
+  },
+  "rivalsPassed": [
+    3
+  ],
+  "resumeAt": "harbor",
+  "autoPackOnArrival": false,
+  "specialOrders": {
+    "day": 0,
+    "orders": []
+  },
+  "crabTraps": {
+    "owned": 1,
+    "deployed": false,
+    "lastHaulDay": 13,
+    "deployedDay": 12,
+    "shrimpLogged": 6,
+    "spots": [
+      "good"
+    ]
+  },
+  "sideActivityDays": {
+    "metalDetectorDay": 13,
+    "surfboardDay": 0,
+    "reefDiveDay": 12,
+    "derbyDay": 9
+  },
+  "reefLuxuryToppings": {
+    "abalone": 1,
+    "uni": 2
+  },
+  "lastSurfboard": null,
+  "derbyBestScore": 1750,
+  "grillLevel": 2,
+  "hasJuicer": true,
+  "savedSurfboards": [
+    null,
+    null,
+    null
+  ],
+  "selectedFruitId": "mango",
+  "unlocksSeenDay": 14,
+  "truckOwned": true,
+  "tonightLocation": "truck",
+  "shrimpStock": 4,
+  "hasSmoothieStation": true,
+  "rivalRaces": {
+    "wins": [
+      1,
+      0,
+      1,
+      0
+    ],
+    "lastDay": 14
+  },
+  "catCosmetics": {
+    "breed": 4,
+    "size": 2,
+    "coat": 6,
+    "pattern": 1,
+    "patternColor": 3
+  }
+}

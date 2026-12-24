@@ -91,8 +91,8 @@
   transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 .catlook-ui .cl-grid .cl-tile { padding: 0.7em 0.7em; align-items: center; text-align: center; }
-.catlook-ui .cl-tile:hover, .catlook-ui .cl-swatch:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-1px); }
-.catlook-ui .cl-tile.is-selected, .catlook-ui .cl-swatch.is-selected {
+.catlook-ui .cl-tile:hover, .catlook-ui .cl-swatch:hover, .catlook-ui .cl-face:hover { background: rgba(255, 255, 255, 0.1); transform: translateY(-1px); }
+.catlook-ui .cl-tile.is-selected, .catlook-ui .cl-swatch.is-selected, .catlook-ui .cl-face.is-selected {
   background: linear-gradient(180deg, rgba(61, 191, 174, 0.5), rgba(27, 132, 131, 0.55));
   border-color: rgba(210, 255, 240, 0.6);
   box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.47), 0 0 0.8em rgba(61, 191, 174, 0.3);
@@ -101,7 +101,7 @@
 .catlook-ui .cl-tile__note { font-size: 0.86em; color: var(--glass-text-soft); line-height: 1.25; }
 .catlook-ui .cl-tile.is-selected .cl-tile__note { color: #e8fff8; }
 
-.catlook-ui .cl-swatches { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em; }
+.catlook-ui .cl-swatches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.35em; }
 .catlook-ui .cl-swatch {
   font: inherit; font-size: 0.88em; cursor: pointer;
   display: flex; align-items: center; gap: 0.6em;
@@ -119,9 +119,31 @@
   border: 1px solid rgba(20, 16, 32, 0.9);
   box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.57);
 }
-.catlook-ui .cl-swatch__name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.catlook-ui .cl-swatch__name { font-weight: 700; min-width: 0; }
 
-.catlook-ui .cl-note { flex: none; margin: 0; font-size: 0.78em; color: var(--glass-text-soft); padding: 0 0.2em; }
+.catlook-ui .cl-note { margin: 0.7em 0 0; font-size: 0.78em; color: var(--glass-text-soft); padding: 0 0.2em; }
+
+/* ---------- Expressions ---------- */
+.catlook-ui .cl-faces {
+  flex: none;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3em;
+  padding-top: 0.55em;
+  border-top: 1px solid rgba(255, 220, 160, 0.16);
+}
+.catlook-ui .cl-face {
+  font: inherit; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 0.15em;
+  min-width: 0;
+  padding: 0.3em 0 0.35em;
+  border-radius: 0.7em;
+  color: var(--glass-text);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 220, 160, 0.14);
+  transition: background-color 140ms ease, transform 120ms ease;
+}
+/* Two canvas pixels per sprite pixel at every UI Scale. */
+.catlook-ui .cl-face__art { width: calc(52px * var(--k, 1)); height: calc(48px * var(--k, 1)); image-rendering: pixelated; }
+.catlook-ui .cl-face__name { font-size: min(0.76em, calc(13.5px * var(--k, 1))); font-weight: 700; white-space: nowrap; }
 
 /* ---------- Stage (under the cat) ---------- */
 .catlook-ui .cl-stage {

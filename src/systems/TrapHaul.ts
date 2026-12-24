@@ -1,20 +1,19 @@
 // The crab pot winch, free of Phaser so it can be simulated. One PotHaul per pot: feed it the crank
 // input every frame, read tension / height / swell to draw it, and stop when it reports an outcome.
-import { CLEAN_BONUS, HAUL, LOOT, LOOT_KINDS, POTS, POT_LOOT, type LootKind, type SpotGrade } from '../config/trapData';
+import { CLEAN_BONUS, HAUL, LOOT, LOOT_KINDS, POTS, POT_HAULS, type LootKind, type SpotGrade } from '../config/trapData';
 
 export type Loot = Record<LootKind, number>;
 export const noLoot = (): Loot => ({ crab: 0, lobster: 0, shrimp: 0 });
 export const lootValue = (l: Loot): number => LOOT_KINDS.reduce((sum, k) => sum + l[k] * LOOT[k].price, 0);
 
-export function rollLoot(pot: number, spot: SpotGrade = 'good', rng: () => number = Math.random): Loot {
-  const out = noLoot();
-  for (const kind of LOOT_KINDS) {
-    const weights = POT_LOOT[spot][Math.min(pot, POT_LOOT[spot].length - 1)][kind];
-    let r = rng() * weights.reduce((a, b) => a + b, 0);
-    out[kind] = Math.max(0, weights.findIndex((w) => (r -= w) < 0));
-  }
-  return out;
+/** What a pot comes up with. Only the ground it soaked on matters, not which pot it is. */
+export function rollLoot(spot: SpotGrade = 'good', rng: () => number = Math.random): Loot {
+  const rows = POT_HAULS[spot];
+  return { ...rows[Math.min(rows.length - 1, Math.floor(rng() * rows.length))] };
 }
+
+/** Clean-haul bonus in whole dollars, for a pot whose cranking spent `clean` (0-1) of its time in the sweet band. */
+export const cleanBonus = (loot: Loot, clean: number): number => Math.round(lootValue(loot) * CLEAN_BONUS * clean);
 
 export type SwellPhase = 'calm' | 'coming' | 'lift';
 export type HaulOutcome = 'hauling' | 'landed' | 'snapped';
@@ -82,5 +81,5 @@ export class PotHaul {
   }
 
   /** Clean-haul bonus in whole dollars for this pot's loot. */
-  bonus(loot: Loot): number { return Math.round(lootValue(loot) * CLEAN_BONUS * this.clean); }
+  bonus(loot: Loot): number { return cleanBonus(loot, this.clean); }
 }

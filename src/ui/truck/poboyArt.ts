@@ -1,45 +1,31 @@
-// The Food Truck's bread and what goes on it: the roll in the oven, the split roll on a prep board, and a Po'Boy as it
-// is built (filling, garnish, sauce). Rolls are painted pale and tinted by crust, so one texture covers every bake.
+// The Food Truck's rolls and what goes on them: tonight's rolls on their cooling rack, the split roll on a prep board, and
+// a Po'Boy as it is built (filling, garnish, sauce). Rolls are painted pale and dyed for each batch.
 import Phaser from 'phaser';
-import { CRUSTS, CRUST_THRESHOLDS, GARNISH_COLORS, SAUCE_COLORS, type Crust, type Garnish, type Sauce } from '../../config/truckData';
+import { GARNISH_COLORS, SAUCE_COLORS, type Garnish, type Sauce } from '../../config/truckData';
 import { fishTexture } from '../../config/fishData';
 import { lerpRGB, rgb } from '../art';
+import { dyed } from '../dye';
 import { Px, hash } from '../hallabong/px';
 import { CRITTER, ensureTrapSprites } from '../traps/critters';
-import { BOARD } from './layout';
+import type { BreadLook } from './bakeArt';
+import { BOARD, BREAD_RACK } from './layout';
 
 export const ROLL_KEY = 'truck-roll';
+const ROLL_GLOSS_KEY = 'truck-roll-gloss';
+const ROLL_FLOUR_KEY = 'truck-roll-flour';
+const BACK_GLOSS_KEY = 'truck-poboy-back-gloss';
+const FRONT_GLOSS_KEY = 'truck-poboy-front-gloss';
+const RACK_KEY = 'truck-bread-rack';
 const BACK_KEY = 'truck-poboy-back';
 const CRUMB_KEY = 'truck-poboy-crumb';
 const FRONT_KEY = 'truck-poboy-front';
 export const BOARD_KEY = 'truck-board';
-export const ROLL_W = 36;
+const ROLL_W = 36;
 const INK = 0x3a2418;
 
 const mix = (a: number, b: number, t: number): number => { const c = lerpRGB(rgb(a), rgb(b), Math.max(0, Math.min(1, t))); return (c[0] << 16) | (c[1] << 8) | c[2]; };
 
-/** Crust colour along the bake, from raw dough to charcoal, at the band thresholds. */
-const CRUST_STOPS: [number, number][] = [
-  [0, 0xf6e8c8], [CRUST_THRESHOLDS.Soft, 0xf0cc8c], [CRUST_THRESHOLDS.Golden, 0xe0a04c], [CRUST_THRESHOLDS.Crunchy, 0xbe6e2e],
-  [CRUST_THRESHOLDS.Burnt, 0x6e3a1e], [100, 0x2a1a14],
-];
-export function crustTint(crust: number): number {
-  for (let i = 1; i < CRUST_STOPS.length; i++) {
-    const [a, ca] = CRUST_STOPS[i - 1], [b, cb] = CRUST_STOPS[i];
-    if (crust <= b) return mix(ca, cb, (crust - a) / (b - a));
-  }
-  return CRUST_STOPS[CRUST_STOPS.length - 1][1];
-}
-/** The band colours on the oven's crust bar. */
-export const BAND_COLORS: Record<Crust, number> = { Doughy: 0xf2e2c0, Soft: 0xecc47e, Golden: 0xe09c3e, Crunchy: 0xa8602a, Burnt: 0x3a2420 };
-/** What a pulled roll of each band looks like on the board: the colour at the middle of its band. */
-export function crustOfBand(c: Crust): number {
-  const i = CRUSTS.indexOf(c);
-  const end = i + 1 < CRUSTS.length ? CRUST_THRESHOLDS[CRUSTS[i + 1]] : 100;
-  return crustTint((CRUST_THRESHOLDS[c] + end) / 2);
-}
-
-/** A whole hoagie roll, side on: a long dome with three scores across the top. Painted near white for tinting. */
+/** A whole hoagie roll, side on: a long dome with three scores across the top. Painted near white for dyeing. */
 function paintRoll(): Px {
   const p = new Px(ROLL_W, 12);
   for (let y = 0; y < 12; y++) for (let x = 0; x < ROLL_W; x++) {
@@ -89,6 +75,30 @@ function paintFront(): Px {
   return p;
 }
 
+/** White highlights for a glossy golden roll: `rows` are [x, y, length]. */
+function paintGloss(w: number, h: number, rows: [number, number, number][]): Px {
+  const p = new Px(w, h);
+  for (const [x, y, n] of rows) p.rect(x, y, n, 1, 0xfff8dc, 0.9);
+  return p;
+}
+
+/** Loose flour on a plain roll. */
+function paintFlour(): Px {
+  const p = new Px(ROLL_W, 12);
+  for (let k = 0; k < 26; k++) p.set(5 + Math.floor(hash(k, 5) * 26), 3 + Math.floor(hash(5, k) * 5), 0xfffaf0, 0.75);
+  return p;
+}
+
+/** The wire cooling rack the rolls stand on: a back rail, the wires and two feet. */
+function paintRack(): Px {
+  const { w, h } = BREAD_RACK, p = new Px(w, h);
+  p.rect(1, h - 2, w - 2, 2, 0x10141a, 0.35);
+  p.rect(0, h - 6, w, 1, 0xf0f6f8); p.rect(0, h - 5, w, 1, 0x7a8692);
+  for (let x = 2; x < w - 1; x += 4) p.rect(x, h - 5, 1, 2, 0xc8d4dc);
+  for (const x of [3, w - 5]) { p.rect(x, h - 4, 2, 3, 0xaab6be); p.set(x + 1, h - 2, 0x56606a); }
+  return p;
+}
+
 /** A white poly prep board, worn with knife marks, with a hanging hole at one end. */
 function paintBoard(): Px {
   const { w, h } = BOARD;
@@ -110,12 +120,17 @@ function bake(scene: Phaser.Scene, key: string, paint: () => Px): void {
   if (!scene.textures.exists(key)) scene.textures.addCanvas(key, paint().canvas());
 }
 
-/** Rolls, Po'Boy parts, prep boards and the shrimp sprite. */
+/** Rolls, their rack, Po'Boy parts, prep boards and the shrimp sprite. */
 export function ensureBreadTextures(scene: Phaser.Scene): void {
   bake(scene, ROLL_KEY, paintRoll);
   bake(scene, BACK_KEY, paintBack);
   bake(scene, CRUMB_KEY, paintCrumb);
   bake(scene, FRONT_KEY, paintFront);
+  bake(scene, ROLL_GLOSS_KEY, () => paintGloss(ROLL_W, 12, [[7, 3, 7], [6, 4, 3], [16, 2, 6], [23, 3, 5]]));
+  bake(scene, ROLL_FLOUR_KEY, paintFlour);
+  bake(scene, BACK_GLOSS_KEY, () => paintGloss(ROLL_W, 8, [[7, 2, 8], [6, 3, 3], [18, 1, 6], [26, 2, 3]]));
+  bake(scene, FRONT_GLOSS_KEY, () => paintGloss(ROLL_W, 6, [[5, 1, 10], [17, 1, 3], [5, 2, 3]]));
+  bake(scene, RACK_KEY, paintRack);
   bake(scene, BOARD_KEY, paintBoard);
   ensureTrapSprites(scene);
 }
@@ -124,9 +139,27 @@ export function ensureBreadTextures(scene: Phaser.Scene): void {
 const FRIED = 0xf2b868;
 export const SHRIMP_TEXTURE = CRITTER.shrimp;
 
+/** A whole roll: dyed crust, glossy from a Golden Batch and floury from the others. */
+function rollSprite(scene: Phaser.Scene, x: number, y: number, bread: BreadLook): Phaser.GameObjects.Container {
+  return scene.add.container(x, y, [
+    scene.add.image(0, 0, dyed(scene, ROLL_KEY, bread.tint)),
+    scene.add.image(0, 0, bread.golden ? ROLL_GLOSS_KEY : ROLL_FLOUR_KEY).setAlpha(bread.golden ? 1 : 0.8),
+  ]);
+}
+
+/** Tonight's batch cooling on the counter: a rack with three rolls stacked on it, its top left corner at (0, 0). */
+export function breadRack(scene: Phaser.Scene, bread: BreadLook): Phaser.GameObjects.Container {
+  const { x, y, w, h } = BREAD_RACK, mid = w / 2;
+  return scene.add.container(x, y, [
+    scene.add.image(0, 0, RACK_KEY).setOrigin(0),
+    rollSprite(scene, mid, h - 11, bread), rollSprite(scene, mid - 1, h - 19, bread), rollSprite(scene, mid + 1, h - 27, bread),
+  ]);
+}
+
 /** What is on one board, as far as the drawing cares. `filling` is a species id or 'shrimp'. */
 export interface PoBoyLook {
-  crust: Crust | null;
+  /** The guest's roll, or null on an empty board. */
+  bread: BreadLook | null;
   filling: string | null;
   sauce: Sauce | null;
   garnish: Garnish | null;
@@ -138,6 +171,7 @@ export class PoBoyView {
   private back: Phaser.GameObjects.Image;
   private crumb: Phaser.GameObjects.Image;
   private front: Phaser.GameObjects.Image;
+  private gloss: Phaser.GameObjects.Image[];
   private filling: Phaser.GameObjects.Container;
   private dress: Phaser.GameObjects.Graphics;
   private key = '';
@@ -148,23 +182,26 @@ export class PoBoyView {
     this.filling = scene.add.container(0, 0);
     this.dress = scene.add.graphics();
     this.front = scene.add.image(0, 5, FRONT_KEY);
-    this.root = scene.add.container(x, y, [this.back, this.crumb, this.filling, this.dress, this.front]).setVisible(false);
+    const shine = [scene.add.image(0, -3, BACK_GLOSS_KEY), scene.add.image(0, 5, FRONT_GLOSS_KEY)];
+    this.gloss = shine;
+    this.root = scene.add.container(x, y, [this.back, shine[0], this.crumb, this.filling, this.dress, this.front, shine[1]]).setVisible(false);
   }
 
   set(look: PoBoyLook): void {
     const key = JSON.stringify(look);
     if (key === this.key) return;
     this.key = key;
-    this.root.setVisible(!!look.crust);
-    if (!look.crust) return;
-    const tint = crustOfBand(look.crust);
-    this.back.setTint(tint);
-    this.front.setTint(tint);
+    const { bread } = look;
+    this.root.setVisible(!!bread);
+    if (!bread) return;
+    this.back.setTexture(dyed(this.scene, BACK_KEY, bread.tint));
+    this.front.setTexture(dyed(this.scene, FRONT_KEY, bread.tint));
+    for (const g of this.gloss) g.setVisible(bread.golden);
     this.filling.removeAll(true);
     if (look.filling === 'shrimp') {
-      for (let k = 0; k < 3; k++) this.filling.add(this.scene.add.image(-10 + k * 10, -2 + (k % 2), SHRIMP_TEXTURE).setScale(0.6).setTint(FRIED).setFlipX(k === 1));
+      for (let k = 0; k < 3; k++) this.filling.add(this.scene.add.image(-10 + k * 10, -2 + (k % 2), dyed(this.scene, SHRIMP_TEXTURE, FRIED)).setScale(0.6).setFlipX(k === 1));
     } else if (look.filling) {
-      const img = this.scene.add.image(0, -2, fishTexture(look.filling)).setTint(FRIED);
+      const img = this.scene.add.image(0, -2, dyed(this.scene, fishTexture(look.filling), FRIED));
       img.setScale(Math.min(28 / img.width, 9 / img.height));
       this.filling.add(img);
     }

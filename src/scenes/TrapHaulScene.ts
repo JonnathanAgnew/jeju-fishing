@@ -176,7 +176,7 @@ export class TrapHaulScene extends Phaser.Scene {
 
   private makePot(i: number): PotView {
     const grade = state.crabTraps.spots[i] ?? 'good';
-    const loot = rollLoot(i, grade);
+    const loot = rollLoot(grade);
     const spot = POT_SPOTS[i];
     const potImg = this.add.image(0, 0, 'trap-pot').setOrigin(0).setDepth(11);
     const inside: PotView['inside'] = [];

@@ -1,19 +1,21 @@
 // The Coastal Food Truck in 2D Lite: the night outside the serving window (coastal promenade, basalt seawall, sea and
-// moon), and the stainless kitchen inside (window ledge, menu light box, cold rail, sauce corner, counter, cabinets and
-// the oven's body). Static pixels are painted once into two textures, one behind the guests and one in front of them;
-// the string lights, the moon's glitter and the oven's glass door are redrawn each frame from delta time.
+// moon), and the stainless kitchen inside (window ledge, menu light box, cold rail, sauce corner, counter, cabinets,
+// the deck oven and the workbench). Static pixels are painted once into three textures: the night behind the guests, the
+// kitchen in front of them and the bench; the string lights, the moon's glitter and the oven's heat are redrawn each
+// frame from delta time.
 //
-// Only scenery lives here, so the scene can hand all of it to captureArt() and the 3D set can replace it. Rolls, crust
-// bars, boards, Po'Boys and guests are drawn by the scene.
+// Only scenery lives here, so the scene can hand all of it to captureArt() and the 3D set can replace it. Dough, loaves,
+// boards, Po'Boys, guests and the window's sash are drawn by the scene.
 import Phaser from 'phaser';
 import { SAUCES, SAUCE_COLORS } from '../../config/truckData';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../art';
 import { Px, hash } from '../hallabong/px';
-import { LEDGE, OVEN, OVEN_GLASS, WINDOW } from './layout';
+import { BENCH, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, WINDOW, type TruckLive } from './layout';
 
 const W = 480, H = 270;
 const NIGHT_KEY = 'truck-night';
 const FRONT_KEY = 'truck-front';
+const BENCH_KEY = 'truck-bench';
 
 const HORIZON = 62;
 const SEAWALL_Y = 80;
@@ -51,13 +53,13 @@ const rect = (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 /** String-light wire: it sags between hooks every 80 px. */
 const wireY = (x: number) => Math.round(LIGHTS_Y + Math.sin((((x - WINDOW.x) % 80) / 80) * Math.PI) * 4);
 
-// ---------- a 3x5 pixel font for the menu light box ----------
+// ---------- a 3x5 pixel font for the menu light box and the window's sign ----------
 const GLYPHS: Record<string, number[]> = {
   P: [6, 5, 6, 4, 4], O: [2, 5, 5, 5, 2], "'": [2, 2, 0, 0, 0], B: [6, 5, 6, 5, 6], Y: [5, 5, 2, 2, 2], S: [3, 4, 2, 1, 6],
   H: [5, 5, 7, 5, 5], R: [6, 5, 6, 5, 5], I: [7, 2, 2, 2, 7], M: [5, 7, 7, 5, 5], $: [7, 6, 7, 3, 7], 2: [6, 1, 2, 4, 7],
-  4: [5, 5, 7, 1, 1], F: [7, 4, 6, 4, 4], ' ': [0, 0, 0, 0, 0],
+  4: [5, 5, 7, 1, 1], F: [7, 4, 6, 4, 4], E: [7, 4, 6, 4, 7], A: [2, 5, 7, 5, 5], D: [6, 5, 5, 5, 6], N: [7, 5, 5, 5, 5], ' ': [0, 0, 0, 0, 0],
 };
-function pixelText(p: Px, x: number, y: number, s: string, c: number, glow: number): void {
+export function pixelText(p: Px, x: number, y: number, s: string, c: number, glow: number): void {
   [...s].forEach((ch, i) => {
     const rows = GLYPHS[ch] ?? GLYPHS[' '];
     rows.forEach((bits, j) => {
@@ -207,48 +209,81 @@ function paintFront(): HTMLCanvasElement {
   return p.canvas();
 }
 
-/** The oven set under the counter: control strip, door frame and the dark cavity behind the glass. */
+/** The deck oven set under the counter: control strip, brick-lined mouth and the panel under it. */
 function paintOvenBody(p: Px): void {
-  const o = OVEN, g = OVEN_GLASS;
+  const o = OVEN, m = OVEN_MOUTH;
   p.rect(o.x - 2, o.y - 1, o.w + 4, o.h + 3, 0x10141a);
   for (let y = o.y; y < o.y + o.h; y++) for (let x = o.x; x < o.x + o.w; x++) p.set(x, y, mix(0x3c4652, 0x262e38, (y - o.y) / o.h));
   // Control strip: two dials, a thermostat and the power lamp.
-  p.rect(o.x + 2, o.y + 2, o.w - 4, 9, 0x1c2228); p.rect(o.x + 2, o.y + 2, o.w - 4, 1, 0x56626e);
-  for (const x of [o.x + 12, o.x + 26]) { p.ellipse(x, o.y + 6.5, 3.2, 3.2, 0xb8c4cc); p.ellipse(x - 0.5, o.y + 6, 1.6, 1.6, 0xeef4f8); p.rect(x, o.y + 3, 1, 3, 0x1c2228); }
-  for (let k = 0; k < 9; k++) p.rect(o.x + 40 + k * 6, o.y + 5, 4, 3, k < 6 ? 0x2a3440 : 0x3a2820);
-  p.rect(o.x + o.w - 12, o.y + 5, 4, 3, 0xff8a2a);
-  // The cavity: dark enamel, two rack rails, a heating element along the top.
-  for (let y = g.y; y < g.y + g.h; y++) for (let x = g.x; x < g.x + g.w; x++) {
-    const far = Math.hypot((x - (g.x + g.w / 2)) / (g.w / 2), (y - (g.y + g.h / 2)) / (g.h / 2));
-    p.set(x, y, mix(0x3a2620, 0x140c0a, Math.min(1, far * 0.8 + (bayer(x, y) - 0.5) * 0.2)));
+  p.rect(o.x + 2, o.y + 1, o.w - 4, 7, 0x1c2228); p.rect(o.x + 2, o.y + 1, o.w - 4, 1, 0x56626e);
+  for (const x of [o.x + 14, o.x + 28]) { p.rect(x - 2, o.y + 2, 5, 5, 0xb8c4cc); p.rect(x - 1, o.y + 2, 3, 1, 0xf4fafc); p.set(x, o.y + 3, 0x1c2228); }
+  for (let k = 0; k < 16; k++) p.rect(o.x + 50 + k * 7, o.y + 3, 5, 3, k < 11 ? 0x2a3440 : 0x3a2820);
+  p.rect(o.x + o.w - 12, o.y + 3, 4, 3, 0xff8a2a);
+  // The mouth: a firebrick back wall that fades into the dark, over a pale stone deck.
+  const deck = m.y + 16;
+  for (let y = m.y; y < m.y + m.h; y++) for (let x = m.x; x < m.x + m.w; x++) {
+    const side = Math.abs(x - (m.x + m.w / 2)) / (m.w / 2), d = (bayer(x, y) - 0.5) * 0.25;
+    if (y >= deck) { p.set(x, y, mix(0x9a7a60, 0x54392e, side ** 3 * 0.8 + (1 - (y - deck) / (m.h - 16)) * 0.5 + d)); continue; }
+    const row = Math.floor((y - m.y) / 5), joint = (y - m.y) % 5 === 4 || (x + (row % 2) * 7) % 14 === 0;
+    p.set(x, y, joint ? 0x1e1210 : mix(0x5a3428, 0x2a1814, side * 0.7 + d));
   }
-  p.rect(g.x + 2, g.y + 2, g.w - 4, 1, 0x4a2a20);
-  for (const ry of o.rackY) {
-    p.rect(g.x + 1, ry + 6, g.w - 2, 1, 0x9aa4ac); p.rect(g.x + 1, ry + 7, g.w - 2, 1, 0x2a1a14);
-    for (let x = g.x + 3; x < g.x + g.w - 2; x += 6) p.rect(x, ry + 4, 1, 2, 0x6a7078);
+  // A bright steel lip round the mouth.
+  p.rect(m.x - 2, m.y - 2, m.w + 4, 1, 0x8a96a2); p.rect(m.x - 2, m.y - 1, m.w + 4, 1, 0x161b22);
+  p.rect(m.x - 2, m.y - 2, 1, m.h + 4, 0x8a96a2); p.rect(m.x - 1, m.y - 1, 1, m.h + 1, 0x161b22);
+  p.rect(m.x + m.w, m.y - 1, 1, m.h + 1, 0x161b22); p.rect(m.x + m.w + 1, m.y - 2, 1, m.h + 4, 0x6a7682);
+  p.rect(m.x - 2, m.y + m.h, m.w + 4, 2, 0xd4dee4); p.rect(m.x - 2, m.y + m.h + 2, m.w + 4, 1, 0x10141a);
+  // The drawer's long handle, where the crust bar lies during a bake.
+  const b = OVEN_BAR;
+  p.rect(b.x + 1, b.y + b.h, b.w - 2, 2, 0x10141a); p.rect(b.x, b.y + 1, b.w, b.h - 1, 0xaab6be); p.rect(b.x, b.y + 1, b.w, 1, 0xf4fafc); p.rect(b.x, b.y + b.h - 1, b.w, 1, 0x6a7682);
+}
+
+/** The workbench: floured maple boards, a front board and a shadowed frame under it. */
+function paintBench(): HTMLCanvasElement {
+  const b = BENCH, h = H - b.y, p = new Px(b.w, h);
+  for (let y = 0; y < b.h; y++) for (let x = Math.max(0, Math.round((1 - y / b.h) * 5)); x < b.w; x++) {
+    const plank = Math.floor(y / 14), grain = hash((x + plank * 37) >> 4, y), seam = y % 14 === 13;
+    p.set(x, y, seam ? 0xa8763e : mix(mix(0xc8965a, 0xdcae70, y / b.h), 0x9a6a38, grain > 0.75 ? 0.22 : grain > 0.5 ? 0.08 : 0));
   }
+  p.rect(5, 0, b.w, 1, 0xf0ca90);
+  // Flour dusted where the dough goes.
+  for (let y = 3; y < b.h - 2; y++) for (let x = 14; x < b.w; x++) {
+    const d = Math.hypot((x - 131) / 118, (y - 36) / 36);
+    if (d < 1 && hash(x, y * 3) < (1 - d) * 0.5) p.set(x, y, 0xfff6e2, 0.65);
+  }
+  p.rect(0, b.h, b.w, 1, 0xf6d8a4);
+  for (let y = b.h + 1; y < b.h + b.edge; y++) for (let x = 0; x < b.w; x++) p.set(x, y, mix(0xa87440, 0x7c5028, (y - b.h) / b.edge + (hash(x >> 4, y) - 0.5) * 0.25));
+  p.rect(0, b.h + b.edge, b.w, 1, 0x3a2414);
+  for (let y = b.h + b.edge + 1; y < h; y++) for (let x = 6; x < b.w; x++) p.set(x, y, y < b.h + b.edge + 6 ? 0x1c120c : 0x2a1c14, 0.94);
+  for (const x of [8, 150]) { p.rect(x, b.h + b.edge, 12, h, 0x8a5a30); p.rect(x, b.h + b.edge, 2, h, 0xb8844c); p.rect(x + 10, b.h + b.edge, 2, h, 0x5a3820); }
+  p.rect(20, h - 12, 130, 5, 0x6e4626); p.rect(162, h - 12, b.w, 5, 0x6e4626);
+  return p.canvas();
 }
 
 /** The 2D Lite truck. Built inside the scene's scenery() so the 3D set can take over all of it. */
 export class TruckArt {
   private fx: Phaser.GameObjects.Graphics;
-  private door: Phaser.GameObjects.Graphics;
+  private heat: Phaser.GameObjects.Graphics;
+  private bench: Phaser.GameObjects.Image;
   private t = 0;
 
   constructor(scene: Phaser.Scene) {
     if (!scene.textures.exists(NIGHT_KEY)) scene.textures.addCanvas(NIGHT_KEY, paintNight());
     if (!scene.textures.exists(FRONT_KEY)) scene.textures.addCanvas(FRONT_KEY, paintFront());
+    if (!scene.textures.exists(BENCH_KEY)) scene.textures.addCanvas(BENCH_KEY, paintBench());
     scene.add.image(0, 0, NIGHT_KEY).setOrigin(0).setDepth(-20);
     this.fx = scene.add.graphics().setDepth(-10);
     scene.add.image(0, 0, FRONT_KEY).setOrigin(0).setDepth(4);
-    this.door = scene.add.graphics().setDepth(7);
+    this.heat = scene.add.graphics().setDepth(5);
+    // Over the Smoothie Station, which stands behind it.
+    this.bench = scene.add.image(BENCH.x, H, BENCH_KEY).setOrigin(0).setDepth(6);
   }
 
-  /** Lights and water move with dt; the door follows the oven. `glow` is how hot the oven looks, 0-1. */
-  update(dt: number, oven: { open: boolean; glow: number }): void {
+  /** Lights, water and flames move with dt. */
+  update(dt: number, live: TruckLive): void {
     this.t += dt;
     this.drawFx();
-    this.drawDoor(oven.open, oven.glow);
+    this.drawHeat(live.glow);
+    this.bench.setY(Math.round(H - (H - BENCH.y) * live.bench)).setVisible(live.bench > 0);
   }
 
   private drawFx(): void {
@@ -275,32 +310,18 @@ export class TruckArt {
     }
   }
 
-  private drawDoor(open: boolean, glow: number): void {
-    const g = this.door.clear(), o = OVEN_GLASS;
-    const element = mix(0x3a1a12, 0xff6a20, glow);
-    if (open) {
-      // The light inside is on and the door has dropped onto its hinge.
-      g.fillStyle(0xffc070, 0.06 + glow * 0.1).fillRect(o.x, o.y, o.w, o.h);
-      g.fillStyle(element).fillRect(o.x + 4, o.y + 2, o.w - 8, 1);
-      const top = o.y + o.h + 4, bottom = top + 9;
-      g.fillStyle(0x10141a).fillPoints([{ x: o.x - 6, y: top - 1 }, { x: o.x + o.w + 6, y: top - 1 }, { x: o.x + o.w + 12, y: bottom + 1 }, { x: o.x - 12, y: bottom + 1 }], true);
-      g.fillStyle(0x4a5662).fillPoints([{ x: o.x - 5, y: top }, { x: o.x + o.w + 5, y: top }, { x: o.x + o.w + 10, y: bottom }, { x: o.x - 10, y: bottom }], true);
-      g.fillStyle(0x2a1a14, 0.85).fillRect(o.x + 2, top + 2, o.w - 4, 4);
-      g.fillStyle(0xd4dee4).fillRect(o.x + 8, bottom - 1, o.w - 16, 2);
-      return;
+  /** The element along the roof of the mouth, and its warmth on the brick. */
+  private drawHeat(glow: number): void {
+    const g = this.heat.clear(), m = OVEN_MOUTH;
+    g.fillStyle(mix(0x3a1a12, 0xff7a2a, glow)).fillRect(m.x + 4, m.y + 2, m.w - 8, 1);
+    if (glow <= 0) return;
+    const flicker = 0.03 * Math.sin(this.t * 9) + 0.02 * Math.sin(this.t * 23);
+    g.fillStyle(0xff7a24, 0.06 + glow * 0.2 + flicker).fillRect(m.x, m.y, m.w, m.h);
+    for (let k = 0; k < 4; k++) g.fillStyle(0xffa040, (0.05 + flicker * 0.5) * glow).fillRect(m.x + 4 + k * 5, m.y + 3, m.w - 8 - k * 10, 12 - k * 2);
+    for (let x = m.x + 8, k = 0; x < m.x + m.w - 6; x += 9, k++) {
+      const h = 1 + Math.round((1.2 + Math.sin(this.t * 7 + k * 2.3)) * glow * 1.6);
+      g.fillStyle(0xff9a3a, 0.8 * glow).fillRect(x, m.y + 3, 2, h);
+      g.fillStyle(0xffe08a, 0.9 * glow).fillRect(x, m.y + 3, 1, Math.max(1, h - 1));
     }
-    // Smoked glass: you see the glow and shapes, never the crust.
-    g.fillStyle(0x1a0a06, 0.8).fillRect(o.x, o.y, o.w, o.h);
-    const flicker = glow > 0 ? 0.04 * Math.sin(this.t * 9) + 0.03 * Math.sin(this.t * 23) : 0;
-    g.fillStyle(0xff7a24, Math.max(0, 0.08 + glow * 0.34 + flicker)).fillRect(o.x, o.y, o.w, o.h);
-    g.fillStyle(0xffb050, Math.max(0, glow * 0.16 + flicker)).fillRect(o.x + 10, o.y + 8, o.w - 20, o.h - 16);
-    g.fillStyle(element).fillRect(o.x + 4, o.y + 2, o.w - 8, 1);
-    for (const [x, w] of [[14, 6], [24, 3], [70, 5]]) g.fillStyle(0xffffff, 0.07).fillPoints([{ x: o.x + x, y: o.y }, { x: o.x + x + w, y: o.y }, { x: o.x + x + w - 14, y: o.y + o.h }, { x: o.x + x - 14, y: o.y + o.h }], true);
-    // Door frame and handle.
-    g.fillStyle(0x56626e).fillRect(o.x - 4, o.y - 3, o.w + 8, 3).fillRect(o.x - 4, o.y + o.h, o.w + 8, 3).fillRect(o.x - 4, o.y, 4, o.h).fillRect(o.x + o.w, o.y, 4, o.h);
-    g.fillStyle(0x8a96a2).fillRect(o.x - 4, o.y - 3, o.w + 8, 1);
-    g.fillStyle(0x10141a).fillRect(o.x + 8, o.y + o.h + 5, o.w - 16, 4);
-    g.fillStyle(0xd4dee4).fillRect(o.x + 8, o.y + o.h + 4, o.w - 16, 3);
-    g.fillStyle(0xffffff, 0.8).fillRect(o.x + 8, o.y + o.h + 4, o.w - 16, 1);
   }
 }

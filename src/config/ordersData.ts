@@ -94,7 +94,7 @@ export function rollOrders(day: number, rodLevel: number, boatLevel: number): Sp
     return { client: client.name, speciesId: fish.id, needed: int(lo, hi), each };
   });
 
-  // Keep the whole board doable in one 90 s day: trim the longest list until it fits.
+  // Keep the whole board doable in the shortest day: trim the longest list until it fits.
   const cap = BOARD_MAX_FISH[day <= 3 ? 0 : 1];
   while (notes.reduce((n, o) => n + o.needed, 0) > cap) notes.reduce((a, b) => (b.needed > a.needed ? b : a)).needed -= 1;
 

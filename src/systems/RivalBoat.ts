@@ -1,9 +1,9 @@
 // Rival boats on race days: which rival comes, which fish it goes after, when it lands one, and who won.
 // A rival never takes a fish the player has hooked, never takes a Legendary, and never empties a band below
-// RIVAL_RACE.minPerBand. Losing a race costs nothing; a win pays once.
+// RIVAL_RACE.minPerBand, or one of today's favorite bands below FAVORITES.min. Losing a race costs nothing; a win pays once.
 import { RIVAL_BOATS, RIVAL_RACE, type RivalBoatDef } from '../config/rivalBoatData';
 import { RIVALS } from '../config/rivalData';
-import { FISH_TIERS, speciesById, type FishTier } from '../config/fishData';
+import { FAVORITES, FISH_TIERS, speciesById, type FishTier } from '../config/fishData';
 import type { CaughtFish, GameState } from '../state/GameState';
 import { daySeed, seeded, type Rng } from './Weather';
 
@@ -18,7 +18,7 @@ export function raceOnDay(day: number): number | null {
 export const leaderboardIndex = (race: number): number => RIVALS.findIndex((r) => r.name === RIVAL_BOATS[race].name);
 
 /** What the rival needs to know about a fish in the water. */
-export interface FishView { id: number; tier: FishTier; species: string; hooked: boolean; legendary: boolean; }
+export interface FishView { id: number; tier: FishTier; species: string; hooked: boolean; legendary: boolean; /** Can't be hooked right now: it just broke free, or it's off to the side. */ away?: boolean; }
 
 export class RivalBoat {
   readonly def: RivalBoatDef;
@@ -34,9 +34,9 @@ export class RivalBoat {
   static forDay(day: number, race: number): RivalBoat { return new RivalBoat(race, seeded(daySeed(day, 2))); }
 
   /** A fish it may take right now. `counts` holds only fish the player could still catch. */
-  private canTake(f: FishView, counts: Record<FishTier, number>): boolean {
+  private canTake(f: FishView, counts: Record<FishTier, number>, favorites: readonly FishTier[]): boolean {
     const [lo, hi] = this.def.tiers;
-    return !f.hooked && !f.legendary && f.tier >= lo && f.tier <= hi && counts[f.tier] > RIVAL_RACE.minPerBand;
+    return !f.hooked && !f.legendary && f.tier >= lo && f.tier <= hi && counts[f.tier] > (favorites.includes(f.tier) ? FAVORITES.min : RIVAL_RACE.minPerBand);
   }
 
   /**
@@ -44,12 +44,12 @@ export class RivalBoat {
    * for catchEvery seconds, so the marker always shows a fish before it's taken. Returns the id of the fish it landed,
    * which the caller takes out of the water.
    */
-  update(dt: number, fish: FishView[]): number | null {
+  update(dt: number, fish: FishView[], favorites: readonly FishTier[] = []): number | null {
     const counts = Object.fromEntries(FISH_TIERS.map((t) => [t, 0])) as Record<FishTier, number>;
-    for (const f of fish) if (!f.hooked && !f.legendary) counts[f.tier] += 1;
+    for (const f of fish) if (!f.hooked && !f.legendary && !f.away) counts[f.tier] += 1;
     const current = fish.find((f) => f.id === this.target);
-    if (!current || !this.canTake(current, counts)) {
-      const options = fish.filter((f) => this.canTake(f, counts));
+    if (!current || !this.canTake(current, counts, favorites)) {
+      const options = fish.filter((f) => this.canTake(f, counts, favorites));
       this.target = options.length ? options[Math.min(options.length - 1, Math.floor(this.rng() * options.length))].id : null;
       this.t = 0;
     }

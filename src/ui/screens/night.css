@@ -32,6 +32,7 @@
 .night-ui .is-coral b { color: #ff9ab0; }
 .night-ui .is-juice b { color: #ffa83c; }
 .night-ui .is-smoothie b { color: #ff8ab8; }
+.night-ui .is-bread b { color: #f0b870; }
 .night-ui .is-fog b { color: #d6e2e8; }
 .night-ui .is-soft { color: var(--glass-text-soft); }
 .night-ui .nt-total, .night-ui .nt-jar { display: flex; align-items: baseline; justify-content: space-between; padding: 0 0.3em; }

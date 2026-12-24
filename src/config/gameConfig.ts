@@ -6,7 +6,14 @@ export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 270;
 export const RENDER_ZOOM = 2;
 
-export const DAY_LENGTH_SECONDS = 90;
+/** How long a fishing day lasts (seconds), from each of these days on. */
+export const DAY_LENGTHS: { fromDay: number; seconds: number }[] = [
+  { fromDay: 1, seconds: 90 },
+  { fromDay: 6, seconds: 120 },
+  { fromDay: 11, seconds: 150 },
+];
+/** The shortest day. Ask dayLength() in systems/DayClock.ts for a given day's. */
+export const DAY_LENGTH_SECONDS = DAY_LENGTHS[0].seconds;
 export const SAVE_KEY = 'jeju-fishing-save-v1';
 export const STARTING_MONEY = 0;
 // v0.5: a new Beach Grill is an unknown local shack; it takes several good nights to pass the rivals.

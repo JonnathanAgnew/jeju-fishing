@@ -1,5 +1,5 @@
 // Everything that moves with a cast: the three floating targets, the angler's rod and arm, the bobber
-// with its line, splashes and the marker of the last cast.
+// with its line, and the marker of the last cast. The rivals' casts use the same pieces in their own colors.
 import type Phaser from 'phaser';
 import type { RingDef } from '../../config/derbyData';
 import { bayer } from '../art';
@@ -8,18 +8,21 @@ import { project, unproject } from './view';
 type G = Phaser.GameObjects.Graphics;
 export const INK = 0x1c1a2c;
 export interface Pt { x: number; y: number; }
+/** The pixels a ring covers on screen, its shadow and foam included. */
+export interface Box { x: number; y: number; w: number; h: number; }
+const DIMMED = 0.34;
 
 /**
  * A foam target seen in true perspective: every pixel looks up its distance from the centre on the
- * water, which is the same test the scoring uses. What looks in is in.
+ * water, which is the same test the scoring uses. What looks in is in. A ring that isn't in play is `dim`.
  */
-export function drawRing(g: G, def: RingDef, at: { x: number; z: number }, t: number, o: { aimed: boolean; flash: number; blow: number }): Pt {
-  const c = project(at.x, at.z), R = def.r.outer, bob = Math.round(Math.sin(t * 1.7 + def.period) * 0.7);
+export function drawRing(g: G, def: RingDef, at: { x: number; z: number }, t: number, o: { aimed: boolean; flash: number; blow: number; dim: boolean }): Box {
+  const c = project(at.x, at.z), R = def.r.outer, bob = Math.round(Math.sin(t * 1.7 + def.period) * 0.7), show = o.dim ? DIMMED : 1;
   const x0 = Math.floor(c.x - R * c.s * 1.12) - 2, x1 = Math.ceil(c.x + R * c.s * 1.12) + 2;
   const y0 = Math.floor(project(at.x + R * 0.4, at.z + R).y) - 3, y1 = Math.ceil(project(at.x - R * 0.4, at.z - R).y) + 4;
   for (let y = y0; y <= y1; y++) {
     let run = x0, col = -1, al = 1;
-    const flush = (x: number) => { if (col >= 0) g.fillStyle(col, al).fillRect(run, y + bob, x - run, 1); };
+    const flush = (x: number) => { if (col >= 0) g.fillStyle(col, al * show).fillRect(run, y + bob, x - run, 1); };
     for (let x = x0; x <= x1 + 1; x++) {
       let k = -1, a = 1;
       if (x <= x1) {
@@ -44,15 +47,15 @@ export function drawRing(g: G, def: RingDef, at: { x: number; z: number }, t: nu
   }
   // A pennant on the far rim shows the breeze out there.
   const f = project(at.x + 1, at.z + R - 0.2), h = Math.round(c.s * 2.1), fx = Math.round(f.x), fy = Math.round(f.y) + bob;
-  g.fillStyle(INK).fillRect(fx, fy - h, 1, h);
+  g.fillStyle(INK, show).fillRect(fx, fy - h, 1, h);
   const side = o.blow < 0 ? -1 : 1, lift = Math.min(1, Math.abs(o.blow) * 1.4), n = Math.round(c.s * 1.2);
-  for (let i = 0; i < n; i++) g.fillStyle(0x2f6fc0).fillRect(fx + side * (1 + Math.round(i * (0.35 + lift * 0.65))), Math.round(fy - h + i * (1 - lift) * 0.9 + Math.sin(t * 9 - i * 0.7) * 0.7 * lift), 1, Math.max(1, Math.round((n - i) * 0.6)));
+  for (let i = 0; i < n; i++) g.fillStyle(0x2f6fc0, show).fillRect(fx + side * (1 + Math.round(i * (0.35 + lift * 0.65))), Math.round(fy - h + i * (1 - lift) * 0.9 + Math.sin(t * 9 - i * 0.7) * 0.7 * lift), 1, Math.max(1, Math.round((n - i) * 0.6)));
   if (o.aimed) { // the chosen ring
     const y = Math.round(c.y - R * c.s * 0.42 - 13 + Math.sin(t * 4.5) * 1.6), x = Math.round(c.x);
     for (let i = 0; i < 5; i++) { g.fillStyle(INK).fillRect(x - 5 + i, y + i, 11 - i * 2, 2); }
     for (let i = 0; i < 4; i++) g.fillStyle(i ? 0xffd23e : 0xfff6c0).fillRect(x - 4 + i, y + i, 9 - i * 2, 1);
   }
-  return { x: c.x, y: c.y };
+  return { x: x0, y: y0 + bob, w: x1 - x0 + 1, h: y1 - y0 + 1 };
 }
 
 /** Dots on the water from the pier to the chosen ring. */
@@ -114,13 +117,15 @@ export function drawLine(g: G, a: Pt, b: Pt, arch: number, belly: number, alpha 
   }
 }
 
-/** The red-and-white bobber; `r` is its radius in pixels, `spin` tumbles it. */
-export function drawBobber(g: G, x: number, y: number, r: number, spin = 0): void {
+/** Your bobber's painted half: its color and the glint on it. */
+const RED: [number, number] = [0xf0402e, 0xff8a6a];
+/** A two-tone bobber, white below; `r` is its radius in pixels, `spin` tumbles it. */
+export function drawBobber(g: G, x: number, y: number, r: number, spin = 0, [paint, glint] = RED): void {
   const R = Math.ceil(r) + 1, c = Math.cos(spin), s = Math.sin(spin), X = Math.round(x), Y = Math.round(y);
   for (let j = -R; j <= R; j++) for (let i = -R; i <= R; i++) {
     const d = Math.hypot(i, j);
     if (d > r + 0.9) continue;
     const v = i * s + j * c;
-    g.fillStyle(d > r - 0.1 ? INK : Math.abs(v) < 0.55 ? 0x33303e : v < 0 ? (i - j > r * 0.5 || i + j < -r * 0.7 ? 0xff8a6a : 0xf0402e) : 0xfffaf0).fillRect(X + i, Y + j, 1, 1);
+    g.fillStyle(d > r - 0.1 ? INK : Math.abs(v) < 0.55 ? 0x33303e : v < 0 ? (i - j > r * 0.5 || i + j < -r * 0.7 ? glint : paint) : 0xfffaf0).fillRect(X + i, Y + j, 1, 1);
   }
 }

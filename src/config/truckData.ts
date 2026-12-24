@@ -1,4 +1,4 @@
-// Location 2: the Coastal Food Truck. Oven, crust bands, Po'Boy menu, scoring weights, the shrimp pantry and the
+// Location 2: the Coastal Food Truck. The Batch Bake, Po'Boy menu, scoring weights, the shrimp pantry and the
 // Smoothie Station. Rules live in src/systems/FoodTruck.ts. GameState imports this file, so it must stay free of
 // game imports.
 
@@ -8,25 +8,48 @@ export type NightLocation = 'grill' | 'truck';
 export const TRUCK = {
   name: 'Coastal Food Truck',
   dish: "Fish & Shrimp Po'Boys",
-  blurb: "Bake the roll, build the Po'Boy, hand it through the window.",
+  blurb: "Bake tonight's bread, build the Po'Boy, hand it through the window.",
   cost: 1500,
   /** A fish Po'Boy sells for the fish's list price times this, before craving and accuracy. */
   fishPriceFactor: 1.2,
 };
 
-export const OVEN = {
-  rolls: 2,
-  /** Crust gained per second with the door closed and open. */
-  closedRate: 8,
-  openRate: 3,
-  maxCrust: 100,
+export type BakeGrade = 'perfect' | 'good' | 'rough';
+/** The Batch Bake at the start of a truck night (systems/BatchBake.ts). Times are seconds, crust runs 0-100. */
+export const BAKE = {
+  /** Time a marker takes to cross the dough or a loaf. */
+  cross: 1.1,
+  folds: 4,
+  /** Where each loaf's dotted line sits along it, 0-1. */
+  cutMarks: [0.5, 0.36, 0.64],
+  /** How far from the mark, early or late, a press still earns each grade. */
+  perfect: 0.08,
+  good: 0.18,
+  /** Holding the button this long butters the whole tray. */
+  butterTime: 1.6,
+  /** The crust climbs from 0 to 100 in this long, and the tray comes out by itself at 100. */
+  time: 7,
+  /** Crust at which pulling the tray is Perfect, and Good. */
+  golden: [62, 72] as const,
+  fine: [52, 82] as const,
+  points: { perfect: 2, good: 1, rough: 0 } as Record<BakeGrade, number>,
 };
 
-export const CRUSTS = ['Doughy', 'Soft', 'Golden', 'Crunchy', 'Burnt'] as const;
-export type Crust = (typeof CRUSTS)[number];
-export const ORDERABLE_CRUSTS: Crust[] = ['Soft', 'Golden', 'Crunchy'];
-/** A crust band starts at its threshold. Under Soft is Doughy and can't be served; Burnt rolls are thrown away. */
-export const CRUST_THRESHOLDS: Record<Crust, number> = { Doughy: 0, Soft: 30, Golden: 50, Crunchy: 70, Burnt: 85 };
+export type BatchId = 'golden' | 'warm' | 'homemade';
+export interface BatchDef {
+  id: BatchId;
+  name: string;
+  /** The least a bake scores to earn it. */
+  score: number;
+  /** Flat tip on every paid Po'Boy tonight, after every multiplier. */
+  tip: number;
+}
+/** Best first. */
+export const BATCHES: BatchDef[] = [
+  { id: 'golden', name: 'Golden Batch', score: 4.5, tip: 8 },
+  { id: 'warm', name: 'Warm Batch', score: 2.5, tip: 5 },
+  { id: 'homemade', name: 'Homemade Batch', score: 0, tip: 2 },
+];
 
 export const SAUCES = ['Remoulade', 'Gochujang Mayo', 'Hallabong Tartar', 'Plain'] as const;
 export const GARNISHES = ['Slaw', 'Pickles', 'Perilla', 'None'] as const;
@@ -40,12 +63,8 @@ export const GARNISH_COLORS: Record<Garnish, number> = { Slaw: 0xc8e0a0, Pickles
 export const SAUCE_WEIGHTS = [30, 30, 25, 15];
 export const GARNISH_WEIGHTS = [30, 25, 30, 15];
 
-/** Accuracy = weighted sum. A crust one band off earns CRUST_ADJACENT_CREDIT of its share. */
-export const TRUCK_ACCURACY = { crust: 0.4, sauce: 0.3, garnish: 0.3 };
-export const CRUST_ADJACENT_CREDIT = 0.45;
-
-export const GUEST_NAMES = ['Mina', 'Jun', 'Soo-ah', 'Dae-ho', 'Hana', 'Kai', 'Lena', 'Omar', 'Yuki', 'Marco', 'Bo-ra', 'Tae', 'Priya', 'Sam',
-  'Ji-woo', 'Rosa', 'Eun-ji', 'Theo', 'Ana', 'Min-jun', 'Grace', 'Haru', 'Nia', 'Seo-yeon'];
+/** Accuracy = weighted sum. The roll's share is always earned. */
+export const TRUCK_ACCURACY = { roll: 0.4, sauce: 0.3, garnish: 0.3 };
 
 /** Shrimp from the crab pots, kept for the truck. */
 export const SHRIMP = {

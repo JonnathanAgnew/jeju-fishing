@@ -101,16 +101,27 @@ export const BREEDS: BreedDef[] = [
     suggest: { coat: C.gray, pattern: P.solid, patternColor: PC.silver } },
 ];
 
+/** The cat's resting face. The index is what's saved. */
+export const EXPRESSIONS: { id: ExpressionId; name: string }[] = [
+  { id: 'normal', name: 'Normal' },
+  { id: 'happy', name: 'Happy' },
+  { id: 'angry', name: 'Angry' },
+  { id: 'grumpy', name: 'Grumpy' },
+  { id: 'big-eyes', name: 'Big Eyes' },
+];
+export type ExpressionId = 'normal' | 'happy' | 'angry' | 'grumpy' | 'big-eyes';
+
 export interface CatCosmetics {
   breed: number; // BREEDS
   size: number; // SIZES
   coat: number; // COAT_COLORS
   pattern: number; // PATTERNS
   patternColor: number; // PATTERN_COLORS
+  expression: number; // EXPRESSIONS
 }
 
 /** The orange striped tom the game started with. */
-export const DEFAULT_CAT: CatCosmetics = { breed: 0, size: 1, coat: 0, pattern: 1, patternColor: 5 };
+export const DEFAULT_CAT: CatCosmetics = { breed: 0, size: 1, coat: 0, pattern: 1, patternColor: 5, expression: 0 };
 
 const idx = (v: unknown, len: number, fb: number) => (Number.isInteger(v) && (v as number) >= 0 && (v as number) < len ? (v as number) : fb);
 export function sanitizeCat(c: Partial<CatCosmetics> | undefined): CatCosmetics {
@@ -122,5 +133,6 @@ export function sanitizeCat(c: Partial<CatCosmetics> | undefined): CatCosmetics 
     coat: idx(c.coat, COAT_COLORS.length, d.coat),
     pattern: idx(c.pattern, PATTERNS.length, d.pattern),
     patternColor: idx(c.patternColor, PATTERN_COLORS.length, d.patternColor),
+    expression: idx(c.expression, EXPRESSIONS.length, d.expression),
   };
 }

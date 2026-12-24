@@ -2,7 +2,9 @@
 // must stay free of game imports.
 
 /** Cost of the 1st, 2nd and 3rd wire pot trap. The length is the most you can own. */
-export const TRAP_COSTS = [120, 260, 450];
+export const TRAP_COSTS = [150, 150, 150];
+/** The Harbor card's line about the price. */
+export const POT_PITCH = `$${TRAP_COSTS[0]} each. About three Perfect spots pay one back.`;
 
 /** Winch feel. Tension runs 0 (slack) to 1 (the rope snaps); times are seconds, speeds metres/second. */
 export const HAUL = {
@@ -26,7 +28,7 @@ export const HAUL = {
   swellGap: [1.5, 2.7] as [number, number], // calm water between swells
 };
 
-/** The three pots: each sits deeper, pulls harder and holds more. */
+/** The three pots: each sits deeper, and pulls harder. They all hold the same kind of haul. */
 export interface PotDef { depth: number; rise: number; swell: number; }
 export const POTS: PotDef[] = [
   { depth: 6, rise: 0.95, swell: 0.9 },
@@ -45,22 +47,29 @@ export const LOOT: Record<LootKind, { name: string; plural: string; price: numbe
 /** How good a seabed spot a pot soaked on. Matches TrapSpot in GameState. */
 export type SpotGrade = 'low' | 'good' | 'perfect';
 export const GRADE_NAME: Record<SpotGrade, string> = { low: 'Low', good: 'Good', perfect: 'Perfect' };
-/** Weights for how many of each kind a pot holds, per ground and pot: [chance of 0, of 1, of 2, ...]. */
-export const POT_LOOT: Record<SpotGrade, Record<LootKind, number[]>[]> = {
+/** What a pot can hold, by the ground it soaked on. Every row of a ground is as likely as the next. */
+export const POT_HAULS: Record<SpotGrade, Record<LootKind, number>[]> = {
+  // $12-18
   low: [
-    { crab: [62, 38], lobster: [97, 3], shrimp: [0, 30, 40, 30] }, // about $11 before the bonus
-    { crab: [42, 50, 8], lobster: [93, 7], shrimp: [0, 15, 35, 50] }, // about $17
-    { crab: [18, 54, 28], lobster: [82, 18], shrimp: [0, 0, 0, 30, 40, 30] }, // about $30
+    { crab: 1, lobster: 0, shrimp: 0 },
+    { crab: 1, lobster: 0, shrimp: 1 },
+    { crab: 0, lobster: 0, shrimp: 5 },
+    { crab: 1, lobster: 0, shrimp: 2 },
   ],
+  // $27-33
   good: [
-    { crab: [34, 48, 18], lobster: [87, 13], shrimp: [0, 0, 30, 40, 30] }, // about $23
-    { crab: [12, 52, 36], lobster: [66, 34], shrimp: [0, 0, 0, 30, 40, 30] }, // about $36
-    { crab: [0, 36, 48, 16], lobster: [40, 52, 8], shrimp: [0, 0, 0, 0, 30, 40, 30] }, // about $56
+    { crab: 2, lobster: 0, shrimp: 1 },
+    { crab: 2, lobster: 0, shrimp: 3 },
+    { crab: 0, lobster: 1, shrimp: 1 },
+    { crab: 1, lobster: 0, shrimp: 6 },
   ],
+  // $45-49
   perfect: [
-    { crab: [8, 58, 34], lobster: [66, 34], shrimp: [0, 0, 0, 30, 40, 30] }, // about $37
-    { crab: [0, 24, 52, 24], lobster: [44, 48, 8], shrimp: [0, 0, 0, 0, 30, 40, 30] }, // about $57
-    { crab: [0, 6, 50, 34, 10], lobster: [8, 60, 32], shrimp: [0, 0, 0, 0, 0, 0, 30, 40, 30] }, // about $86
+    { crab: 1, lobster: 1, shrimp: 2 },
+    { crab: 1, lobster: 1, shrimp: 3 },
+    { crab: 0, lobster: 1, shrimp: 6 },
+    { crab: 3, lobster: 0, shrimp: 4 },
+    { crab: 2, lobster: 0, shrimp: 7 },
   ],
 };
 

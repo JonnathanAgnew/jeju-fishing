@@ -106,6 +106,7 @@ export function createPierHub(layer: HTMLElement, act: { play(scene: string): vo
     const a = potsActivity();
     return [
       h('div', { class: 'pier-row__top' }, h('span', { class: `pier-pill pier-pill--${a.tone}` }, a.status), h('p', {}, a.blurb)),
+      ...(a.note ? [h('p', { class: 'pier-note' }, a.note)] : []),
       trapTools(),
       ...(a.canOpen ? [glassButton(a.action, () => act.play(a.scene), { variant: 'primary', class: 'pier-haul' })] : []),
     ];

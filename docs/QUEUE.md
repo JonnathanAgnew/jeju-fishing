@@ -5,7 +5,7 @@ request can open. Tick the box in the same pull request: `npm run lint` rejects 
 
 - [x] `docs/specs/01-location2-food-truck.md` — Location 2: Coastal Food Truck (Fish & Shrimp Po'Boys, bread-baking minigame, Smoothie Station drink upgrade)
 - [x] `docs/specs/02-weather-and-rivals.md` — Dynamic Weather Events & Day-Cycle Fishing Rivals
-- [ ] `docs/specs/02b-qa-polish-and-derby-overhaul.md` — Playtest QA Polish, Casting Derby Overhaul & Cat Expressions (ticket and guest highlight, everyday names, faster rods, longer days, favorite fish always out, 3 derby rivals, 5 cat faces, flat $150 crab pots, one Batch Bake a night at the truck)
+- [x] `docs/specs/02b-qa-polish-and-derby-overhaul.md` — Playtest QA Polish, Casting Derby Overhaul & Cat Expressions (ticket and guest highlight, everyday names, faster rods, longer days, favorite fish always out, 3 derby rivals, 5 cat faces, flat $150 crab pots, one Batch Bake a night at the truck)
 - [ ] `docs/specs/03-location3-sushi-bar.md` — Location 3: Pier Sunset Restaurant (Sushi slicing/assembly + Full Bar cocktail station)
 - [ ] `docs/specs/04-palawan-ending.md` — Secret Endgame: Palawan Retirement Cove (weathered Day-1 tackle box, necklace, Polaroid: "Let’s Retire here together… 20 Feb 2020")
 - [ ] `docs/specs/05-audio-overhaul.md` — Cozy Soundtrack & Reactive Soundscape Overhaul

@@ -36,7 +36,7 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 
 | File | What lives there |
 | --- | --- |
-| `gameConfig.ts` | Day length (90 s), resolution, palette, save key |
+| `gameConfig.ts` | Day lengths (90, 120 and 150 s), resolution, palette, save key |
 | `fishData.ts` | Fish prices/slots, craving weights, ocean layout, per-tier catch difficulty, needle physics |
 | `upgradeData.ts` | Boats/coolers, rods, Beach Grill tiers (1-3 slots), locked locations |
 | `cookingData.ts` | Grill heat rates, doneness thresholds, seasonings/toppings, accuracy weights |
@@ -52,10 +52,10 @@ All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio,
 
 - **Cravings:** weights T1 30, T2 30, T3 25, T4 9, T5 6 (2 distinct tiers a day). A craving covers every species in that tier.
 - **16 species (v0.3):** each tier's base fight is scaled per species in `fishData.ts` (`fight` multipliers). Darters (Sardine, Anchovy, Flying Fish, Spanish Mackerel, Yellowtail, Swordfish) move the green zone faster; heavy fish (Croaker, Sea Bream, Amberjack, Grouper, Hammerhead) drain line strength faster and reel slower.
-- **Catch needle (v0.3):** follows the mouse X with no click, at up to 210 px/s and 900 px/s² (same as A/D), so it never teleports. A/D or the arrows take over as soon as they are pressed.
+- **Catch needle (v0.3):** follows the mouse X with no click, at up to 210 px/s and 900 px/s² with the first rod (same as A/D), so it never teleports. A/D or the arrows take over as soon as they are pressed.
 - **Double-click serve (v0.3):** two clicks within 350 ms on a grilling fish or its guest serve it; one click only selects. Raw fish still can't be served.
 - **Catch fight:** green zone 34% of the bar at T1 down to 18% at T5. Chaos (zone speed and dart frequency) ramps from 1x at the bite to 1.15x (T1) … 3.0x (T5) at the surface. Bar shake 0 px (T1) to 5 px (T5). Out of the zone the line loses 0.30-0.60 of its buffer per second; in the zone it regains 0.18/s.
-- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels an empty hook up at 170 px/s (vs 100; v0.3 halved these), reels fish 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
+- **Rods:** $0 / $150 / $400 / $800 / $1500. Lv.5 sinks 130 px/s (vs 70), reels an empty hook up at 170 px/s (vs 100; v0.3 halved these), reels fish 1.5x, line buffer 1.6x, 15% calmer, +4% zone width. Each level also steers the hook faster sideways (70 to 110 px/s) and speeds up the catch line (1x to 1.5x). Tier 5 still ramps to 2.55x chaos with a Lv.5 rod.
 - **Boats:** Old Kayak 10 slots, Dinghy 15 ($250), Skiff 22 ($600), Trawler 30 ($1200), Island Cruiser 40 ($2200).
 - **Customers:** one guest per fish in the cooler, up to 3 seated. Empty cooler means a skipped night (1.5 stars).
 - **Grill:** heat 35-100 (shown as 90-340 C). Lid closed +10/s up to 180 C, then a tapered, asymptotic rise (v0.3: 200 C at ~3 s, 280 C at ~8 s, 300 C at ~11 s, 320 C at ~20 s); open -5.5/s. Cook rate 9.5/s at max heat, 1.3x with the lid closed, slower for bigger fish. Stages start at Light Sear 22, Medium 50, Well-Blackened 68, Burnt 79, so the orderable windows narrow from 28 to 18 to 11 points.

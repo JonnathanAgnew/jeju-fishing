@@ -155,7 +155,7 @@ export class PotPlacement {
     if (this.over || this.pots.length < this.total) return;
     this.over = true;
     audio.chime();
-    // The bigger pots go on the better ground: no hidden order to learn, and the haul builds up.
+    // Hauled worst ground first, best last: no hidden order to learn, and the haul builds up.
     this.hooks.onPlaced(this.pots.map((p) => p.grade).sort((a, b) => RANK[a] - RANK[b]));
   }
 

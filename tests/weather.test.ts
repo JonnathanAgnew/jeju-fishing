@@ -1,7 +1,7 @@
 // Spec 02 (docs/specs/02-weather-and-rivals.md): weather events on the fishing day.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { WEATHER, WEATHER_EVENTS } from '../src/config/weatherData';
-import { DAY_LENGTH_SECONDS } from '../src/config/gameConfig';
+import { DAY_LENGTHS, DAY_LENGTH_SECONDS } from '../src/config/gameConfig';
 import { state, type CaughtFish } from '../src/state/GameState';
 import { FoodTruckNight } from '../src/systems/FoodTruck';
 import { platePay } from '../src/systems/RatingSystem';
@@ -10,9 +10,9 @@ import { CALM, fogTip, weatherForDay, WeatherDay } from '../src/systems/Weather'
 const DT = 1 / 60;
 
 /** Run a day's clock from the start; `fighting(clockLeft)` says when a fish is on the line. Returns frame-by-frame phases. */
-function runDay(day: WeatherDay, fighting: (left: number) => boolean = () => false) {
+function runDay(day: WeatherDay, fighting: (left: number) => boolean = () => false, seconds: number = DAY_LENGTH_SECONDS) {
   const frames: { left: number; phase: string; change: string | null }[] = [];
-  for (let left = DAY_LENGTH_SECONDS; left > 0; left -= DT) {
+  for (let left = seconds; left > 0; left -= DT) {
     const change = day.update(DT, left, fighting(left));
     frames.push({ left, phase: day.phase, change });
   }
@@ -45,8 +45,8 @@ describe('which days get weather', () => {
 });
 
 describe('fair play', () => {
-  it('the pill counts down 5 seconds, then the event runs its full time', () => {
-    const frames = runDay(new WeatherDay({ id: 'fog', startLeft: 50 }));
+  it.each(DAY_LENGTHS)('on a $seconds second day the pill counts down 5 seconds, then the event runs its full time', ({ seconds }) => {
+    const frames = runDay(new WeatherDay({ id: 'fog', startLeft: 50 }), undefined, seconds);
     const warned = frames.find((f) => f.change === 'warning')!;
     const started = frames.find((f) => f.change === 'started')!;
     const ended = frames.find((f) => f.change === 'ended')!;
@@ -110,11 +110,8 @@ describe('sea fog catches', () => {
     const serveOne = (fish: CaughtFish) => {
       state.newGame();
       const night = new FoodTruckNight(state, () => 0.5);
-      night.queue.splice(0, night.queue.length, { name: 'Mina', order: { filling: { kind: 'fish', fish }, crust: 'Golden', sauce: 'Remoulade', garnish: 'Slaw' } });
+      night.queue.splice(0, night.queue.length, { name: 'Mina', order: { filling: { kind: 'fish', fish }, sauce: 'Remoulade', garnish: 'Slaw' } });
       night.seatNext(0);
-      const rack = night.oven.insert();
-      night.oven.rolls[rack] = 60;
-      night.pull(rack, 0);
       night.fill(0); night.sauce(0, 'Remoulade'); night.garnish(0, 'Slaw');
       return night.serve(0, { tightPack: false, smoothie: false })!;
     };

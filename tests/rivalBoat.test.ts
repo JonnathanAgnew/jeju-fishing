@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import v9Save from './fixtures/save-v9.json';
 import { FISH, FISH_TIERS, LEGENDARIES, speciesOfTier, type FishTier } from '../src/config/fishData';
-import { DAY_LENGTH_SECONDS, SAVE_KEY } from '../src/config/gameConfig';
+import { DAY_LENGTHS, SAVE_KEY } from '../src/config/gameConfig';
 import { RIVAL_BOATS, RIVAL_RACE } from '../src/config/rivalBoatData';
 import { RIVALS } from '../src/config/rivalData';
 import { state } from '../src/state/GameState';
@@ -43,12 +43,12 @@ describe('race days', () => {
   });
 });
 
-describe('fishing against a rival', () => {
+describe.each(DAY_LENGTHS)('fishing against a rival for $seconds seconds', ({ seconds }) => {
   it('catches on its own clock, only in the tiers it can handle', () => {
     RIVAL_BOATS.forEach((def, race) => {
       const rival = new RivalBoat(race, seeded(race + 1));
       let fish = sea(), catches = 0;
-      for (let t = 0; t < DAY_LENGTH_SECONDS; t += DT) {
+      for (let t = 0; t < seconds; t += DT) {
         const id = rival.update(DT, fish);
         if (id === null) continue;
         const f = fish.find((o) => o.id === id)!;
@@ -59,7 +59,7 @@ describe('fishing against a rival', () => {
         catches += 1;
       }
       // One every catchEvery seconds; the last can fall a frame past the end of the day.
-      const most = Math.floor(DAY_LENGTH_SECONDS / def.catchEvery);
+      const most = Math.floor(seconds / def.catchEvery);
       expect(catches).toBeGreaterThanOrEqual(most - 1);
       expect(catches).toBeLessThanOrEqual(most);
     });
@@ -70,7 +70,7 @@ describe('fishing against a rival', () => {
       const roll = seeded(day * 7919);
       const rival = RivalBoat.forDay(day, day % RIVAL_BOATS.length);
       let fish = sea(true);
-      for (let t = 0; t < DAY_LENGTH_SECONDS; t += 0.25) {
+      for (let t = 0; t < seconds; t += 0.25) {
         // The player hooks and lets go of fish at random, often the very one the rival is after.
         for (const f of fish) if (roll() < 0.03 || (f.id === rival.target && roll() < 0.2)) f.hooked = !f.hooked;
         const id = rival.update(0.25, fish);
@@ -83,12 +83,12 @@ describe('fishing against a rival', () => {
     }
   });
 
-  it('every band keeps at least 2 fish after a full 90 seconds with the best rival', () => {
+  it('every band keeps at least 2 fish after a full day with the best rival', () => {
     const rival = new RivalBoat(BEST, seeded(5));
     let fish = sea(true);
     // One fish in each of its bands is on the player's line all day: it doesn't count toward what must be left.
     for (const t of [3, 4, 5]) fish.find((f) => f.tier === t && !f.legendary)!.hooked = true;
-    for (let t = 0; t < DAY_LENGTH_SECONDS; t += DT) {
+    for (let t = 0; t < seconds; t += DT) {
       const id = rival.update(DT, fish);
       if (id !== null) fish = fish.filter((o) => o.id !== id);
       for (const n of bandCounts(fish)) expect(n).toBeGreaterThanOrEqual(RIVAL_RACE.minPerBand);
@@ -103,7 +103,7 @@ describe('fishing against a rival', () => {
       for (let t = 0; t < 30; t += DT) expect(rival.update(DT, fish)).toBeNull();
       fish = sea(); // now its bands fill up
       let since = 0, last: number | null = null;
-      for (let t = 0; t < DAY_LENGTH_SECONDS; t += DT) {
+      for (let t = 0; t < seconds; t += DT) {
         const id = rival.update(DT, fish);
         if (rival.target !== last && id === null) { last = rival.target; since = 0; }
         since += DT;

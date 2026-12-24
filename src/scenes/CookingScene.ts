@@ -15,16 +15,19 @@ import { GLASS, PALETTE } from '../config/gameConfig';
 import { state, type CaughtFish } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf, type FlipGrade } from '../systems/GrillMinigame';
+import { guestNames } from '../systems/GuestLine';
 import { recordPlate } from '../systems/JournalSystem';
 import { cookedFish } from '../ui/art';
 import { makeAvatar } from '../ui/avatarArt';
 import { showAwards } from '../ui/milestonePopup';
 import { accuracy, platePay, receiptPieces, type Order } from '../systems/RatingSystem';
+import { litSeat, slotForSeat, ticketLight } from '../systems/TicketLink';
 import { fogTip } from '../systems/Weather';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
 import { GRATE_Y, GRILL_LAYOUTS, makeGrillTierArt, type GrillLayout, type GrillTierArt } from '../ui/cooking/grillTierArt';
+import { GuestSpotlight } from '../ui/cooking/guestSpotlight';
 import { jugFull, jugLevel, JuicerStand, newJug, STAND_AT, type Jug } from '../ui/cooking/juicerStand';
 import { ensureJuiceIcon } from '../ui/hallabong/glassArt';
 import { critterImage, netKey } from '../ui/reef/critterArt';
@@ -59,8 +62,7 @@ interface Prep {
 }
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
-const GUEST_NAMES = ['Mina', 'Jun', 'Soo-ah', 'Dae-ho', 'Hana', 'Kai', 'Lena', 'Omar', 'Yuki', 'Marco', 'Bo-ra', 'Tae', 'Priya', 'Sam', 'Ji-woo', 'Rosa',
-  'Eun-ji', 'Theo', 'Ana', 'Min-jun', 'Grace', 'Haru', 'Nia', 'Seo-yeon'];
+const GUEST_FEET_Y = 112;
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
   Raw: 0xe89aa0, 'Light Sear': 0xf0c070, Medium: 0xc8803a, 'Well-Blackened': 0x6a3a20, Burnt: 0x201818,
 };
@@ -87,6 +89,7 @@ export class CookingScene extends Phaser.Scene {
   private queue: Guest[] = [];
   private seats: (Guest | null)[] = [];
   private seatViews: SeatView[] = [];
+  private spotlight!: GuestSpotlight;
   private selected = -1;
   private earnings = 0;
   private total = 0;
@@ -186,9 +189,9 @@ export class CookingScene extends Phaser.Scene {
 
     // Every fish in the cooler becomes one guest's order.
     const fish = Phaser.Utils.Array.Shuffle([...state.cooler]);
-    const names = Phaser.Utils.Array.Shuffle([...GUEST_NAMES]);
+    const names = guestNames(fish.length);
     this.queue = fish.map((f, i) => ({
-      name: names[i % names.length],
+      name: names[i],
       fish: f,
       tex: `cust-${Phaser.Math.Between(0, 5)}`,
       status: 'waiting' as const,
@@ -255,12 +258,13 @@ export class CookingScene extends Phaser.Scene {
   private makeSeats() {
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       const cx = this.seatCX(i);
-      const sprite = this.add.image(cx, 112, 'cust-0').setOrigin(0.5, 1).setScale(2).setVisible(false);
+      const sprite = this.add.image(cx, GUEST_FEET_Y, 'cust-0').setOrigin(0.5, 1).setScale(2).setVisible(false);
       // The guest's click area. Their DOM ticket sits on top of its upper part and forwards clicks here.
       const zone = this.add.zone(cx, 62, 150, 96).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.clickSeat(i));
       this.seatViews.push({ sprite });
     }
+    this.spotlight = new GuestSpotlight(this, GUEST_FEET_Y);
   }
 
   private seatCX(i: number) { return 84 + i * 156; }
@@ -338,16 +342,16 @@ export class CookingScene extends Phaser.Scene {
     const guest = this.queue.shift()!;
     this.seats[i] = guest;
     const v = this.seatViews[i];
-    v.sprite.setTexture(guest.tex).setVisible(true).setAlpha(0).setY(122);
-    this.tweens.add({ targets: v.sprite, alpha: 1, y: 112, duration: 300, ease: 'Back.easeOut' });
+    v.sprite.setTexture(guest.tex).setVisible(true).setAlpha(0).setY(GUEST_FEET_Y + 10);
+    this.tweens.add({ targets: v.sprite, alpha: 1, y: GUEST_FEET_Y, duration: 300, ease: 'Back.easeOut' });
   }
 
   /** The ticket over seat i. With the lid closed it never says how far along the fish is. */
-  private ticketView(i: number): TicketView | null {
+  private ticketView(i: number, lit: number | null): TicketView | null {
     const guest = this.seats[i];
     if (!guest) return null;
     const o = guest.order;
-    const slotIdx = this.grill.slots.findIndex((s) => s.seat === i && s.fish);
+    const slotIdx = slotForSeat(this.grill.slots, i);
     let status = 'Click to start grilling';
     let st: TicketView['state'] = 'waiting';
     if (slotIdx >= 0) {
@@ -371,7 +375,7 @@ export class CookingScene extends Phaser.Scene {
       toppingColor: hexCss(TOPPING_COLORS[o.topping]),
       status,
       state: st,
-      selected: slotIdx >= 0 && slotIdx === this.selected,
+      light: ticketLight(i, lit),
     };
   }
 
@@ -403,7 +407,7 @@ export class CookingScene extends Phaser.Scene {
     if (this.pause?.paused || this.finished || this.prep) return;
     const guest = this.seats[i];
     if (!guest || guest.status === 'leaving') return;
-    const slot = this.grill.slots.findIndex((s) => s.seat === i && s.fish);
+    const slot = slotForSeat(this.grill.slots, i);
     if (slot >= 0) {
       // Single click on a guest whose fish is cooking just selects it (safe); a double-click serves.
       if (this.isDoubleClick(this.tapKey(slot))) this.serve(slot);
@@ -942,7 +946,9 @@ export class CookingScene extends Phaser.Scene {
     ui.setGauge(this.grill.tempC, heat01, this.grill.lidClosed);
     ui.setTray(sel ? SEASONINGS.indexOf(sel.seasoning) : -1, sel ? TOPPINGS.indexOf(sel.topping) : -1, !!sel);
     ui.setGarnish(this.garnishOn, state.reefLuxuryToppings.abalone, state.reefLuxuryToppings.uni);
-    for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) ui.setTicket(i, this.ticketView(i));
+    const lit = litSeat(this.grill.slots, this.selected);
+    for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) ui.setTicket(i, this.ticketView(i, lit));
+    this.spotlight.show(lit === null ? null : this.seatCX(lit), SEAT_COLORS[lit ?? 0], this.elapsed);
 
     const servedCount = state.served.length;
     ui.setTop({
@@ -1001,9 +1007,10 @@ export class CookingScene extends Phaser.Scene {
           g.fillStyle(0xffffff).fillRoundedRect(mx - 1, by - 2.5, 2, 9, 1);
         }
         if (this.selected === i && frames) {
-          g.lineStyle(1, GLASS.tealHi, 1);
+          const color = SEAT_COLORS[s.seat];
+          g.lineStyle(1, color, 1);
           g.strokeRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
-          g.fillStyle(GLASS.tealHi, 0.12).fillRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
+          g.fillStyle(color, 0.12).fillRoundedRect(cx - 38.5, GRATE_Y - 20.5, 77, 34, 5);
         }
       }
     }

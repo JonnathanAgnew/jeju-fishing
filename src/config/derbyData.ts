@@ -6,23 +6,24 @@ export type RingId = 'near' | 'mid' | 'far';
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
 
 export const DERBY = {
-  /** Cast as often as you like: only this many of the best ones make the score. */
-  best: 3,
+  /** Casts at each ring. The best one counts, and a gold moves on at once. */
+  chances: 3,
   points: { miss: 0, outer: 100, inner: 250, gold: 500 } as Record<Zone, number>,
   /** Added to any hit: how far out the ring floats, and a skip off the water on the way in. */
   reach: { near: 0, mid: 50, far: 100 } as Record<RingId, number>,
   skip: 50,
 };
 
-/** Best-3 score needed for each purse: any three hits, three solid ones, three bullseyes on the outer rings. */
+/** Score needed for each purse: the sum of your best cast at each ring. */
 export const PURSES: { medal: Exclude<Medal, 'none'>; score: number; cash: number }[] = [
-  { medal: 'gold', score: 1750, cash: 300 },
+  { medal: 'gold', score: 1400, cash: 300 },
   { medal: 'silver', score: 900, cash: 160 },
-  { medal: 'bronze', score: 300, cash: 75 },
+  { medal: 'bronze', score: 450, cash: 75 },
 ];
 
 export const CAST = {
-  powerSweep: 1.3, // seconds for the power bar to fill (then it empties again, and so on)
+  powerSweep: 4.2, // seconds for the power bar to fill evenly (then it empties again, and so on)
+  powerCurve: 2.5, // cast power = fill ^ this, so the near ring takes about 2 seconds
   arcSweep: 0.95, // seconds for the arc needle to cross its dial
   tapGrace: 0.12, // a shorter hold is a tap, not a cast
   arcMin: 22, // degrees: a flat skimmer
@@ -40,7 +41,7 @@ export const CAST = {
 export const WIND = {
   min: 2, max: 14, // knots
   swing: 0.36, // radians it may blow off the casting line
-  minChange: 4, // knots of difference (signed along the line) from one cast to the next
+  minChange: 4, // knots of difference (signed along the line) from one ring to the next
 };
 
 export interface RingDef {
@@ -58,6 +59,30 @@ export const RINGS: RingDef[] = [
   { id: 'mid', name: 'Middle ring', x: [36, 38], z: 2, driftX: 2.1, driftZ: 1.1, period: 15, r: { outer: 4.1, inner: 2.3, gold: 1.05 } },
   { id: 'far', name: 'Far ring', x: [51, 53], z: 5.5, driftX: 2.2, driftZ: 1.2, period: 17, r: { outer: 3.9, inner: 2.4, gold: 1.1 } },
 ];
+
+export interface DerbyRivalDef {
+  name: string;
+  /** Bobber, rod and board color. */
+  color: number;
+  /** How far its casts scatter around the ring's center (metres), and how much of the wind it misjudges. */
+  stray: number;
+  misread: number;
+  /** Median score this is tuned for. */
+  median: number;
+}
+/** The three who cast beside you, easiest first. */
+export const DERBY_RIVALS: DerbyRivalDef[] = [
+  { name: 'Kwame', color: 0x5fd08a, stray: 5.4, misread: 0.4, median: 550 },
+  { name: 'Layla', color: 0xb48af0, stray: 3.5, misread: 0.3, median: 850 },
+  { name: 'Kenji', color: 0xf4c542, stray: 2.2, misread: 0.2, median: 1150 },
+];
+/** When rivals cast (seconds). */
+export const QUICK_CAST = {
+  first: 0.7, // from the start of a ring to its first quick-cast
+  gap: 1.1, // between one rival's cast and the next
+  flight: 0.5,
+  rush: 0.4, // once you finish a ring, every cast still to come leaves within this
+};
 
 export const MEDAL_COPY: Record<Medal, { title: string; line: string }> = {
   gold: { title: 'Gold! The pier is yours', line: 'Somebody is already painting your name on the harbor wall.' },

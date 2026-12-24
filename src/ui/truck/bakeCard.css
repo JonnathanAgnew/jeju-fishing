@@ -1,0 +1,33 @@
+/* The Batch Bake's card, between the window ledge and the dough. Canvas-anchored to the workbench; its type stops growing
+   at --cap so it never reaches the dough. */
+.truck-ui .bake-card {
+  position: absolute; left: calc(436px * var(--k, 1)); top: calc(236px * var(--k, 1)); width: calc(504px * var(--k, 1));
+  box-sizing: border-box; padding: 0.5em 0.6em 0.55em 0.8em; border-radius: 0.9em; font-size: min(1em, calc(var(--cap) * 1.08));
+  display: flex; flex-direction: column; gap: 0.35em;
+}
+.truck-ui .bake-steps { display: flex; gap: 1.5em; margin: 0; padding: 0; list-style: none; }
+.truck-ui .bake-step { display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.86em; font-weight: 700; color: var(--glass-text-soft); }
+.truck-ui .bake-step.is-now { color: var(--neon); }
+.truck-ui .bake-pips { display: inline-flex; gap: 0.22em; }
+.truck-ui .bake-pip { width: 0.62em; height: 0.62em; border-radius: 50%; border: 0.13em solid currentColor; opacity: 0.6; }
+.truck-ui .bake-pip:not([data-grade='']) { opacity: 1; animation: bake-pip-in 240ms cubic-bezier(0.2, 0.8, 0.3, 1.6); }
+.truck-ui .bake-pip[data-grade='perfect'] { background: #ffd84a; border-color: #fff2b0; box-shadow: 0 0 0.6em rgba(255, 216, 74, 0.8); }
+.truck-ui .bake-pip[data-grade='good'] { background: #5ee8a6; border-color: #c8ffe0; }
+.truck-ui .bake-pip[data-grade='rough'] { background: #c98a6a; border-color: #f0c4a8; }
+.truck-ui .bake-body { display: flex; align-items: center; gap: 0.5em; }
+.truck-ui .bake-hint { flex: 1 1 0; min-width: 0; margin: 0; font-size: 0.92em; font-weight: 600; line-height: 1.25; }
+.truck-ui .bake-body .g-btn { flex: none; font-size: 0.86em; padding: 0.46em 0.9em; gap: 0.55em; white-space: nowrap; }
+.truck-ui .bake-press { touch-action: none; }
+.truck-ui .bake-press kbd {
+  font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
+  background: rgba(42, 24, 4, 0.12); border: 1px solid rgba(42, 24, 4, 0.3);
+}
+.truck-ui .bake-card.is-done { align-items: center; gap: 0.1em; padding: 0.55em 1em 0.65em; text-align: center; animation: bake-done 360ms cubic-bezier(0.2, 0.8, 0.3, 1.4) both; }
+.truck-ui .bake-card h2 { margin: 0; font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.6em; line-height: 1.1; color: #f4e2c0; }
+.truck-ui .bake-card[data-batch='golden'] { border-color: rgba(255, 224, 130, 0.9); box-shadow: 0 0 2em -0.2em rgba(255, 200, 60, 0.75); }
+.truck-ui .bake-card[data-batch='golden'] h2 { color: var(--neon); text-shadow: 0 0 0.6em rgba(255, 190, 60, 0.7); }
+.truck-ui .bake-card.is-done p { margin: 0; font-weight: 600; font-size: 0.95em; }
+.truck-ui .bake-card.is-done b { color: #ffd46a; font-size: 1.15em; }
+
+@keyframes bake-pip-in { from { transform: scale(2.2); } to { transform: scale(1); } }
+@keyframes bake-done { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }

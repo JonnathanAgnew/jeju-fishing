@@ -15,6 +15,7 @@
 import type Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, speciesOfTier, type FishTier } from '../../config/fishData';
 import { CRAVINGS_UNLOCK_DAY, state } from '../../state/GameState';
+import { longerDayNews } from '../../systems/DayClock';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './fishingHud.css';
 
@@ -175,10 +176,12 @@ export class FishingHud {
         h('b', {}, `${FISH[tier].group} · Tier ${tier}`),
         h('span', {}, speciesOfTier(tier).map((sp) => sp.shortName).join(', '))),
       h('span', { class: 'fh-chip' }, `×${CRAVING_MULTIPLIER} pay`)));
+    const news = longerDayNews(state.day);
     const card = h('div', { class: 'glass fh-brief', role: 'dialog', 'aria-label': `Day ${state.day} morning` },
       h('h2', {}, `Day ${state.day} morning`),
       h('p', { class: 'fh-brief__gear' }, `${state.boat.name} with a ${state.capacity}-slot ${state.boat.cooler}. ${state.rod.name}, level ${state.rod.level}.`),
       h('div', { class: 'fh-brief__sea' }, h('b', {}, dot, sea.name), h('span', {}, sea.blurb)),
+      ...(news ? [h('p', { class: 'fh-brief__news' }, news)] : []),
       ...this.tasteOfTheDay(rows),
       h('p', { class: 'fh-brief__go' }, 'Press ', h('b', {}, 'Space'), ' or click to head out'));
     const scrim = h('div', { class: 'fh-scrim ui-interactive' }, card);
@@ -230,8 +233,11 @@ export class FishingHud {
       out.push(h('div', { class: 'fh-brief__unlock', role: 'status' },
         h('span', { class: 'fh-brief__unlock-icon', 'aria-hidden': 'true' }, '🎉'),
         h('span', {}, h('b', {}, 'Word is spreading!'), ` Regulars now request a Taste of the Day (${CRAVING_MULTIPLIER}× bonus)!`)));
+    } else {
+      // Not under the unlock banner, which already says what it pays: Day 6 has the longest card, and it has to fit at every UI Scale.
+      out.push(h('h3', {}, `Taste of the Day pays ${CRAVING_MULTIPLIER}×`));
     }
-    out.push(h('h3', {}, `Taste of the Day pays ${CRAVING_MULTIPLIER}×`), h('ul', { class: 'fh-brief__list' }, ...rows));
+    out.push(h('ul', { class: 'fh-brief__list' }, ...rows));
     return out;
   }
 

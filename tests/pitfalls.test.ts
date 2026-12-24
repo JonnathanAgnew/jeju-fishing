@@ -1,5 +1,10 @@
 // @vitest-environment node
+/// <reference types="node" />
 // Proves each lint rule in eslint.config.js still catches the mistake it describes, and allows the right pattern.
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { ESLint } from 'eslint';
 import { describe, expect, it } from 'vitest';
 
@@ -22,6 +27,8 @@ describe('pitfalls that lint blocks', () => {
     ['src/scenes/CookingScene.ts', "this.scene.start('Title');", 'Direct scene.start()'],
     ['src/scenes/CookingScene.ts', 'guest.patience -= dt;', 'customer patience timer'],
     ['src/scenes/CookingScene.ts', "// eslint-disable-next-line\nthis.scene.start('Title');", 'Direct scene.start()'],
+    ['src/ui/truck/poboyArt.ts', 'roll.setTint(0xdc9036);', 'Tint on art whose color means something'],
+    ['src/ui/cooking/guestSpotlight.ts', 'ring.setTint(color);', 'Tint on art whose color means something'],
     ['tests/invariants.test.ts', "it.skip('x', () => {});", 'Test switched off'],
     ['src/ui/dom/truckOverlay.ts', "h('div', { class: `truck-ticket seat-${i}`, role: 'button' });", 'Clickable HTML that never gets the click'],
     ['src/ui/dom/truckOverlay.ts', "h('div', { class: 'tile', role: 'button' });", 'Clickable HTML that never gets the click'],
@@ -42,5 +49,32 @@ describe('pitfalls that lint blocks', () => {
     ['src/ui/dom/truckOverlay.ts', "h('button', { class: 'tile', role: 'button' });"],
   ])('allows %s: %s', async (file, code) => {
     expect(await messages(file, code)).toEqual([]);
+  });
+});
+
+describe('retired screenshots in the feature queue', () => {
+  /** What check-repo says about a queue of two built specs, each asking for one picture the smoke run doesn't take. */
+  const missing = (firstSays: string, secondSays: string): string => {
+    const dir = mkdtempSync(join(tmpdir(), 'queue-'));
+    try {
+      for (const d of ['docs/specs', 'scripts', 'tests']) mkdirSync(join(dir, d), { recursive: true });
+      cpSync(resolve('scripts/check-repo.mjs'), join(dir, 'scripts/check-repo.mjs'));
+      const spec = (shot: string, says: string) => `## Acceptance tests\n\ntests/a.test.ts\n\n- [ ] \`${shot}\`. ${says}\n`;
+      writeFileSync(join(dir, 'docs/specs/01.md'), spec('early.png', firstSays));
+      writeFileSync(join(dir, 'docs/specs/02.md'), spec('late.png', secondSays));
+      writeFileSync(join(dir, 'docs/QUEUE.md'), '- [x] `docs/specs/01.md` one\n- [x] `docs/specs/02.md` two\n');
+      for (const f of ['CLAUDE.md', 'scripts/verify-smoke.mjs', 'tests/a.test.ts', 'tests/invariants.test.ts']) writeFileSync(join(dir, f), '');
+      execFileSync('node', ['scripts/check-repo.mjs'], { cwd: dir, stdio: 'pipe' });
+      return '';
+    } catch (e) {
+      return [...String((e as { stderr: unknown }).stderr).matchAll(/specs\/(\d+)\.md is ticked but .*?missing: (.*?)\. ROOT/g)].map((m) => `${m[1]}: ${m[2]}`).join('; ');
+    } finally { rmSync(dir, { recursive: true }); }
+  };
+
+  it('a later spec can retire an earlier picture, but never its own or a later one', () => {
+    expect(missing('', '')).toBe('01: early.png; 02: late.png');
+    expect(missing('', '`early.png` is retired.')).toBe('02: late.png');
+    expect(missing('', '`late.png` is retired.')).toBe('01: early.png; 02: late.png');
+    expect(missing('`late.png` is retired.', '')).toBe('01: early.png, late.png; 02: late.png');
   });
 });

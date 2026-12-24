@@ -1,23 +1,22 @@
 // Food Truck HUD in HTML, drawn over the kitchen: steel glass with paper order tickets.
 //
-// Layout (canvas-anchored, so the window, boards and oven stay clear at Normal UI Scale):
+// Layout (canvas-anchored, so the window, boards and oven stay clear):
 //   top bar        Night X · Food Truck, star rating, $ earned, guests left, smoothie, streak, Close up, Pause
 //   ticket rail    one paper ticket over each guest at the window (clicking a ticket = clicking that guest)
-//   oven panel     right of the oven: bake, the door, pull rack 1 or 2
+//   bake card      over the workbench while tonight's bread is made (ui/truck/bakeCard.ts), then it's gone
+//   batch tag      over the cooling rack: tonight's batch and its tip
 //   tray           bottom middle: sauces, garnishes, add the filling, serve
 //   station label  on the Smoothie Station's cart, while its jug still needs blending
 // Everything else lets clicks fall through to the canvas (guests, boards, the filling in the cold rail).
 import Phaser from 'phaser';
-import { GARNISHES, SAUCES, SMOOTHIE_STATION, type Crust, type Garnish, type Sauce } from '../../config/truckData';
+import { GARNISHES, SAUCES, SMOOTHIE_STATION, type BatchDef, type Garnish, type Sauce } from '../../config/truckData';
+import { BakeCard, type BakeCardHandlers } from '../truck/bakeCard';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './truckOverlay.css';
 
 export interface TruckHandlers {
   closeUp(): void;
   ticket(seat: number): void;
-  bake(): void;
-  door(): void;
-  pull(rack: number): void;
   fill(): void;
   sauce(i: number): void;
   garnish(i: number): void;
@@ -33,19 +32,17 @@ export interface TruckTicketView {
   dish: string;
   icon: string;
   craving: boolean;
-  crust: Crust;
   sauce: Sauce;
   garnish: Garnish;
   sauceColor: string;
   garnishColor: string;
   /** What is on this guest's board so far. */
-  done: { roll: Crust | null; filling: boolean; sauce: Sauce | null; garnish: Garnish | null };
+  done: { filling: boolean; sauce: Sauce | null; garnish: Garnish | null };
   ready: boolean;
   selected: boolean;
 }
 
 export interface TruckTopView { night: number; rating: number; earned: string; left: number; streak: number; streakPct: number; }
-export interface OvenView { doorOpen: boolean; racks: boolean[]; full: boolean; }
 export interface TrayView { selected: boolean; sauce: number; garnish: number; canDress: boolean; canFill: boolean; ready: boolean; }
 
 export const hexCss = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
@@ -60,8 +57,6 @@ function keyed() {
   return (key: string) => { if (key === last) return false; last = key; return true; };
 }
 const kbd = (k: string) => h('kbd', { 'aria-hidden': 'true' }, k);
-
-const CRUST_CLASS = (c: Crust) => `crust-${c.toLowerCase()}`;
 
 export class TruckOverlay {
   readonly layer: HTMLElement;
@@ -80,16 +75,12 @@ export class TruckOverlay {
   private closeBtn: HTMLButtonElement;
   private setClose: (s: string) => void;
   private tickets: { root: HTMLElement; changed: (k: string) => boolean }[] = [];
-  private bakeBtn: HTMLButtonElement;
-  private doorBtn: HTMLButtonElement;
-  private pullBtns: HTMLButtonElement[] = [];
-  private setOvenNote: (s: string) => void;
-  private ovenChanged = keyed();
   private fillBtn: HTMLButtonElement;
   private serveBtn: HTMLButtonElement;
   private sauceBtns: HTMLButtonElement[] = [];
   private garnishBtns: HTMLButtonElement[] = [];
   private tray: HTMLElement;
+  private batchTag: HTMLElement;
   private trayChanged = keyed();
   private toast: HTMLElement;
   private toastTimer = 0;
@@ -137,15 +128,6 @@ export class TruckOverlay {
       this.tickets.push({ root, changed: keyed() });
     }
 
-    // ---------- oven panel ----------
-    const ovenNote = h('p', { class: 'truck-oven__note' });
-    this.setOvenNote = textSlot(ovenNote);
-    this.bakeBtn = glassButton([h('span', {}, 'Bake a roll'), kbd('B')], () => this.on.bake(), { ariaLabel: 'Bake a roll' });
-    this.doorBtn = glassButton('', () => this.on.door(), { class: 'truck-door', ariaLabel: 'Open the door' });
-    for (let r = 0; r < 2; r++) this.pullBtns.push(glassButton([h('span', {}, `Pull roll ${r + 1}`), kbd(String(r + 1))], () => this.on.pull(r), { ariaLabel: `Pull roll ${r + 1}` }));
-    const oven = h('div', { class: 'glass truck-oven', role: 'group', 'aria-label': 'Oven' },
-      ovenNote, this.bakeBtn, this.doorBtn, h('div', { class: 'truck-oven__pulls' }, ...this.pullBtns));
-
     // ---------- tray ----------
     const row = (label: string, names: readonly string[], swatches: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
       const chips = names.map((n, i) => {
@@ -163,10 +145,11 @@ export class TruckOverlay {
       row('Garnish', GARNISHES, colors.garnish, this.garnishBtns, (i) => this.on.garnish(i)),
       h('div', { class: 'truck-tray__actions' }, this.fillBtn, this.serveBtn));
 
+    this.batchTag = h('div', { class: 'glass glass-pill truck-batch', hidden: true });
     this.toast = h('div', { class: 'glass glass-pill truck-toast', role: 'status', 'aria-live': 'polite' });
     if (station) this.standBtn = glassButton([h('span', {}, 'Smoothie'), kbd('S')], () => this.on.smoothie(), { class: 'truck-stand', ariaLabel: 'Smoothie' });
 
-    this.layer.append(h('div', { class: 'truck-head' }, top, rail), oven, this.tray, ...(this.standBtn ? [this.standBtn] : []), this.toast);
+    this.layer.append(h('div', { class: 'truck-head' }, top, rail), this.tray, this.batchTag, ...(this.standBtn ? [this.standBtn] : []), this.toast);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
   }
 
@@ -184,6 +167,23 @@ export class TruckOverlay {
   /** While the Smoothie Station is open, the HUD steps back and stops taking clicks. */
   setBusy(on: boolean): void { this.layer.classList.toggle('is-busy', on); }
 
+  /** Bake first: the service controls stay away until the card closes. */
+  openBake(on: BakeCardHandlers): BakeCard {
+    const card = new BakeCard(on);
+    this.layer.classList.add('is-baking');
+    this.layer.append(card.root);
+    return card;
+  }
+
+  /** Service opens with tonight's batch on the rack. */
+  startService(batch: BatchDef): void {
+    this.layer.classList.remove('is-baking');
+    this.batchTag.dataset.batch = batch.id;
+    this.batchTag.title = 'Fresh-bread tip on every paid Po\'Boy';
+    this.batchTag.replaceChildren(batch.name, h('span', { class: 'truck-num' }, `+$${batch.tip}`));
+    this.batchTag.hidden = false;
+  }
+
   setTicket(i: number, t: TruckTicketView | null): void {
     const el = this.tickets[i];
     if (!el.changed(t ? JSON.stringify(t) : '')) return;
@@ -192,7 +192,7 @@ export class TruckOverlay {
     root.hidden = false;
     root.classList.toggle('is-selected', t.selected);
     root.classList.toggle('is-ready', t.ready);
-    root.setAttribute('aria-label', `${t.guest} wants a ${t.dish}: ${t.crust.toLowerCase()} roll, ${t.sauce}, ${t.garnish === 'None' ? 'no garnish' : t.garnish}`);
+    root.setAttribute('aria-label', `${t.guest} wants a ${t.dish}: ${t.sauce}, ${t.garnish === 'None' ? 'no garnish' : t.garnish}`);
     const tick = (label: string, state: 'todo' | 'done' | 'off') =>
       h('span', { class: `truck-tick is-${state}` }, h('span', { class: 'truck-tick__mark', 'aria-hidden': 'true' }, state === 'done' ? '✓' : state === 'off' ? '✕' : '○'), label);
     const d = t.done;
@@ -205,27 +205,14 @@ export class TruckOverlay {
         h('img', { class: 'truck-ticket__icon', src: t.icon, alt: '', draggable: 'false' }),
         h('span', { class: 'truck-ticket__fill' }, t.filling)),
       h('div', { class: 'truck-ticket__chips' },
-        h('span', { class: `truck-ticket__crust ${CRUST_CLASS(t.crust)}` }, t.crust),
         h('span', { class: 'truck-ticket__add' }, h('span', { class: 'truck-swatch', style: `--sw:${t.sauceColor}` }), t.sauce),
         h('span', { class: 'truck-ticket__add' }, h('span', { class: 'truck-swatch', style: `--sw:${t.garnishColor}` }), t.garnish === 'None' ? 'No garnish' : t.garnish)),
       h('div', { class: 'truck-ticket__ticks' },
-        tick(d.roll && d.roll !== t.crust ? d.roll : 'Roll', mark(d.roll, t.crust)),
         tick('Filling', d.filling ? 'done' : 'todo'),
         tick('Sauce', mark(d.sauce, t.sauce)),
         tick('Garnish', mark(d.garnish, t.garnish)))];
     if (t.ready) parts.push(h('div', { class: 'truck-ticket__ready' }, 'Ready to serve'));
     root.replaceChildren(...parts);
-  }
-
-  setOven(v: OvenView): void {
-    if (!this.ovenChanged(JSON.stringify(v))) return;
-    this.doorBtn.replaceChildren(h('span', {}, v.doorOpen ? 'Close the door' : 'Open the door'), kbd('O'));
-    this.doorBtn.setAttribute('aria-label', v.doorOpen ? 'Close the door' : 'Open the door');
-    this.doorBtn.setAttribute('aria-pressed', String(v.doorOpen));
-    this.doorBtn.classList.toggle('is-open', v.doorOpen);
-    this.bakeBtn.disabled = v.full;
-    this.pullBtns.forEach((b, r) => { b.disabled = !v.racks[r]; });
-    this.setOvenNote(`Oven · ${!v.racks.some(Boolean) ? 'empty' : v.doorOpen ? 'door open, bakes slower' : 'door shut, watch the glow'}`);
   }
 
   setTray(v: TrayView): void {

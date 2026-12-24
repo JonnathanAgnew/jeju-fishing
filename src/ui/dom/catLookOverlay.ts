@@ -2,17 +2,23 @@
 //
 //   top      title (size + breed) and the coat line (left) · "Free to change" pill (right)
 //   right    glass panel with 5 section tabs: Breed (10), Size (4), Coat (7 swatches),
-//            Pattern (6) and Pattern Color (7 swatches). Every pick applies and saves at once.
+//            Pattern (6) and Pattern Color (7 swatches), over a row of his five expressions that
+//            shows whatever tab is open. Every pick applies and saves at once.
 //   left     the pier and the big live cat stay on the canvas; pose chips (Sit / Stroll / Nap),
 //            Randomize, Classic tom and Back sit under him.
 //
 // The scene owns all state and logic; render() redraws from a plain view model.
 import type Phaser from 'phaser';
+import { BREEDS, EXPRESSIONS, type CatCosmetics } from '../../config/catCosmeticsData';
+import { buildCat, paintCat, REST } from '../cat/paintCat';
 import type { CatPose } from '../shop/harborArt';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './catLook.css';
 
 export type CatLookSection = 'breed' | 'size' | 'coat' | 'pattern' | 'patternColor';
+
+/** Everything a pick can change: a tab's options, or the always-open row of faces. */
+export type CatLookPart = CatLookSection | 'expression';
 
 export interface CatLookOption { label: string; note?: string; color?: number; selected: boolean; }
 
@@ -27,12 +33,12 @@ export interface CatLookView {
   patterns: CatLookOption[];
   patternColors: CatLookOption[];
   patternColorMuted: boolean; // Solid pattern: the pattern color has nothing to tint
-  hairless: boolean; // Sphynx: no fur fringe
+  look: CatCosmetics; // the faces are painted on his own coat
 }
 
 export interface CatLookSetup {
   onSection(s: CatLookSection): void;
-  onPick(s: CatLookSection, index: number): void;
+  onPick(s: CatLookPart, index: number): void;
   onPose(p: CatPose): void;
   onRandom(): void;
   onReset(): void;
@@ -43,12 +49,21 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const SECTIONS: [CatLookSection, string][] = [['breed', 'Breed'], ['size', 'Size'], ['coat', 'Coat'], ['pattern', 'Pattern'], ['patternColor', 'Pattern color']];
 const POSES: [CatPose, string][] = [['sit', 'Sit'], ['walk', 'Stroll'], ['nap', 'Nap']];
 
+/** Sprite pixels around his head, down to the chin; the tallest ears lose their tips. */
+const FACE_W = 26, FACE_H = 24;
+function paintFace(canvas: HTMLCanvasElement, look: CatCosmetics): void {
+  const cat = buildCat(look), { px, ox, oy } = paintCat(cat, REST), ctx = canvas.getContext('2d')!, chin = Math.round(-14 * cat.scale);
+  ctx.clearRect(0, 0, FACE_W, FACE_H);
+  ctx.putImageData(new ImageData(new Uint8ClampedArray(px.data), px.w, px.h), FACE_W / 2 + ox, FACE_H + oy - chin);
+}
+
 export class CatLookOverlay {
   private layer: HTMLElement;
   private title: HTMLElement;
   private sub: HTMLElement;
   private tabs = new Map<CatLookSection, HTMLButtonElement>();
   private poses = new Map<CatPose, HTMLButtonElement>();
+  private faces: { button: HTMLButtonElement; canvas: HTMLCanvasElement }[];
   private body: HTMLElement;
   private note: HTMLElement;
   private toastEl: HTMLElement;
@@ -70,8 +85,15 @@ export class CatLookOverlay {
     }
     this.body = h('div', { class: 'cl-body', role: 'tabpanel' });
     this.note = h('p', { class: 'cl-note' });
+    this.faces = EXPRESSIONS.map((x, i) => {
+      const canvas = h('canvas', { class: 'cl-face__art', width: String(FACE_W), height: String(FACE_H), 'aria-hidden': 'true' });
+      const button = h('button', { type: 'button', class: 'cl-face' }, canvas, h('span', { class: 'cl-face__name' }, x.name));
+      click(button, () => setup.onPick('expression', i));
+      return { button, canvas };
+    });
     const panel = h('section', { class: 'glass cl-panel ui-interactive', 'aria-label': 'Cat options' },
-      h('div', { class: 'cl-tabs', role: 'tablist' }, ...this.tabs.values()), this.body, this.note);
+      h('div', { class: 'cl-tabs', role: 'tablist' }, ...this.tabs.values()), this.body,
+      h('div', { class: 'cl-faces', role: 'group', 'aria-label': 'Expression' }, ...this.faces.map((f) => f.button)));
 
     for (const [p, label] of POSES) {
       const b = h('button', { type: 'button', class: 'cl-pose' }, label);
@@ -93,21 +115,27 @@ export class CatLookOverlay {
     this.sub.textContent = v.sub;
     for (const [s, b] of this.tabs) { b.classList.toggle('is-on', s === v.section); b.setAttribute('aria-selected', String(s === v.section)); }
     for (const [p, b] of this.poses) b.classList.toggle('is-on', p === v.pose);
+    this.faces.forEach(({ button, canvas }, expression) => {
+      const on = expression === v.look.expression;
+      button.classList.toggle('is-selected', on);
+      button.setAttribute('aria-pressed', String(on));
+      paintFace(canvas, { ...v.look, expression });
+    });
     if (this.body.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
 
     const s = v.section;
     if (s === 'breed') {
-      this.body.replaceChildren(h('div', { class: 'cl-list' }, ...v.breeds.map((o, i) => this.tile(s, o, i, true))));
+      this.body.replaceChildren(h('div', { class: 'cl-list' }, ...v.breeds.map((o, i) => this.tile(s, o, i, true))), this.note);
       this.note.textContent = 'Each breed has its own ears, tail and face, and dresses him in its signature colors.';
     } else if (s === 'size') {
-      this.body.replaceChildren(h('div', { class: 'cl-list' }, ...v.sizes.map((o, i) => this.tile(s, o, i, true))));
+      this.body.replaceChildren(h('div', { class: 'cl-list' }, ...v.sizes.map((o, i) => this.tile(s, o, i, true))), this.note);
       this.note.textContent = 'Chonk is a gloriously wide round unit. You have been warned.';
     } else if (s === 'pattern') {
-      this.body.replaceChildren(h('div', { class: 'cl-grid' }, ...v.patterns.map((o, i) => this.tile(s, o, i, false))));
-      this.note.textContent = v.hairless ? 'On a Sphynx the pattern shows as skin markings.' : 'Pick the pattern, then tint it on the Pattern color tab.';
+      this.body.replaceChildren(h('div', { class: 'cl-grid' }, ...v.patterns.map((o, i) => this.tile(s, o, i, false))), this.note);
+      this.note.textContent = BREEDS[v.look.breed].hairless ? 'On a Sphynx the pattern shows as skin markings.' : 'Pick the pattern, then tint it on the Pattern color tab.';
     } else {
       const opts = s === 'coat' ? v.coats : v.patternColors;
-      this.body.replaceChildren(h('div', { class: 'cl-swatches' }, ...opts.map((o, i) => this.swatch(s, o, i))));
+      this.body.replaceChildren(h('div', { class: 'cl-swatches' }, ...opts.map((o, i) => this.swatch(s, o, i))), this.note);
       this.note.textContent = s === 'coat'
         ? 'The base coat. The pattern is painted over it.'
         : v.patternColorMuted ? 'He is Solid right now: pick a pattern to see this color.' : 'Stripes, bib, patches, spots or points take this color.';

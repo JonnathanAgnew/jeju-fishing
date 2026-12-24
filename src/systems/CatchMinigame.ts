@@ -12,6 +12,7 @@ import { LEGENDARY, MINIGAME, fightStats, speciesById, type FightStats, type Fis
 import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
 import type { RodDef } from '../config/upgradeData';
 import { glassPanel, glassPill, text } from '../ui/widgets';
+import { stepNeedle, type Needle } from './FightNeedle';
 import { audio } from './AudioManager';
 
 export type TugGrade = 'good' | 'great' | 'perfect';
@@ -39,8 +40,7 @@ export class CatchMinigame {
   readonly tier: FishTier;
   private zoneW: number;
   private readonly baseZoneW: number;
-  private needleX: number;
-  private needleV = 0;
+  private readonly needle: Needle;
   private zoneX: number;
   private zoneTarget: number;
   private retargetIn = 0;
@@ -97,7 +97,7 @@ export class CatchMinigame {
     this.zoneW = (this.def.zoneWidth + rod.zoneBonus) * bw;
     this.baseZoneW = this.zoneW;
     this.legendary = sp.isLegendary === true;
-    this.needleX = bw / 2;
+    this.needle = { x: bw / 2, v: 0 };
     this.zoneX = bw / 2;
     this.zoneTarget = bw / 2;
     this.tensionMax = rod.tensionMult;
@@ -181,27 +181,10 @@ export class CatchMinigame {
     }
     this.zoneJitter = Phaser.Math.Linear(this.zoneJitter, this.zoneJitterTarget, Math.min(1, dt * 25));
 
-    // Needle physics.
-    let accel = this.turbDir * shake * MINIGAME.shakeNeedleKick;
-    const keys = input.left !== input.right;
-    if (input.left) accel -= MINIGAME.needleAccel;
-    if (input.right) accel += MINIGAME.needleAccel;
-    if (!keys && input.pointerX !== null) {
-      // Mouse steering: aim for a velocity that brings the needle to the cursor, then accelerate toward
-      // that velocity with a capped force. Smooth inertia, no teleporting, and the same top speed as keys.
-      const local = (input.pointerX - this.root.x) / this.root.scaleX - this.barX;
-      const want = Phaser.Math.Clamp((local - this.needleX) * MINIGAME.pointerGain, -MINIGAME.pointerMaxSpeed, MINIGAME.pointerMaxSpeed);
-      accel += Phaser.Math.Clamp((want - this.needleV) / Math.max(dt, 1e-3), -MINIGAME.pointerAccel, MINIGAME.pointerAccel);
-      this.needleV += accel * dt;
-    } else {
-      this.needleV += accel * dt;
-      this.needleV -= this.needleV * Math.min(1, MINIGAME.needleDamping * dt);
-    }
-    this.needleV = Phaser.Math.Clamp(this.needleV, -MINIGAME.needleMaxSpeed, MINIGAME.needleMaxSpeed);
-    this.needleX += this.needleV * dt;
-    if (this.needleX < 0 || this.needleX > bw) { this.needleX = Phaser.Math.Clamp(this.needleX, 0, bw); this.needleV = 0; }
+    const target = input.pointerX === null ? null : (input.pointerX - this.root.x) / this.root.scaleX - this.barX;
+    stepNeedle(this.needle, { left: input.left, right: input.right, target }, dt, this.rod.fightSpeed, this.turbDir * shake * MINIGAME.shakeNeedleKick);
 
-    this.inZone = Math.abs(this.needleX - this.zoneCenter()) <= this.zoneW / 2;
+    this.inZone = Math.abs(this.needle.x - this.zoneCenter()) <= this.zoneW / 2;
     const bursting = this.burst > 0;
     if (bursting) this.burst = Math.max(0, this.burst - dt);
     if (this.legendary) this.legendReel(dt, bursting);
@@ -244,7 +227,7 @@ export class CatchMinigame {
           for (let i = 0; i < 6; i++) {
             const a = Phaser.Math.FloatBetween(-Math.PI, 0);
             const v = Phaser.Math.FloatBetween(40, 120);
-            this.drops.push({ x: this.barX + this.needleX, y: this.barY + 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color: Math.random() < 0.5 ? 0xff4a3a : 0xffb03a, size: 1.5 });
+            this.drops.push({ x: this.barX + this.needle.x, y: this.barY + 5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, age: 0, color: Math.random() < 0.5 ? 0xff4a3a : 0xffb03a, size: 1.5 });
           }
         }
       } else {
@@ -675,7 +658,7 @@ export class CatchMinigame {
     g.fillStyle(0xffffff, this.inZone ? 0.5 : 0.3).fillRoundedRect(x + zl + 1, y + 0.5, zw - 2, 3.5, { tl: 2.5, tr: 2.5, bl: 0, br: 0 });
     this.drawTether(x, y);
     // Needle: a white glass capsule with a navy rim.
-    const nx = Math.round(x + this.needleX);
+    const nx = Math.round(x + this.needle.x);
     g.fillStyle(GLASS.shadow, 0.35).fillRoundedRect(nx - 2, y - 3, 5, 18, 2.5);
     g.fillStyle(this.inZone ? GLASS.white : 0xffe0dc).fillRoundedRect(nx - 2.5, y - 4, 5, 18, 2.5);
     g.lineStyle(1, this.inZone ? GLASS.navy : GLASS.red, 1).strokeRoundedRect(nx - 2.5, y - 4, 5, 18, 2.5);
