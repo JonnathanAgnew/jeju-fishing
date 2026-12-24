@@ -34,7 +34,7 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Other side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
 | Surfboard, truck, hull and flag studios | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool, sanding included · D-pad picks a paint or decal · **X** undo · **Y** Restore all or Match · hold **X** Clear · **View** Hull or Flag · **Menu** save or leave |
 | The cat, at the Harbor | Move the focus ring to him · **A** pets · hold **A** for a belly rub · **X** gives a treat or leftover fish · **Y** rolls the yarn |
-| The cat, beside your station | In the step where you pick a guest: press the **left stick** to pet, hold it to give a treat |
+| The cat, beside your station | In the step where you pick a guest: press the **left stick** to pet, hold it for a belly rub · hold the **right stick** in to give a treat |
 | Laser pointer | Press the **right stick** to switch it on or off, at the Harbor or where you pick a guest · right stick moves the dot |
 | Skipping scenes | **A** skips the morning, the evening and spec 06's cutscenes |
 | Replay Cutscenes | D-pad picks a scene · **A** plays it · **B** back |

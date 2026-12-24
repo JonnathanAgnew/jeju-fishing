@@ -13,7 +13,7 @@ Needs specs 01 to 09c, since it balances everything they add.
 Every upgrade, location and drink station together costs about $22,400, leaving out crab pots, boat paint and decals. Spec 06's truck studio is free, so it doesn't count. A rough estimate puts today's prices at 32 to 42 days to own it
 all, with the longest waits at the very end. The targets below shorten that tail.
 
-**The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, regulars, Trending Fish, festivals, volleyball, shop. It reads
+**The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, regulars, Trending Fish, festivals, volleyball, cat care, shop. It reads
 the real config tables and calls the real pay functions, so a changed price changes its answer. Three players, 200 seeded runs each:
 
 | Player | Fish per 90 seconds at sea | Plate accuracy | Side games | Regulars and festivals |
@@ -128,7 +128,8 @@ Unit, in `tests/goldenRetirement.test.ts`:
 
 - [ ] It is off until the player has sailed home, and then stays on through save and load.
 - [ ] A Slow tide day has at most one weather event, starting 30 to 60 seconds in, and a rival catches nothing after the day's usual length.
-- [ ] Over 2,000 days Legendaries appear on 30% of them (within 3 points), and on 15% before sailing.
+- [ ] Over 2,000 days Legendaries appear on 30% of them (within 3 points), and on 15% before sailing, with a Content cat.
+- [ ] The typical player still meets every target with cat care turned off in the simulator.
 - [ ] The title's gold sun shows for a save that has sailed, and for no other.
 - [ ] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
 - [ ] Turning it on changes no money, day, gear, rating or trophy.
