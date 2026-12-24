@@ -250,7 +250,7 @@ export class SushiScene extends Phaser.Scene {
       switch (e.code) {
         case 'Digit1': case 'Digit2': case 'Digit3': this.select(Number(e.code.slice(-1)) - 1); break;
         case 'ArrowLeft': case 'ArrowRight': case 'ArrowUp': case 'ArrowDown': this.arrow(e); break;
-        // A tray button with the focus takes Space and Enter for itself. onKey() stops Space, so it is pressed here.
+        // A button with the focus takes Space and Enter for itself. onKey() stops Space, so it is pressed here.
         case 'Space': if (focused) focused.click(); else this.chop(); break;
         case 'Enter': if (!focused) this.serve(); break;
         case 'KeyF': this.wipe(); break;

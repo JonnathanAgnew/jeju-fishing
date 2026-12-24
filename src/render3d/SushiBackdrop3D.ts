@@ -216,7 +216,7 @@ function buildView(): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
         if (p.y < ${HORIZON_Y}.0) {
           float up = (${HORIZON_Y}.0 - p.y) / 62.0, r = length(p + 0.5 - uSun.xy);
           // The warm colours climb higher around the sun.
-          float f = clamp(pow(up, 1.0) * 4.0 - 0.9 * exp(-r * r / 2600.0), 0.0, 4.0);
+          float f = clamp(up * 4.0 - 0.9 * exp(-r * r / 2600.0), 0.0, 4.0);
           c = sky(floor(f * 4.0 + d) / 4.0);
           float cloud = vnoise(vec2(p.x * 0.021 + uTime * 0.012, p.y * 0.21 + 4.0)) * 0.75 + vnoise(vec2(p.x * 0.07 + uTime * 0.02, p.y * 0.5)) * 0.25;
           float body = step(0.61 + (d - 0.5) * 0.07, cloud), lip = body * step(cloud, 0.68);

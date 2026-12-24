@@ -198,7 +198,10 @@ describe('building the plate', () => {
     for (let i = 0; i < 3; i++) night.seatNext(i);
     const cutId = orderAt(night, 0).fish.id;
     sliceAll(night, 0);
-    expect(night.leftovers().map((f) => f.id).sort()).toEqual([1, 2, 3, 4, 5].filter((id) => id !== cutId));
+    const uncut = [1, 2, 3, 4, 5].filter((id) => id !== cutId);
+    expect(night.leftovers().map((f) => f.id).sort()).toEqual(uncut);
+    night.wipe(0);
+    expect(night.leftovers().map((f) => f.id).sort(), 'a fresh fillet does not make the cut one whole again').toEqual(uncut);
   });
 });
 

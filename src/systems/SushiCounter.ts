@@ -305,7 +305,7 @@ export class SushiNight {
 
   /** Fish nobody has put a knife to, for the Harbor's Special Orders board after closing. */
   leftovers(): CaughtFish[] {
-    const waiting = this.seats.filter((g, i): g is SushiGuest => !!g && !this.plates[i].slices.some(Boolean));
+    const waiting = this.seats.filter((g, i): g is SushiGuest => !!g && !this.plates[i].wiped && !this.plates[i].slices.some(Boolean));
     return [...waiting, ...this.queue].flatMap((g) => (g.order.kind === 'sushi' ? [g.order.fish] : g.order.fish));
   }
 }

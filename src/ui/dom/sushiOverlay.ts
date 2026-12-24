@@ -277,10 +277,10 @@ export class SushiOverlay {
     b.classList.add('is-wrong');
   }
 
-  /** The tray button with the keyboard's focus, if any. */
+  /** The rail or tray button with the keyboard's focus, if any. */
   get focused(): HTMLButtonElement | null {
     const el = document.activeElement;
-    return el instanceof HTMLButtonElement && this.tray.contains(el) ? el : null;
+    return el instanceof HTMLButtonElement && (this.tray.contains(el) || this.rail.contains(el)) ? el : null;
   }
 
   /** Put the keyboard on the next thing to do. */

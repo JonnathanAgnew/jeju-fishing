@@ -641,8 +641,16 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
   await page.locator('.cl-leave').click();
   await scene('Transition');
-  await page.waitForTimeout(1900); // the lanterns are lit
+  // Hold the walk on its own clock, after the last lantern and before it hands over to the restaurant.
+  await page.waitForFunction(() => {
+    if (globalThis.__game.scene.getScene('Transition').t < 2.42) return false;
+    globalThis.__game.loop.sleep();
+    return true;
+  }, null, { polling: 'raf' });
+  const lanterns = await page.evaluate(() => globalThis.__game.scene.getScene('Transition').children.list.filter((o) => o.texture?.key === 'vig-lantern-on').map((o) => o.alpha));
+  check(lanterns.length === 4 && lanterns.every((a) => a === 1), `The restaurant opens with its lanterns at ${JSON.stringify(lanterns)}, expected four fully lit. ROOT CAUSE: a lantern lights after the walk ends. FIX: move its \`at\` in TransitionScene.buildSushi() earlier.`);
   await shot('sushi-evening');
+  await page.evaluate(() => globalThis.__game.loop.wake());
   // Every guest orders a Thin Nigiri with Yuzu and a zero-proof Omija Spritz.
   await page.evaluate(() => { globalThis.__dice = 0.3; });
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Sushi').night?.total === 4);
@@ -729,6 +737,13 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Sushi').night.drinks[0].step === 'garnish');
   await exact('Mint sprig');
   await exact('Done');
+  for (const key of ['Enter', 'Space']) {
+    await page.locator('.sushi-ui .pause-hud').focus();
+    await page.keyboard.press(key);
+    const did = await page.evaluate(() => ({ paused: globalThis.__game.scene.getScene('Sushi').pause.paused, served: globalThis.__state.served.length }));
+    check(did.paused && did.served === 0, `${key} on the focused Pause button gave ${JSON.stringify(did)}, expected a pause and nothing served. ROOT CAUSE: the scene's own key ran as well as, or instead of, the button. FIX: SushiOverlay.focused must cover every button in the rail and tray.`);
+    await page.keyboard.press('Escape');
+  }
   await exact('Serve');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const paid = await page.evaluate(() => ({ plate: globalThis.__state.served[0], drinks: globalThis.__state.ledger.drinkTips }));
