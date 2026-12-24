@@ -11,6 +11,7 @@ import Phaser from 'phaser';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { JUICE_TIP, REEF_GARNISH_TIP } from '../../config/cookingData';
 import { SQUEEZE } from '../../config/fruitStandData';
+import { onUiScale } from '../uiScale';
 import type { TicketLight } from '../../systems/TicketLink';
 import './cookingOverlay.css';
 
@@ -92,6 +93,13 @@ interface TicketEls {
   key: string;
 }
 
+/** Shrink a ticket's row of requests until every pill holds its text. How wide the text runs depends on the player's fonts. */
+function fitPills(row: HTMLElement): void {
+  row.style.fontSize = '';
+  const pills = [...row.children], size = parseFloat(getComputedStyle(row).fontSize);
+  for (let k = 0.96; k > 0.5 && pills.some((p) => p.scrollWidth > p.clientWidth); k -= 0.04) row.style.fontSize = `${size * k}px`;
+}
+
 export class CookingOverlay {
   readonly layer: HTMLElement;
   private setNight: (s: string) => void;
@@ -169,6 +177,13 @@ export class CookingOverlay {
       rail.append(root);
       this.tickets.push({ root, paper, key: '' });
     }
+    // Fit the requests again when the window, UI Scale or the loaded fonts change how wide their text runs.
+    const refit = () => { for (const row of rail.querySelectorAll<HTMLElement>('.cook-ticket__wants')) fitPills(row); };
+    const resized = new ResizeObserver(refit);
+    resized.observe(this.layer);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => resized.disconnect());
+    onUiScale(scene, refit);
+    void document.fonts.ready.then(refit);
 
     // ---------- bottom-left: temperature gauge + lid ----------
     this.gaugeFill = h('div', { class: 'cook-gauge__cover' });
@@ -246,16 +261,18 @@ export class CookingOverlay {
     el.root.classList.toggle('is-dim', t.light === 'dim');
     el.root.setAttribute('aria-label', `${t.guest} wants ${t.fish}, ${t.doneness}, ${SEASON_LABELS[t.seasonIdx]}, ${TOPPING_LABELS[t.toppingIdx]}`);
     const extra = (color: string, label: string) => h('span', { class: 'cook-ticket__pill' }, h('span', { class: 'cook-swatch', style: `--sw:${color}` }), label);
+    const wants = h('div', { class: 'cook-ticket__wants' },
+      h('span', { class: `cook-ticket__pill cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness),
+      extra(t.seasonColor, SEASON_LABELS[t.seasonIdx]),
+      extra(t.toppingColor, TOPPING_LABELS[t.toppingIdx]));
     el.paper.replaceChildren(
       h('div', { class: 'cook-ticket__head' },
         h('span', { class: 'cook-ticket__guest' }, t.guest),
         t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
       h('div', { class: 'cook-ticket__fish' }, t.fish),
-      h('div', { class: 'cook-ticket__wants' },
-        h('span', { class: `cook-ticket__pill cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness),
-        extra(t.seasonColor, SEASON_LABELS[t.seasonIdx]),
-        extra(t.toppingColor, TOPPING_LABELS[t.toppingIdx])),
+      wants,
       h('div', { class: `cook-ticket__status is-${t.state}` }, t.status));
+    fitPills(wants);
   }
 
   /** frac 0..1 of the grill's range; the gauge glows hotter as it fills. */

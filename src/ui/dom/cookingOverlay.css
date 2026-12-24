@@ -140,7 +140,7 @@
   font-size: min(0.68em, 10.2px * var(--k, 1));
 }
 .cook-ui .cook-ticket__pill {
-  display: flex; align-items: center; justify-content: center; gap: 0.3em; white-space: nowrap;
+  display: flex; align-items: center; justify-content: safe center; gap: 0.3em; white-space: nowrap;
   padding: 0.16em 0.3em; border-radius: 999px;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 220, 180, 0.2);
 }
@@ -233,7 +233,7 @@
   display: flex; flex-direction: column; gap: 0.3em;
 }
 .cook-ui .cook-tray__row { display: flex; align-items: center; gap: 0.3em; }
-.cook-ui .cook-tray__label { width: 5.6em; flex: none; font-size: 0.74em; color: var(--glass-text-soft); padding-left: 0.3em; }
+.cook-ui .cook-tray__label { min-width: 5.6em; padding-right: 0.4em; flex: none; font-size: 0.74em; color: var(--glass-text-soft); padding-left: 0.3em; }
 .cook-ui .cook-chip {
   font-size: 0.8em; padding: 0.42em 0.75em 0.42em 0.5em; gap: 0.4em;
   background: rgba(255, 255, 255, 0.07);

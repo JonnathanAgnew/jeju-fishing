@@ -2,7 +2,7 @@
 // sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
 // and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale.
-// Everything runs twice at once, on software WebGL and with no WebGL at all; both must land in 2D Lite.
+// Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,6 +20,8 @@ const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySele
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
 const GUEST_WAIT_MINUTES = 5;
 const UI_SCALES = 4;
+/** Pages playing at once. More than this starve each other on a 4-core machine, and the game's clock falls behind the timeouts. */
+const PAGES = 4;
 
 /** Golden-brown crust, as opposed to raw dough or gray. */
 const isBrown = ([r, g, b]) => r > g && g > b && r - b > 70;
@@ -501,10 +503,13 @@ async function eveningJourney({ page, scene, shot, click, url }) {
   const ring = await colorAt(page, 240, await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').spotlight.parts[2].y - 1));
   check(ring[0] > 180 && ring[0] - ring[2] > 100, `The ring under the second guest is rgb(${ring}), not their seat's orange. ROOT CAUSE: it is colored with a tint, which Phaser ignores without WebGL. FIX: use dyed() from src/ui/dye.ts.`);
   await shot('ticket-link');
-  for (let i = 0; i < UI_SCALES; i++) {
-    const cut = [...await cutOff(page, '.cook-ticket:not([hidden]) *'), ...await badPills(page, '.cook-ticket', '.cook-ticket__pill', true)];
-    check(!cut.length, `Order pills wrap or are cut off at UI Scale step ${i}: ${JSON.stringify(cut)}. ROOT CAUSE: the pill is narrower than its text. FIX: widen the ticket or shorten the text in cookingOverlay.`);
+  // Once around in this computer's font, then again with wider letters: players' and GitHub's fallback fonts run wider than some.
+  for (let i = 0; i < UI_SCALES * 2; i++) {
+    const wide = i >= UI_SCALES;
+    if (i === UI_SCALES) await page.addStyleTag({ content: '.cook-ticket { letter-spacing: 0.08em; }' });
     await nextUiScale(page);
+    const cut = [...await cutOff(page, '.cook-ticket:not([hidden]) *'), ...await badPills(page, '.cook-ticket', '.cook-ticket__pill', true)];
+    check(!cut.length, `Order pills wrap or are cut off at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(cut)}. ROOT CAUSE: the text runs wider than its pill. FIX: check that fitPills() in cookingOverlay.ts ran after the last change of font, scale or size.`);
   }
 }
 
@@ -604,13 +609,13 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const journeys = (run) => [
-    play(browser, url, run, SAVE, 'grill', grillJourney),
-    play(browser, url, run, SAVE_V8, 'truck', truckJourney),
-    play(browser, url, run, SAVE_V10, 'pier', pierJourney),
-    play(browser, url, run, SAVE_V10, 'evening', eveningJourney),
-  ];
-  results = await Promise.all(RUNS.flatMap(journeys));
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney]];
+  const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
+  const done = jobs.map(() => null);
+  let next = 0;
+  const player = async () => { while (next < jobs.length) { const i = next++; done[i] = await play(browser, url, ...jobs[i]); } };
+  await Promise.all(Array.from({ length: PAGES }, player));
+  results = done;
 } catch (e) {
   const missing = /Executable doesn't exist/.test(e.message);
   console.error(missing ? '✖ Playwright has no browser on this computer yet. Run once: npx playwright install chromium' : `✖ ${e.stack}`);
