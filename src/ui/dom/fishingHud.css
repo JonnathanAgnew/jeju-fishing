@@ -49,6 +49,9 @@
 .fishing-hud .fh-day.is-low .fh-clock { color: var(--coral); animation: fh-pulse 1s ease-in-out infinite; }
 
 .fishing-hud .fh-sea { font-size: 0.8em; color: var(--glass-text-soft); padding: 0.3em 0.85em 0.3em 0.7em; }
+.fishing-hud .fh-weather { gap: 0.45em; color: var(--glass-text); }
+.fishing-hud .fh-weather[hidden] { display: none; }
+.fishing-hud .fh-weather__time { color: var(--glass-text-soft); font-variant-numeric: tabular-nums; }
 .fishing-hud .fh-dot {
   width: 0.62em; height: 0.62em; border-radius: 50%; flex: none; display: inline-block;
   background: var(--dot, #7fdc6a);

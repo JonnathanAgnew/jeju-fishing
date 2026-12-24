@@ -4,7 +4,7 @@ Work from the top. One spec per pull request. Every spec lists the unit tests an
 request can open. Tick the box in the same pull request: `npm run lint` rejects a tick whose tests or screenshots don't exist.
 
 - [x] `docs/specs/01-location2-food-truck.md` — Location 2: Coastal Food Truck (Fish & Shrimp Po'Boys, bread-baking minigame, Smoothie Station drink upgrade)
-- [ ] `docs/specs/02-weather-and-rivals.md` — Dynamic Weather Events & Day-Cycle Fishing Rivals
+- [x] `docs/specs/02-weather-and-rivals.md` — Dynamic Weather Events & Day-Cycle Fishing Rivals
 - [ ] `docs/specs/03-location3-sushi-bar.md` — Location 3: Pier Sunset Restaurant (Sushi slicing/assembly + Full Bar cocktail station)
 - [ ] `docs/specs/04-palawan-ending.md` — Secret Endgame: Palawan Retirement Cove (weathered Day-1 tackle box, necklace, Polaroid: "Let’s Retire here together… 20 Feb 2020")
 - [ ] `docs/specs/05-audio-overhaul.md` — Cozy Soundtrack & Reactive Soundscape Overhaul

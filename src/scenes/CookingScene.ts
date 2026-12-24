@@ -19,6 +19,7 @@ import { recordPlate } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { showAwards } from '../ui/milestonePopup';
 import { accuracy, platePay, receiptPieces, type Order } from '../systems/RatingSystem';
+import { fogTip } from '../systems/Weather';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
@@ -462,13 +463,15 @@ export class CookingScene extends Phaser.Scene {
     // Luxury Reef Garnish (v0.6): one abalone (then uni) per paid plate while the toggle is on. Its own line, never multiplied.
     const reef: 'abalone' | 'uni' | null = !this.garnishOn || burnt ? null : state.reefLuxuryToppings.abalone > 0 ? 'abalone' : state.reefLuxuryToppings.uni > 0 ? 'uni' : null;
     const garnish = reef ? Math.round(base * REEF_GARNISH_TIP) : 0;
+    // A sea fog catch sells for more: its own flat line, never multiplied.
+    const fog = fish.bonus === 'fog' ? fogTip(speciesById(fish.species).price, pay) : 0;
     if (reef) {
       state.reefLuxuryToppings[reef] -= 1;
       if (this.reefLeft() < 1) this.garnishOn = false;
     }
-    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
-    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, perfect });
-    this.earnings += pay + garnish + juice;
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice + fog, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, fog, perfect });
+    this.earnings += pay + garnish + juice + fog;
     if (juice) { this.jug!.poured += 1; this.showJug(); }
     const awards = recordPlate(pay + garnish, perfect, fish.species); // plate records leave the drink out
     this.grill.take(slotIdx);
@@ -636,10 +639,10 @@ export class CookingScene extends Phaser.Scene {
   }
 
   // ---------- v0.5 receipt ----------
-  /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the garnish and juice tips. */
-  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; perfect: boolean }) {
+  /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the garnish, juice and fog tips. */
+  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; fog: number; perfect: boolean }) {
     const pieces = receiptPieces({ ...r, list: speciesById(species).price, tightPack: state.tightPack });
-    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect });
+    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, fog: r.fog, perfect: r.perfect, missed: !r.perfect });
   }
 
   // ---------- v0.5 hands-on grill ----------

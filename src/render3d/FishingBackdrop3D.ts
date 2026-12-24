@@ -29,6 +29,16 @@ const BAND = OCEAN.bandHeight * U;
 const HAZE = 0xa6d4ec;
 const smooth = (x: number, a: number, b: number) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
+/** How each weather event changes the set at full strength: light, grade, haze and water speed. */
+interface Sky { sun: number; hemi: number; exposure: number; sat: number; fogNear: number; fogFar: number; fog: number; speed: number }
+const SKIES: Record<string, Partial<Sky>> = {
+  squall: { sun: 0.4, hemi: 0.65, exposure: -0.22, sat: -0.3, fogNear: 30, fogFar: 140, fog: 0x56667c, speed: 1.8 },
+  fog: { sun: 0.6, hemi: 0.9, exposure: 0.05, sat: -0.35, fogNear: 6, fogFar: 60, fog: 0xdfe8ec },
+  swell: { speed: 2.2 },
+  sunbreak: { sun: 1.3, hemi: 1.1, exposure: 0.15, sat: 0.1 },
+};
+const CLEAR: Sky = { sun: 1, hemi: 1, exposure: 0, sat: 0, fogNear: 48, fogFar: 250, fog: HAZE, speed: 1 };
+
 /** How each Sea Condition changes the set. */
 interface Mood { speed: number; haze: number; beams: number; light: THREE.Color; clouds: number; streaks: boolean }
 const MOODS: Record<string, Partial<Mood>> = {
@@ -76,12 +86,17 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
   private legendLamp = new THREE.PointLight(0xffc23a, 0, 12, 1.5);
   private legendHalo = halo(0xffc23a, 7, 0);
   private drift = 0;
+  private sky: Sky = { ...CLEAR };
+  private readonly clearGrade = { exposure: this.grade.exposure, sat: this.grade.sat };
+  private skyK = 0;
+  private fog = new THREE.Fog(HAZE, 48, 250);
+  private fogTo = new THREE.Color();
 
   mount(s: FishingState): void {
     Object.assign(this.mood, MOODS[s.seaId]);
     this.sea.uHaze.value = this.mood.haze; this.sea.uBeams.value = this.mood.beams; this.sea.uLight.value.copy(this.mood.light);
     const scene = this.scene;
-    scene.fog = new THREE.Fog(HAZE, 48, 250);
+    scene.fog = this.fog;
     scene.add(this.hemi, this.sun, this.sun.target, this.above, this.boat);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.03;
@@ -398,9 +413,16 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
     h.material.color.set(legend.color); l.color.set(legend.color);
   }
 
+  /** Today's weather event (or null) and how far it has turned the sky, 0-1. */
+  weather(id: string | null, k: number): void {
+    this.sky = { ...CLEAR, ...(id ? SKIES[id] : {}) };
+    this.skyK = id ? k : 0;
+  }
+
   update(dt: number, v: PhaserView): void {
     const t = (this.t += dt), y = v.y + (v.h - GAME_HEIGHT) / 2; // zoom punches don't move the eye
-    this.sea.uTime.value += dt * this.mood.speed;
+    const k = this.skyK, w = this.sky, mix = (a: number, b: number) => a + (b - a) * k;
+    this.sea.uTime.value += dt * this.mood.speed * mix(1, w.speed);
 
     // Over the water the eye looks down on the sea; it sinks to the waterline with the view, then swings
     // level so the cross-section below stays straight. It leans in a little over the glowing floor.
@@ -414,7 +436,9 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
     const surface = y < OCEAN.surfaceY + 8, deep = smooth(y, 60, 900);
     this.above.visible = surface;
     for (const b of this.beams) b.visible = y < 640;
-    this.hemi.intensity = THREE.MathUtils.lerp(1.8, 0.62, deep); this.sun.intensity = 2.8 * (1 - smooth(y, 40, 820)) + 0.12;
+    this.hemi.intensity = THREE.MathUtils.lerp(1.8, 0.62, deep) * mix(1, w.hemi); this.sun.intensity = (2.8 * (1 - smooth(y, 40, 820)) + 0.12) * mix(1, w.sun);
+    this.fog.near = mix(CLEAR.fogNear, w.fogNear); this.fog.far = mix(CLEAR.fogFar, w.fogFar);
+    this.fog.color.set(HAZE).lerp(this.fogTo.set(w.fog), k);
     this.sun.target.position.set(0, mid, -5); this.sun.position.set(-9, mid + 22, 13);
     this.sun.shadow.autoUpdate = y < 820; // no sun, no moving shadows down there
 
@@ -431,6 +455,7 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
     const g = this.grade;
     g.focus = THREE.MathUtils.lerp(0.62, 0.48, smooth(y, 0, 160)); g.blur = THREE.MathUtils.lerp(0.75, 0.55, smooth(y, 0, 160));
     g.bloom = THREE.MathUtils.lerp(0.4, 0.62, deep);
+    g.exposure = this.clearGrade.exposure + w.exposure * k; g.sat = this.clearGrade.sat + w.sat * k;
   }
 
   /** Hand the three lamps to the glowing things nearest the view, faded so a swap is never seen. */

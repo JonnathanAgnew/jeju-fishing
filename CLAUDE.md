@@ -85,6 +85,7 @@ docs/            QUEUE.md, specs/, BUILD-NOTES.md (how each scene was built, by 
 
 ## Handy for testing
 
-- In the browser console: `__state.money = 5000`, `__catMode = 0..3` (cat routine), `__legendary = 'any'` (before the day).
+- In the browser console: `__state.money = 5000`, `__catMode = 0..3` (cat routine), `__legendary = 'any'` (before the day),
+  `__rival = 0..3` (before the day), `__weather = 'squall' | 'fog' | 'swell' | 'sunbreak'` (during it).
 - `?gfx=3d` or `?gfx=2d` forces a graphics mode for one visit.
 - To step 3D frames by hand without a graphics card: `?gfx=3d`, `__stage3d.manual = true`, `__stage3d.step(0.05)`.

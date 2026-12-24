@@ -75,6 +75,7 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v9 -> v10: adds rival boat races. Nothing moves: fromSave() starts with none won.
  * v8 -> v9: adds the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station. Shrimp already
  * logged from the pots were kept for the truck, so they stock the pantry.
  * v7 -> v8: adds the juicer, the surfboard rack and `unlocksSeenDay`. Hallabong Ade stock is retired and
@@ -122,6 +123,7 @@ export function migrate(raw: unknown): SaveData {
     const logged = (d.crabTraps as { shrimpLogged?: unknown } | undefined)?.shrimpLogged;
     d.shrimpStock = Math.min(SHRIMP.stockMax, Math.max(0, Math.floor(Number(logged)) || 0));
   }
+  // v9 -> v10: rival boat races are new. Nothing moves: a missing record starts with none won.
   d.version = SAVE_VERSION;
   return d;
 }

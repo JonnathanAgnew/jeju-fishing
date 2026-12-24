@@ -1,6 +1,6 @@
 // Fishing HUD in HTML "Nautical Sea-Glass" (theme-nautical), drawn at native DPI over the canvas.
 //
-//   top      Day + clock and sea condition (left) · Cravings with fish icons and gold T# ×2 chips
+//   top      Day + clock, sea condition and any weather event (left) · Cravings with fish icons and gold T# ×2 chips
 //            (center) · cooler fill (right). A CSS grid with a container query: when the three
 //            don't fit on one row (big UI Scale, narrow canvas) the cravings drop to their own row.
 //   middle   left: the depth-tier tag for where the hook is (or the view, when it's up).
@@ -32,6 +32,8 @@ export interface FishingHudFrame {
   hint: string;
   endEnabled: boolean;
   endVisible: boolean;
+  /** Weather on its way or under way, or null on a clear sky. */
+  weather: { name: string; color: number; label: string } | null;
 }
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
@@ -42,6 +44,7 @@ export class FishingHud {
   private last: Record<string, string> = {};
   private els!: {
     clock: HTMLElement; dayPill: HTMLElement; cooler: HTMLElement; coolerPill: HTMLElement;
+    weather: HTMLElement; weatherDot: HTMLElement; weatherName: HTMLElement; weatherTime: HTMLElement;
     tag: HTMLElement; tagName: HTMLElement; tagDepth: HTMLElement; tagCrave: HTMLElement;
     finder: HTMLElement; marker: HTMLElement; hint: HTMLElement; end: HTMLButtonElement;
   };
@@ -72,6 +75,11 @@ export class FishingHud {
     const seaDot = h('span', { class: 'fh-dot' });
     seaDot.style.setProperty('--dot', hex(sea.color));
     const seaPill = h('div', { class: 'glass glass-pill fh-sea', title: sea.blurb }, seaDot, sea.name);
+    const weatherDot = h('span', { class: 'fh-dot' });
+    const weatherName = h('span', { class: 'fh-weather__name' });
+    const weatherTime = h('span', { class: 'fh-weather__time' });
+    const weather = h('div', { class: 'glass glass-pill fh-sea fh-weather' }, weatherDot, weatherName, weatherTime);
+    weather.hidden = true;
 
     const chips = state.cravings.map((tier) =>
       h('span', { class: 'fh-chip' }, h('img', { class: `fh-fish fh-fish--t${tier}`, src: this.fishIcon(tier), alt: '' }), `T${tier} ×${CRAVING_MULTIPLIER}`));
@@ -100,13 +108,13 @@ export class FishingHud {
 
     this.layer.append(
       h('div', { class: 'fh-top' },
-        h('div', { class: 'fh-left' }, dayPill, seaPill),
+        h('div', { class: 'fh-left' }, dayPill, seaPill, weather),
         cravings,
         h('div', { class: 'fh-right' }, coolerPill)),
       h('div', { class: 'fh-mid' }, tag, finder),
       h('div', { class: 'fh-bottom' }, h('div', { class: 'fh-hint-slot' }, hint), end),
       this.toastHost);
-    this.els = { clock, dayPill, cooler, coolerPill, tag, tagName, tagDepth, tagCrave, finder, marker, hint, end };
+    this.els = { clock, dayPill, cooler, coolerPill, weather, weatherDot, weatherName, weatherTime, tag, tagName, tagDepth, tagCrave, finder, marker, hint, end };
   }
 
   /** Set a value only when it changed. */
@@ -139,6 +147,15 @@ export class FishingHud {
     this.diff('down', String(down), () => e.finder.classList.toggle('is-down', down));
     const frac = (f.depthFrac ?? 0).toFixed(3);
     this.diff('frac', frac, () => e.marker.style.setProperty('--d', frac));
+
+    const w = f.weather;
+    this.diff('weather', w ? `${w.name}|${w.color}` : '', () => {
+      e.weather.hidden = !w;
+      if (!w) return;
+      e.weatherName.textContent = w.name;
+      e.weatherDot.style.setProperty('--dot', hex(w.color));
+    });
+    this.diff('weatherTime', w?.label ?? '', () => { e.weatherTime.textContent = w?.label ?? ''; });
 
     this.diff('hint', f.hint, () => { e.hint.textContent = f.hint; e.hint.hidden = !f.hint; });
     this.diff('endOn', String(f.endEnabled), () => { e.end.disabled = !f.endEnabled; });
