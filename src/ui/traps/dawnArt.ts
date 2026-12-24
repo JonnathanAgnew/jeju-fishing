@@ -15,6 +15,11 @@ export const BOOM_Y = 28;
 /** Where each pot soaks: x, and the y its base rests on. */
 export const POT_SPOTS = [{ x: 240, y: 204 }, { x: 308, y: 220 }, { x: 376, y: 236 }];
 
+/** Eelgrass clumps [x, blades], basalt cobbles [x, half width, height] and the pier's posts. */
+export const GRASS = [[6, 9], [54, 10], [84, 7], [128, 12], [148, 8], [174, 9], [202, 10], [274, 11], [284, 8], [342, 12], [352, 7], [404, 9], [418, 12], [436, 10], [462, 12]];
+export const COBBLES = [[210, 9, 7], [221, 5, 4], [269, 8, 9], [277, 12, 7], [339, 9, 10], [348, 13, 7], [410, 11, 12], [424, 16, 9], [444, 10, 6], [180, 8, 5], [92, 12, 8], [36, 14, 9]];
+export const POSTS = [18, 66, 112, 158, 196];
+
 const SUN_X = 344, SUN_Y = 74;
 
 /** Seabed surface height: three sandy steps down to the right, so each pot soaks deeper. */
@@ -87,7 +92,7 @@ function paintSea(ctx: CanvasRenderingContext2D): void {
     for (let y = top; y < H; y++) if (y > top + 7 || bayer(x, y) < (y - top + 1) / 7) p.set(x, y, col, 0.55);
   }
   // Pilings carry on down to the bottom, tinted by the water and furred with weed.
-  for (const px of [18, 66, 112, 158, 196]) for (let y = SEA; y < seabedY(px) + 3; y++) {
+  for (const px of POSTS) for (let y = SEA; y < seabedY(px) + 3; y++) {
     const d = (y - SEA) / 110;
     for (let k = 0; k < 6; k++) {
       const c = lerpRGB(rgb(k === 0 ? 0x86a08a : k < 4 ? 0x4c6c66 : 0x2f4c50), rgb(0x1f5264), Math.min(0.85, d * 0.9));
@@ -120,18 +125,33 @@ function paintSea(ctx: CanvasRenderingContext2D): void {
       p.set(cx + x, cy + y, pore ? 0x14262e : lit > 0.95 ? 0x7f9a98 : lit > 0.35 ? 0x4b666b : lit > -0.3 ? 0x334b54 : 0x1f343e);
     }
   };
-  for (const [x, rw, rh] of [[210, 9, 7], [221, 5, 4], [269, 8, 9], [277, 12, 7], [339, 9, 10], [348, 13, 7], [410, 11, 12], [424, 16, 9], [444, 10, 6], [180, 8, 5], [92, 12, 8], [36, 14, 9]]) rock(x, Math.round(seabedY(x)) + 2, rw, rh);
+  for (const [x, rw, rh] of COBBLES) rock(x, Math.round(seabedY(x)) + 2, rw, rh);
   // Orange starfish and shells.
   for (const [x, y] of [[258, 214], [325, 233]]) { p.rect(x - 2, y, 5, 1, 0xe08050); p.rect(x, y - 2, 1, 5, 0xe08050); p.set(x - 1, y + 1, 0xe08050); p.set(x + 1, y + 1, 0xe08050); p.set(x, y, 0xffc890); }
   for (const [x, y] of [[226, 211], [292, 227], [362, 243], [300, 246], [396, 250]]) { p.rect(x, y, 3, 1, 0xf0e4c8, 0.9); p.set(x + 1, y - 1, 0xfff6e0, 0.9); p.set(x + 1, y + 1, 0x7a7460); }
   p.flush();
 }
 
-/** Deck, posts, mast and boom, over the live water. Transparent elsewhere. */
+/** The winch's riveted mast and boom, which the trolley rides. Stays 2D in both modes. */
+function paintDavit(ctx: CanvasRenderingContext2D): void {
+  const r = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const steel = (x: number, y: number, w: number, h: number, vertical: boolean) => {
+    r(x - 1, y - 1, w + 2, h + 2, '#141020'); r(x, y, w, h, '#c06a34');
+    if (vertical) { r(x + w - 2, y, 1, h, '#f2b070'); r(x, y, 1, h, '#7e3c2c'); } else { r(x, y, w, 1, '#f2b070'); r(x, y + h - 1, w, 1, '#7e3c2c'); }
+  };
+  for (let i = 0; i < 26; i++) { r(76 + i, BOOM_Y + 30 - i, 4, 1, '#141020'); r(77 + i, BOOM_Y + 30 - i, 2, 1, '#a85a30'); }
+  steel(72, BOOM_Y - 5, 6, DECK_Y - BOOM_Y + 7, true);
+  steel(68, DECK_Y - 1, 14, 3, false);
+  steel(64, BOOM_Y, 340, 4, false);
+  for (let x = 90; x < 400; x += 22) r(x, BOOM_Y + 1, 1, 1, '#7e3c2c');
+  r(402, BOOM_Y - 2, 3, 8, '#141020'); r(403, BOOM_Y - 1, 1, 6, '#f2b070');
+}
+
+/** Deck and posts, over the live water. Transparent elsewhere. */
 function paintPier(ctx: CanvasRenderingContext2D): void {
   const r = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
   // Posts between the deck and the water, lit from the sun on the right.
-  for (const px of [18, 66, 112, 158, 196]) {
+  for (const px of POSTS) {
     r(px, DECK_FRONT, 6, SEA - DECK_FRONT + 3, '#5a4a44'); r(px + 4, DECK_FRONT, 1, SEA - DECK_FRONT + 3, '#a08a76'); r(px, DECK_FRONT, 1, SEA - DECK_FRONT + 3, '#2c2630');
     r(px + 5, DECK_FRONT, 1, SEA - DECK_FRONT + 3, '#2c2630'); r(px, SEA - 2, 6, 4, '#3a4a44');
   }
@@ -148,17 +168,6 @@ function paintPier(ctx: CanvasRenderingContext2D): void {
   r(0, DECK_FRONT, DECK_END, 5, '#64534c'); r(0, DECK_FRONT, DECK_END, 1, '#c4b49c'); r(0, DECK_FRONT + 4, DECK_END, 1, '#2c2630');
   for (let x = 14; x < DECK_END; x += 46) r(x, DECK_FRONT + 2, 2, 1, '#c4b49c');
   r(DECK_END - 1, DECK_Y, 1, DECK_FRONT - DECK_Y + 5, '#2c2630'); r(DECK_END - 2, DECK_Y + 1, 1, DECK_FRONT - DECK_Y + 3, '#d9cfba');
-  // Davit: a riveted steel mast, knee brace and a long boom the trolley rides.
-  const steel = (x: number, y: number, w: number, h: number, vertical: boolean) => {
-    r(x - 1, y - 1, w + 2, h + 2, '#141020'); r(x, y, w, h, '#c06a34');
-    if (vertical) { r(x + w - 2, y, 1, h, '#f2b070'); r(x, y, 1, h, '#7e3c2c'); } else { r(x, y, w, 1, '#f2b070'); r(x, y + h - 1, w, 1, '#7e3c2c'); }
-  };
-  for (let i = 0; i < 26; i++) { r(76 + i, BOOM_Y + 30 - i, 4, 1, '#141020'); r(77 + i, BOOM_Y + 30 - i, 2, 1, '#a85a30'); }
-  steel(72, BOOM_Y - 5, 6, DECK_Y - BOOM_Y + 7, true);
-  steel(68, DECK_Y - 1, 14, 3, false);
-  steel(64, BOOM_Y, 340, 4, false);
-  for (let x = 90; x < 400; x += 22) r(x, BOOM_Y + 1, 1, 1, '#7e3c2c');
-  r(402, BOOM_Y - 2, 3, 8, '#141020'); r(403, BOOM_Y - 1, 1, 6, '#f2b070');
 }
 
 const cv = (scene: Phaser.Scene, key: string, paint: (c: CanvasRenderingContext2D) => void) => {
@@ -176,6 +185,8 @@ export class DawnSea {
   /** Crest x and height of the travelling swell (0 height = calm). */
   swellX = 0;
   swellAmp = 0;
+  /** What the 3D set replaces. The surface line, front grass and winch stay. */
+  readonly scenery: Phaser.GameObjects.GameObject[];
   private shafts: Phaser.GameObjects.Graphics;
   private grassBack: Phaser.GameObjects.Graphics;
   private grassFront: Phaser.GameObjects.Graphics;
@@ -185,17 +196,18 @@ export class DawnSea {
 
   constructor(scene: Phaser.Scene) {
     // A slightly larger copy behind fills the edges while the camera shakes.
-    scene.add.image(-6, -4, cv(scene, 'trap-dawn', paintSea)).setOrigin(0).setDepth(-1).setDisplaySize(W + 12, H + 8);
-    scene.add.image(0, 0, 'trap-dawn').setOrigin(0).setDepth(0);
+    const far = scene.add.image(-6, -4, cv(scene, 'trap-dawn', paintSea)).setOrigin(0).setDepth(-1).setDisplaySize(W + 12, H + 8);
+    const near = scene.add.image(0, 0, 'trap-dawn').setOrigin(0).setDepth(0);
     this.shafts = scene.add.graphics().setDepth(1);
     this.grassBack = scene.add.graphics().setDepth(2);
     this.grassFront = scene.add.graphics().setDepth(14);
     this.surface = scene.add.graphics().setDepth(16);
-    scene.add.image(0, 0, cv(scene, 'trap-pier', paintPier)).setOrigin(0).setDepth(20);
+    const deck = scene.add.image(0, 0, cv(scene, 'trap-pier', paintPier)).setOrigin(0).setDepth(20);
+    scene.add.image(0, 0, cv(scene, 'trap-davit', paintDavit)).setOrigin(0).setDepth(20);
     this.mist = scene.add.graphics().setDepth(18);
+    this.scenery = [far, near, deck, this.shafts, this.grassBack, this.mist];
     // Eelgrass grows in clumps between the pots, thickest on the steps.
-    const clumps = [[6, 9], [54, 10], [84, 7], [128, 12], [148, 8], [174, 9], [202, 10], [274, 11], [284, 8], [342, 12], [352, 7], [404, 9], [418, 12], [436, 10], [462, 12]];
-    clumps.forEach(([cx, n], ci) => {
+    GRASS.forEach(([cx, n], ci) => {
       for (let i = 0; i < n; i++) {
         const x = Math.round(cx + (hash(ci, i) - 0.5) * 22);
         const front = i % 3 === 0;

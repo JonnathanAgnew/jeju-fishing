@@ -1,12 +1,12 @@
 // Harbor cat customizer (v0.5 Pass 2): breeds, sizes, fur patterns and colors for the orange dock tom.
-// Every option is an index into one of these tables (saved in GameState.catCosmetics). The pixel
-// sprites in src/ui/shop/harborArt.ts are restyled from these by src/ui/shop/catStyle.ts.
+// Every option is an index into one of these tables (saved in GameState.catCosmetics). The
+// sprites are painted from these by src/ui/cat/paintCat.ts.
 
-/** Ear shapes drawn over the sprite's ear rows. */
+/** Ear shapes. */
 export type EarStyle = 'pointed' | 'folded' | 'tufted' | 'big' | 'small' | 'round';
 /** Tail thickness / fluff. */
 export type TailStyle = 'normal' | 'plume' | 'thin';
-/** Face trait drawn on the sitting sprite. */
+/** Shape of the head and muzzle. */
 export type FaceStyle = 'normal' | 'flat' | 'round' | 'wedge' | 'wrinkle';
 
 export interface BreedDef {
@@ -25,7 +25,12 @@ export interface BreedDef {
   hairless?: boolean;
 }
 
-export interface SizeDef { id: string; name: string; blurb: string; widen: number; tall: number; fluff: number; shrink: boolean; }
+export interface SizeDef { id: string; name: string; blurb: string;
+  /** Whole cat against full size, and how much rounder than normal the body is. */
+  scale: number; wide: number;
+  head: number; // head size against the body
+  fluff: number;
+}
 export interface PatternDef { id: string; name: string; }
 export interface ColorDef { name: string; color: number; }
 
@@ -62,10 +67,10 @@ export const PATTERNS: PatternDef[] = [
 export type PatternId = 'solid' | 'stripes' | 'bib' | 'patches' | 'spots' | 'point';
 
 export const SIZES: SizeDef[] = [
-  { id: 'small', name: 'Small', blurb: 'Petite and kittenish', widen: -1, tall: -1, fluff: 0, shrink: true },
-  { id: 'medium', name: 'Medium', blurb: 'The classic dock cat', widen: 0, tall: 0, fluff: 0, shrink: false },
-  { id: 'fluffy', name: 'Fluffy', blurb: 'Plush from ear to tail', widen: 1, tall: 0, fluff: 2, shrink: false },
-  { id: 'chonk', name: 'Chonk', blurb: 'A gloriously wide round unit', widen: 4, tall: 1, fluff: 1, shrink: false },
+  { id: 'small', name: 'Small', blurb: 'Petite and kittenish', scale: 0.8, wide: 0.94, head: 1.1, fluff: 0 },
+  { id: 'medium', name: 'Medium', blurb: 'The classic dock cat', scale: 0.92, wide: 1, head: 1, fluff: 0 },
+  { id: 'fluffy', name: 'Fluffy', blurb: 'Plush from ear to tail', scale: 0.95, wide: 1.08, head: 1, fluff: 2 },
+  { id: 'chonk', name: 'Chonk', blurb: 'A gloriously wide round unit', scale: 1, wide: 1.3, head: 1, fluff: 1 },
 ];
 
 // Indices used by suggestions.

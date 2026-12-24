@@ -1,0 +1,159 @@
+// The Beach Grill shack on its pier. Two uses: the evening vignette (boat in, up to the grill or the Food Truck,
+// lanterns on as dusk falls) and the night summary (after closing, moon up, coals dying down).
+import * as THREE from 'three';
+import type { CatCosmetics } from '../../config/catCosmeticsData';
+import type { AvatarSettings } from '../../state/GameState';
+import type { BoatLook } from '../../ui/boatArt';
+import type { PhaserView } from '../backdrop';
+import { box, contactShadow, darkWood, deck, halo, type Lantern, lightRig, piling, setRim, rigWater, shack, Smoke, U, wire } from '../kit3d';
+import { Boat, type Cat, Dusk, type Fisher, kettle, ScreenSet, stars } from './base';
+import { foodTruck3D, type FoodTruck3D } from './foodTruck';
+
+/** `truck` parks the Food Truck where the shack stands (evening only). */
+export type ShoreState = { mode: 'evening' | 'night'; truck?: boolean; boat: BoatLook; avatar: AvatarSettings; cat: CatCosmetics };
+
+const DY = 1.25, HOUSE = 6.9, GRILL = new THREE.Vector3(7.6, DY, -0.2);
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
+const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+
+/** Turn a lantern's glow up or down without touching the light count (which would rebuild every shader). */
+function dim(l: Lantern, k: number): void {
+  const [paper, glow] = l.children[0].children as [THREE.InstancedMesh, THREE.Sprite];
+  (paper.material as THREE.MeshBasicMaterial).color.setScalar(0.22 + 0.78 * k); glow.material.opacity = 0.38 * k;
+  l.light?.color.set(0xff9c48).multiplyScalar(k);
+}
+
+export class ShoreSet extends ScreenSet<ShoreState> {
+  /** Evening only: the scene's own clock, in seconds. */
+  clock = 0;
+  private mode: ShoreState['mode'] = 'night';
+  private me!: Fisher;
+  private meShade!: THREE.Mesh;
+  private tom!: Cat;
+  private boat!: Boat;
+  private dusk!: Dusk;
+  private fire: ReturnType<typeof kettle> | null = null;
+  private truck: FoodTruck3D | null = null;
+  /** Where the evening's walk ends, and where smoke or steam rises. */
+  private stop = new THREE.Vector3(GRILL.x - 1.35, DY, GRILL.z + 0.35);
+  private rise = new THREE.Vector3(GRILL.x, DY + 1.5, GRILL.z);
+  private fireLight = new THREE.PointLight(0xff7a30, 0, 8, 1.7);
+  private fireGlow = halo(0xff7a30, 2.4, 0);
+  private sky = stars();
+  private lights: { l: Lantern; at: number }[] = [];
+  private pane: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
+  private houseLamp: THREE.PointLight | null = null;
+  private wake = 0;
+
+  constructor() { super('sunset'); }
+
+  mount(s: ShoreState): void {
+    this.mode = s.mode;
+    const night = s.mode === 'night';
+    this.shot = night
+      ? { at: new THREE.Vector3(HOUSE - 0.5, DY, 0.8), px: [240, 216], scale: 23, pitch: 0.14, sway: 0.05 }
+      : { at: new THREE.Vector3(1.4, 0.6, 0), px: [240, 196], scale: 25, pitch: 0.17, sway: 0.03 };
+    this.grade.focus = night ? 0.42 : 0.4; this.grade.blur = 0.5;
+    this.rig = lightRig(this.scene, 'sunset', { area: 15, at: new THREE.Vector3(4, 0, 0) });
+    if (night) setRim(this.scene, 0xa8c0ff, 0.4, [-0.6, 0.8]);
+    const posts: [number, number, number][] = [];
+    for (const x of [0.2, 4.6, 9, 13.4]) for (const z of [2.7, -6.4]) { posts.push([x, z, 0.24]); this.scene.add(piling(x, z, DY + (z > 0 ? 0.55 : 0.1))); }
+    this.water = this.add(rigWater('sunset', { w: 300, d: 230, z: -70, posts }));
+    this.bed(); this.peaks({ hallasan: [-22, -88], seongsan: [25, -62], tint: 0x8a6480, near: 0x6c4a66 });
+    this.dusk = new Dusk(this.rig, this.water, this.grade, this.scene.fog as THREE.Fog);
+    this.scene.add(this.sky);
+
+    this.scene.add(deck(-0.1, 17, -6.6, 2.6, DY, 6));
+    if (s.truck && !night) this.park(); else this.build(night);
+
+    // Lanterns: along the front of the pier, sagging from mast to mast.
+    const post = darkWood([0.2, 1]), mast = (x: number, z: number, h: number) => { this.scene.add(box(0.18, h, 0.18, post, x, DY + h / 2, z)); return new THREE.Vector3(x, DY + h, z); };
+    const a = mast(0.35, 1.9, night ? 5.6 : 4.3), b = mast(HOUSE + 5.2, 1.9, night ? 5.6 : 4.3), w = wire(a, b, night ? 0.5 : 1.05); this.scene.add(w.mesh);
+    for (let i = 0; i < 9; i++) { const p = w.at((i + 0.5) / 9), l = this.lamp(p.x, p.y, p.z, i === 2 || i === 6 ? (night ? 8 : 9) : 0, 12); this.lights.push({ l, at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0) }); }
+
+    this.smoke = this.add(new Smoke(16));
+    this.crate(HOUSE + 3.6, DY, 0.9, 0.9, 0.3); this.float(1.0, DY, -1.2, 0xf39a2b); this.float(1.5, DY, -1.5, 0xe0402a); this.ropeCoil(1.1, DY, 1.6);
+    this.ember(night ? 40 : 60, { x: [-6, 14], y: [0.5, 8], z: [-6, 4] }, [0xffa040, 0xffd27a, 0xff7a3a], 0.05, 0.07);
+
+    this.boat = new Boat(s.boat); this.add(this.boat);
+    this.me = this.fisher(s.avatar, 0, DY, 0, night ? 1.25 : 1.1);
+    this.meShade = this.add(contactShadow(1.4, 0.65, 0, DY + 0.02, 0, 0.5));
+    this.tom = this.cat(s.cat, 0, DY, 0, night ? 1.2 : 1);
+    if (night) {
+      // Sat on an upturned crate by the cooling grill, cat at his feet.
+      this.crate(HOUSE - 1.45, DY, 0.75, 0.9, 0.12);
+      this.me.pose = 'sit'; this.me.position.set(HOUSE - 1.45, DY + 0.62, 1.12); this.meShade.position.set(HOUSE - 1.45, DY + 0.02, 1.3);
+      this.tom.position.set(HOUSE - 0.05, DY, 1.55); this.scene.add(contactShadow(1.7, 0.6, HOUSE - 0.05, DY + 0.02, 1.58, 0.5));
+      this.boat.position.set(-1 - (this.boat.art.w * U) / 2, 0, 0.6);
+      this.dusk.set(1); this.sky.material.opacity = 1; this.grade.bloom = 0.36;
+      // The moon, placed for this framing: clear of the cards, over the ridge of the roof.
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(2.5, 28), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf0ecdc).multiplyScalar(1.5), fog: false })), glow = halo(0x9ab0ff, 22, 0.42);
+      disc.position.set(12, 29, -90); glow.position.set(12, 29, -89); glow.material.fog = false; this.scene.add(disc, glow);
+    } else {
+      this.tom.position.set(9.3, DY, 0.6); this.scene.add(contactShadow(1.4, 0.5, 9.3, DY + 0.02, 0.62, 0.45));
+      this.scene.add(contactShadow(1, 0.4, 0, -9, 0, 0));
+    }
+  }
+
+  /** The Beach Grill: the shack, and the kettle grill in front of it. */
+  private build(night: boolean): void {
+    const house = shack(); house.position.set(HOUSE + 0.4, DY, -3.9); this.scene.add(house);
+    house.traverse((o) => {
+      if (o instanceof THREE.PointLight) this.houseLamp = o;
+      if (o instanceof THREE.Mesh && o.geometry instanceof THREE.PlaneGeometry && o.material instanceof THREE.MeshBasicMaterial) this.pane.push({ m: o.material, c: o.material.color.clone() });
+    });
+    const fire = (this.fire = kettle(!night)); fire.g.position.copy(night ? GRILL.clone().add(new THREE.Vector3(0.25, 0, 0.2)) : GRILL); this.scene.add(fire.g);
+    this.fireLight.position.copy(fire.g.position).add(new THREE.Vector3(0, 1.9, 0.5)); this.fireGlow.position.copy(fire.g.position).add(new THREE.Vector3(0, 1.45, 0.2));
+    this.scene.add(this.fireLight, this.fireGlow, contactShadow(1.7, 0.9, fire.g.position.x, DY + 0.02, fire.g.position.z, 0.5));
+  }
+
+  private park(): void {
+    const t = (this.truck = foodTruck3D()); t.g.position.set(HOUSE + 0.6, DY, -2.6); this.scene.add(t.g);
+    this.stop.copy(t.g.position).add(t.step); this.rise.copy(t.g.position).add(t.vent);
+    this.scene.add(contactShadow(12, 4.6, HOUSE + 1.6, DY + 0.02, -2.4, 0.5));
+  }
+
+  protected tick(dt: number, t: number, v: PhaserView): void {
+    if (this.mode === 'night') {
+      this.boat.position.y = Math.sin(t * 1.3) * 0.06; this.boat.rotation.z = Math.sin(t) * 0.02;
+      this.tom.show({ pose: 'nap', t });
+      // Coals dying down: a slow breath of light.
+      const k = 0.55 + Math.sin(t * 1.1) * 0.12 + Math.sin(t * 7.3) * 0.04;
+      const fire = this.fire!;
+      fire.coals.color.set(0xff6a24).multiplyScalar(1.4 * k); this.fireLight.intensity = 7 * k; this.fireGlow.material.opacity = 0.32 * k;
+      if (!v.reducedMotion && Math.random() < dt * 1.6) this.smoke!.puff(fire.g.position.x, DY + 1.9, fire.g.position.z, 0.2, 0.42);
+      return;
+    }
+    this.evening(dt, this.clock, v);
+  }
+
+  /** Same beats and times as the 2D vignette: run in (1.0 s), hop out (1.28), walk up (1.85), lights on (1.9). */
+  private evening(dt: number, t: number, v: PhaserView): void {
+    const k = -(Math.cos(Math.PI * clamp01(t / 2.4)) - 1) / 2;
+    this.dusk.set(k * 0.92); this.grade.bloom = lerp(0.4, 0.26, k); this.sky.material.opacity = Math.max(0, k * 1.4 - 0.4);
+    const stop = -0.35 - (this.boat.art.w * U) / 2, b = this.boat, x0 = -13, p = ease(seg(t, 0, 1));
+    const vx = (3 * Math.pow(1 - seg(t, 0, 1), 2)) * (stop - x0);
+    b.position.set(lerp(x0, stop, p), Math.sin(t * 2.1) * 0.05, 0.6); b.rotation.set(Math.sin(t * 1.8) * 0.03, 0, Math.min(0.09, vx * 0.006) + Math.sin(t * 1.6) * 0.015);
+    this.wake += dt * vx * 5;
+    while (this.wake > 1) { this.wake--; const side = Math.random() < 0.5 ? -1 : 1; this.bits.emit(b.position.x - (b.art.w * U) / 2 + Math.random() * 0.6, 0.06, 0.6 + side * 0.4, -1, 0.7 + Math.random(), side * (0.8 + Math.random()), { g: 4, life: 0.7, size: 1.2 + Math.random(), color: 0xffe4cc, power: 1 }); }
+    b.updateMatrixWorld();
+    const seat = b.localToWorld(b.seat), land = { x: 0.9, z: 0.6 }, me = this.me;
+    if (t < 1) { me.pose = 'sit'; me.position.copy(seat); }
+    else if (t < 1.28) { const h = seg(t, 1, 1.28); me.pose = 'idle'; me.position.set(lerp(seat.x, land.x, h), lerp(seat.y, DY, h) + Math.sin(h * Math.PI) * 0.8, lerp(seat.z, land.z, h)); }
+    else { const w = seg(t, 1.28, 1.85); me.pose = w < 1 ? 'walk' : 'idle'; me.position.set(lerp(land.x, this.stop.x, w), DY, lerp(land.z, this.stop.z, w)); }
+    this.meShade.position.set(me.position.x, DY + 0.02, me.position.z); (this.meShade.material as THREE.MeshBasicMaterial).opacity = t < 1 ? 0 : 0.5;
+    this.tom.show({ pose: 'sit', t, happy: t > 1.6 });
+    // Lights catch from left to right; the fifth stutters.
+    for (const { l, at } of this.lights) dim(l, t >= at && !(at > 2.1 && at < 2.3 && t > at + 0.02 && t < at + 0.06) ? 1 : 0);
+    const warm = 0.25 + 0.75 * seg(t, 1.85, 2.1), heat = seg(t, 1.9, 2.4), f = 0.88 + Math.sin(t * 23) * 0.08 + Math.sin(t * 37) * 0.05;
+    for (const q of this.pane) q.m.color.copy(q.c).multiplyScalar(warm);
+    if (this.houseLamp) this.houseLamp.intensity = 9 * warm;
+    this.truck?.glow(heat * f);
+    if (this.fire) { this.fire.coals.color.set(0xff6a24).multiplyScalar(0.12 + 2 * heat * f); this.fireLight.intensity = 8 * heat * f; this.fireGlow.material.opacity = 0.55 * heat * f; }
+    if (heat > 0 && Math.random() < dt * 14) this.smoke!.puff(this.rise.x, this.rise.y, this.rise.z, 0.34, 0.5);
+    // The camera leans in toward the grill or the truck.
+    if (!v.reducedMotion) { const c = -(Math.cos(Math.PI * seg(t, 0.2, 2.5)) - 1) / 2; this.shot.at.x = lerp(-0.4, 2.8, c); this.shot.scale = lerp(24, 27.5, c); }
+  }
+}

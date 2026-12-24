@@ -16,7 +16,9 @@ import { DECK, H, HORIZON, W, project, screenDir, unproject } from './view';
 const INK = 0x1c1a2c;
 type G = Phaser.GameObjects.Graphics;
 const MARGIN = 8; // spare art past the screen edge, seen while the camera shakes
-const PIER = { end: 1.7, near: -4.3, far: 4.3 };
+/** Where the crowd and the flagpoles stand on the deck. */
+export const FANS: [number, number][] = [[-2.1, 3.5], [-4.2, 3.6], [-6.5, 3.5], [-8.9, 3.6], [-3.2, 2.7], [-5.4, 2.6], [-7.7, 2.7]], POLES = [-3.1, -5.7, -8.3, -10.9];
+export const PIER = { end: 1.7, near: -4.3, far: 4.3 };
 
 // ------------------------------------------------------------------ backdrop
 
@@ -258,19 +260,23 @@ export class Port {
   private shown = { knots: 0, angle: 0, dir: 1 };
   private poles: { x: number; y: number; top: number }[] = [];
 
-  constructor(scene: Phaser.Scene, private festive: boolean, private still: boolean) {
-    scene.add.image(-6, -4, paintBackdrop(scene)).setOrigin(0).setDepth(-1).setDisplaySize(W + 12, H + 8); // fills the edges while the camera shakes
-    scene.add.image(0, 0, 'derby-port').setOrigin(0).setDepth(0);
+  /** What the 3D set replaces. Cloth, crowd, judges and the wind on the water stay. */
+  readonly scenery: Phaser.GameObjects.GameObject[];
+  in3d = false;
+
+  constructor(scene: Phaser.Scene, readonly festive: boolean, private still: boolean) {
+    const far = scene.add.image(-6, -4, paintBackdrop(scene)).setOrigin(0).setDepth(-1).setDisplaySize(W + 12, H + 8); // fills the edges while the camera shakes
+    const near = scene.add.image(0, 0, 'derby-port').setOrigin(0).setDepth(0);
     this.sea = scene.add.graphics().setDepth(1);
-    scene.add.image(-MARGIN, 0, paintPier(scene)).setOrigin(0).setDepth(8);
+    const pier = scene.add.image(-MARGIN, 0, paintPier(scene)).setOrigin(0).setDepth(8);
+    this.scenery = [far, near, pier];
     this.cloth = scene.add.graphics().setDepth(9);
     this.front = scene.add.graphics().setDepth(13);
     for (let i = 0; i < 130; i++) this.dashes.push(this.dash({} as Dash, Math.random()));
     for (let i = 0; i < 24; i++) this.gusts.push({ x: Math.random() * 70, z: Math.random() * 40 - 16, len: 2 + Math.random() * 4, v: 0.7 + Math.random() * 0.6 });
-    for (const x of [-3.1, -5.7, -8.3, -10.9]) { const a = project(x, 4, DECK), b = project(x, 4, 11.6); this.poles.push({ x: Math.round(a.x), y: Math.round(a.y), top: Math.round(b.y) }); }
+    for (const x of POLES) { const a = project(x, 4, DECK), b = project(x, 4, 11.6); this.poles.push({ x: Math.round(a.x), y: Math.round(a.y), top: Math.round(b.y) }); }
     if (!festive) return;
-    const spots: [number, number][] = [[-2.1, 3.5], [-4.2, 3.6], [-6.5, 3.5], [-8.9, 3.6], [-3.2, 2.7], [-5.4, 2.6], [-7.7, 2.7]];
-    spots.forEach(([x, z], i) => {
+    FANS.forEach(([x, z], i) => {
       const at = project(x, z, DECK);
       const s = makeAvatar(scene, at.x, at.y, { settings: LOCALS[i] }).setDepth(z > 3 ? 10 : 11);
       s.anims.setProgress(hash(i, 4));
@@ -313,12 +319,12 @@ export class Port {
       if (d.life > d.max) this.dash(d, 0);
       const p = project(d.x, d.z), a = Math.sin((d.life / d.max) * Math.PI), w = Math.max(1, Math.round(d.len * p.s * 0.75));
       if (p.y < 118 || p.y > H) continue;
-      px(g, p.x - w / 2, p.y, w, 1, d.light ? 0xc4f6ea : 0x0f4f76, a * (d.light ? 0.62 : 0.5));
-      if (w > 7 && d.light) px(g, p.x - w / 4, p.y - 1, Math.round(w / 2), 1, 0xeafff6, a * 0.5);
+      if (!this.in3d) px(g, p.x - w / 2, p.y, w, 1, d.light ? 0xc4f6ea : 0x0f4f76, a * (d.light ? 0.62 : 0.5));
+      if (w > 7 && d.light && !this.in3d) px(g, p.x - w / 4, p.y - 1, Math.round(w / 2), 1, 0xeafff6, a * 0.5);
       if (knots > 8.5 && d.light && d.len > 1.7 && w > 4) px(g, p.x - w / 3, p.y - 1, Math.max(2, Math.round(w * 0.6)), 1, 0xffffff, a); // whitecaps
     }
     // Sun sparkle, thick toward the harbor mouth.
-    for (let i = 0; i < 46; i++) {
+    if (!this.in3d) for (let i = 0; i < 46; i++) {
       const u = hash(i, 3), y = 78 + u * u * 74, x = 282 + (hash(i, 5) - 0.5) * (70 + (y - 78) * 3.4);
       if (y < 112 && (x < 276 || x > 346)) continue;
       const s = Math.sin(t * (1.6 + hash(i, 7) * 2) + i * 2.4);

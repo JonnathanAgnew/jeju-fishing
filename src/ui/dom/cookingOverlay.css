@@ -83,7 +83,7 @@
   border-top: 0;
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   backdrop-filter: blur(14px) saturate(140%);
-  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.18), 0 0.7em 1.6em -0.5em rgba(6, 4, 18, 0.7);
+  box-shadow: var(--rim-light), var(--depth);
   /* Perforated top edge, torn off the order pad. */
   -webkit-mask: radial-gradient(circle at 50% 0, transparent 0.2em, #000 0.23em) 0 0 / 0.62em 100% repeat-x;
   mask: radial-gradient(circle at 50% 0, transparent 0.2em, #000 0.23em) 0 0 / 0.62em 100% repeat-x;
@@ -196,7 +196,7 @@
 }
 /* Tactile lid toggle: raised when open, pressed in and glowing when the lid is down. */
 .cook-ui .cook-lid {
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0.18em 0 rgba(6, 4, 16, 0.55), 0 0.5em 1.2em -0.4em rgba(6, 4, 16, 0.6);
+  box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.34), 0 0.18em 0 rgba(6, 4, 16, 0.55), 0 0.5em 1.2em -0.4em rgba(6, 4, 16, 0.6);
 }
 .cook-ui .cook-lid.is-closed {
   color: #fff6ec;
@@ -221,7 +221,7 @@
 .cook-ui .cook-chip {
   font-size: 0.8em; padding: 0.42em 0.75em 0.42em 0.5em; gap: 0.4em;
   background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.19);
 }
 .cook-ui .cook-chip[aria-pressed='true'] {
   color: var(--accent-ink);

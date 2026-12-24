@@ -5,12 +5,14 @@
 import Phaser from 'phaser';
 import { clientLine } from '../config/ordersData';
 import { CRAVING_MULTIPLIER, fishTexture, speciesById } from '../config/fishData';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { OrdersState } from '../render3d/MinigameBackdrops3D';
 import { state, type SpecialOrder } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { deliverOrder, ensureOrders, matchCount, orderStock, type OrdersFrom } from '../systems/PierActivities';
 import { OrdersOverlay, type NoteView } from '../ui/dom/ordersOverlay';
-import { ensureBoard, ensureSky, ensureStamp, FISH_V, notePoint, NOTES, STAMP_INK, STAMP_V } from '../ui/orders/boardArt';
+import { ensureBoard, ensureNotes, ensureSky, ensureStamp, FISH_V, notePoint, NOTES, STAMP_INK, STAMP_V } from '../ui/orders/boardArt';
 import { goTo, money, onKey } from '../ui/widgets';
 
 const SLAM_S = 0.15; // stamp fall
@@ -30,6 +32,8 @@ function asked(n: number, name: string): string {
   if (n > 1 && name === 'Anchovy') return `${n} Anchovies`;
   return `${n} ${name}`;
 }
+
+const ORDERS_3D = backdropModule<OrdersState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.OrdersBackdrop3D));
 
 export class SpecialOrdersScene extends Phaser.Scene {
   private from: OrdersFrom = 'harbor';
@@ -67,12 +71,17 @@ export class SpecialOrdersScene extends Phaser.Scene {
     this.shownMoney = state.money;
     this.hop = this.orders.map(() => 0);
 
-    this.add.image(0, 0, ensureSky(this)).setOrigin(0);
+    const sky = this.add.image(0, 0, ensureSky(this)).setOrigin(0);
     this.glints = this.add.graphics();
-    this.board = this.add.container(0, 0, [this.add.image(0, 0, ensureBoard(this)).setOrigin(0)]);
+    const flat = this.add.image(0, 0, ensureBoard(this)).setOrigin(0), notes = this.add.image(0, 0, ensureNotes(this)).setOrigin(0).setVisible(false);
+    this.board = this.add.container(0, 0, [flat, notes]);
+    attachBackdrop<OrdersState>(this, {
+      module: ORDERS_3D, state: () => ({ jolt: () => this.board }),
+      on3d: (on) => { showArt(this, [sky, this.glints], !on); flat.setVisible(!on); notes.setVisible(on); },
+    });
     this.orders.forEach((o, i) => {
       const key = fishTexture(o.speciesId);
-      const { width: w, height: h } = this.textures.get(key).getSourceImage();
+      const { width: w, height: h } = this.textures.getFrame(key);
       const s = Phaser.Math.Clamp(Math.floor(Math.min(FISH_BOX.w / w, FISH_BOX.h / h)), 1, FISH_BOX.max);
       const at = notePoint(NOTES[i], NOTES[i].w / 2, FISH_V);
       const x = Math.round(at.x - (w * s) / 2), y = Math.round(at.y - (h * s) / 2);

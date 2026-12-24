@@ -12,7 +12,7 @@ const W = 480, H = 270;
 export const WIN = { x: 164, y: 22, w: 204, h: 92 };
 const SEA_Y = 62, SAND_Y = 98;
 export const BOARD = { x: 240, y: 160 }; // where the board rests on the stands
-const FLOOR = 208;
+export const FLOOR = 208;
 /** Your three saved boards, by the right wall. */
 const RACK: RackPlace = { x: 399, y: 58, w: 76, h: 152, len: 126, half: 9.5 };
 
@@ -122,20 +122,23 @@ const texture = (scene: Phaser.Scene, key: string, paint: (c: Ctx) => void): str
 interface Mote { x: number; y: number; vx: number; vy: number; ph: number; }
 
 export class ShapingBay {
+  /** What the 3D set replaces. The rack (it is clicked), the board, tools and surfer stay. */
+  readonly scenery: Phaser.GameObjects.GameObject[];
   private sea: Phaser.GameObjects.Graphics;
   private light: Phaser.GameObjects.Graphics;
   private motes: Mote[] = [];
   private rack: Phaser.Textures.CanvasTexture;
 
   constructor(scene: Phaser.Scene, private still: boolean) {
-    scene.add.image(0, 0, texture(scene, 'surf-view', paintView)).setOrigin(0).setDepth(0);
+    const view = scene.add.image(0, 0, texture(scene, 'surf-view', paintView)).setOrigin(0).setDepth(0);
     this.sea = scene.add.graphics().setDepth(1);
-    scene.add.image(0, 0, texture(scene, 'surf-shack', paintShack)).setOrigin(0).setDepth(4);
-    scene.add.image(0, 0, texture(scene, 'surf-stands', paintStands)).setOrigin(0).setDepth(6);
+    const shack = scene.add.image(0, 0, texture(scene, 'surf-shack', paintShack)).setOrigin(0).setDepth(4);
+    const stands = scene.add.image(0, 0, texture(scene, 'surf-stands', paintStands)).setOrigin(0).setDepth(6);
     if (scene.textures.exists('surf-rack')) scene.textures.remove('surf-rack');
     this.rack = scene.textures.createCanvas('surf-rack', RACK.w + 4, RACK.h + 4)!;
     scene.add.image(RACK.x - 2, RACK.y - 2, 'surf-rack').setOrigin(0).setDepth(7);
     this.light = scene.add.graphics().setDepth(12);
+    this.scenery = [view, this.sea, shack, stands, this.light];
     for (let i = 0; i < 14; i++) this.motes.push({ x: 120 + Math.random() * 300, y: 60 + Math.random() * 150, vx: 2 + Math.random() * 4, vy: 1 + Math.random() * 3, ph: Math.random() * 6 });
   }
 

@@ -15,12 +15,18 @@ import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
 import { COOLER_TUNING, SHAPES, SPECIES_SHAPE, SPRITE_BOX, TIER_SHAPE, TIER_TINT, coolerGrid, type CoolerGrid, type ShapeId } from '../config/coolerData';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { DeckState } from '../render3d/screens/tops';
 import { state, type CaughtFish } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { autoPack, cellsSize, rotateCells, shapeCells, type Cell } from '../systems/CoolerPacker';
 import { CoolerOverlay } from '../ui/dom/coolerOverlay';
+import { currentBoatLook, hullColorOf } from '../ui/boatArt';
+import { light, uiFont } from '../ui/screens/shine';
 import { goTo, money, onKey, text } from '../ui/widgets';
+
+const DECK_3D = backdropModule<DeckState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DeckSet));
 
 // ---------- Layout (world units; the DOM panel covers x ≥ 338) ----------
 const TRAY = { x: 8, y: 22, w: 142, h: 228 };
@@ -69,6 +75,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   private gx0 = 0; // grid origin (world)
   private gy0 = 0;
   private box = { x: 0, y: 0, w: 0, h: 0 }; // cooler shell rect (drop target)
+  private shell = { x: 0, y: 0, w: 0, h: 0 }; // the shell itself, without lid or slack
   private usable = 0;
   private occ: (number | null)[] = []; // piece index per tile, -1 = ice pack
   private pieces: Piece[] = [];
@@ -109,14 +116,20 @@ export class CoolerSelectScene extends Phaser.Scene {
     for (const [x, y] of this.grid.blocked) this.occ[y * cols + x] = -1;
     this.usable = this.occ.filter((o) => o === null).length;
 
-    this.drawDeck();
+    const deck = this.drawDeck();
     this.drawCooler();
+    // In 3D the deck, the tray and the cooler's sides are solid; the ice, grid and fish stay here.
+    attachBackdrop<DeckState>(this, {
+      module: DECK_3D,
+      state: () => ({ hull: hullColorOf(currentBoatLook()), box: this.shell, body: this.grid.shell.body, rim: this.grid.shell.rim, tray: TRAY }),
+      on3d: (on) => showArt(this, deck, !on),
+    });
     this.ghost = this.add.graphics().setDepth(DEPTH.ghost);
 
-    this.trayLabel = text(this, TRAY.x + 4, 8, '', { color: GLASS.ink, bold: true });
+    this.trayLabel = uiFont(text(this, TRAY.x + 4, 8, '', { color: 0xfff0da, bold: true }));
     const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, 'Drag fish onto the ice  ·  R / right-click / ↻ rotates (on the deck too)  ·  drop on the deck to unpack',
       { color: GLASS.inkSoft, origin: [0.5, 0.5], scale: 0.82 });
-    hint.setX(Math.round((TRAY.x + AREA.x + AREA.w) / 2));
+    uiFont(hint).setX(Math.round((TRAY.x + AREA.x + AREA.w) / 2));
     const hw = Math.ceil(hint.width) + 14;
     this.add.graphics().fillStyle(GLASS.night, 0.62).fillRoundedRect(hint.x - hw / 2, hint.y - 6, hw, 12, 6).setDepth(4);
     hint.setDepth(5);
@@ -160,7 +173,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   }
 
   /** Golden-hour teak deck + the wet wooden catch tray. */
-  private drawDeck(): void {
+  private drawDeck(): Phaser.GameObjects.GameObject[] {
     const key = this.canvasTexture('cooler-deck', GAME_WIDTH, GAME_HEIGHT, (ctx) => {
       const rnd = new Phaser.Math.RandomDataGenerator(['deck']);
       const woods = [0xa8703e, 0x9c6636, 0xb07a44, 0x94602f, 0xa46a3a];
@@ -221,7 +234,8 @@ export class CoolerSelectScene extends Phaser.Scene {
         ctx.fillStyle = 'rgba(210,240,255,0.5)'; ctx.fillRect(dx, dy, 1, 1);
       }
     });
-    this.add.image(0, 0, key).setOrigin(0);
+    // Low sun across the boards, and the lantern's warmth from the bow.
+    return [this.add.image(0, 0, key).setOrigin(0), light(this, 20, 0, 260, 0xffb060, 0.34), light(this, 322, 238, 70, 0xff9a48, 0.4)];
   }
 
   /** The open cooler for this boat level: shell, hinged lid, crushed ice, ice packs, sparkles. */
@@ -231,6 +245,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     const wall = style === 'lunchbox' ? 5 : style === 'hold' ? 8 : 7;
     const bx = gx - wall, by = gy - wall, bw = W + wall * 2, bh = H + wall * 2;
     const lidH = style === 'lunchbox' ? 8 : 10;
+    this.shell = { x: bx, y: by, w: bw, h: bh };
     this.box = { x: bx - 6, y: by - lidH - 4, w: bw + 12, h: bh + lidH + 10 };
     const g = this.add.graphics().setDepth(1);
 

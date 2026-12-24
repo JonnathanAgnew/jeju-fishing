@@ -6,13 +6,19 @@ import Phaser from 'phaser';
 import {
   BREEDS, COAT_COLORS, DEFAULT_CAT, PATTERNS, PATTERN_COLORS, SIZES, type CatCosmetics,
 } from '../config/catCosmeticsData';
+import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
+import type { PierSet } from '../render3d/ScreenBackdrops3D';
+import type { PierState } from '../render3d/screens/pier';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { CatLookOverlay, type CatLookSection } from '../ui/dom/catLookOverlay';
 import { drawCatPose, drawHeart, type CatPose } from '../ui/shop/harborArt';
+import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { goTo, onKey } from '../ui/widgets';
+
+const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
 
 export interface CatCustomizeData { returnTo?: string; }
 
@@ -42,7 +48,8 @@ export class CatCustomizeScene extends Phaser.Scene {
   private hearts: Heart[] = [];
   private walkX = 0;
   private walkDir = 1;
-  private glints!: Phaser.GameObjects.Graphics;
+  private shimmer!: Shimmer;
+  private backdrop: BackdropHandle<PierState, PierSet> | null = null;
   private shadow!: Phaser.GameObjects.Graphics;
 
   constructor() { super('CatCustomize'); }
@@ -63,11 +70,16 @@ export class CatCustomizeScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
-    this.ensureBackdrop();
-    this.add.image(0, 0, 'catlook-bg').setOrigin(0);
-    this.glints = this.add.graphics();
-    this.shadow = this.add.graphics();
-    this.g = this.add.graphics().setScale(SCALE);
+    // The 3D pier brings its own cat, shadow and sunset; hearts and the petting zone stay in Phaser.
+    const art = captureArt(this, () => {
+      this.ensureBackdrop();
+      this.add.image(0, 0, 'catlook-bg').setOrigin(0);
+      light(this, 228, WATER_Y - 12, 130, 0xffb060, 0.5);
+      this.shimmer = new Shimmer(this, { x: 228, top: WATER_Y, bottom: DECK_Y, color: 0xffe2a0, swell: 0xffd0b0 });
+      vignette(this, 0.45);
+      this.shadow = this.add.graphics();
+      this.g = this.add.graphics().setScale(SCALE);
+    }).objects;
     this.fx = this.add.graphics().setScale(2);
     this.hit = this.add.zone(CAT_CX, DECK_Y - 40, 120, 90).setInteractive({ cursor: 'pointer' });
     this.hit.on('pointerdown', () => this.pet());
@@ -82,6 +94,9 @@ export class CatCustomizeScene extends Phaser.Scene {
     });
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
     this.refresh();
+    this.backdrop = attachBackdrop<PierState, PierSet>(this, {
+      module: PIER_3D, state: () => ({ mode: 'cat', cat: this.look }), on3d: (on) => showArt(this, art, !on),
+    });
   }
 
   // ------------------------------------------------------------------ state
@@ -172,12 +187,12 @@ export class CatCustomizeScene extends Phaser.Scene {
     const g = this.g;
     g.clear();
     const baseY = DECK_Y / SCALE;
-    const size = drawCatPose(g, this.look, 0, Math.round(baseY), {
-      pose: this.pose, blink: this.blinkT > 0, happy: this.happyT > 0, mouth: this.mouthT > 0, step, t: this.t,
-    });
+    const st = { pose: this.pose, blink: this.blinkT > 0, happy: this.happyT > 0, mouth: this.mouthT > 0, step, t: this.t };
+    const size = drawCatPose(g, this.look, 0, Math.round(baseY), st);
     const cx = CAT_CX + (this.pose === 'walk' ? Math.round(this.walkX) * SCALE : 0);
     const flip = this.pose === 'walk' && this.walkDir < 0;
     g.setScale(flip ? -SCALE : SCALE, SCALE).setX(Math.round(cx + (flip ? 1 : -1) * (size.w * SCALE) / 2));
+    this.backdrop?.current?.setCat(this.look, st, cx - CAT_CX, flip);
     this.shadow.clear().fillStyle(0x2a1810, 0.35).fillEllipse(cx, DECK_Y + 1, size.w * SCALE + 8, 7);
     this.hit.setPosition(cx, DECK_Y - (size.h * SCALE) / 2).setSize(size.w * SCALE + 10, size.h * SCALE + 6);
 
@@ -199,14 +214,7 @@ export class CatCustomizeScene extends Phaser.Scene {
       fx.fillRect(zx, zy, 3, 1).fillRect(zx + 1, zy + 1, 1, 1).fillRect(zx, zy + 2, 3, 1);
     }
 
-    // Sun glints on the water.
-    const gl = this.glints;
-    gl.clear();
-    for (let i = 0; i < 12; i++) {
-      const y = WATER_Y + 4 + ((i * 7) % 50);
-      const xx = ((i * 61 + this.t * (5 + i * 1.3)) % (W + 20)) - 10;
-      gl.fillStyle(0xf8e4b0, 0.3 + 0.3 * Math.sin(this.t * 1.5 + i)).fillRect(Math.round(xx), y, 3 + (i % 3) * 2, 1);
-    }
+    if (!this.backdrop?.active) this.shimmer.update(dt);
   }
 
   // ------------------------------------------------------------------ art

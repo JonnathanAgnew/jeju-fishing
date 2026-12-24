@@ -46,6 +46,8 @@ function noise(x: number, y: number, seed: number): number {
 /** A little RGBA pixel buffer. */
 class Pix {
   img: ImageData;
+  /** Nothing solid behind the paper: tape shows through to whatever is there. */
+  loose = false;
   constructor(private ctx: CanvasRenderingContext2D, readonly w: number, readonly h: number) { this.img = ctx.createImageData(w, h); }
   set(x: number, y: number, c: RGB, a = 255): void {
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
@@ -128,6 +130,33 @@ export function ensureBoard(scene: Phaser.Scene): string {
   p.put();
   tex.refresh();
   return key;
+}
+
+/** The notes alone, over see-through shadows, for when the board behind them is the 3D one. */
+export function ensureNotes(scene: Phaser.Scene): string {
+  const key = 'orders-notes';
+  if (scene.textures.exists(key)) return key;
+  const tex = scene.textures.createCanvas(key, W, H)!, ctx = tex.getContext(), p = new Pix(ctx, W, H), dark = rgb(0x1c0e14);
+  p.loose = true;
+  NOTES.forEach((n, i) => {
+    eachPixel(n, 10, (x, y, u, v) => {
+      const lift = 1.5 + (v / n.h) * 4;
+      if (onPaper(n, i, u - lift, v - lift)) p.set(x, y, dark, 120); else if (onPaper(n, i, u - lift - 2, v - lift - 2)) p.set(x, y, dark, 58);
+    });
+    notePaper(p, n, i);
+  });
+  p.put();
+  tex.refresh();
+  return key;
+}
+/** The cork by itself, inside the frame, as a texture for the 3D board. */
+export function corkCanvas(): HTMLCanvasElement {
+  const all = document.createElement('canvas'), out = document.createElement('canvas');
+  all.width = W; all.height = H; out.width = BOARD.w - 8; out.height = BOARD.h - 8;
+  const p = new Pix(all.getContext('2d')!, W, H);
+  cork(p); p.put();
+  out.getContext('2d')!.drawImage(all, -BOARD.x - 4, -BOARD.y - 4);
+  return out;
 }
 
 const WOOD = ramp(0x4c4038, 0x7c6c5c, 0xa08e78, 0xc4b296, 0xe2d4b6);
@@ -322,7 +351,9 @@ function tape(p: Pix, at: { x: number; y: number }, ang: number): void {
     const u = x * c + y * s, v = -x * s + y * c;
     if (Math.abs(v) > 4.5 || Math.abs(u) > 13 + (Math.floor(v) % 2 ? 1 : 0)) continue;
     const px = Math.round(at.x + x), py = Math.round(at.y + y), i = (py * W + px) * 4, d = p.img.data;
-    if (px < 0 || py < 0 || !d[i + 3]) continue;
+    if (px < 0 || py < 0) continue;
+    if (p.loose && d[i + 3] < 255) { p.set(px, py, Math.abs(v) > 3.5 ? rgb(0xfff6d8) : rgb(0xf4e4b0), 172); continue; }
+    if (!d[i + 3]) continue;
     const under: RGB = [d[i], d[i + 1], d[i + 2]];
     p.set(px, py, lerpRGB(under, Math.abs(v) > 3.5 ? rgb(0xfff6d8) : rgb(0xf4e4b0), 0.66));
   }

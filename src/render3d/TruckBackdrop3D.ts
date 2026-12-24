@@ -15,7 +15,7 @@ import { label, seongsan } from './art/backdrops';
 import { playerCat } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, hex, makeCanvas, rng, speckle } from './art/sprites';
-import { Billboard, box, Embers, flat, type Grade, halo, Lantern, pixTex, skyDome, tex, U } from './kit3d';
+import { Billboard, box, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { WindowCamera } from './windowCamera';
 
@@ -348,7 +348,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   readonly scene = new THREE.Scene();
   readonly camera = new WindowCamera(OX, OY);
   /** The sharp band covers the kitchen; the night through the window and the floor go soft. */
-  readonly grade: Grade = { focus: 0.36, blur: 0.7, exposure: 0.72, sat: 1.1, bloom: 0.42, tint: 0xfff4ec };
+  readonly grade: Grade = { focus: 0.36, blur: 0.7, exposure: 0.84, sat: 1.1, bloom: 0.42, tint: 0xfff4ec, cool: 0x787c92, warm: 0x90806c };
 
   private t = 0;
   private lit = true;
@@ -420,6 +420,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     // Big enough for the sea to run out toward the horizon, and drawn first so it never hides what is out there.
     const sky = skyDome(SKY, moon, 0xfff2d0, 0.0007, 0.08); sky.scale.setScalar(2.15); sky.renderOrder = -1; s.add(sky);
     s.add(new THREE.HemisphereLight(0x6a78d0, 0x2c2434, 1.0));
+    setRim(s, 0xa8c0ff, 0.5, [0.6, 0.8]);
     // The painted moon sits just over the horizon; its light comes from higher up so the wall tops and the paving catch it.
     const moonLight = new THREE.DirectionalLight(0xa8b8ff, 1.6); moonLight.position.set(25, 45, SEAWALL - 40); moonLight.target.position.set(0, PROMENADE, SEAWALL); s.add(moonLight, moonLight.target);
 

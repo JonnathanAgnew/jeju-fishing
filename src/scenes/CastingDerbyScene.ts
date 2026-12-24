@@ -6,6 +6,8 @@ import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
 import { CAST, RINGS } from '../config/derbyData';
 import { RENDER_ZOOM } from '../config/gameConfig';
+import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
+import type { DerbyState } from '../render3d/MinigameBackdrops3D';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { DerbyRound, arcAt, calmPower, medalFor, tri, type CastResult } from '../systems/DerbyCast';
@@ -18,6 +20,7 @@ import { DECK, project, screenDir } from '../ui/derby/view';
 import { DerbyOverlay, type DerbyMode } from '../ui/dom/derbyOverlay';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
+const DERBY_3D = backdropModule<DerbyState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.DerbyBackdrop3D));
 const WHIP = 0.2; // seconds from the arc press to the bobber leaving the rod
 const SHOW = 0.8; // a landing stays on show this long
 const REEL = 0.4;
@@ -74,6 +77,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     audio.setAmbient('day');
     this.round = new DerbyRound();
     this.port = new Port(this, this.derby, this.still);
+    attachBackdrop<DerbyState>(this, { module: DERBY_3D, state: () => ({ festive: this.port.festive }), on3d: (on) => { this.port.in3d = on; showArt(this, this.port.scenery, !on); } });
     this.bay = this.add.graphics().setDepth(4);
     const at = project(0, 0, DECK);
     this.me = makeAvatar(this, at.x, at.y).setDepth(15);
