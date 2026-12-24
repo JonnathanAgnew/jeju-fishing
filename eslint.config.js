@@ -33,6 +33,11 @@ const patience = {
   selector: 'Identifier[name=/patience|impatient|(guest|customer|order)(Timer|Countdown|Timeout)/i]',
   message: 'Looks like a customer patience timer. ROOT CAUSE: cooking is about precision, and guests never leave or lose satisfaction with time. FIX: remove the timer and put the challenge in doneness, seasoning or topping.',
 };
+const INTERACTIVE = "Property[key.name='class'] :matches(Literal[value=/\\bui-interactive\\b/], TemplateElement[value.raw=/\\bui-interactive\\b/])";
+const deadClick = {
+  selector: `CallExpression[callee.name='h'][arguments.0.value!='button'] > ObjectExpression:has(> Property[key.name='role'][value.value='button']):not(:has(${INTERACTIVE}))`,
+  message: 'Clickable HTML that never gets the click. ROOT CAUSE: #ui-root has pointer-events: none so play passes through to the canvas, and only <button>, role="dialog" and .ui-interactive take clicks back, so a role="button" element is clicked through. FIX: add the ui-interactive class, or make it a <button>.',
+};
 const skipped = {
   selector: "MemberExpression[object.name=/^(it|test|describe)$/][property.name=/^(skip|only|todo|fails|skipIf|runIf)$/]",
   message: 'Test switched off. ROOT CAUSE: a skipped or focused test makes npm run verify pass without checking the rule. FIX: fix the code under test, or delete the test in a PR that says why the behavior is gone.',
@@ -44,7 +49,7 @@ const everywhere = [camera, patience];
 export default [
   { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },
   // Later entries replace earlier ones for the same file, so each lists everything that applies to it.
-  only(['src/**/*.ts'], storage, three, set3d, sceneStart, everywhere),
+  only(['src/**/*.ts'], storage, three, set3d, sceneStart, deadClick, everywhere),
   only(['src/render3d/**/*.ts', 'src/demo/**/*.ts'], storage, everywhere),
   only(['src/render3d/{backdrop,graphicsMode}.ts'], storage, three, everywhere),
   only(['src/state/SaveSystem.ts'], three, set3d, sceneStart, everywhere),

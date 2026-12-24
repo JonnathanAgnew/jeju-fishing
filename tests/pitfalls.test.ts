@@ -23,6 +23,8 @@ describe('pitfalls that lint blocks', () => {
     ['src/scenes/CookingScene.ts', 'guest.patience -= dt;', 'customer patience timer'],
     ['src/scenes/CookingScene.ts', "// eslint-disable-next-line\nthis.scene.start('Title');", 'Direct scene.start()'],
     ['tests/invariants.test.ts', "it.skip('x', () => {});", 'Test switched off'],
+    ['src/ui/dom/truckOverlay.ts', "h('div', { class: `truck-ticket seat-${i}`, role: 'button' });", 'Clickable HTML that never gets the click'],
+    ['src/ui/dom/truckOverlay.ts', "h('div', { class: 'tile', role: 'button' });", 'Clickable HTML that never gets the click'],
   ])('%s: %s', async (file, code, expected) => {
     const found = (await messages(file, code)).filter((m) => m.includes(expected));
     expect(found).toHaveLength(1);
@@ -36,6 +38,8 @@ describe('pitfalls that lint blocks', () => {
     ['src/render3d/kit3d.ts', "import * as THREE from 'three'; THREE;"],
     ['src/scenes/CookingScene.ts', 'this.guest.sprite.setVisible(false);'],
     ['src/ui/widgets.ts', 'scene.scene.start(key, data ?? {});'],
+    ['src/ui/dom/truckOverlay.ts', "h('div', { class: `truck-ticket ui-interactive seat-${i}`, role: 'button' });"],
+    ['src/ui/dom/truckOverlay.ts', "h('button', { class: 'tile', role: 'button' });"],
   ])('allows %s: %s', async (file, code) => {
     expect(await messages(file, code)).toEqual([]);
   });

@@ -47,7 +47,7 @@ export const JUICER = {
 /** v0.4 added one level at the bottom of BOATS and RODS: older saves shift up by this much. */
 export const GEAR_LEVEL_SHIFT_V04 = 1;
 
+/** Locations still to come. The Food Truck (Location 2) is TRUCK in truckData.ts. */
 export const LOCKED_LOCATIONS = [
-  { id: 2, name: 'Food Truck', dish: "Fish Po'Boys", blurb: 'Po\'boys + shrimp on wheels.' },
   { id: 3, name: 'Pier Sunset Restaurant', dish: 'Sushi', blurb: 'Fine sushi at golden hour.' },
 ];

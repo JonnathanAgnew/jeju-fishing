@@ -1,9 +1,10 @@
 // Crab-pot haul HUD in HTML glass (theme-nautical): pot counter and leave button on top, a brass
 // spring-scale tension gauge on the right, haul so far and one message line along the bottom, then
-// the summary card. The scene owns all state; this only paints it. Only buttons take the pointer, so
-// holding the mouse anywhere on the water cranks the winch.
+// the summary card. The scene owns the haul; this only paints it, reading the Food Truck's pantry for the
+// summary. Only buttons take the pointer, so holding the mouse anywhere on the water cranks the winch.
 import type Phaser from 'phaser';
 import { GRADE_NAME, HAUL, LOOT, LOOT_KINDS, type LootKind, type SpotGrade } from '../../config/trapData';
+import { SHRIMP } from '../../config/truckData';
 import type { Loot } from '../../systems/TrapHaul';
 import { money } from '../widgets';
 import { critterImage } from '../traps/critters';
@@ -19,12 +20,14 @@ export interface HaulSummary {
   /** Pots left on the seabed because the player stopped early. */
   left: number;
   total: number;
-  shrimpBefore: number; // lifetime shrimp logged before this haul
+  /** The Food Truck's shrimp pantry once this haul is sold. */
+  pantry: number;
 }
 
 export interface TrapUiHooks { onLeave(): void; onSell(): void; onDrop(): void; onHarbor(): void; }
 
 const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
+
 
 export class TrapOverlay {
   private layer: HTMLElement;
@@ -157,7 +160,7 @@ export class TrapOverlay {
         s.bonus ? h('p', { class: 'tr-line' }, h('span', {}, 'Smooth cranking bonus'), h('span', {}, `+${money(s.bonus)}`)) : null,
         h('p', { class: 'tr-line tr-total' }, h('span', {}, 'Total'), h('span', {}, money(s.total))),
         snapLine, leftLine,
-        h('p', { class: 'tr-note tr-logged' }, 'Shrimp logged for the Food Truck: ', h('b', {}, String(s.shrimpBefore + s.loot.shrimp))));
+        h('p', { class: 'tr-note tr-logged' }, "In the Food Truck's pantry: ", h('b', {}, `${s.pantry}/${SHRIMP.stockMax}`)));
     const actions = h('div', { class: 'tr-actions' });
     const card = this.card = h('section', { class: 'glass tr-card', role: 'dialog', 'aria-label': 'Haul summary' },
       h('h2', {}, empty ? 'Nothing this morning' : 'Morning haul'), body, actions);

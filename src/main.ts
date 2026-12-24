@@ -5,6 +5,7 @@ import { TitleScene } from './scenes/TitleScene';
 import { FishingScene } from './scenes/FishingScene';
 import { CoolerSelectScene } from './scenes/CoolerSelectScene';
 import { CookingScene } from './scenes/CookingScene';
+import { FoodTruckScene } from './scenes/FoodTruckScene';
 import { NightSummaryScene } from './scenes/NightSummaryScene';
 import { UpgradeShopScene } from './scenes/UpgradeShopScene';
 import { AvatarCustomizeScene } from './scenes/AvatarCustomizeScene';
@@ -47,7 +48,7 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: { activePointers: 1 },
-  scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, NightSummaryScene, UpgradeShopScene,
+  scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, FoodTruckScene, NightSummaryScene, UpgradeShopScene,
     AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene, SpecialOrdersScene, TrapHaulScene,
     MetalDetectorScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene],
 });

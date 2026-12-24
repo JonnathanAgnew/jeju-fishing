@@ -9,13 +9,15 @@ import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
 import { TRAP_COSTS } from '../config/trapData';
 import { DEFAULT_FRUIT, isFruit } from '../config/fruitStandData';
 import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
+import { SHRIMP, type NightLocation } from '../config/truckData';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
  *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
  *  v6 (v0.6 Pass 1) added the pier side activities;
  *  v7 (v0.7 Pass 1) added the Beach Grill tier;
- *  v8 (v0.8 Pass 1) added the Fruit Juicer Stand, three saved surfboards and the pier unlock ladder. */
-export const SAVE_VERSION = 8;
+ *  v8 (v0.8 Pass 1) added the Fruit Juicer Stand, three saved surfboards and the pier unlock ladder;
+ *  v9 added the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station. */
+export const SAVE_VERSION = 9;
 /** Three perfect far-ring casts (derbyData.ts). Older best scores are capped here so they can be beaten. */
 const DERBY_MAX_SCORE = 1950;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -92,7 +94,7 @@ export interface CrabTrapsState {
   deployed: boolean; // soaking on the seabed right now
   lastHaulDay: number; // last day the pots were winched up (0 = never)
   deployedDay: number; // day they were dropped: they're ready from the next morning on
-  shrimpLogged: number; // lifetime Jeju Shrimp hauled, kept for the future Food Truck
+  shrimpLogged: number; // lifetime Jeju Shrimp hauled (the usable ones are in GameState.shrimpStock)
   /** v0.8: how good a seabed spot each soaking pot was dropped on, in pot order. Missing = 'good'. */
   spots: TrapSpot[];
 }
@@ -160,6 +162,8 @@ export interface NightLedger {
   tightPackBonus: number;
   /** Fresh juice from the Fruit Squeezing Stand's jug (v0.8): glasses and the tips they earned. */
   juiceTips: { count: number; tipEarned: number };
+  /** Smoothies from the Food Truck's Smoothie Station jug: plates that went out with one and their tips. */
+  smoothieTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
   reefGarnish: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
@@ -167,7 +171,7 @@ export interface NightLedger {
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 export interface SaveData {
@@ -201,6 +205,11 @@ export interface SaveData {
   savedSurfboards?: (CustomSurfboardData | null)[];
   selectedFruitId?: string;
   unlocksSeenDay?: number;
+  // v9
+  truckOwned?: boolean;
+  tonightLocation?: NightLocation;
+  shrimpStock?: number;
+  hasSmoothieStation?: boolean;
 }
 
 let nextFishId = 1;
@@ -243,6 +252,15 @@ export class GameState {
   /** Last day whose pier unlock was announced, so its toast shows once. */
   unlocksSeenDay = 0;
 
+  // Food Truck (saved). Rules live in systems/FoodTruck.ts, numbers in config/truckData.ts.
+  truckOwned = false;
+  /** Where the next night is served. Only 'truck' while the truck is owned. */
+  tonightLocation: NightLocation = 'grill';
+  /** Shrimp kept for Shrimp Po'Boys, up to SHRIMP.stockMax. */
+  shrimpStock = 0;
+  /** The truck's Smoothie Station. Only while the truck is owned. */
+  hasSmoothieStation = false;
+
   // Per-day, not saved.
   caught: CaughtFish[] = [];
   cooler: CaughtFish[] = [];
@@ -261,6 +279,8 @@ export class GameState {
   get grill() { return GRILL_UPGRADES[this.grillLevel - 1]; }
   get capacity() { return this.boat.capacity; }
   get sea() { return seaById(this.seaId); }
+  /** The scene that serves tonight's night. */
+  get nightScene(): 'Cooking' | 'FoodTruck' { return this.truckOwned && this.tonightLocation === 'truck' ? 'FoodTruck' : 'Cooking'; }
 
   /** Starts a fresh run. The avatar is kept so the customize screen can start from the last look. */
   newGame(): void {
@@ -338,9 +358,9 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
-    const name = speciesById(p.species).name;
+    const name = p.name ?? speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
     if (!sold) L.fishSold.push(sold = { speciesId: p.species, name, count: 0, baseEarned: 0 });
     sold.count += 1;
@@ -357,6 +377,7 @@ export class GameState {
     if (p.flip > 0) { L.flipTips.count += 1; L.flipTips.tipEarned += p.flip; }
     L.tightPackBonus += p.tight;
     if (p.juice) { L.juiceTips.count += 1; L.juiceTips.tipEarned += p.juice; }
+    if (p.smoothie) { L.smoothieTips.count += 1; L.smoothieTips.tipEarned += p.smoothie; }
     if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
 
@@ -385,6 +406,7 @@ export class GameState {
       reefLuxuryToppings: this.reefLuxuryToppings,
       lastSurfboard: this.lastSurfboard, derbyBestScore: this.derbyBestScore,
       hasJuicer: this.hasJuicer, savedSurfboards: this.savedSurfboards, selectedFruitId: this.selectedFruitId, unlocksSeenDay: this.unlocksSeenDay,
+      truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
     };
   }
 
@@ -422,6 +444,10 @@ export class GameState {
     this.savedSurfboards = emptyRack().map((_, i) => sanitizeRackBoard(rack[i]));
     this.selectedFruitId = isFruit(d.selectedFruitId) ? d.selectedFruitId : DEFAULT_FRUIT;
     this.unlocksSeenDay = whole(d.unlocksSeenDay);
+    this.truckOwned = d.truckOwned === true;
+    this.tonightLocation = this.truckOwned && d.tonightLocation === 'truck' ? 'truck' : 'grill';
+    this.shrimpStock = whole(d.shrimpStock, SHRIMP.stockMax);
+    this.hasSmoothieStation = this.truckOwned && d.hasSmoothieStation === true;
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }

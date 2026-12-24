@@ -168,6 +168,21 @@ Replaces the v0.6 descriptions of these games.
 - **Haenyeo Reef Dive:** separate Air (22 s) and Time (80 s) meters. Surfacing refills the air; the dive ends when time runs out (haul kept), on purpose at the surface, or by running out of air underwater (haul lost). About $73 a typical dive.
 - **Crab & Shrimp Pots:** `TrapHaulScene` opens the placement game (`ui/traps/potPlacement.ts`, rules `systems/PotSpots.ts`, map seeded by day) when pots are on deck, and the haul when they're ready. Clues meeting in one place grade a drop Low / Good / Perfect, saved by `dropPots(spots)` in `crabTraps.spots`, biggest pot on the best ground. Three pots average about $64 / $125 / $196.
 
+## Spec 01 (built): Location 2, the Coastal Food Truck
+- **Rules** in `systems/FoodTruck.ts` (oven, crust bands, guests, scoring, pay, buying, tonight's location, shrimp pantry, blending),
+  numbers in `config/truckData.ts`, tests in `tests/foodTruck.test.ts`. Po'Boys pay through `platePay()` with a `listPrice`
+  (fish list price x 1.2, Shrimp $24) and the same craving, streak and Fresh-Packed rules; the smoothie tip is flat, after them.
+- **Save format v9:** `truckOwned`, `tonightLocation`, `shrimpStock`, `hasSmoothieStation`. v8 saves stock the pantry from
+  `crabTraps.shrimpLogged` (up to 30); `fromSave` opens at the Beach Grill unless the truck is owned. Hauls keep selling shrimp and
+  also stock the pantry (`sellHaul`).
+- **Harbor:** the Locations strip buys the truck ($1,500) and the Smoothie Station ($250) and picks tonight's location
+  (`fitStrip()` in `shopOverlay.ts` keeps it inside the view at every UI Scale). Evening Transition drives to the parked truck when
+  `next` is `FoodTruck`.
+- **Scene** `FoodTruckScene` (key `FoodTruck`): the view from inside the kitchen through the serving window. Layout shared by the 2D
+  art (`ui/truck/`), the scene and the 3D set (`render3d/TruckBackdrop3D.ts`) lives in `ui/truck/layout.ts`. DOM: `truckOverlay.ts`
+  (HUD, tickets, oven, trays) and `smoothieOverlay.ts` (pick two fruits, hold Blend, stop on the line). The oven waits while the
+  station is open. A Burnt roll is thrown away and replaced free; Doughy rolls stay in.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

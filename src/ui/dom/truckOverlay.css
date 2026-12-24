@@ -1,0 +1,220 @@
+/* Coastal Food Truck: brushed-steel glass and paper order tickets. Everything is scoped under .truck-ui.
+   Distances to the window, boards and oven are canvas-anchored (Npx * --k, N = canvas px, 1 world unit = 2 px);
+   type and controls are in em so they follow UI Scale. Panels that would reach the boards or the oven at the
+   largest UI Scales stop growing at --cap. */
+
+.truck-ui {
+  --glass-bg: rgba(22, 30, 40, 0.72);
+  --glass-rim: rgba(196, 222, 236, 0.4);
+  --glass-text: #f2f8fb;
+  --glass-text-soft: rgba(226, 238, 245, 0.74);
+  --accent: #ffd84a;
+  --accent-ink: #2a2004;
+  --shadow-tint: 4, 10, 18;
+  --primary-top: #ffdc5a; --primary-bot: #f0a42a; --primary-rim: rgba(255, 244, 200, 0.7); --primary-text: #2a1804;
+  --neon: #ffd84a;
+  --ice: #8ae8ff;
+  --paper: #f7f3ea;
+  --paper-ink: #23262e;
+  --paper-soft: #6a6c74;
+  --cap: calc(16px * var(--k, 1));
+}
+
+/* ---------- top bar + ticket rail ---------------------------------------------------------------- */
+.truck-ui .truck-head {
+  position: absolute; left: 0; right: 0; top: 0;
+  padding: calc(6px * var(--k, 1)) calc(10px * var(--k, 1)) 0;
+  display: flex; flex-direction: column; gap: 0.4em;
+  font-size: min(1em, calc(var(--cap) * 1.15));
+}
+.truck-ui .truck-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; min-width: 0; container: truck-top / inline-size; }
+.truck-ui .truck-top__group { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
+.truck-ui .truck-top__group--end { flex: none; }
+.truck-ui .truck-top .glass-pill { padding: 0.34em 0.8em; font-size: 0.9em; }
+.truck-ui .truck-night { display: inline-flex; align-items: baseline; gap: 0.45em; }
+.truck-ui .truck-night__n { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.08em; color: var(--neon); }
+.truck-ui .truck-night__place { color: var(--glass-text-soft); font-weight: 600; }
+.truck-ui .truck-night__place::before { content: '·'; margin-right: 0.45em; }
+.truck-ui .truck-stat { display: inline-flex; align-items: baseline; gap: 0.32em; }
+.truck-ui .truck-num { font-weight: 700; color: var(--glass-text); }
+.truck-ui .truck-unit { color: var(--glass-text-soft); font-weight: 600; font-size: 0.92em; }
+.truck-ui .truck-star { color: #ffd46a; text-shadow: 0 0 0.5em rgba(255, 196, 90, 0.6); }
+.truck-ui .truck-stat--earned .truck-num { color: #ffd46a; }
+.truck-ui .truck-smoothie { align-items: center; }
+.truck-ui .truck-smoothie[hidden] { display: none; }
+.truck-ui .truck-smoothie__icon { height: calc(30px * var(--k, 1)); width: auto; margin: calc(-8px * var(--k, 1)) 0; image-rendering: pixelated; }
+.truck-ui .truck-smoothie .truck-num { color: #ffc04a; }
+@container truck-top (max-width: 60em) {
+  .truck-ui .truck-smoothie .truck-unit, .truck-ui .truck-top__group:has(.truck-smoothie:not([hidden])) .truck-night__place { display: none; }
+}
+.truck-ui .truck-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #fff0a0, #f4c44a); border-color: rgba(255, 248, 210, 0.7); font-weight: 700; }
+.truck-ui .truck-streak.is-on { display: inline-flex; }
+.truck-ui .truck-close { font-size: 0.88em; padding: 0.5em 1.1em; }
+.truck-ui .truck-close:disabled { opacity: 0.5; cursor: default; }
+.truck-ui .truck-pause { display: flex; }
+.truck-ui .truck-pause .pause-hud { width: 2.15em; height: 2.15em; }
+
+.truck-ui .truck-rail { position: relative; height: 0; }
+
+/* ---------- paper tickets, clipped to the rail over each guest --------------------------------------- */
+.truck-ui .truck-ticket {
+  position: absolute; top: 0;
+  width: 15em;
+  font-size: min(1em, calc(var(--cap) * 1.1));
+  transform: translateX(-50%);
+  padding: 0.5em 0.7em 0.45em 0.9em;
+  border-radius: 0.2em 0.2em 0.45em 0.45em;
+  color: var(--paper-ink);
+  cursor: pointer;
+  background:
+    repeating-linear-gradient(180deg, transparent 0 1.45em, rgba(35, 38, 46, 0.05) 1.45em 1.5em),
+    linear-gradient(180deg, #fffdf7 0%, var(--paper) 70%, #ece6d8 100%);
+  box-shadow: 0 0.08em 0 rgba(0, 0, 0, 0.12), 0 0.6em 1.2em -0.4em rgba(4, 8, 16, 0.7);
+  /* Torn off the printer: a zigzag bottom edge. */
+  -webkit-mask: linear-gradient(#000 0 0) top / 100% calc(100% - 0.35em) no-repeat, conic-gradient(from 135deg at top, #000 90deg, transparent 0) bottom / 0.7em 0.35em repeat-x;
+  mask: linear-gradient(#000 0 0) top / 100% calc(100% - 0.35em) no-repeat, conic-gradient(from 135deg at top, #000 90deg, transparent 0) bottom / 0.7em 0.35em repeat-x;
+  transition: transform 140ms ease, box-shadow 160ms ease;
+  animation: truck-ticket-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2) both;
+}
+.truck-ui .truck-ticket[hidden] { display: none; }
+.truck-ui .truck-ticket.seat-0 { left: calc(168px * var(--k, 1)); --seat: #3fc6c0; }
+.truck-ui .truck-ticket.seat-1 { left: calc(480px * var(--k, 1)); --seat: #f39a2b; }
+.truck-ui .truck-ticket.seat-2 { left: calc(792px * var(--k, 1)); --seat: #e86a8a; }
+/* The steel clip on the rail, in the seat's colour, matching the tab on that guest's board. */
+.truck-ui .truck-ticket::before {
+  content: ''; position: absolute; left: 0.32em; top: 0.5em; bottom: 0.8em; width: 0.24em;
+  border-radius: 1em; background: var(--seat);
+}
+.truck-ui .truck-ticket:hover { transform: translateX(-50%) translateY(-1px); }
+.truck-ui .truck-ticket.is-selected {
+  background:
+    repeating-linear-gradient(180deg, transparent 0 1.45em, rgba(35, 38, 46, 0.05) 1.45em 1.5em),
+    linear-gradient(180deg, #fffef0 0%, #fff6cc 75%, #f4e6b0 100%);
+  box-shadow: inset 0 0 0 0.14em var(--neon), 0 0 1.2em -0.1em rgba(255, 216, 74, 0.6), 0 0.6em 1.2em -0.4em rgba(4, 8, 16, 0.7);
+}
+.truck-ui .truck-ticket__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; font-size: 0.78em; }
+.truck-ui .truck-ticket__guest { color: var(--paper-soft); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.truck-ui .truck-ticket__crave {
+  flex: none; font-weight: 800; color: #3a2004; padding: 0.04em 0.55em; border-radius: 999px;
+  background: linear-gradient(180deg, #ffe48a, #f4bc3c);
+}
+.truck-ui .truck-ticket__line { display: flex; align-items: center; gap: 0.35em; margin-top: 0.05em; min-width: 0; }
+.truck-ui .truck-ticket__icon { height: 1.35em; width: auto; max-width: 2.6em; object-fit: contain; image-rendering: pixelated; flex: none; }
+.truck-ui .truck-ticket__fill {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.08em; line-height: 1.15;
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.truck-ui .truck-ticket__chips { display: flex; flex-wrap: wrap; gap: 0.22em; margin-top: 0.22em; font-size: 0.72em; }
+.truck-ui .truck-ticket__crust, .truck-ui .truck-ticket__add {
+  display: inline-flex; align-items: center; gap: 0.3em; white-space: nowrap;
+  padding: 0.1em 0.55em; border-radius: 999px; font-weight: 700;
+  background: rgba(35, 38, 46, 0.06); border: 1px solid rgba(35, 38, 46, 0.18);
+}
+.truck-ui .truck-ticket__add { padding-left: 0.32em; }
+/* The crust wanted, in the colour of its band on the oven's crust bar. */
+.truck-ui .truck-ticket__crust { color: #2a1404; border-color: rgba(60, 30, 8, 0.4); }
+.truck-ui .truck-ticket__crust.crust-soft { background: #f4d496; }
+.truck-ui .truck-ticket__crust.crust-golden { background: #eaa84a; }
+.truck-ui .truck-ticket__crust.crust-crunchy { background: #b8703a; color: #fff6ea; }
+.truck-ui .truck-ticket__ticks {
+  display: flex; flex-wrap: wrap; gap: 0.15em 0.6em; margin-top: 0.32em; padding-top: 0.28em;
+  border-top: 1px dashed rgba(35, 38, 46, 0.3);
+  font-size: 0.7em; font-weight: 700; color: var(--paper-soft);
+}
+.truck-ui .truck-tick { display: inline-flex; align-items: center; gap: 0.22em; white-space: nowrap; }
+.truck-ui .truck-tick__mark { font-weight: 800; }
+.truck-ui .truck-tick.is-done { color: #1f7a42; }
+.truck-ui .truck-tick.is-off { color: #b0461c; }
+.truck-ui .truck-ticket__ready { margin-top: 0.2em; font-size: 0.74em; font-weight: 800; color: #1f7a42; }
+.truck-ui .truck-ticket.is-ready { box-shadow: inset 0 0 0 0.12em #3cc070, 0 0.6em 1.2em -0.4em rgba(4, 8, 16, 0.7); }
+.truck-ui .truck-ticket.is-ready.is-selected { box-shadow: inset 0 0 0 0.14em #3cc070, 0 0 1.2em -0.1em rgba(255, 216, 74, 0.6), 0 0.6em 1.2em -0.4em rgba(4, 8, 16, 0.7); }
+
+.truck-ui .truck-swatch {
+  width: 0.72em; height: 0.72em; border-radius: 50%; flex: none; background: var(--sw);
+  box-shadow: inset 0 -1px 0 rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(10, 6, 20, 0.45);
+}
+
+/* ---------- shared bits of the lower panels ------------------------------------------------------- */
+.truck-ui .truck-oven, .truck-ui .truck-tray { border-radius: 0.9em; font-size: min(1em, var(--cap)); }
+.truck-ui .truck-oven kbd, .truck-ui .truck-tray kbd, .truck-ui .truck-stand kbd {
+  margin-left: auto; font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(220, 236, 245, 0.25); color: inherit; opacity: 0.8;
+}
+.truck-ui .truck-oven .g-btn:disabled, .truck-ui .truck-tray .g-btn:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
+
+/* ---------- oven panel, right of the oven ---------------------------------------------------------- */
+.truck-ui .truck-oven {
+  position: absolute; left: calc(270px * var(--k, 1)); bottom: calc(8px * var(--k, 1)); width: calc(150px * var(--k, 1));
+  padding: 0.45em; display: flex; flex-direction: column; gap: 0.28em;
+}
+.truck-ui .truck-oven__note { margin: 0 0 0.05em; padding: 0 0.3em; font-size: 0.7em; font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.truck-ui .truck-oven .g-btn { width: 100%; justify-content: flex-start; gap: 0.4em; padding: 0.42em 0.7em; font-size: 0.8em; white-space: nowrap; }
+.truck-ui .truck-oven__pulls { display: flex; flex-direction: column; gap: 0.28em; }
+/* The door toggle glows like the oven window when it's open. */
+.truck-ui .truck-door.is-open {
+  color: #fff6ec; border-color: rgba(255, 190, 130, 0.65);
+  background: linear-gradient(180deg, #a8461c 0%, #d86a2a 100%);
+  box-shadow: inset 0 0.16em 0.35em rgba(60, 14, 0, 0.55), 0 0 1em -0.2em rgba(255, 120, 40, 0.6);
+}
+
+/* ---------- tray: sauces, garnishes, filling, serve ------------------------------------------------- */
+.truck-ui .truck-tray {
+  position: absolute; left: calc(428px * var(--k, 1)); bottom: calc(8px * var(--k, 1)); width: calc(348px * var(--k, 1));
+  padding: 0.45em 0.5em; display: flex; flex-direction: column; gap: 0.3em;
+}
+.truck-ui .truck-tray__row { display: flex; align-items: flex-start; gap: 0.3em; }
+.truck-ui .truck-tray__label { width: 3.9em; flex: none; padding: 0.55em 0 0 0.25em; font-size: 0.72em; font-weight: 700; color: var(--glass-text-soft); }
+.truck-ui .truck-tray__chips { display: flex; flex-wrap: wrap; gap: 0.25em; min-width: 0; }
+.truck-ui .truck-chip {
+  font-size: 0.76em; padding: 0.38em 0.7em 0.38em 0.45em; gap: 0.38em;
+  background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+.truck-ui .truck-chip[aria-pressed='true'] {
+  color: var(--accent-ink); border-color: rgba(255, 248, 210, 0.9);
+  background: linear-gradient(180deg, #fff0a0 0%, #f4c44a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0.9em -0.2em rgba(255, 216, 74, 0.7);
+}
+.truck-ui .truck-tray.is-idle .truck-chip { opacity: 0.5; }
+.truck-ui .truck-tray__actions { display: flex; gap: 0.35em; justify-content: flex-end; margin-top: 0.1em; }
+.truck-ui .truck-tray__actions .g-btn { font-size: 0.82em; padding: 0.48em 0.9em; gap: 0.5em; }
+.truck-ui .truck-serve { min-width: 7.5em; }
+.truck-ui .truck-serve.is-ready { box-shadow: 0 0 0 0.12em #3cc070, 0 0 1.1em -0.1em rgba(60, 192, 112, 0.8); }
+
+/* ---------- label on the Smoothie Station's cart (world 429, 238) ----------------------------------- */
+.truck-ui .truck-stand {
+  position: absolute; left: calc(858px * var(--k, 1)); top: calc(472px * var(--k, 1)); transform: translate(-50%, -50%);
+  padding: 0.36em 0.7em; gap: 0.5em; white-space: nowrap; font-size: clamp(11px * var(--k, 1), 0.84em, 14px * var(--k, 1));
+  color: #0c3a32; background: #c8fff0; border-color: #f0fffa;
+}
+.truck-ui .truck-stand[hidden] { display: none; }
+.truck-ui .truck-stand:hover { background: #e4fff6; }
+
+/* ---------- toast + empty night -------------------------------------------------------------------- */
+.truck-ui .truck-toast {
+  position: absolute; left: 50%; top: calc(238px * var(--k, 1));
+  transform: translate(-50%, 0.3em);
+  font-size: min(0.92em, var(--cap));
+  opacity: 0; pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+.truck-ui .truck-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.truck-ui .truck-toast[data-tone='warn'] { color: #ffd2c4; border-color: rgba(255, 140, 110, 0.6); }
+.truck-ui .truck-toast[data-tone='good'] { color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55); }
+
+.truck-ui .truck-empty {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 21em; padding: 1.2em 1.4em 1.1em; border-radius: 1.2em; text-align: center;
+  animation: truck-ticket-in 300ms ease-out both;
+}
+.truck-ui .truck-empty h2 { margin: 0 0 0.3em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.7em; color: var(--neon); }
+.truck-ui .truck-empty p { margin: 0 0 0.9em; color: var(--glass-text-soft); font-weight: 500; line-height: 1.4; }
+
+@keyframes truck-ticket-in { from { opacity: 0; margin-top: -0.4em; } to { opacity: 1; margin-top: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .truck-ui *, .truck-ui *::before { animation: none !important; transition: none !important; }
+}
+
+/* The Smoothie Station is open on top: the HUD steps back. */
+.truck-ui.is-busy > * { opacity: 0.3; transition: opacity 140ms ease; }
+.truck-ui.is-busy button, .truck-ui.is-busy .truck-ticket { pointer-events: none !important; }

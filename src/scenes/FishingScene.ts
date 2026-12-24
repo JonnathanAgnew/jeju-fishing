@@ -654,7 +654,7 @@ export class FishingScene extends Phaser.Scene {
       // v0.6: with a fish somebody ordered, stop at the pier's Special Orders board on the way in.
       if (hasOrderMatch('day')) goTo(this, 'SpecialOrders', { from: 'day' });
       else if (state.caught.length) goTo(this, 'CoolerSelect');
-      else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
+      else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: state.nightScene }); }
     });
   }
 }

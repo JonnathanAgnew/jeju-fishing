@@ -12,8 +12,12 @@ export interface Jug {
   pressed: number;
   /** Glasses that went out with a plate. */
   poured: number;
+  /** The Food Truck's Smoothie Station blends a second fruit in with `fruit`. */
+  mix?: FruitId;
 }
 export const newJug = (fruit: FruitId): Jug => ({ fruit, cut: Array(SQUEEZE.fruits).fill(false), pressed: 0, poured: 0 });
+/** A blended smoothie fills the jug in one go. */
+export const fillJug = (j: Jug): void => { j.pressed = SQUEEZE.fruits; };
 export const jugFull = (j: Jug): boolean => j.pressed >= SQUEEZE.fruits;
 /** How full it looks, 0-1. It drifts down as glasses go out, but never runs low. */
 export const jugLevel = (j: Jug): number => (jugFull(j) ? Math.max(0.6, 1 - j.poured * 0.04) : j.pressed / SQUEEZE.fruits);

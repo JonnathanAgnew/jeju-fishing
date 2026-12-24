@@ -1,4 +1,5 @@
-// Plays the built game headlessly: Title -> Harbor -> Fishing -> Cooler -> Beach Grill, through the real buttons.
+// Plays the built game headlessly through the real buttons: Title -> Harbor -> Fishing -> Cooler -> Beach Grill on a
+// v6 save, then on a v8 save it buys the Food Truck and its Smoothie Station and serves a Po'Boy at the truck.
 // It runs twice at once, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -10,6 +11,10 @@ const OUT = 'artifacts/verify';
 const PORT = 4319;
 const STEP_TIMEOUT = 30_000;
 const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
+const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
+/** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
+const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
+  .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
 const GUEST_WAIT_MINUTES = 5;
 
 const RUNS = [
@@ -36,11 +41,12 @@ function prepare({ save, webgl }) {
   };
 }
 
-async function play(browser, url, run) {
+/** One browser tab on a fresh profile that starts from `save`. `journey` plays it; errors from anywhere fail it. */
+async function play(browser, url, run, save, label, journey) {
   const errors = [];
   const shots = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  await context.addInitScript(prepare, { save: SAVE, webgl: run.webgl });
+  await context.addInitScript(prepare, { save, webgl: run.webgl });
   // Web fonts are the only thing fetched from outside. Blank them so the run doesn't depend on the network.
   await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await context.newPage();
@@ -68,91 +74,187 @@ async function play(browser, url, run) {
 
   let failure = null;
   try {
-    await page.goto(url);
-    await scene('Title');
-    await page.waitForTimeout(600);
-    await shot('01-title');
-
-    await click(/Continue/);
-    await scene('UpgradeShop');
-    const saved = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.boatLevel, s.rodLevel, s.grillLevel]; });
-    check(JSON.stringify(saved) === '[12,664,4,3,1]', `The v6 save came back as [day, money, boat, rod, grill] = ${JSON.stringify(saved)}, expected [12,664,4,3,1].`);
-    await page.waitForTimeout(600);
-    await shot('02-harbor');
-
-    await page.locator('.head-out').click();
-    await scene('Transition');
-    await page.keyboard.press('Space');
-    await scene('Fishing');
-    await page.keyboard.press('Space'); // close the briefing
-    await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
-    await page.keyboard.down('Space');
-    await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').hookY > 110);
-    await shot('03-fishing');
-    await page.keyboard.up('Space');
-    // Fish nobody ordered, so the day goes straight to the cooler.
-    await page.evaluate(() => {
-      const s = globalThis.__state;
-      const ordered = s.specialOrders.orders.map((o) => o.speciesId);
-      s.caught = [];
-      ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail']
-        .filter((id) => !ordered.includes(id)).slice(0, 4).forEach((id) => s.addCatch(id));
-    });
-    await click('End day early');
-
-    await scene('CoolerSelect');
-    await click(/Auto-Pack/);
-    await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
-    await page.locator('.cl-leave').click();
-    await scene('Transition');
-    await page.keyboard.press('Space');
-
-    await scene('Cooking');
-    await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
-    // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
-    const waited = await page.evaluate((minutes) => {
-      const s = globalThis.__game.scene.getScene('Cooking');
-      const seen = () => JSON.stringify([s.seats.map((g) => [g?.name, g?.order, g?.status]), s.queue.length, s.earnings, globalThis.__state.served.length, globalThis.__state.unserved]);
-      const before = seen();
-      let now = s.time.now;
-      for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
-      return { before, after: seen() };
-    }, GUEST_WAIT_MINUTES);
-    check(waited.before === waited.after, `Guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.before} After: ${waited.after}`);
-
-    // Cook the first order exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
-    await page.locator('.cook-ticket').first().click();
-    const plate = await page.evaluate(() => {
-      const s = globalThis.__game.scene.getScene('Cooking');
-      const slot = s.grill.slots[0];
-      const order = s.seats[slot.seat]?.order;
-      if (!order) return { fish: false };
-      order.doneness = 'Well-Blackened';
-      slot.cook = 72;
-      slot.seasoning = order.seasoning;
-      slot.topping = order.topping;
-      s.grill.temp = 35;
-      return { fish: Boolean(slot.fish), lidClosed: s.grill.lidClosed };
-    });
-    check(plate.fish && !plate.lidClosed, `The first order did not go on the open grill: ${JSON.stringify(plate)}`);
-    await page.waitForTimeout(300);
-    await shot('04-cooking');
-    const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
-      .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
-    check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
-    await page.keyboard.press('Enter');
-    await page.waitForFunction(() => globalThis.__state.served.length === 1);
-    const served = await page.evaluate(() => globalThis.__state.served[0]);
-    check(served.accuracy === 1 && served.payout > 0, `A perfect plate scored ${served.accuracy} and paid $${served.payout}.`);
-
+    await journey({ page, scene, shot, click, url });
     const in3d = await page.evaluate(() => '__stage3d' in globalThis);
     check(!in3d, 'The 3D stage started. Without a graphics card the game must stay in 2D Lite.');
   } catch (e) {
     failure = `[${at}] ${e.message}`;
-    await shot(`failed-${at}`).catch(() => {});
+    await shot(`failed-${label}-${at}`).catch(() => {});
   }
   await context.close();
-  return { run: run.name, passed: !failure && !errors.length, failure, errors, shots };
+  return { run: `${run.name} ${label}`, passed: !failure && !errors.length, failure, errors, shots };
+}
+
+/** Pack four fish nobody ordered and end the day, so it goes straight to the cooler. */
+async function endDayWithFish({ page, click }) {
+  await page.evaluate(() => {
+    const s = globalThis.__state;
+    const ordered = s.specialOrders.orders.map((o) => o.speciesId);
+    s.caught = [];
+    ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail']
+      .filter((id) => !ordered.includes(id)).slice(0, 4).forEach((id) => s.addCatch(id));
+  });
+  await click('End day early');
+}
+
+/** v6 save: Harbor, a day at sea, the cooler and one perfect plate at the Beach Grill. */
+async function grillJourney({ page, scene, shot, click, url }) {
+  await page.goto(url);
+  await scene('Title');
+  await page.waitForTimeout(600);
+  await shot('01-title');
+
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const saved = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.boatLevel, s.rodLevel, s.grillLevel]; });
+  check(JSON.stringify(saved) === '[12,664,4,3,1]', `The v6 save came back as [day, money, boat, rod, grill] = ${JSON.stringify(saved)}, expected [12,664,4,3,1].`);
+  await page.waitForTimeout(600);
+  await shot('02-harbor');
+
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').hookY > 110);
+  await shot('03-fishing');
+  await page.keyboard.up('Space');
+  await endDayWithFish({ page, click });
+
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
+  // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
+  const waited = await page.evaluate((minutes) => {
+    const s = globalThis.__game.scene.getScene('Cooking');
+    const seen = () => JSON.stringify([s.seats.map((g) => [g?.name, g?.order, g?.status]), s.queue.length, s.earnings, globalThis.__state.served.length, globalThis.__state.unserved]);
+    const before = seen();
+    let now = s.time.now;
+    for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
+    return { before, after: seen() };
+  }, GUEST_WAIT_MINUTES);
+  check(waited.before === waited.after, `Guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.before} After: ${waited.after}`);
+
+  // Cook the first order exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
+  await page.locator('.cook-ticket').first().click();
+  const plate = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Cooking');
+    const slot = s.grill.slots[0];
+    const order = s.seats[slot.seat]?.order;
+    if (!order) return { fish: false };
+    order.doneness = 'Well-Blackened';
+    slot.cook = 72;
+    slot.seasoning = order.seasoning;
+    slot.topping = order.topping;
+    s.grill.temp = 35;
+    return { fish: Boolean(slot.fish), lidClosed: s.grill.lidClosed };
+  });
+  check(plate.fish && !plate.lidClosed, `The first order did not go on the open grill: ${JSON.stringify(plate)}`);
+  await page.waitForTimeout(300);
+  await shot('04-cooking');
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
+    .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+  check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => globalThis.__state.served.length === 1);
+  const served = await page.evaluate(() => globalThis.__state.served[0]);
+  check(served.accuracy === 1 && served.payout > 0, `A perfect plate scored ${served.accuracy} and paid $${served.payout}.`);
+}
+
+/** v8 save: buy the truck and the Smoothie Station, pick the truck for tonight and serve one perfect Po'Boy. */
+async function truckJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.truckOwned, s.tonightLocation, s.shrimpStock]; });
+  check(JSON.stringify(before) === '[14,1912,false,"grill",6]', `The v8 save came back as [day, money, truck, tonight, shrimp] = ${JSON.stringify(before)}, expected [14,1912,false,"grill",6].`);
+  await click(/Buy Food Truck/);
+  await click(/Buy Smoothie Station/);
+  const bought = await page.evaluate(() => { const s = globalThis.__state; return [s.money, s.truckOwned, s.hasSmoothieStation, s.nightScene]; });
+  check(JSON.stringify(bought) === '[162,true,true,"FoodTruck"]', `After buying, [money, truck, station, tonight's scene] = ${JSON.stringify(bought)}, expected [162,true,true,"FoodTruck"].`);
+  const picked = await page.getByRole('button', { name: 'Serve tonight at Food Truck' }).getAttribute('aria-pressed');
+  check(picked === 'true', `The Food Truck is not shown as tonight's pick (aria-pressed=${picked}).`);
+  await page.waitForTimeout(600);
+  await shot('truck-harbor');
+
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click });
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+
+  await scene('FoodTruck');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').night.seats.every(Boolean));
+  // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
+  const waited = await page.evaluate((minutes) => {
+    const s = globalThis.__game.scene.getScene('FoodTruck');
+    const seen = () => JSON.stringify([s.night.seats, s.night.queue.length, s.night.boards, globalThis.__state.served.length]);
+    const was = seen();
+    let now = s.time.now;
+    for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
+    return { was, now: seen() };
+  }, GUEST_WAIT_MINUTES);
+  check(waited.was === waited.now, `Truck guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.was} After: ${waited.now}`);
+
+  // The first guest orders a Golden roll with the longest sauce name, so the ticket's width gets tested.
+  const order = await page.evaluate(() => {
+    const o = globalThis.__game.scene.getScene('FoodTruck').night.seats[0].order;
+    o.crust = 'Golden';
+    o.sauce = 'Hallabong Tartar';
+    return o;
+  });
+  await page.locator('.truck-ticket.seat-0').click();
+  await exact('Bake a roll');
+  // Bake with the door shut, open it once the roll is Golden, and pull it while the bar shows Golden.
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').night.oven.crustAt(0) === 'Golden');
+  await exact('Open the door');
+  await page.waitForTimeout(300);
+  await shot('truck-oven');
+  const cut = await cutOff(page, '.truck-ticket:not([hidden]) *');
+  check(!cut.length, `Truck ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the ticket's text or let it wrap in truckOverlay.`);
+  const crust = await page.evaluate(() => globalThis.__game.scene.getScene('FoodTruck').night.oven.crustAt(0));
+  check(crust === 'Golden', `The roll was ${crust} when it came out, not Golden.`);
+  await exact('Pull roll 1');
+  await exact('Add filling');
+  await exact(order.sauce);
+  await exact(order.garnish);
+
+  await exact('Smoothie');
+  await exact('Mango');
+  await exact('Pineapple');
+  const blend = page.getByRole('button', { name: 'Blend', exact: true });
+  await blend.hover();
+  await page.mouse.down();
+  // Let go on the line. The blender fills by frame time, so wait for the level rather than a fixed hold.
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').blender.level >= 0.74);
+  await page.mouse.up();
+  await page.waitForFunction(() => { const j = globalThis.__game.scene.getScene('FoodTruck').jug; return j && j.pressed > 0 && j.mix; });
+  await exact('Done');
+  await page.waitForTimeout(400);
+  await shot('truck-service');
+
+  await exact('Serve');
+  await page.waitForFunction(() => globalThis.__state.served.length === 1);
+  const served = await page.evaluate(() => globalThis.__state.served[0]);
+  check(served.accuracy === 1 && served.payout > 0, `A perfect Po'Boy scored ${served.accuracy} and paid $${served.payout}.`);
 }
 
 if (!existsSync('dist/index.html')) {
@@ -168,7 +270,11 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  results = await Promise.all(RUNS.map((run) => play(browser, url, run)));
+  const journeys = (run) => [
+    play(browser, url, run, SAVE, 'grill', grillJourney),
+    play(browser, url, run, SAVE_V8, 'truck', truckJourney),
+  ];
+  results = await Promise.all(RUNS.flatMap(journeys));
 } catch (e) {
   const missing = /Executable doesn't exist/.test(e.message);
   console.error(missing ? '✖ Playwright has no browser on this computer yet. Run once: npx playwright install chromium' : `✖ ${e.stack}`);

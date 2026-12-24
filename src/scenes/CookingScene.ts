@@ -6,7 +6,7 @@
 // and seasoning/topping trays are HTML "Moonlit Ember Glass" (src/ui/dom/cookingOverlay.ts).
 import Phaser from 'phaser';
 import {
-  AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, MIN_PAYOUT_FRACTION, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
+  AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
   JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
@@ -18,7 +18,7 @@ import { GrillMinigame, donenessOf, type FlipGrade } from '../systems/GrillMinig
 import { recordPlate } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { showAwards } from '../ui/milestonePopup';
-import { accuracy, platePay, type Order } from '../systems/RatingSystem';
+import { accuracy, platePay, receiptPieces, type Order } from '../systems/RatingSystem';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
@@ -638,20 +638,8 @@ export class CookingScene extends Phaser.Scene {
   // ---------- v0.5 receipt ----------
   /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the garnish and juice tips. */
   private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; perfect: boolean }) {
-    const list = speciesById(species).price;
-    const atAccuracy = r.burnt ? 0 : Math.round(list * Math.max(MIN_PAYOUT_FRACTION, r.acc));
-    let streak = Math.round(r.base * r.streakBonus);
-    let flip = Math.round(r.base * r.flipTip);
-    let tight = r.pay - r.base - streak - flip;
-    if (!state.tightPack && tight !== 0) {
-      // Rounding residue without a tight-pack tip: fold it into whichever tip earned it.
-      if (r.streakBonus > 0) streak += tight; else flip += tight;
-      tight = 0;
-    }
-    state.ledgerPlate({
-      species, listPrice: list, accuracyAdjust: atAccuracy - list, craving: r.base - atAccuracy,
-      streak, flip, tight, juice: r.juice, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect,
-    });
+    const pieces = receiptPieces({ ...r, list: speciesById(species).price, tightPack: state.tightPack });
+    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, perfect: r.perfect, missed: !r.perfect });
   }
 
   // ---------- v0.5 hands-on grill ----------

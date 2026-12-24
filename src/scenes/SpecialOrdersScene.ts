@@ -133,7 +133,7 @@ export class SpecialOrdersScene extends Phaser.Scene {
     SaveSystem.save();
     if (this.from === 'harbor') goTo(this, 'UpgradeShop');
     else if (state.caught.length) goTo(this, 'CoolerSelect');
-    else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: 'Cooking' }); }
+    else { state.cooler = []; goTo(this, 'Transition', { kind: 'evening', next: state.nightScene }); }
   }
 
   // ------------------------------------------------------------------ view
