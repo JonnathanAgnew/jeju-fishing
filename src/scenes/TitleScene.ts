@@ -159,7 +159,7 @@ export class TitleScene extends Phaser.Scene {
     goTo(this, 'AvatarCustomize', { returnTo: 'Transition', returnData: { kind: 'morning', next: 'Fishing' }, newGame: true });
   }
 
-  /** Continue picks up where you left: the Harbor Shop if you quit from there, else the next morning. */
+  /** Continue picks up where you left: the cove or the Harbor if you quit from there, else the next morning. */
   private continueGame(): void {
     if (!SaveSystem.load()) return;
     if (state.resumeAt === 'shore') {

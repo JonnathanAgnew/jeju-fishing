@@ -65,7 +65,11 @@ export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => v
   cover(true);
   scene.events.once('shutdown', () => cover(false));
   onKey(scene, (e) => {
-    if (gone || e.code !== 'Tab') return;
+    if (gone) return;
+    // onKey cancels Space, so a focused button never gets its own click from it.
+    const button = document.activeElement;
+    if (e.code === 'Space' && button instanceof HTMLButtonElement && layer.contains(button)) button.click();
+    if (e.code !== 'Tab') return;
     // Keep Tab inside the box.
     const stops = [...things, later, go] as HTMLElement[], at = stops.indexOf(document.activeElement as HTMLElement);
     e.preventDefault();

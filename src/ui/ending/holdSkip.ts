@@ -7,7 +7,8 @@ import { h, mountSceneUi } from '../dom/UiOverlay';
 import { onKey, onKeyUp } from '../widgets';
 import './ending.css';
 
-const KEYS = new Set(['Space', 'Enter', 'NumpadEnter']);
+/** The keys that press a button, and that skip when held. */
+export const PRESS_KEYS: ReadonlySet<string> = new Set(['Space', 'Enter', 'NumpadEnter']);
 
 export class SkipHint {
   private hold = new HoldToSkip();
@@ -20,7 +21,7 @@ export class SkipHint {
     this.layer = mountSceneUi(scene, 'nautical', 'skip-ui');
     this.layer.append(h('div', { class: 'skip-hint', 'aria-hidden': 'true' }, h('span', { class: 'skip-bar' }), h('span', {}, 'Hold to skip')));
     // A key or button already down when the scene opens doesn't count until it's pressed again.
-    onKey(scene, (e) => { if (e.code !== 'Escape' && e.code !== 'KeyP') this.seen = SKIP_HINT_SEC; if (KEYS.has(e.code)) this.keys.add(e.code); });
+    onKey(scene, (e) => { if (e.code !== 'Escape' && e.code !== 'KeyP') this.seen = SKIP_HINT_SEC; if (PRESS_KEYS.has(e.code)) this.keys.add(e.code); });
     onKeyUp(scene, (e) => { this.keys.delete(e.code); });
     scene.input.on('pointerdown', () => { this.pressed = true; this.seen = SKIP_HINT_SEC; });
     scene.input.on('pointerup', () => { this.pressed = false; });

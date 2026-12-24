@@ -120,7 +120,7 @@ export class VoyageScene extends Phaser.Scene {
 
   private land(): void {
     this.leaving = true;
-    goTo(this, 'Cove', { landfall: true });
+    goTo(this, 'Cove');
   }
 
   private show(m: VoyageMoment): void {

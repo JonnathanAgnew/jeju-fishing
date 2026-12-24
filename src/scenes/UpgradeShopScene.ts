@@ -153,13 +153,17 @@ export class UpgradeShopScene extends Phaser.Scene {
   }
 
   private openBox(): void {
-    let shut = false;
-    this.closeBox = () => { shut = true; this.closeBox = null; return true; };
-    openOldBox(this).then((box) => {
-      if (shut || !this.sys.isActive()) return;
+    // Pressing anything else while it loads means you've moved on, so the box stays shut.
+    let moved = false;
+    const move = () => { moved = true; }, presses = ['pointerdown', 'keydown'] as const;
+    const settle = () => { for (const p of presses) window.removeEventListener(p, move, true); };
+    for (const p of presses) window.addEventListener(p, move, true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, settle);
+    openOldBox(this).finally(settle).then((box) => {
+      if (moved || !this.sys.isActive()) return;
       const close = box.open(this, { closed: () => { this.closeBox = null; audio.setAmbient('day'); } });
       this.closeBox = () => { close(); return true; };
-    }).catch(() => { this.closeBox = null; });
+    }).catch(() => { /* No connection: the next press tries again. */ });
   }
 
   private leave(key: string, data?: object): void {

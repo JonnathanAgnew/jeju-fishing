@@ -809,6 +809,18 @@ async function boxJourney({ page, scene, shot, click, url }) {
   check(!early().length, `The ending was downloaded before the box was opened: ${early()}.`);
   const before = await saved();
   const progress = ({ oldBox: _box, resumeAt: _at, ...rest }) => JSON.stringify(rest);
+  // On a slow connection, pressing something else calls the box off.
+  const lazy = (u) => holds.includes(u.pathname.split('/').pop()) && u.pathname.endsWith('.js');
+  await page.route(lazy, async (r) => { await new Promise((ok) => { setTimeout(ok, 1200); }); await r.continue(); });
+  const arrived = page.waitForResponse((r) => lazy(new URL(r.url())));
+  await pressBox();
+  await click(/^Pier Activities/);
+  await (await arrived).finished();
+  await page.waitForTimeout(400);
+  check(await page.locator('.keepbox').count() === 0, 'The box opened on top of Pier Activities. ROOT CAUSE: it opened when its download finished, whatever was pressed meanwhile. FIX: openBox() in UpgradeShopScene.ts drops a pending open on any other press.');
+  await page.unroute(lazy);
+  await page.keyboard.press('Escape');
+
   await pressBox();
   await page.locator('.keepbox').waitFor();
   await page.waitForFunction(() => document.fonts.check('24px "Nothing You Could Do"'));
@@ -853,8 +865,9 @@ async function boxJourney({ page, scene, shot, click, url }) {
   // Lie down, get up, then the photo by the door, the credits and home.
   const cove = (fn, arg) => page.waitForFunction(fn, arg);
   await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 236; });
-  await page.keyboard.press('e');
-  await cove(() => globalThis.__game.scene.getScene('Cove').walk.mode === 'sit');
+  await page.locator('.cove-act').focus();
+  await page.keyboard.press('Space');
+  check(await page.evaluate(() => globalThis.__game.scene.getScene('Cove').walk.mode) === 'sit', "Space on the focused button did nothing. ROOT CAUSE: onKey() cancels Space, so a button never clicks itself. FIX: click the focused button in the scene's key handler.");
   await click(/^Get up/);
   await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 420; });
   await click(/^Look at the photo/);
@@ -866,11 +879,26 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 15; });
   await page.waitForTimeout(200);
   await shot('palawan-credits');
-  await page.keyboard.down('Space');
-  await cove(() => globalThis.__game.scene.getScene('Cove').act === 'choice');
-  await page.keyboard.up('Space');
-  check(await page.evaluate(() => globalThis.__game.scene.getScene('Cove').act) === 'choice', 'Letting go of the skip pressed a button. ROOT CAUSE: the choice took focus while Space was still down. FIX: focus it only once the key is up.');
-  await click('Stay a while');
+  const act = () => page.evaluate(() => globalThis.__game.scene.getScene('Cove').act);
+  const onHome = () => page.waitForFunction(() => document.activeElement?.textContent === 'Sail home');
+  for (const key of ['Space', 'Enter', 'NumpadEnter']) {
+    await page.evaluate(() => globalThis.__game.scene.getScene('Cove').roll());
+    // Each further down() is a key repeat, as a keyboard sends while a key is held.
+    const until = Date.now() + 15000;
+    while (await act() === 'credits' && Date.now() < until) { await page.keyboard.down(key); await page.waitForTimeout(50); }
+    for (let i = 0; i < 6; i++) { await page.keyboard.down(key); await page.waitForTimeout(50); }
+    await page.keyboard.up(key);
+    check(await act() === 'choice', `Skipping the credits with ${key} ended at "${await act()}", expected the choice. ROOT CAUSE: "Sail home" took focus while the key was still down, and its repeat pressed it. FIX: focus the choice only once every key in PRESS_KEYS is up.`);
+    await onHome();
+    if (key === 'NumpadEnter') break;
+    await click('Stay a while');
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await onHome(); // focus comes back after a pause
+  await page.getByRole('button', { name: 'Stay a while' }).focus();
+  await page.keyboard.press('Space');
   await cove(() => globalThis.__game.scene.getScene('Cove').act === 'here');
   await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 84; });
   await click(/^Sail home/);

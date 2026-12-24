@@ -17,7 +17,7 @@ import { BoatView, currentBoatLook, ROD_COLORS } from '../ui/boatArt';
 import { buildCat } from '../ui/cat/paintCat';
 import { paintBeach, paintFar, paintHammock, paintHouse, paintJetty, paintLagoon, paintNear, paintPalms, paintSky, SUN } from '../ui/ending/coveArt';
 import { mountCove, type CoveOverlay } from '../ui/ending/coveOverlay';
-import { SkipHint } from '../ui/ending/holdSkip';
+import { PRESS_KEYS, SkipHint } from '../ui/ending/holdSkip';
 import { photoPicture } from '../ui/ending/keepsakes';
 import { clamp01, lerp, type Piece, smooth } from '../ui/ending/paint';
 import { addHiResTexture } from '../ui/hires';
@@ -51,6 +51,8 @@ export class CoveScene extends Phaser.Scene {
   private seen = false;
   private moved = false;
   private held = new Set<string>();
+  /** Press keys that are physically down, paused or not. */
+  private pressing = new Set<string>();
   /** The choice after the credits has taken keyboard focus. */
   private chosen = false;
   private ui!: CoveOverlay;
@@ -68,7 +70,7 @@ export class CoveScene extends Phaser.Scene {
 
   create(): void {
     this.act = 'here'; this.clock = 0; this.t = 0; this.step = -1; this.seen = false; this.moved = false;
-    this.held.clear(); this.fish = null; this.hearts = [];
+    this.held.clear(); this.pressing.clear(); this.fish = null; this.hearts = [];
     this.walk = new CoveWalk();
     goAshore(state);
     SaveSystem.save();
@@ -130,15 +132,19 @@ export class CoveScene extends Phaser.Scene {
   // ---------- input ----------
   private keys(): void {
     onKey(this, (e) => {
+      if (PRESS_KEYS.has(e.code)) this.pressing.add(e.code);
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause.toggle(); return; }
       if (this.pause.paused) return;
       this.held.add(e.code);
-      // A focused button answers Enter and Space itself.
-      const onButton = document.activeElement instanceof HTMLButtonElement;
-      if (e.code === 'KeyE' || (!onButton && (e.code === 'Space' || e.code === 'Enter'))) this.use();
+      if (e.code === 'KeyE') { this.use(); return; }
+      if (!PRESS_KEYS.has(e.code) || this.act === 'credits') return;
+      // onKey cancels Space, so a focused button never gets its own click from it. Enter still does.
+      const button = document.activeElement;
+      if (!(button instanceof HTMLButtonElement)) this.use();
+      else if (e.code === 'Space') button.click();
     });
-    onKeyUp(this, (e) => { this.held.delete(e.code); });
-    const drop = () => this.held.clear();
+    onKeyUp(this, (e) => { this.held.delete(e.code); this.pressing.delete(e.code); });
+    const drop = () => { this.held.clear(); this.pressing.clear(); };
     window.addEventListener('blur', drop);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('blur', drop));
   }
@@ -202,7 +208,7 @@ export class CoveScene extends Phaser.Scene {
 
   // ---------- every frame ----------
   update(_t: number, ms: number): void {
-    if (this.pause.paused) { this.held.clear(); this.skip.update(0); return; }
+    if (this.pause.paused) { this.chosen = false; this.held.clear(); this.skip.update(0); return; }
     const dt = Math.min(ms, 100) / 1000;
     this.t += dt;
     this.glint.update(dt);
@@ -216,7 +222,7 @@ export class CoveScene extends Phaser.Scene {
       if (k >= 1) { this.act = 'choice'; this.chosen = false; this.ui.choice(true); }
     }
     if (this.act !== 'credits') this.skip.update(dt);
-    if (this.act === 'choice' && !this.chosen && !this.held.has('Space') && !this.held.has('Enter')) { this.chosen = true; this.ui.focusChoice(); }
+    if (this.act === 'choice' && !this.chosen && !this.pressing.size) { this.chosen = true; this.ui.focusChoice(); }
     this.offer();
     this.place();
   }
