@@ -10,18 +10,18 @@ export interface RivalBoatDef {
   tiers: [FishTier, FishTier];
   /** Paid once for beating it. */
   prize: number;
-  /** Hull color. */
-  hull: number;
+  /** Its boat: a level in BOAT_MODELS and an index into PAINTS. */
+  boat: { level: number; paint: number };
   /** Name tag and target marker color. */
   color: number;
 }
 
 /** Race order: the first race day gets the first one, and so on around. */
 export const RIVAL_BOATS: RivalBoatDef[] = [
-  { name: 'Udo Peanut Fish Shack', catchEvery: 22, tiers: [1, 2], prize: 15, hull: 0xd9a24a, color: 0xffcf7a },
-  { name: 'Seongsan Sunrise Grill', catchEvery: 18, tiers: [1, 3], prize: 25, hull: 0xe0674a, color: 0xff9a7a },
-  { name: 'Halla Hoe Hut', catchEvery: 15, tiers: [2, 4], prize: 40, hull: 0x4a8a6a, color: 0x8ee0b0 },
-  { name: 'Grandma Kim Haenyeo Kitchen', catchEvery: 12, tiers: [3, 5], prize: 60, hull: 0x5a6ab0, color: 0xb0c0ff },
+  { name: 'Udo Peanut Fish Shack', catchEvery: 22, tiers: [1, 2], prize: 15, boat: { level: 2, paint: 3 }, color: 0xffcf7a },
+  { name: 'Seongsan Sunrise Grill', catchEvery: 18, tiers: [1, 3], prize: 25, boat: { level: 3, paint: 4 }, color: 0xff9a7a },
+  { name: 'Halla Hoe Hut', catchEvery: 15, tiers: [2, 4], prize: 40, boat: { level: 4, paint: 6 }, color: 0x8ee0b0 },
+  { name: 'Grandma Kim Haenyeo Kitchen', catchEvery: 12, tiers: [3, 5], prize: 60, boat: { level: 5, paint: 5 }, color: 0xb0c0ff },
 ];
 
 export const RIVAL_RACE = {

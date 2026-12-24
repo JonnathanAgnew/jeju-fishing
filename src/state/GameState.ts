@@ -10,14 +10,17 @@ import { TRAP_COSTS } from '../config/trapData';
 import { DEFAULT_FRUIT, isFruit } from '../config/fruitStandData';
 import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
 import { SHRIMP, type NightLocation } from '../config/truckData';
+import { RIVAL_BOATS } from '../config/rivalBoatData';
+import { leaderboardIndex, raceOnDay } from '../systems/RivalBoat';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
  *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
  *  v6 (v0.6 Pass 1) added the pier side activities;
  *  v7 (v0.7 Pass 1) added the Beach Grill tier;
  *  v8 (v0.8 Pass 1) added the Fruit Juicer Stand, three saved surfboards and the pier unlock ladder;
- *  v9 added the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station. */
-export const SAVE_VERSION = 9;
+ *  v9 added the Food Truck, tonight's location, the shrimp pantry and the Smoothie Station;
+ *  v10 added rival boat races. */
+export const SAVE_VERSION = 10;
 /** Three perfect far-ring casts (derbyData.ts). Older best scores are capped here so they can be beaten. */
 const DERBY_MAX_SCORE = 1950;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -129,7 +132,12 @@ export const emptyOrders = (): SpecialOrdersState => ({ day: 0, orders: [] });
 export const emptyTraps = (): CrabTrapsState => ({ owned: 0, deployed: false, lastHaulDay: 0, deployedDay: 0, shrimpLogged: 0, spots: [] });
 export const emptyActivityDays = (): SideActivityDays => ({ metalDetectorDay: 0, surfboardDay: 0, reefDiveDay: 0, derbyDay: 0 });
 
-export interface CaughtFish { id: number; tier: FishTier; species: string; }
+/** `bonus: 'fog'` marks a sea fog catch, which earns a flat tip when it's served (systems/Weather.ts fogTip). */
+export interface CaughtFish { id: number; tier: FishTier; species: string; bonus?: 'fog'; }
+
+/** Rival boat races (systems/RivalBoat.ts). `wins` counts wins per RIVAL_BOATS entry; `lastDay` is the last day one was won. */
+export interface RivalRaces { wins: number[]; lastDay: number; }
+export const emptyRaces = (): RivalRaces => ({ wins: RIVAL_BOATS.map(() => 0), lastDay: 0 });
 
 export interface ServedPlate {
   tier: FishTier;
@@ -164,6 +172,8 @@ export interface NightLedger {
   juiceTips: { count: number; tipEarned: number };
   /** Smoothies from the Food Truck's Smoothie Station jug: plates that went out with one and their tips. */
   smoothieTips: { count: number; tipEarned: number };
+  /** Sea fog catches (spec 02): plates made from them and the flat tips they earned. */
+  fogTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
   reefGarnish: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
@@ -171,7 +181,7 @@ export interface NightLedger {
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 export interface SaveData {
@@ -210,6 +220,8 @@ export interface SaveData {
   tonightLocation?: NightLocation;
   shrimpStock?: number;
   hasSmoothieStation?: boolean;
+  // v10
+  rivalRaces?: RivalRaces;
 }
 
 let nextFishId = 1;
@@ -260,6 +272,8 @@ export class GameState {
   shrimpStock = 0;
   /** The truck's Smoothie Station. Only while the truck is owned. */
   hasSmoothieStation = false;
+  /** Rival boat races won (saved). */
+  rivalRaces: RivalRaces = emptyRaces();
 
   // Per-day, not saved.
   caught: CaughtFish[] = [];
@@ -345,9 +359,10 @@ export class GameState {
 
   isCraving(tier: FishTier): boolean { return this.cravings.includes(tier); }
 
-  addCatch(speciesId: string): CaughtFish {
+  addCatch(speciesId: string, bonus?: 'fog'): CaughtFish {
     const sp = speciesById(speciesId);
-    const f = { id: nextFishId++, tier: sp.tier, species: sp.id };
+    const f: CaughtFish = { id: nextFishId++, tier: sp.tier, species: sp.id };
+    if (bonus) f.bonus = bonus;
     this.caught.push(f);
     return f;
   }
@@ -358,7 +373,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; fog?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = p.name ?? speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -378,6 +393,7 @@ export class GameState {
     L.tightPackBonus += p.tight;
     if (p.juice) { L.juiceTips.count += 1; L.juiceTips.tipEarned += p.juice; }
     if (p.smoothie) { L.smoothieTips.count += 1; L.smoothieTips.tipEarned += p.smoothie; }
+    if (p.fog) { L.fogTips.count += 1; L.fogTips.tipEarned += p.fog; }
     if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
 
@@ -386,12 +402,16 @@ export class GameState {
   }
 
   advanceDay(): void {
+    // A rival beaten at sea today doesn't climb tonight.
+    const race = this.rivalRaces.lastDay === this.day ? raceOnDay(this.day) : null;
+    const beaten = race === null ? -1 : leaderboardIndex(race);
     this.day += 1;
     this.rollCravings();
     this.rollSea();
     // Rivals drift a little each day.
     this.rivalRatings = this.rivalRatings.map((r, i) => {
-      const d = (Math.random() * 2 - 1) * RIVALS[i].drift;
+      const roll = (Math.random() * 2 - 1) * RIVALS[i].drift;
+      const d = i === beaten ? Math.min(0, roll) : roll;
       return Math.max(1, Math.min(5, Math.round((r + d) * 10) / 10));
     });
   }
@@ -407,6 +427,7 @@ export class GameState {
       lastSurfboard: this.lastSurfboard, derbyBestScore: this.derbyBestScore,
       hasJuicer: this.hasJuicer, savedSurfboards: this.savedSurfboards, selectedFruitId: this.selectedFruitId, unlocksSeenDay: this.unlocksSeenDay,
       truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
+      rivalRaces: this.rivalRaces,
     };
   }
 
@@ -448,6 +469,8 @@ export class GameState {
     this.tonightLocation = this.truckOwned && d.tonightLocation === 'truck' ? 'truck' : 'grill';
     this.shrimpStock = whole(d.shrimpStock, SHRIMP.stockMax);
     this.hasSmoothieStation = this.truckOwned && d.hasSmoothieStation === true;
+    const races = d.rivalRaces;
+    this.rivalRaces = { wins: RIVAL_BOATS.map((_, i) => whole(Array.isArray(races?.wins) ? races.wins[i] : 0)), lastDay: whole(races?.lastDay, this.day) };
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }

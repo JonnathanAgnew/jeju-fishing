@@ -32,6 +32,8 @@ export class CatchMinigame {
   tension: number;
   readonly tensionMax: number;
   result: 'playing' | 'caught' | 'snapped' = 'playing';
+  /** Weather's calm on the fight (systems/Weather.ts fightChaos), set by the scene each frame. Never above 1. */
+  weatherChaos = 1;
 
   private readonly def: FightStats;
   readonly tier: FishTier;
@@ -139,9 +141,9 @@ export class CatchMinigame {
   /** Seconds since the bite (for the logbook's fastest catch). */
   get elapsed(): number { return this.time; }
 
-  /** chaos multiplier: ramps from 1 at the bite to rampMult at the surface, calmed by the rod. */
+  /** chaos multiplier: ramps from 1 at the bite to rampMult at the surface, calmed by the rod and the weather. */
   private chaos(): number {
-    return this.rod.chaosMult * this.seaChaos * Phaser.Math.Linear(1, this.def.rampMult, Math.pow(this.progress, 1.3));
+    return this.rod.chaosMult * this.seaChaos * Math.min(1, this.weatherChaos) * Phaser.Math.Linear(1, this.def.rampMult, Math.pow(this.progress, 1.3));
   }
 
   update(dt: number, input: CatchInput): void {

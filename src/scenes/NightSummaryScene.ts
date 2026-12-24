@@ -136,7 +136,7 @@ export class NightSummaryScene extends Phaser.Scene {
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
     const count = () => {
-      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.juiceTips.count ? 1 : 0) + (L.smoothieTips.count ? 1 : 0);
+      const tips = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.juiceTips.count ? 1 : 0) + (L.smoothieTips.count ? 1 : 0) + (L.fogTips.count ? 1 : 0);
       return 1 + Math.max(1, fishCap) + (L.accuracyAdjust ? 1 : 0) + (tips ? 1 + tips : 0) + (L.tightPackBonus ? 2 : 0)
         + (bountyCap ? 1 + bountyCap : 0);
     };
@@ -146,7 +146,7 @@ export class NightSummaryScene extends Phaser.Scene {
       else if (fishCap > 2) fishCap--;
       else break;
     }
-    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.juiceTips.count ? 1 : 0) + (L.smoothieTips.count ? 1 : 0);
+    const tipRows = (L.cravingBonus ? 1 : 0) + perfectCap + (L.flipTips.count ? 1 : 0) + (L.reefGarnish.count ? 1 : 0) + (L.juiceTips.count ? 1 : 0) + (L.smoothieTips.count ? 1 : 0) + (L.fogTips.count ? 1 : 0);
     const fold = <T,>(items: T[], cap: number) => (items.length > cap ? { shown: items.slice(0, cap - 1), rest: items.slice(cap - 1) } : { shown: items, rest: [] as T[] });
 
     const rows: Row[] = [];
@@ -167,6 +167,7 @@ export class NightSummaryScene extends Phaser.Scene {
       if (L.reefGarnish.count) rows.push(line(`Luxury Reef Garnish (×${L.reefGarnish.count})`, L.reefGarnish.tipEarned, 0xff9ab0));
       if (L.juiceTips.count) rows.push(line(`Fresh Juice Tips (×${L.juiceTips.count})`, L.juiceTips.tipEarned, 0xffa83c));
       if (L.smoothieTips.count) rows.push(line(`Smoothie Tips (×${L.smoothieTips.count})`, L.smoothieTips.tipEarned, 0xff8ab8));
+      if (L.fogTips.count) rows.push(line(`Sea fog catches (×${L.fogTips.count})`, L.fogTips.tipEarned, 0xd6e2e8));
     }
     if (L.tightPackBonus) { rows.push(head('Tight-Pack freshness')); rows.push(line('Fresh-Packed tips (+10%)', L.tightPackBonus, INK_TEAL)); }
     if (L.milestoneBounties.length) {

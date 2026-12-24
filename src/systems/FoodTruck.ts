@@ -9,6 +9,7 @@ import {
 } from '../config/truckData';
 import type { CaughtFish, GameState } from '../state/GameState';
 import { platePay, receiptPieces } from './RatingSystem';
+import { fogTip } from './Weather';
 
 /** A source of random numbers in [0, 1). Math.random in the game; fixed in the tests. */
 export type Rng = () => number;
@@ -179,6 +180,8 @@ export interface TruckPlate {
   pay: number;
   streakBonus: number;
   smoothie: number;
+  /** Flat tip for a sea fog catch's filling (systems/Weather.ts). */
+  fog: number;
   /** What the guest pays in all. */
   total: number;
 }
@@ -264,7 +267,7 @@ export class FoodTruckNight {
 
   /**
    * Hand the Po'Boy at `seat` through the window. `smoothie` is true while tonight's smoothie jug is full: the plate
-   * then also earns a flat tip after every multiplier. Uses the shrimp for a shrimp order. Null when not ready.
+   * then also earns a flat tip after every multiplier, as a sea fog catch's filling does. Uses the shrimp for a shrimp order. Null when not ready.
    */
   serve(seat: number, opts: { tightPack: boolean; smoothie: boolean; rng?: Rng }): TruckPlate | null {
     if (!this.ready(seat)) return null;
@@ -281,19 +284,20 @@ export class FoodTruckNight {
       species, listPrice: list, acc, craving, streak: this.streak, tightPack: opts.tightPack, crispy: false,
     });
     const smoothie = opts.smoothie && pay > 0 ? smoothieTip(opts.rng ?? Math.random) : 0;
+    const fog = filling.kind === 'fish' && filling.fish.bonus === 'fog' ? fogTip(list, pay) : 0;
     if (filling.kind === 'shrimp') this.s.shrimpStock -= SHRIMP.perPlate;
 
     this.s.served.push({
-      tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: pay + smoothie, craving,
+      tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: pay + smoothie + fog, craving,
       doneness: crust, targetDoneness: guest.order.crust, streak: this.streak,
     });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
-    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, perfect, missed: !perfect });
+    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, fog, perfect, missed: !perfect });
 
-    this.earnings += pay + smoothie;
+    this.earnings += pay + smoothie + fog;
     this.seats[seat] = null;
     this.boards[seat] = emptyBoard();
-    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, total: pay + smoothie };
+    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, fog, total: pay + smoothie + fog };
   }
 }
 
