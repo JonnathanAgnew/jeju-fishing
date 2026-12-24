@@ -351,7 +351,7 @@ async function bakeGoldenBatch({ page, shot }) {
     await shot(name);
     await page.evaluate(() => globalThis.__game.loop.wake());
   };
-  for (const [step, done, picture] of [['knead', 'folds', 2], ['score', 'cuts', 1]]) {
+  for (const [step, done, picture, name] of [['knead', 'folds', 2, 'truck-knead'], ['score', 'cuts', 1, 'truck-score']]) {
     await bake((s) => globalThis.__game.scene.getScene('FoodTruck').night.bake.step === s, step);
     await press();
     await bake(() => globalThis.__game.scene.getScene('FoodTruck').night.bake.running);
@@ -362,11 +362,11 @@ async function bakeGoldenBatch({ page, shot }) {
         globalThis.__lastMarker = b.marker;
         return !b.running || (b.marker > last && b.marker > b.mark - 0.05 && b.marker < b.mark + 0.03);
       });
-      const now = await page.evaluate((s) => { const b = globalThis.__game.scene.getScene('FoodTruck').night.bake; return { step: b.step, folds: b.folds.length, cuts: b.cuts.length, s }; }, step);
+      const now = await page.evaluate(() => { const b = globalThis.__game.scene.getScene('FoodTruck').night.bake; return { step: b.step, folds: b.folds.length, cuts: b.cuts.length }; });
       if (now.step !== step) break;
       if (now[done] === picture && !(await page.evaluate((n) => globalThis.__shotOf === n, step))) {
         await page.evaluate((n) => { globalThis.__shotOf = n; }, step);
-        await still(`truck-${step}`);
+        await still(name);
         continue; // the picture took time: wait for the marker to come round again
       }
       await press();

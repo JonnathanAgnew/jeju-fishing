@@ -74,7 +74,7 @@ export interface DerbyRivalDef {
 export const DERBY_RIVALS: DerbyRivalDef[] = [
   { name: 'Kwame', color: 0x5fd08a, stray: 5.4, misread: 0.4, median: 550 },
   { name: 'Layla', color: 0xb48af0, stray: 3.5, misread: 0.3, median: 850 },
-  { name: 'Kenji', color: 0xff8a5a, stray: 2.2, misread: 0.2, median: 1150 },
+  { name: 'Kenji', color: 0xf4c542, stray: 2.2, misread: 0.2, median: 1150 },
 ];
 /** When rivals cast (seconds). */
 export const QUICK_CAST = {
