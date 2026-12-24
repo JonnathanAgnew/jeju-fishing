@@ -22,7 +22,7 @@ the real config tables and calls the real pay functions, so a changed price chan
 | Typical | 7 | 87%, rising to 95% by Day 20 | Two days in three | Hits a favorite or Trending Fish one night in three |
 | Skilled | 10 | 97% | Every day | Hits one most nights, finishes every platter |
 
-Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
+At the truck the roll's 40% is always earned, so only the sauce and garnish can miss. Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
 
 **Targets (median run):**
 
@@ -35,7 +35,7 @@ Accuracy varies by up to 8 points from night to night, so ratings rise and fall 
 | Longest wait between purchases | 5 days | 4 days | 3 days |
 
 - **What may change:** prices of boats, rods, grills, locations and drink stations; when they become available; side-game pay;
-  smoothie and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
+  smoothie, fresh-bread and bar tips; regulars' tips; festival fish prices and the platter bonus. Spec 06's truck listing reads its price from config, so it follows by itself. If a number from another spec moves, its spec and tests move with it in the same pull request.
 - **What may not:** fish list prices, the cooking and location pay factors, juice tips, the 1.5x Trending Fish, and every line in `tests/invariants.test.ts`.
 - **No dominant job.** Side games together earn at most 40% of a typical player's income in any ten days. Drink tips earn at most 25%.
 - **Longer days count.** Spec 02b's days run 90, 120, then 150 seconds, so the same player lands more fish later on, up to what the cooler holds.
@@ -56,7 +56,7 @@ A sixth tab, **Trophies** (key `6`), shows a shelf of 28 carved plaques. Locked 
 | --- | --- |
 | Kitchen | Opening night (first plate) · Clean plates (a night of 5 or more, all perfect) · Five-star night · Hat trick (3 in a row) · Seven straight (7 in a row) · Crispy business (25 Crispy Flips) · Packed tight (10 Fresh-Packed nights) |
 | Sea | First keeper · The deep end (first Tier 5) · A legend (first Legendary) · All four legends · Golden tide (Gold seals on 5 species) · Rain or shine (a catch in each weather event) · Fair race (beat all four rival boats) |
-| Places | On the road (own the truck) · Golden hour (own the restaurant) · Three kitchens (a five-star night at each) · Baker (25 rolls in the ordered band) · Bartender (25 full-mark pours) · Top of the island (pass all four rivals) |
+| Places | On the road (own the truck) · Golden hour (own the restaurant) · Three kitchens (a five-star night at each) · Baker (10 Golden Batches) · Bartender (25 full-mark pours) · Top of the island (pass all four rivals) |
 | Harbor | The full set (Boat Lv.6, Rod Lv.6, Grill Lv.3) · Odd jobs (play every pier activity) · Derby gold · Old friend (pet the cat on 10 different days) |
 | Friends | Family table (all six regulars at rank 5) · Front page (serve 10 Trending Fish) · Festival season (finish a platter at both festivals) · Say cheese (take 10 photos) |
 
@@ -87,7 +87,7 @@ Starts when the player sails home from the cove (spec 04). The save is the same 
 
 ## Save (next version)
 
-`trophies` (id to day earned), `trophyCounts` (flips, packed nights, rolls, pours, pet days, weather seen, locations starred, Trending served, platters by festival, photos), `starStreak`,
+`trophies` (id to day earned), `trophyCounts` (flips, packed nights, golden batches, pours, pet days, weather seen, locations starred, Trending served, platters by festival, photos), `starStreak`,
 `bestStarStreak`, `slowTide`, `postcards`, `keepsakes` (gold trim, hat, lanterns). The mode itself has no field: it is on when `oldBox` is `'sailed'`.
 
 ## Where it goes

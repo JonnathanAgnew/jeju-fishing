@@ -22,7 +22,8 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Pack the Cooler | Stick or D-pad moves the hand · **A** pick up and place · **X** rotate · **Y** Auto-Pack · **B** put back · hold **Menu** to leave |
 | Beach Grill | Left / right picks a guest · **A** starts their fish · **LB** next seasoning · **RB** next topping · **Y** lid · **X** flip · **LT** fan · **RT** serve · **D-pad up** reef garnish · **View** juicer · hold **Menu** to close up |
 | Cutting board, juicer | Left stick moves the knife or fruit · hold **RT** to cut or press |
-| Food Truck | Left / right picks a guest · **A** puts a roll in or takes it out · **Y** oven door · **X** filling · **LB** sauce · **RB** garnish · **RT** serve · **View** smoothies · hold **Menu** to close up |
+| Batch Bake | **A** folds, cuts, slides the tray in and pulls it out · hold **A** to brush · **X** Quick bake |
+| Food Truck | Left / right picks a guest · **X** filling · **LB** sauce · **RB** garnish · **RT** serve · **View** smoothies · hold **Menu** to close up |
 | Smoothie Station | Left / right picks a fruit · **A** adds or removes it · hold **RT** to blend · **B** back to the window |
 | Sushi: the counter | Left / right picks a guest · **A** starts their plate · **View** goes to the bar and back · hold **Menu** to close up |
 | Sushi: slicing | Left stick moves the knife, right stick turns it · hold **RT** to cut · **X** wipe the board · **A** done |
