@@ -242,6 +242,22 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   carry every sample between two frames. The sun sinks with the share of guests served.
 - **Evening Transition:** `ShoreState.location` picks the grill, the truck or the restaurant (`screens/sushiHouse.ts`).
 
+## Spec 04 (built): the old tackle box and the Palawan ending
+- **Rules** in `systems/TackleBox.ts` (when the box opens, sailing, coming home), `systems/Voyage.ts` (shot timing, hold to skip) and
+  `systems/CoveWalk.ts` (walking, sitting, fishing, petting), tests in `tests/tackleBox.test.ts`. Opening conditions are in
+  `config/oldBoxData.ts`; everything seen after that, credits included, is in `config/endingData.ts`.
+- **Save format v13:** `oldBox` (`shut`, `open`, `sailed`) and `resumeAt: 'shore'`, which only loads on a save that has sailed. Leaving during the
+  voyage saves nothing, so Continue finds the box still open.
+- **Keeping it secret:** the main game holds only the box's scenery and its shut line. `ui/oldBox.ts` loads `ui/ending/index.ts` when the box opens
+  (or on Continue at the cove), and that adds the Voyage and Cove scenes. Its `backdropModule`s are declared inside those scenes, because
+  `preloadBackdrops()` fetches every one it knows. Lazy modules get plain names, since Vite names built files after them. The smoke run checks
+  file names, file contents and what the browser downloads.
+- **Photo and necklace** are painted in `ui/ending/keepsakes.ts` and used everywhere from there: the box, the cabin window and the wall by the door.
+  The message is only on the photo's back (`polaroidBack()`), which the box shows when the photo is turned over.
+  The photo is painted from the cove's own layout, and `PHOTO_VIEW` moves the camera until the scene behind it lines up.
+- **Scenes** `VoyageScene` and `CoveScene` run on their own `clock`. Their 3D sets are in `render3d/screens/crossing.ts` and `cove.ts`, loaded
+  together through `render3d/Extras3D.ts`.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

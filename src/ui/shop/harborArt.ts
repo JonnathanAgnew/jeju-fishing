@@ -18,9 +18,12 @@ import { dot, mix, raster } from '../fish/raster';
 import { catRuns, drawCat, drawRuns, idle, runsOf } from './catStyle';
 import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
 import { drawRodPreview } from '../gearPreview';
+import { OLD_BOX } from '../../config/oldBoxData';
 import { state } from '../../state/GameState';
 import { boardLen, drawBoard } from '../surf/boardArt';
 import { paintRack } from '../surf/rackArt';
+import { addHiResTexture, SPRITE_DENSITY } from '../hires';
+import { OLD_BOX_AT, OLD_BOX_PX, paintLandingStep, paintOldBox } from './oldBoxArt';
 
 const W = 480, H = 270;
 const HORIZON = 120;
@@ -30,6 +33,7 @@ const PIER_X = 254; // pier end (lantern post)
 const SUN_X = 240;
 const BG_KEY = 'harbor-dock-bg-v1';
 const FG_KEY = 'harbor-dock-fg-v2';
+const OLD_BOX_KEY = 'harbor-dock-box';
 const BOARDS_KEY = 'harbor-dock-boards';
 
 type Ctx = CanvasRenderingContext2D;
@@ -207,6 +211,8 @@ function paintStructures(ctx: Ctx): void {
   ctx.fillStyle = '#b8945a'; ctx.fillRect(266, 173, 4, 1);
   ctx.fillStyle = '#4a3418'; ctx.fillRect(267, 174, 2, 1);
   // (The cat's cooler is drawn live by drawCooler(): on Sunset Hangout days it is pushed down the pier.)
+
+  paintLandingStep(ctx);
 
   // Left piling with the chalkboard sign on an arm.
   piling(ctx, 192, 127, 5);
@@ -703,6 +709,9 @@ export interface HarborDock {
   perkCat(): void;
   /** v0.8: redraw the surfboard rack and the showcase board after they changed. */
   syncBoards(): void;
+  /** Whether a world point is on the old box at the end of the dock (2D only: the 3D set has its own). */
+  boxAt(x: number, y: number): boolean;
+  rattleBox(): void;
 }
 
 export interface HarborDockOptions {
@@ -712,6 +721,8 @@ export interface HarborDockOptions {
   catHooks?: CatHooks;
   /** The player's customized dock cat (breed, size, pattern, colors). */
   catLook?: CatCosmetics;
+  /** The old box's latch hangs loose. */
+  boxOpen?: boolean;
 }
 
 /** Build the golden-hour dock. Everything is cleaned up with the scene. */
@@ -737,6 +748,8 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   scene.add.image(0, 0, BOARDS_KEY).setOrigin(0).setDepth(1.4);
   const boat = new BoatView(scene, 0, WATER, currentBoatLook());
   boat.setRodVisible(false).setDepth(2);
+  for (const open of [false, true]) if (!scene.textures.exists(`${OLD_BOX_KEY}-${open}`)) addHiResTexture(scene, `${OLD_BOX_KEY}-${open}`, paintOldBox(open));
+  const boxImg = scene.add.image(OLD_BOX_AT.x, OLD_BOX_AT.y, `${OLD_BOX_KEY}-${opts.boxOpen === true}`).setOrigin(0, 1).setDepth(2.5);
   const topG = scene.add.graphics().setDepth(3);
   const catMode = ((Math.floor(opts.catMode ?? 0) % 4) + 4) % 4 as CatMode;
   const cats = createHarborCats(scene, catMode, opts.catHooks ?? { purr: () => {}, meow: () => {} }, opts.catLook);
@@ -747,7 +760,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   };
   placeBoat();
 
-  let t = 0, step = -1;
+  let t = 0, step = -1, shake = 0;
   let gullFly = -1, gullNext = 4 + Math.random() * 6, gullY = 50;
   let gullLook = [0, 0]; // per perched gull: seconds left facing the other way
 
@@ -817,6 +830,10 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
     const dt = Math.min(deltaMs, 100) / 1000;
     t += dt;
     cats.update(dt);
+    if (shake > 0) {
+      shake = Math.max(0, shake - dt);
+      boxImg.x = OLD_BOX_AT.x + (shake > 0 ? Math.round(Math.sin(shake * 60)) / SPRITE_DENSITY : 0);
+    }
     gullLook = gullLook.map((v) => v - dt);
     if (hash(Math.floor(t * 2), 5) > 0.985 && gullLook[0] <= 0) gullLook[0] = 1.5;
     if (hash(Math.floor(t * 2), 11) > 0.985 && gullLook[1] <= 0) gullLook[1] = 1.8;
@@ -837,6 +854,8 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
     cats,
     perkCat() { cats.perk(); draw(); },
     syncBoards,
+    boxAt: (x, y) => x >= OLD_BOX_AT.x - 1 && x <= OLD_BOX_AT.x + OLD_BOX_PX.w / SPRITE_DENSITY + 1 && y <= OLD_BOX_AT.y + 2 && y >= OLD_BOX_AT.y - OLD_BOX_PX.h / SPRITE_DENSITY - 1,
+    rattleBox() { shake = OLD_BOX.rattleSec; },
   };
 }
 

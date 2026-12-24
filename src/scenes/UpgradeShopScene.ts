@@ -8,16 +8,20 @@
 // the Harbor to force a routine.
 import Phaser from 'phaser';
 import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
+import { OLD_BOX } from '../config/oldBoxData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { buySmoothieStation, buyTruck, chooseLocation } from '../systems/FoodTruck';
 import { buyFullBar, buySushi } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
+import { boxOpen, checkBox } from '../systems/TackleBox';
 import { audio } from '../systems/AudioManager';
 import { PauseMenu } from '../ui/PauseMenu';
 import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { showUnlockNews } from '../ui/dom/unlockToast';
+import { showLine } from '../ui/dom/dockLine';
+import { openOldBox } from '../ui/oldBox';
 import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
 import { goTo, onKey, stopOverlays } from '../ui/widgets';
@@ -33,6 +37,8 @@ export class UpgradeShopScene extends Phaser.Scene {
   private pause!: PauseMenu;
   /** The last pier scene opened from here (kept across visits). */
   private lastPlayed = '';
+  /** Closes the old box while it is open; null while it is shut. */
+  private closeBox: (() => boolean) | null = null;
 
   constructor() { super('UpgradeShop'); }
 
@@ -46,6 +52,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     stopOverlays(this);
     state.resumeAt = 'harbor';
     ensureOrders();
+    checkBox(state);
     SaveSystem.save();
     this.cameras.main.fadeIn(250, 23, 20, 28);
     audio.setAmbient('day');
@@ -54,14 +61,16 @@ export class UpgradeShopScene extends Phaser.Scene {
       catMode: UpgradeShopScene.catMode(),
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
       catLook: state.catCosmetics,
+      boxOpen: boxOpen(state),
     }));
     this.dock = art.result;
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
-      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats }),
+      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state) }),
       on3d: (on) => showArt(this, art.objects, !on),
     });
     this.pet3d();
+    this.watchBox();
     const boards = createSurfboardModal(this, { changed: () => { this.dock.syncBoards(); this.set3d.sync(); } });
     this.ui = mountShopOverlay(this, {
       surfboards: () => { audio.click(); boards.open(); },
@@ -92,14 +101,14 @@ export class UpgradeShopScene extends Phaser.Scene {
         goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
       },
     });
-    this.pause = new PauseMenu(this, () => this.input.enabled, this.ui.pauseSlot);
+    this.pause = new PauseMenu(this, () => this.input.enabled && !this.closeBox, this.ui.pauseSlot);
     const { activities, pots } = this.ui.pier;
     if (data?.pots) pots.open();
     else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
     showUnlockNews(this);
     onKey(this, (e) => {
       // Esc closes whatever is open first; with nothing open it pauses.
-      if (e.code === 'Escape' && !this.pause.paused && (boards.close() || activities.close() || pots.close())) return;
+      if (e.code === 'Escape' && !this.pause.paused && (this.closeBox?.() || boards.close() || activities.close() || pots.close())) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.pause.toggle();
     });
   }
@@ -127,6 +136,34 @@ export class UpgradeShopScene extends Phaser.Scene {
       this.events.off(Phaser.Scenes.Events.UPDATE, hover);
       this.input.manager.setDefaultCursor('');
     });
+  }
+
+  /** A press on the old box, in either renderer. It never changes the cursor: nothing here says it can be pressed. */
+  private watchBox(): void {
+    this.closeBox = null;
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      const x = p.x / this.cameras.main.zoom, y = p.y / this.cameras.main.zoom, set = this.set3d.current;
+      if (this.pause.paused || this.closeBox || over.length || set?.catAt(x, y) || !(set ? set.boxAt(x, y) : this.dock.boxAt(x, y))) return;
+      if (boxOpen(state)) { this.openBox(); return; }
+      audio.rattle();
+      this.dock.rattleBox();
+      set?.rattleBox();
+      showLine(this, OLD_BOX.shutLine, OLD_BOX.lineSec);
+    });
+  }
+
+  private openBox(): void {
+    // Pressing anything else while it loads means you've moved on, so the box stays shut.
+    let moved = false;
+    const move = () => { moved = true; }, presses = ['pointerdown', 'keydown'] as const;
+    const settle = () => { for (const p of presses) window.removeEventListener(p, move, true); };
+    for (const p of presses) window.addEventListener(p, move, true);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, settle);
+    openOldBox(this).finally(settle).then((box) => {
+      if (moved || !this.sys.isActive()) return;
+      const close = box.open(this, { closed: () => { this.closeBox = null; audio.setAmbient('day'); } });
+      this.closeBox = () => { close(); return true; };
+    }).catch(() => { /* No connection: the next press tries again. */ });
   }
 
   private leave(key: string, data?: object): void {

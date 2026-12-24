@@ -15,7 +15,7 @@ Needs specs 01 and 03.
 2. **When the last condition is met**, the next visit to the Harbor finds the latch hanging open. Nothing announces it.
 3. **Opening it** dims the Harbor and stops the music. Two things lie on faded cloth, and each can be picked up:
    - a **necklace**
-   - a **Polaroid**, with handwriting on its white border, exactly:
+   - a **Polaroid**, showing the cove with the sun low between the palms. Turn it over to find handwriting on the back, exactly:
 
      > Let’s Retire here together… 20 Feb 2020
 
@@ -66,16 +66,20 @@ Unit, in `tests/tackleBox.test.ts`:
 Screenshots, from a smoke run with a finished save:
 
 - [ ] `tackle-box-day1.png`: the shut box on a Day 1 Harbor, looking like ordinary scenery.
-- [ ] `tackle-box-open.png`: the necklace and the Polaroid on the cloth, with the whole inscription readable.
+- [ ] `tackle-box-open.png`: the necklace and the Polaroid, picture side up, on the cloth.
+- [ ] `tackle-box-back.png`: the back of the Polaroid, with the whole inscription readable.
 - [ ] `palawan-voyage.png`: the player's own boat, fisher and cat under the stars.
 - [ ] `palawan-cove.png`: the lagoon, the house and the Polaroid by the door.
 - [ ] The smoke run opens the box, sails, sails home and heads out for the next day with 0 errors.
 
-The owner looks at all four screenshots before this merges. A passing verifier isn't enough for this one.
+The owner looks at all the screenshots before this merges. A passing verifier isn't enough for this one.
+
+## Decided by the owner
+
+- The Polaroid shows the cove's most beautiful view, and its message is on the back.
+- The necklace is a cute heart for now.
 
 ## Choices to confirm
 
-- What the Polaroid shows. The default is the cove itself with nobody in the picture, so nothing personal is guessed at.
-- What the necklace looks like. The default is a small silver pendant on a thin chain.
 - The credits text, and the conditions for opening the box.
 - This repository is public, so anyone reading it can find this file and the ending.

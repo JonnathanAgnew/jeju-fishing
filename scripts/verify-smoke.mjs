@@ -2,11 +2,12 @@
 // sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
 // and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale. On a v11 save it buys the
-// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink.
+// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
+// the old box, sails, quits partway, sails again, comes home and heads out for the next day.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
@@ -17,6 +18,10 @@ const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
 const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
+const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
+/** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
+const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
+const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
@@ -765,6 +770,170 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await shot('sushi-receipt');
 }
 
+/** Spec 04: the shut box on Day 1, then on a finished save the open box, the crossing (quit partway and skipped), the cove and home. */
+async function boxJourney({ page, scene, shot, click, url }) {
+  const SECRET = /palawan|retire|20 feb 2020/i;
+  const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2?)$/.test(f)), holds = files.filter((f) => /\.(js|css)$/.test(f) && SECRET.test(readFileSync(`dist/assets/${f}`, 'utf8')));
+  const named = files.filter((f) => /palawan|retire|cove|voyage|crossing|ending|tackle|polaroid/i.test(f));
+  check(holds.length > 0, 'No built file holds the ending, so this check proves nothing. FIX: update SECRET to match the text in src/config/endingData.ts.');
+  check(!named.length, `Built files give the ending away by name: ${named}. ROOT CAUSE: the build names a chunk after its module. FIX: load it through a module with a plain name (src/ui/ending/index.ts, src/render3d/Extras3D.ts).`);
+  const fetched = new Set();
+  page.on('request', (r) => fetched.add(r.url().split('/').pop()));
+  const early = () => holds.filter((f) => fetched.has(f));
+  const cont = async (key) => { await scene('Title'); await click(/^Continue/); await scene(key); };
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jeju-fishing-save-v1')));
+  const BOX = { x: 280, y: 198 };
+  const pressBox = async () => { const p = await page.evaluate(({ x, y }) => { const r = globalThis.__game.canvas.getBoundingClientRect(); return [r.x + (x * r.width) / 480, r.y + (y * r.width) / 480]; }, BOX); await page.mouse.click(...p); };
+
+  await page.goto(url);
+  await cont('UpgradeShop');
+  await page.waitForTimeout(600);
+  await shot('tackle-box-day1');
+  await pressBox();
+  await page.getByText('Rusted shut. Something slides around inside.', { exact: true }).waitFor();
+  check(await page.locator('.keepbox').count() === 0, 'The shut box opened on Day 1.');
+  const said = await page.evaluate(() => document.getElementById('ui-root').innerText);
+  check(!SECRET.test(said), 'The Harbor gives the ending away.');
+  check(!early().length, `The ending was downloaded on Day 1: ${early()}. ROOT CAUSE: something in the main game imports src/ui/ending/ or endingData.ts at runtime. FIX: go through openOldBox() in src/ui/oldBox.ts.`);
+  // The cards grow with UI Scale and must never cover the box.
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const over = await page.evaluate(({ x, y }) => { const r = globalThis.__game.canvas.getBoundingClientRect(), el = document.elementFromPoint(r.x + (x * r.width) / 480, r.y + (y * r.width) / 480); return el === globalThis.__game.canvas ? null : el?.className; }, BOX);
+    check(over === null, `The old box can't be pressed at UI Scale step ${i}: "${over}" covers it. ROOT CAUSE: a Harbor card grew over the clear column. FIX: cap the card's width in shopOverlay.css, or move OLD_BOX_AT.`);
+  }
+
+  await page.evaluate((save) => localStorage.setItem('jeju-fishing-save-v1', save), SAVE_FINISHED);
+  await page.goto(url);
+  await cont('UpgradeShop');
+  check((await saved()).oldBox === 'open', 'A finished save found the box shut.');
+  check(!early().length, `The ending was downloaded before the box was opened: ${early()}.`);
+  const before = await saved();
+  const progress = ({ oldBox: _box, resumeAt: _at, ...rest }) => JSON.stringify(rest);
+  // On a slow connection, pressing something else calls the box off.
+  const lazy = (u) => holds.includes(u.pathname.split('/').pop()) && u.pathname.endsWith('.js');
+  await page.route(lazy, async (r) => { await new Promise((ok) => { setTimeout(ok, 1200); }); await r.continue(); });
+  const arrived = page.waitForResponse((r) => lazy(new URL(r.url())));
+  await pressBox();
+  await click(/^Pier Activities/);
+  await (await arrived).finished();
+  await page.waitForTimeout(400);
+  check(await page.locator('.keepbox').count() === 0, 'The box opened on top of Pier Activities. ROOT CAUSE: it opened when its download finished, whatever was pressed meanwhile. FIX: openBox() in UpgradeShopScene.ts drops a pending open on any other press.');
+  await page.unroute(lazy);
+  await page.keyboard.press('Escape');
+
+  await pressBox();
+  await page.locator('.keepbox').waitFor();
+  await page.waitForFunction(() => document.fonts.check('24px "Nothing You Could Do"'));
+  await page.waitForTimeout(500);
+  await shot('tackle-box-open');
+  const label = () => page.locator('.keep--photo').getAttribute('aria-label');
+  check(await label() === 'Photo', `The photo gives its message away before it is turned over: ${JSON.stringify(await label())}.`);
+  await page.locator('.keep--photo').click();
+  await click('Turn it over');
+  const written = await page.locator('.keep-writing').textContent();
+  check(written === 'Let’s Retire here together… 20 Feb 2020' && (await label()).endsWith(written), `The back of the photo says ${JSON.stringify(written)}, and reads aloud as ${JSON.stringify(await label())}.`);
+  await page.waitForTimeout(900); // the photo has finished turning
+  const fits = await page.evaluate(() => { const card = document.querySelector('.keep-back'); return [...card.querySelectorAll('.keep-writing span')].every((s) => { const r = document.createRange(); r.selectNodeContents(s); const t = r.getBoundingClientRect(), c = card.getBoundingClientRect(); return t.left > c.left && t.right < c.right && t.top > c.top && t.bottom < c.bottom; }); });
+  check(fits, 'The writing runs off the back of the photo. ROOT CAUSE: the text is sized for one font. FIX: size .keep-writing in ending.css to fit the card.');
+  await shot('tackle-box-back');
+  await page.locator('.keep--photo').click();
+  check(await page.locator('.keep--photo').getAttribute('aria-pressed') === 'false' && await label() === 'Photo', "Pressing the back of the photo didn't put it down.");
+  await page.locator('.keep--necklace').focus();
+  await page.keyboard.press('Space');
+  check(await page.locator('.keep--necklace').getAttribute('aria-pressed') === 'true', "Space didn't pick up the necklace. ROOT CAUSE: onKey() cancels Space, so a button never clicks itself. FIX: click the focused button in boxOverlay.ts.");
+  await page.getByRole('button', { name: 'Not yet' }).dblclick({ delay: 40 });
+  await page.locator('.keepbox').waitFor({ state: 'detached' });
+  await page.waitForTimeout(300);
+  const under = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"]')].filter((d) => d.offsetParent !== null).map((d) => d.getAttribute('aria-label') ?? d.className));
+  check(!under.length && await page.evaluate(() => globalThis.__game.scene.isActive('UpgradeShop')), `A double click on "Not yet" also pressed the Harbor behind it: ${JSON.stringify(under)}. ROOT CAUSE: the box's layer went away on the first click. FIX: close() in boxOverlay.ts keeps covering the Harbor for LID_SEC.`);
+  await pressBox();
+  await click('Set sail');
+
+  await scene('Voyage');
+  // Hold the clock in the middle of the night.
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Voyage').clock = 31; });
+  await page.waitForTimeout(400);
+  await shot('palawan-voyage');
+  const partway = await saved();
+  check(partway.resumeAt === 'harbor' && partway.oldBox === 'open', `Quitting partway would resume at ${partway.resumeAt} with the box ${partway.oldBox}.`);
+  await page.reload();
+  await cont('UpgradeShop');
+  await pressBox();
+  await click('Set sail');
+  await scene('Voyage');
+  await page.keyboard.down('Space');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('Space');
+  check(await page.evaluate(() => globalThis.__game.scene.getScene('Voyage').leaving) === false, 'A short press skipped the crossing. It takes a two-second hold.');
+  await page.keyboard.down('Space');
+  await scene('Cove');
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(600);
+  await shot('palawan-cove');
+  const ashore = await saved();
+  check(ashore.resumeAt === 'shore' && ashore.oldBox === 'sailed' && progress(ashore) === progress(before), 'Sailing changed something besides the box and where Continue picks up.');
+  await page.reload();
+  await cont('Cove');
+
+  // Lie down, get up, then the photo by the door, the credits and home.
+  const cove = (fn, arg) => page.waitForFunction(fn, arg);
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 236; });
+  await page.locator('.cove-act').focus();
+  await page.keyboard.press('Space');
+  check(await page.evaluate(() => globalThis.__game.scene.getScene('Cove').walk.mode) === 'sit', "Space on the focused button did nothing. ROOT CAUSE: onKey() cancels Space, so a button never clicks itself. FIX: click the focused button in the scene's key handler.");
+  await click(/^Get up/);
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 420; });
+  await click(/^Look at the photo/);
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 8; });
+  await page.waitForTimeout(300);
+  await shot('palawan-photo');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 11; });
+  await cove(() => globalThis.__game.scene.getScene('Cove').act === 'credits');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').clock = 15; });
+  await page.waitForTimeout(200);
+  await shot('palawan-credits');
+  const act = () => page.evaluate(() => globalThis.__game.scene.getScene('Cove').act);
+  const onHome = async (when) => {
+    const got = await page.waitForFunction(() => document.activeElement?.textContent === 'Sail home', null, { timeout: 5000 }).then(() => true, () => false);
+    check(got, `"Sail home" has no keyboard focus ${when}. ROOT CAUSE: CoveScene still counts a key as down, or didn't ask for focus again. FIX: clear \`pressing\` whenever the scene can miss a key-up, and reset \`chosen\` while paused.`);
+  };
+  for (const key of ['Space', 'Enter', 'NumpadEnter']) {
+    await page.evaluate(() => globalThis.__game.scene.getScene('Cove').roll());
+    // Each further down() is a key repeat, as a keyboard sends while a key is held.
+    const until = Date.now() + 15000;
+    while (await act() === 'credits' && Date.now() < until) { await page.keyboard.down(key); await page.waitForTimeout(50); }
+    for (let i = 0; i < 6; i++) { await page.keyboard.down(key); await page.waitForTimeout(50); }
+    await page.keyboard.up(key);
+    check(await act() === 'choice', `Skipping the credits with ${key} ended at "${await act()}", expected the choice. ROOT CAUSE: "Sail home" took focus while the key was still down, and its repeat pressed it. FIX: focus the choice only once every key in PRESS_KEYS is up.`);
+    await onHome(`after skipping with ${key}`);
+    if (key === 'NumpadEnter') break;
+    await click('Stay a while');
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  await page.keyboard.press('Escape');
+  await onHome('after a pause');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Fish Journal' }).focus();
+  await page.keyboard.down('Enter');
+  await scene('FishJournal');
+  await page.keyboard.up('Enter'); // the Cove is paused by now, so it never hears this
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !globalThis.__game.scene.isActive('FishJournal') && globalThis.__game.scene.isActive('Cove'));
+  await page.keyboard.press('Escape');
+  await onHome('after the Journal, opened with Enter');
+  await page.getByRole('button', { name: 'Stay a while' }).focus();
+  await page.keyboard.press('Space');
+  await cove(() => globalThis.__game.scene.getScene('Cove').act === 'here');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('Cove').walk.x = 84; });
+  await click(/^Sail home/);
+  await scene('UpgradeShop');
+  const home = await saved();
+  check(progress(home) === progress(before), 'Coming home changed something besides the box and where Continue picks up.');
+  await click(/^Head out/);
+  await scene('Fishing');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -778,7 +947,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY1, 'box', boxJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

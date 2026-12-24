@@ -75,6 +75,7 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v12 -> v13: adds `oldBox`. Nothing moves: fromSave() starts it shut, and the next Harbor visit checks it.
  * v11 -> v12: adds the Pier Sunset Restaurant and its Full Bar. Nothing moves: fromSave() starts with neither owned.
  * v10 -> v11: adds the cat's expression (fromSave() starts it at Normal) and `bakedBefore`. The derby scores one best cast per ring, so gold
  * went from 1,750 points to 1,400 and best scores shrink with it.
@@ -130,6 +131,7 @@ export function migrate(raw: unknown): SaveData {
   // v10 -> v11: the derby scores one cast per ring, so its best possible score fell from 1,950 and gold from 1,750 to 1,400.
   if (version < 11) d.derbyBestScore = Math.round(Math.min(1950, Math.max(0, Number(d.derbyBestScore) || 0)) * (1400 / 1750));
   // v11 -> v12: the restaurant is new. Nothing moves: a missing `sushiOwned` or `hasFullBar` means not bought.
+  // v12 -> v13: `oldBox` is new. Nothing moves: a missing one means shut.
   d.version = SAVE_VERSION;
   return d;
 }
