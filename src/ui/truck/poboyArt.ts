@@ -1,9 +1,10 @@
 // The Food Truck's rolls and what goes on them: tonight's rolls on their cooling rack, the split roll on a prep board, and
-// a Po'Boy as it is built (filling, garnish, sauce). Rolls are painted pale and tinted, so one texture covers every batch.
+// a Po'Boy as it is built (filling, garnish, sauce). Rolls are painted pale and dyed for each batch.
 import Phaser from 'phaser';
 import { GARNISH_COLORS, SAUCE_COLORS, type Garnish, type Sauce } from '../../config/truckData';
 import { fishTexture } from '../../config/fishData';
 import { lerpRGB, rgb } from '../art';
+import { dyed } from '../dye';
 import { Px, hash } from '../hallabong/px';
 import { CRITTER, ensureTrapSprites } from '../traps/critters';
 import type { BreadLook } from './bakeArt';
@@ -24,7 +25,7 @@ const INK = 0x3a2418;
 
 const mix = (a: number, b: number, t: number): number => { const c = lerpRGB(rgb(a), rgb(b), Math.max(0, Math.min(1, t))); return (c[0] << 16) | (c[1] << 8) | c[2]; };
 
-/** A whole hoagie roll, side on: a long dome with three scores across the top. Painted near white for tinting. */
+/** A whole hoagie roll, side on: a long dome with three scores across the top. Painted near white for dyeing. */
 function paintRoll(): Px {
   const p = new Px(ROLL_W, 12);
   for (let y = 0; y < 12; y++) for (let x = 0; x < ROLL_W; x++) {
@@ -138,10 +139,10 @@ export function ensureBreadTextures(scene: Phaser.Scene): void {
 const FRIED = 0xf2b868;
 export const SHRIMP_TEXTURE = CRITTER.shrimp;
 
-/** A whole roll: tinted crust, glossy from a Golden Batch and floury from the others. */
+/** A whole roll: dyed crust, glossy from a Golden Batch and floury from the others. */
 function rollSprite(scene: Phaser.Scene, x: number, y: number, bread: BreadLook): Phaser.GameObjects.Container {
   return scene.add.container(x, y, [
-    scene.add.image(0, 0, ROLL_KEY).setTint(bread.tint),
+    scene.add.image(0, 0, dyed(scene, ROLL_KEY, bread.tint)),
     scene.add.image(0, 0, bread.golden ? ROLL_GLOSS_KEY : ROLL_FLOUR_KEY).setAlpha(bread.golden ? 1 : 0.8),
   ]);
 }
@@ -193,14 +194,14 @@ export class PoBoyView {
     const { bread } = look;
     this.root.setVisible(!!bread);
     if (!bread) return;
-    this.back.setTint(bread.tint);
-    this.front.setTint(bread.tint);
+    this.back.setTexture(dyed(this.scene, BACK_KEY, bread.tint));
+    this.front.setTexture(dyed(this.scene, FRONT_KEY, bread.tint));
     for (const g of this.gloss) g.setVisible(bread.golden);
     this.filling.removeAll(true);
     if (look.filling === 'shrimp') {
-      for (let k = 0; k < 3; k++) this.filling.add(this.scene.add.image(-10 + k * 10, -2 + (k % 2), SHRIMP_TEXTURE).setScale(0.6).setTint(FRIED).setFlipX(k === 1));
+      for (let k = 0; k < 3; k++) this.filling.add(this.scene.add.image(-10 + k * 10, -2 + (k % 2), dyed(this.scene, SHRIMP_TEXTURE, FRIED)).setScale(0.6).setFlipX(k === 1));
     } else if (look.filling) {
-      const img = this.scene.add.image(0, -2, fishTexture(look.filling)).setTint(FRIED);
+      const img = this.scene.add.image(0, -2, dyed(this.scene, fishTexture(look.filling), FRIED));
       img.setScale(Math.min(28 / img.width, 9 / img.height));
       this.filling.add(img);
     }

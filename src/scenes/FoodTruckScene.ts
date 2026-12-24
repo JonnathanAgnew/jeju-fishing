@@ -24,6 +24,7 @@ import { glassPanel, goTo, money, onKey, onKeyUp, text } from '../ui/widgets';
 import { fillJug, jugFull, jugLevel, newJug, type Jug } from '../ui/cooking/juicerStand';
 import { BOARD, BREAD_RACK, GUEST_FEET_Y, SEAT_X, SMOOTHIE_AT, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import { COLD_RAIL, TruckArt } from '../ui/truck/truckArt';
+import { dyed } from '../ui/dye';
 import { Puffs, breadLook, type BreadLook } from '../ui/truck/bakeArt';
 import type { BakeCard } from '../ui/truck/bakeCard';
 import { BakeView } from '../ui/truck/bakeView';
@@ -503,7 +504,7 @@ export class FoodTruckScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
-        if (plate.bread > 0) this.popTip(tx, plate.bread, ROLL_KEY, 107, this.bread!.tint);
+        if (plate.bread > 0) this.popTip(tx, plate.bread, dyed(this, ROLL_KEY, this.bread!.tint), 107);
         if (plate.smoothie > 0 && this.jug) this.popTip(tx, plate.smoothie, smoothieCupTexture(this, this.jug.fruit, this.jug.mix), 88);
         showAwards(this, awards);
       },
@@ -532,8 +533,8 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   /** A flat tip pops up by the guest with a picture of what earned it. */
-  private popTip(x: number, tip: number, key: string, y: number, tint = 0xffffff): void {
-    const icon = this.add.image(0, 0, key).setOrigin(0, 0.5).setTint(tint);
+  private popTip(x: number, tip: number, key: string, y: number): void {
+    const icon = this.add.image(0, 0, key).setOrigin(0, 0.5);
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;

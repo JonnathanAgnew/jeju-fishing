@@ -1,6 +1,7 @@
 // The light on the guest whose fish is selected: a beam from their ticket, a ring at their feet and a
 // marker overhead, all in their seat's color. Phaser objects, so 3D and 2D Lite show the same thing.
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import { dyed } from '../dye';
 
 // Guests are drawn at 2x. Art at the same scale with odd widths lands on their pixel grid.
 const SCALE = 2;
@@ -50,9 +51,11 @@ function makeTextures(scene: Phaser.Scene): void {
 
 export class GuestSpotlight {
   private readonly parts: Phaser.GameObjects.Image[];
+  private readonly keys = [BEAM.key, RING.key, RING.key, MARKER.key];
+  private color = -1;
   private readonly marker: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, private readonly feetY: number) {
+  constructor(private readonly scene: Phaser.Scene, private readonly feetY: number) {
     makeTextures(scene);
     const add = (key: string, y: number, depth: number, scale = SCALE) => scene.add.image(0, y, key).setOrigin(0.5, 1).setScale(scale).setDepth(depth).setVisible(false);
     // The ring's near half passes in front of the guest's shoes, the rest stays behind them.
@@ -70,7 +73,11 @@ export class GuestSpotlight {
   show(x: number | null, color: number, t: number): void {
     for (const p of this.parts) {
       p.setVisible(x !== null);
-      if (x !== null) p.setX(x).setTint(color);
+      if (x !== null) p.setX(x);
+    }
+    if (x !== null && color !== this.color) {
+      this.color = color;
+      this.parts.forEach((p, i) => p.setTexture(dyed(this.scene, this.keys[i], color)));
     }
     this.marker.setY(this.feetY - MARKER_UP - (Math.floor(t * BOB_PER_S) % 2));
   }

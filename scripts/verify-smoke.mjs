@@ -21,6 +21,9 @@ const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySele
 const GUEST_WAIT_MINUTES = 5;
 const UI_SCALES = 4;
 
+/** Golden-brown crust, as opposed to raw dough or gray. */
+const isBrown = ([r, g, b]) => r > g && g > b && r - b > 70;
+
 /** Order pills on visible tickets that wrap or overflow, and with `equal`, ones that don't share one row and width. */
 const badPills = (page, ticket, pill, equal = false) => page.evaluate(([t, p, same]) => [...document.querySelectorAll(`${t}:not([hidden])`)].flatMap((el) => {
   const pills = [...el.querySelectorAll(p)], first = pills[0]?.getBoundingClientRect();
@@ -30,6 +33,11 @@ const badPills = (page, ticket, pill, equal = false) => page.evaluate(([t, p, sa
     return q.scrollWidth > q.clientWidth || lines.size > 1 || (same && (Math.abs(b.top - first.top) > 1 || Math.abs(b.width - first.width) > 1.5));
   }).map((q) => q.textContent);
 }), [ticket, pill, equal]);
+
+/** The color the game drew at a world point, whichever renderer it runs on. */
+const colorAt = (page, x, y, freeze = false) => page.evaluate(([px, py, stop]) => new Promise((done) => {
+  globalThis.__game.renderer.snapshotPixel(px * 2, py * 2, (c) => { if (stop) globalThis.__game.loop.sleep(); done([c.red, c.green, c.blue]); });
+}), [x, y, freeze]);
 
 /** Move to the next UI Scale through the pause menu, as a player does. */
 async function nextUiScale(page) {
@@ -308,6 +316,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   const order = await page.evaluate(() => {
     const o = globalThis.__game.scene.getScene('FoodTruck').night.seats[0].order;
     o.sauce = 'Hallabong Tartar';
+    o.garnish = 'None';
     return o;
   });
   await page.locator('.truck-ticket.seat-0').click();
@@ -333,6 +342,8 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await exact('Done');
   await page.waitForTimeout(400);
   await shot('truck-service');
+  const roll = await colorAt(page, 24, 158);
+  check(isBrown(roll), `A Golden Batch roll is drawn in rgb(${roll}), not golden brown. ROOT CAUSE: it is colored with a tint, which Phaser ignores without WebGL. FIX: use dyed() from src/ui/dye.ts.`);
 
   await exact('Serve');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
@@ -376,11 +387,14 @@ async function bakeGoldenBatch({ page, shot }) {
   await bake(() => globalThis.__game.scene.getScene('FoodTruck').night.bake.step === 'bake');
   await page.keyboard.up('Space');
   await press();
-  await bake(() => { const ready = globalThis.__game.scene.getScene('FoodTruck').night.bake.crust >= 63; if (ready) globalThis.__game.loop.sleep(); return ready; });
+  // Freeze on the first golden frame, with the color of a loaf in it: the band only lasts 0.7 s.
+  await bake(() => globalThis.__game.scene.getScene('FoodTruck').night.bake.crust >= 63);
+  const loaf = await colorAt(page, 40, 200, true);
   await still('truck-bake');
   await press();
   await page.waitForFunction(() => globalThis.__state.batchTonight);
   const batch = await page.evaluate(() => { const b = globalThis.__game.scene.getScene('FoodTruck').night.bake; return { score: b.score, folds: b.folds, cuts: b.cuts, pulls: b.pulls, tonight: globalThis.__state.batchTonight }; });
+  check(isBrown(loaf), `A loaf in the golden band is drawn in rgb(${loaf}), not golden brown. ROOT CAUSE: it is colored with a tint, which Phaser ignores without WebGL. FIX: use dyed() from src/ui/dye.ts.`);
   check(batch.score >= 4.5 && batch.tonight === 'golden', `Pressing on every mark did not bake a Golden Batch: ${JSON.stringify(batch)}`);
 }
 
@@ -424,10 +438,13 @@ async function eveningJourney({ page, scene, shot, click, url }) {
   await click(/Continue/);
   await scene('UpgradeShop');
   await click(/Serve tonight at Beach Grill/);
+  await page.evaluate(() => { globalThis.__state.day = 6; }); // the first 120-second morning
   await page.locator('.head-out').click();
   await scene('Transition');
   await page.keyboard.press('Space');
   await scene('Fishing');
+  const news = await page.locator('.fh-brief__news').innerText();
+  check(news.includes('120 seconds'), `The Day 6 briefing doesn't announce the longer day: "${news}"`);
   await page.keyboard.press('Space'); // close the briefing
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
   // Bring some favorites (Tier 1 today) and some plain Tier 2 fish into view together, still and clear of the hook.
@@ -460,16 +477,27 @@ async function eveningJourney({ page, scene, shot, click, url }) {
   await page.keyboard.press('Space');
   await scene('Cooking');
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
-  await page.evaluate(() => { for (const g of globalThis.__game.scene.getScene('Cooking').seats) Object.assign(g.order, { doneness: 'Well-Blackened', seasoning: 'Garlic & Herb', topping: 'Tartar Sauce' }); });
+  await page.evaluate(() => { for (const g of globalThis.__game.scene.getScene('Cooking').seats) Object.assign(g.order, { doneness: 'Well-Blackened', seasoning: 'Salt & Pepper', topping: 'Tartar Sauce' }); });
   await page.locator('.cook-ticket').nth(0).click();
   await page.waitForTimeout(500); // two quick clicks would serve
   await page.locator('.cook-ticket').nth(1).click();
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(500);
+  const lit = async (x) => {
+    const at = await page.evaluate(() => { const r = document.querySelector('canvas').getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+    await page.mouse.click(at.x + x * at.k, at.y + 100 * at.k);
+    await page.waitForTimeout(500);
+    return page.evaluate(() => [...document.querySelectorAll('.cook-ticket')].findIndex((t) => t.classList.contains('is-lit')));
+  };
+  const clicked = [await lit(84), await lit(240)];
+  check(clicked.join() === '0,1', `Clicking the first and second guests lit tickets ${clicked}, expected 0,1.`);
+  await page.waitForFunction(() => document.getAnimations().every((a) => !(a instanceof CSSTransition)));
   const link = await page.evaluate(() => {
     const s = globalThis.__game.scene.getScene('Cooking');
     return { tickets: [...document.querySelectorAll('.cook-ticket')].map((t) => (t.classList.contains('is-lit') ? 'lit' : t.classList.contains('is-dim') ? 'dim' : 'plain')), marks: s.spotlight.parts.map((p) => p.visible && Math.round(p.x)) };
   });
   check(link.tickets.join() === 'dim,lit,dim' && link.marks.every((x) => x === 240), `Selecting the second guest's fish lit the wrong things: ${JSON.stringify(link)}`);
+  const ring = await colorAt(page, 240, await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').spotlight.parts[2].y - 1));
+  check(ring[0] > 180 && ring[0] - ring[2] > 100, `The ring under the second guest is rgb(${ring}), not their seat's orange. ROOT CAUSE: it is colored with a tint, which Phaser ignores without WebGL. FIX: use dyed() from src/ui/dye.ts.`);
   await shot('ticket-link');
   for (let i = 0; i < UI_SCALES; i++) {
     const cut = [...await cutOff(page, '.cook-ticket:not([hidden]) *'), ...await badPills(page, '.cook-ticket', '.cook-ticket__pill', true)];

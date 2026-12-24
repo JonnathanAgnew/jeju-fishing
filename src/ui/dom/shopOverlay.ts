@@ -323,8 +323,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
 
     return h('article', { class: 'glass card card--rod', 'aria-label': 'Fishing Rod' },
       h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Fishing Rod'), pips(lvl, RODS.length)),
-      h('p', { class: 'card__sub' }, `${rod.name} · level ${rod.level}`),
-      h('p', { class: 'card__perk' }, rodPerk(rod)),
+      h('p', { class: 'card__sub' }, rodPerk(rod)),
       previews,
       h('div', { class: 'card__body' }, grid),
       cta(next, act.buyRod));

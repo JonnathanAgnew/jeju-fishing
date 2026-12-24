@@ -43,6 +43,11 @@ const skipped = {
   message: 'Test switched off. ROOT CAUSE: a skipped or focused test makes npm run verify pass without checking the rule. FIX: fix the code under test, or delete the test in a PR that says why the behavior is gone.',
 };
 
+const deadTint = {
+  selector: "CallExpression[callee.property.name=/^(setTint|setTintFill)$/]",
+  message: "Tint on art whose color means something. ROOT CAUSE: Phaser's Canvas renderer ignores tints, so without WebGL the bread stays raw and the lit guest turns white. FIX: setTexture(dyed(scene, key, color)) from src/ui/dye.ts.",
+};
+
 const only = (files, ...rules) => ({ files, rules: { 'no-restricted-syntax': ['error', ...rules.flat(2)] } });
 const everywhere = [camera, patience];
 
@@ -54,5 +59,6 @@ export default [
   only(['src/render3d/{backdrop,graphicsMode}.ts'], storage, three, everywhere),
   only(['src/state/SaveSystem.ts'], three, set3d, sceneStart, everywhere),
   only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], storage, three, set3d, everywhere),
+  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/cooking/guestSpotlight.ts'], storage, three, set3d, sceneStart, deadClick, deadTint, everywhere),
   only(['tests/**/*.ts'], skipped),
 ];

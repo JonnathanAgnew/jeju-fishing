@@ -1,18 +1,22 @@
 // Pixel art for the Batch Bake: the dough as it's kneaded, the long loaves, the tray and the tools. Dough and loaves are
-// gameplay sprites, drawn over the bench and the oven in 3D and 2D Lite alike. Loaves are painted pale and tinted by
-// crust, so one texture covers the whole bake.
+// gameplay sprites, drawn over the bench and the oven in 3D and 2D Lite alike. Loaves are painted pale and
+// dyed by crust.
 import Phaser from 'phaser';
 import type { BatchId } from '../../config/truckData';
 import { bayer, lerpRGB, rgb } from '../art';
+import { dyed } from '../dye';
 import { Px, clamp01, hash, texture } from '../hallabong/px';
 
 const INK = 0x3a2418;
 
 const mix = (a: number, b: number, t: number): number => { const c = lerpRGB(rgb(a), rgb(b), clamp01(t)); return (Math.round(c[0]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[2]); };
 
+/** Crust between two shades, 0-100: small enough to look smooth, big enough to keep the dyed textures few. */
+const CRUST_STEP = 2;
 /** Loaf colour along the bake, from raw dough (0) to dark (100). Golden brown sits in BAKE.golden. */
 const CRUST_STOPS: [number, number][] = [[0, 0xf8ecd2], [35, 0xf0d39c], [55, 0xe8b25c], [67, 0xdc9036], [82, 0xad6028], [100, 0x6e3e20]];
-export function crustTint(crust: number): number {
+export function crustTint(at: number): number {
+  const crust = Math.round(at / CRUST_STEP) * CRUST_STEP;
   for (let i = 1; i < CRUST_STOPS.length; i++) {
     const [a, ca] = CRUST_STOPS[i - 1], [b, cb] = CRUST_STOPS[i];
     if (crust <= b) return mix(ca, cb, (crust - a) / (b - a));
@@ -121,7 +125,7 @@ export class LoafSprite {
     this.root = scene.add.container(x, y, [shadow, this.crust, ...this.slashes, this.gloss]);
   }
 
-  tint(color: number): this { this.crust.setTint(color); return this; }
+  tint(color: number): this { this.crust.setTexture(dyed(this.root.scene, sizeKey('crust', this.size), color)); return this; }
   /** Slashed at `u` along the loaf, 0-1: that slash first, then its two neighbours. */
   cut(u: number, count = 3): this {
     [0, -1, 1].forEach((side, i) => {
@@ -192,7 +196,7 @@ export class Puffs {
   }
 
   private add(x: number, y: number, depth: number, tint: number, alpha: number, drift: number, rise: [number, number], max: number): void {
-    const s = this.scene.add.image(x, y, 'smoke').setTint(tint).setAlpha(alpha).setDepth(depth).setScale(0.7);
+    const s = this.scene.add.image(x, y, dyed(this.scene, 'smoke', tint)).setAlpha(alpha).setDepth(depth).setScale(0.7);
     this.list.push({ s, vx: Phaser.Math.FloatBetween(-drift, drift), vy: Phaser.Math.FloatBetween(...rise), life: 0, max: max * Phaser.Math.FloatBetween(0.7, 1.1), alpha });
   }
 

@@ -221,6 +221,8 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Derby:** `systems/DerbyCast.ts` plays a round and `systems/DerbyRivals.ts` works out the rivals' whole round when it starts. The day and
   the number of the round seed everything random. A round counts from its first cast. `ui/derby/glassSelector.ts` is the power tube and
   angle dial, and `scene.ringBoxes` holds the rings' bounds it must stay clear of.
+- **Colors without WebGL:** Phaser's Canvas renderer ignores tints. Art whose color carries meaning (the bread, the lit guest) goes through
+  `dyed()` in `ui/dye.ts`, which draws a colored copy of the texture; lint blocks `setTint` there.
 - **Cat expressions:** `paintCat.ts` changes the face only while the eyes are open, and the expression is part of a cat's cache key.
 - **Batch Bake:** rules in `systems/BatchBake.ts`, played in `ui/truck/bakeView.ts` (art in `bakeArt.ts`, the panel in `bakeCard.ts`, the
   window in `windowSash.ts`). `press(since)` takes the time since the last frame, so grades don't depend on the frame rate.

@@ -120,7 +120,6 @@
   color: var(--glass-text-soft);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.shop-ui .card__perk { margin: -0.1em 0 0; font-size: 0.78em; line-height: 1.25; color: var(--glass-text-soft); }
 .shop-ui .pips { display: inline-flex; gap: 0.22em; flex: none; }
 .shop-ui .pips i {
   width: 0.85em; height: 0.42em; border-radius: 999px;
