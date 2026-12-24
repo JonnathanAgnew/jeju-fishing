@@ -1,5 +1,4 @@
-// The two things in the box. These are stand-ins until the owner says what they look like: to change one, repaint it
-// here and it changes everywhere (the box, the cabin window, the door of the house).
+// The two things in the box. Repaint one here and it changes everywhere: the box, the cabin window, the door of the house.
 import { INSCRIPTION_LINES, PHOTO } from '../../config/endingData';
 import { h } from '../dom/UiOverlay';
 import { paintEmptyCove } from './coveArt';
@@ -14,21 +13,26 @@ export function photoPicture(): HTMLCanvasElement {
   return (photo ??= canvasOf(PHOTO.w, PHOTO.h, (ctx) => { ctx.drawImage(paintEmptyCove(), -PHOTO.x * D, -PHOTO.y * D); }));
 }
 
-/** The photo with its white border and the handwriting on it. Sized by its own font-size: 1em = 1/40 of its width. */
+/** The front of the photo, in its white border. Sized by its own font-size: 1em = 1/40 of its width. */
 export function polaroid(): { el: HTMLElement; picture: HTMLElement } {
   const c = document.createElement('canvas'), src = photoPicture();
   c.width = src.width; c.height = src.height;
   c.getContext('2d')!.drawImage(src, 0, 0);
-  const picture = h('div', { class: 'keep-photo' }, c), [line, date] = INSCRIPTION_LINES;
+  const picture = h('div', { class: 'keep-photo' }, c);
+  return { el: h('div', { class: 'keep-polaroid' }, picture), picture };
+}
+/** Its back, with the handwriting. */
+export function polaroidBack(): HTMLElement {
+  const [line, date] = INSCRIPTION_LINES;
   // One text node per line with a real space between, so the words read, copy and are spoken exactly as written.
-  return { el: h('div', { class: 'keep-polaroid' }, picture, h('p', { class: 'keep-writing' }, h('span', {}, line), ' ', h('span', {}, date))), picture };
+  return h('div', { class: 'keep-polaroid keep-back' }, h('p', { class: 'keep-writing' }, h('span', {}, line), ' ', h('span', {}, date)));
 }
 
-/** The pendant: a small plain silver drop. (x, y) is where it hangs from, in canvas pixels; `s` pixels per step. */
+/** The pendant: a little rose heart on a silver ring. (x, y) is where it hangs from, in canvas pixels; `s` pixels per step. */
 export function paintPendant(ctx: Ctx, x: number, y: number, s = 1): void {
-  const rows = ['...ll...', '...d.d..', '...ll...', '..slls..', '.slwlms.', '.slwlms.', 'slwllmms', 'slwllmmd', 'sllllmmd', '.sllmmd.', '..smmd..', '...dd...'];
-  const tone: Record<string, string> = { d: '#4e5568', m: '#8a93a8', s: '#6c7488', l: '#c4ccdc', w: '#ffffff' };
-  rows.forEach((row, j) => [...row].forEach((ch, i) => { if (tone[ch]) { ctx.fillStyle = tone[ch]; ctx.fillRect(Math.round(x + (i - 4) * s), Math.round(y + j * s), s, s); } }));
+  const rows = ['.....l.....', '....l.g....', '....l.g....', '..kk.l.kk..', '.kppklkrrk.', 'kpwwpkrrrmk', 'kpwprrrrrmk', 'kprrrrrrrmk', '.krrrrrrmk.', '..krrrrmk..', '...krrmk...', '....kmk....'];
+  const tone: Record<string, string> = { l: '#eef2fa', g: '#8a93a8', k: '#7d2746', m: '#c9486f', r: '#ef6f93', p: '#ffa3ba', w: '#fff4f6' };
+  rows.forEach((row, j) => [...row].forEach((ch, i) => { if (tone[ch]) { ctx.fillStyle = tone[ch]; ctx.fillRect(Math.round(x + (i - 5) * s), Math.round(y + j * s), s, s); } }));
 }
 
 /** A thin chain through three points, drawn link by link. */
@@ -53,7 +57,7 @@ export function paintNecklace(held: boolean): HTMLCanvasElement {
     return c;
   }
   // Tossed down in a loose loop with the pendant at the front.
-  ctx.globalAlpha = 0.35; stroke(ctx, [[46, 62], [2, 50], [20, 22]], 2, 2, '#1c141c'); stroke(ctx, [[52, 62], [98, 40], [66, 18]], 2, 2, '#1c141c'); ctx.fillStyle = '#1c141c'; ctx.beginPath(); ctx.ellipse(51, 76, 8, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.35; stroke(ctx, [[46, 62], [2, 50], [20, 22]], 2, 2, '#1c141c'); stroke(ctx, [[52, 62], [98, 40], [66, 18]], 2, 2, '#1c141c'); ctx.fillStyle = '#1c141c'; ctx.beginPath(); ctx.ellipse(51, 76, 11, 10, 0, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
   paintChain(ctx, [46, 60], [2, 48], [20, 20]); paintChain(ctx, [20, 20], [34, 6], [48, 13]); paintChain(ctx, [50, 60], [96, 38], [64, 16]); paintChain(ctx, [64, 16], [56, 11], [47, 13]);
   paintPendant(ctx, 48, 60, 2);
   return c;

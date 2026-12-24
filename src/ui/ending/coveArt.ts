@@ -252,7 +252,6 @@ function drawPinned(ctx: Ctx, photo: HTMLCanvasElement, x: number, y: number): v
   ctx.fillStyle = 'rgba(20,14,20,0.45)'; ctx.fillRect(x + 1, y + 2, w, h);
   ctx.fillStyle = '#f6efe0'; ctx.fillRect(x, y, w, h);
   ctx.imageSmoothingEnabled = true; ctx.drawImage(photo, x + 2, y + 2, w - 4, w - 4); ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = '#4a4a62'; ctx.fillRect(x + 4, y + h - 4, w - 9, 1);
   ctx.fillStyle = '#c23a34'; ctx.fillRect(x + w / 2 - 1, y - 1, 2, 2);
 }
 

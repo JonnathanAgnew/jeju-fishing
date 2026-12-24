@@ -39,23 +39,35 @@
 @keyframes keep-swing { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
 
 /* ---------- The photo ------------------------------------------------------------------------------- */
+/* Two faces of one card, back to back. */
+.keep-card { position: relative; transform-style: preserve-3d; transition: transform 620ms cubic-bezier(0.4, 0.1, 0.3, 1); }
+.keep-card .keep-polaroid { backface-visibility: hidden; }
+.keep-card .keep-back { position: absolute; inset: 0; padding: 0; display: grid; place-content: center; transform: rotateY(180deg); }
+.keep--photo { perspective: 160em; }
+.keep--photo.is-turned .keep-card { transform: rotateY(180deg); }
+.keepbox-stage .keep-turn { position: absolute; z-index: 3; left: calc(522 * var(--px)); top: calc(300 * var(--px)); white-space: nowrap; }
+.keepbox-stage .keep-turn[hidden] { display: none; }
 .keep-polaroid {
-  width: 40em; padding: 2em 2em 0;
+  width: 40em; height: 45em; padding: 2em 2em 0; box-sizing: border-box;
   background: linear-gradient(168deg, #fbf6ea 0%, #f1e8d4 70%, #e6d9c0 100%);
   box-shadow: 0 0.2em 0.5em rgba(10, 6, 14, 0.45), 0 1.2em 2.4em -0.6em rgba(10, 6, 14, 0.6);
 }
+/* The back has yellowed more than the front, with a damp mark in one corner. */
+.keep-back { background: radial-gradient(circle at 88% 90%, transparent 5.6em, rgba(150, 112, 62, 0.2) 6em, transparent 6.9em), linear-gradient(200deg, #f3e8d0 0%, #ead9b8 70%, #dcc79f 100%); }
 .keep-photo { width: 36em; height: 36em; overflow: hidden; background: #2b2430; }
 .keep-photo canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+/* Smaller than its own pixels here, where nearest-pixel scaling turns the dithered sky into plaid. */
+.keepbox .keep-photo canvas { image-rendering: auto; }
 .keep-writing {
-  margin: 0; padding: 0.24em 0 0.36em;
-  font: 400 2.72em/1.12 'Nothing You Could Do', 'Segoe Print', 'Bradley Hand', cursive;
+  margin: 0; transform: rotate(-3deg);
+  font: 400 2.72em/1.5 'Nothing You Could Do', 'Segoe Print', 'Bradley Hand', cursive;
   color: #2a2f4e; -webkit-text-stroke: 0.022em #2a2f4e;
   text-align: center; white-space: nowrap;
 }
 .keep-writing span { display: block; }
 
 @media (prefers-reduced-motion: reduce) {
-  .keep, .keepbox-tin, .keep--necklace canvas { transition: none; animation: none !important; }
+  .keep, .keep-card, .keepbox-tin, .keep--necklace canvas { transition: none; animation: none !important; }
 }
 
 /* ---------- Hold to skip ----------------------------------------------------------------------------- */
@@ -98,8 +110,6 @@
   clip-path: polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 2em 2em, 38em 2em, 38em 38em, 2em 38em, 2em 2em);
 }
 .cove-photo .keep-photo { background: none; }
-.cove-photo .keep-writing { height: 7em; font-size: 1em; }
-.cove-photo .keep-writing span { font-size: 2.72em; }
 
 .cove-credits {
   position: absolute; inset: 0; overflow: hidden;

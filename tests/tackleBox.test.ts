@@ -232,6 +232,7 @@ describe('the cove', () => {
     expect(PHOTO.y).toBeGreaterThanOrEqual(PHOTO_VIEW.y);
     expect(PHOTO.x + PHOTO.w).toBeLessThanOrEqual(PHOTO_VIEW.x + PHOTO_VIEW.w);
     expect(PHOTO.y + PHOTO.h).toBeLessThanOrEqual(PHOTO_VIEW.y + PHOTO_VIEW.h);
-    for (const x of [COVE.spots.photo, COVE.spots.cat]) expect(x < PHOTO.x || x > PHOTO.x + PHOTO.w).toBe(true);
+    expect(COVE.spots.photo).toBeGreaterThan(PHOTO_VIEW.x + PHOTO_VIEW.w);
+    expect(COVE.cat.foot - COVE.cat.nap, 'the sleeping cat is below the picture').toBeGreaterThanOrEqual(PHOTO.y + PHOTO.h);
   });
 });

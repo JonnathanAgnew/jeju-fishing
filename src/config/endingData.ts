@@ -7,6 +7,7 @@ export const INSCRIPTION = 'Let’s Retire here together… 20 Feb 2020';
 export const INSCRIPTION_LINES: [string, string] = ['Let’s Retire here together…', '20 Feb 2020'];
 
 export const SAIL_LABEL = 'Set sail';
+export const TURN_LABEL = 'Turn it over';
 export const STAY_LABEL = 'Not yet';
 
 // ---------- the crossing ----------
@@ -40,13 +41,15 @@ export const COVE = {
   bobber: { x: 9, y: 238 },
   /** Two palms, the line their hammock hangs on, and how far it sags. */
   palms: [212, 279],
+  /** Where the cat's paws are, and how tall it is asleep. */
+  cat: { foot: 228, nap: 14 },
   hammock: { x0: 215, x1: 276, y: 199, sag: 12 },
   house: { x: 352, floor: 215, w: 106, door: 392, frame: { x: 409, y: 188 } },
 };
-/** The piece of the cove that the photo shows. Nobody is in it. */
-export const PHOTO = { x: 197, y: 115, w: 96, h: 96 };
-/** What you see from the door with the photo held up: camera zoom 4, with the photo in the middle. */
-export const PHOTO_VIEW = { x: 125, y: 97, w: 240, h: 135 };
+/** The piece of the cove that the photo shows: the sunset between the palms, over the hammock. Nobody is in it. */
+export const PHOTO = { x: 170, y: 60, w: 152, h: 152 };
+/** What you see from the door with the photo held up. It stops short of the door, so you aren't in your own view. */
+export const PHOTO_VIEW = { x: 60, y: 45, w: 360, h: 202.5 };
 
 /** Looking at the photo by the door, in seconds: the camera leans in, the photo fades into the real view, a pause, back. */
 export const LOOK = { lean: 2.4, hold: 1.8, melt: 2.6, rest: 2.2, back: 2.2 };

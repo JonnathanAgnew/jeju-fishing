@@ -293,7 +293,7 @@ export class CoveScene extends Phaser.Scene {
     this.step = step;
     this.hearts = this.hearts.filter((p) => p.t < 1.3);
     const near = Math.abs(w.x - COVE.spots.cat) < 46 || this.hearts.length > 0, t = this.t, happy = this.hearts.length > 0;
-    drawCat(this.catPen.clear(), buildCat(state.catCosmetics), { ...idle(t), body: near ? 'sit' : 'nap', eyes: happy ? 'happy' : !near || t % 4.3 < 0.16 ? 'shut' : 'open', blush: happy, look: near ? (w.x > COVE.spots.cat ? 1 : -1) : 0 }, COVE.spots.cat, 228);
+    drawCat(this.catPen.clear(), buildCat(state.catCosmetics), { ...idle(t), body: near ? 'sit' : 'nap', eyes: happy ? 'happy' : !near || t % 4.3 < 0.16 ? 'shut' : 'open', blush: happy, look: near ? (w.x > COVE.spots.cat ? 1 : -1) : 0 }, COVE.spots.cat, COVE.cat.foot);
     const g = this.pen.clear();
     for (const p of this.hearts) if (p.t > 0) drawHeart(g, p.x, 200 - p.t * 12, 1 - p.t / 1.3);
     if (w.mode === 'fish' || this.fish) this.drawLine(g, t);

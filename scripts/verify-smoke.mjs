@@ -824,13 +824,20 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await pressBox();
   await page.locator('.keepbox').waitFor();
   await page.waitForFunction(() => document.fonts.check('24px "Nothing You Could Do"'));
+  await page.waitForTimeout(500);
+  await shot('tackle-box-open');
+  const label = () => page.locator('.keep--photo').getAttribute('aria-label');
+  check(await label() === 'Photo', `The photo gives its message away before it is turned over: ${JSON.stringify(await label())}.`);
+  await page.locator('.keep--photo').click();
+  await click('Turn it over');
   const written = await page.locator('.keep-writing').textContent();
-  check(written === 'Let’s Retire here together… 20 Feb 2020', `The photo says ${JSON.stringify(written)}.`);
-  for (let i = 0; i < 2; i++) {
-    const cut = await page.evaluate(() => { const card = document.querySelector('.keep-polaroid'), text = card.querySelector('.keep-writing'); return text.scrollWidth > text.clientWidth || text.offsetTop + text.offsetHeight > card.clientHeight; });
-    check(!cut, 'The writing runs off the photo. ROOT CAUSE: the text is sized for one font. FIX: size .keep-writing in ending.css to fit the border.');
-    if (i === 0) { await page.waitForTimeout(500); await shot('tackle-box-open'); await page.locator('.keep--photo').click(); await page.waitForTimeout(500); }
-  }
+  check(written === 'Let’s Retire here together… 20 Feb 2020' && (await label()).endsWith(written), `The back of the photo says ${JSON.stringify(written)}, and reads aloud as ${JSON.stringify(await label())}.`);
+  await page.waitForTimeout(900); // the photo has finished turning
+  const fits = await page.evaluate(() => { const card = document.querySelector('.keep-back'); return [...card.querySelectorAll('.keep-writing span')].every((s) => { const r = document.createRange(); r.selectNodeContents(s); const t = r.getBoundingClientRect(), c = card.getBoundingClientRect(); return t.left > c.left && t.right < c.right && t.top > c.top && t.bottom < c.bottom; }); });
+  check(fits, 'The writing runs off the back of the photo. ROOT CAUSE: the text is sized for one font. FIX: size .keep-writing in ending.css to fit the card.');
+  await shot('tackle-box-back');
+  await page.locator('.keep--photo').click();
+  check(await page.locator('.keep--photo').getAttribute('aria-pressed') === 'false' && await label() === 'Photo', "Pressing the back of the photo didn't put it down.");
   await page.locator('.keep--necklace').focus();
   await page.keyboard.press('Space');
   check(await page.locator('.keep--necklace').getAttribute('aria-pressed') === 'true', "Space didn't pick up the necklace. ROOT CAUSE: onKey() cancels Space, so a button never clicks itself. FIX: click the focused button in boxOverlay.ts.");
@@ -905,8 +912,9 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await onHome('after a pause');
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Fish Journal' }).focus();
-  await page.keyboard.press('Enter');
+  await page.keyboard.down('Enter');
   await scene('FishJournal');
+  await page.keyboard.up('Enter'); // the Cove is paused by now, so it never hears this
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !globalThis.__game.scene.isActive('FishJournal') && globalThis.__game.scene.isActive('Cove'));
   await page.keyboard.press('Escape');

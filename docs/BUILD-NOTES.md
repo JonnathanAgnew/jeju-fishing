@@ -253,6 +253,7 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   `preloadBackdrops()` fetches every one it knows. Lazy modules get plain names, since Vite names built files after them. The smoke run checks
   file names, file contents and what the browser downloads.
 - **Photo and necklace** are painted in `ui/ending/keepsakes.ts` and used everywhere from there: the box, the cabin window and the wall by the door.
+  The message is only on the photo's back (`polaroidBack()`), which the box shows when the photo is turned over.
   The photo is painted from the cove's own layout, and `PHOTO_VIEW` moves the camera until the scene behind it lines up.
 - **Scenes** `VoyageScene` and `CoveScene` run on their own `clock`. Their 3D sets are in `render3d/screens/crossing.ts` and `cove.ts`, loaded
   together through `render3d/Extras3D.ts`.
