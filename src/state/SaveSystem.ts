@@ -126,6 +126,7 @@ export function migrate(raw: unknown): SaveData {
     d.shrimpStock = Math.min(SHRIMP.stockMax, Math.max(0, Math.floor(Number(logged)) || 0));
   }
   // v9 -> v10: rival boat races are new. Nothing moves: a missing record starts with none won.
+  // v10 -> v11: the derby scores one cast per ring, so its best possible score fell from 1,950 and gold from 1,750 to 1,400.
   if (version < 11) d.derbyBestScore = Math.round(Math.min(1950, Math.max(0, Number(d.derbyBestScore) || 0)) * (1400 / 1750));
   d.version = SAVE_VERSION;
   return d;

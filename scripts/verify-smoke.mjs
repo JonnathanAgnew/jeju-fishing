@@ -200,6 +200,8 @@ async function grillJourney({ page, scene, shot, click, url }) {
   check(JSON.stringify(saved) === '[12,664,4,3,1]', `The v6 save came back as [day, money, boat, rod, grill] = ${JSON.stringify(saved)}, expected [12,664,4,3,1].`);
   await page.waitForTimeout(600);
   await shot('02-harbor');
+  const previews = await page.evaluate(() => [...document.querySelectorAll('.shop-ui .card:not(.card--juicer) .pv-img')].map((i) => Math.round(i.getBoundingClientRect().width)));
+  check(previews.length >= 6 && new Set(previews).size === 1, `The Harbor's boat, grill and rod previews are ${JSON.stringify(previews)} px wide, not all the same. ROOT CAUSE: a card has too many lines, so fitColumn() drops its column's previews a size. FIX: take a line off that card in shopOverlay.ts.`);
 
   await page.evaluate(() => { globalThis.__rival = 0; });
   await page.locator('.head-out').click();
@@ -315,7 +317,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   // The first guest asks for the longest sauce and garnish names, so the ticket's width gets tested.
   const order = await page.evaluate(() => {
     const o = globalThis.__game.scene.getScene('FoodTruck').night.seats[0].order;
-    o.sauce = 'Hallabong Tartar';
+    o.sauce = 'Gochujang Mayo';
     o.garnish = 'None';
     return o;
   });
