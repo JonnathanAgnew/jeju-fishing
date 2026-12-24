@@ -1,11 +1,10 @@
-// Harbor > Your Cat (v0.5 Pass 2): customize the dock tom. Breed, size, base coat, fur pattern and
-// pattern color, all free and saved as you pick. The canvas shows a sunset pier with a big live
+// Harbor > Your Cat (v0.5 Pass 2): customize the dock tom. Breed, size, base coat, fur pattern,
+// pattern color and expression, all free and saved as you pick. The canvas shows a sunset pier with a big live
 // pixel-art preview of the cat (blinks, tail swish, breathing; click him to pet: hearts + purr);
 // the controls are HTML "Boathouse Lantern" glass (src/ui/dom/catLookOverlay.ts).
 import Phaser from 'phaser';
 import {
-  BREEDS, COAT_COLORS, DEFAULT_CAT, PATTERNS, PATTERN_COLORS, SIZES, type CatCosmetics,
-  EXPRESSIONS,
+  BREEDS, COAT_COLORS, DEFAULT_CAT, PATTERNS, PATTERN_COLORS, SIZES, EXPRESSIONS, type CatCosmetics,
 } from '../config/catCosmeticsData';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { PierSet } from '../render3d/ScreenBackdrops3D';
@@ -14,7 +13,7 @@ import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
-import { CatLookOverlay, type CatLookSection } from '../ui/dom/catLookOverlay';
+import { CatLookOverlay, type CatLookPart, type CatLookSection } from '../ui/dom/catLookOverlay';
 import { drawCatPose, drawHeart, type CatPose } from '../ui/shop/harborArt';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { goTo, onKey } from '../ui/widgets';
@@ -102,7 +101,7 @@ export class CatCustomizeScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ state
 
-  private pick(s: CatLookSection, i: number): void {
+  private pick(s: CatLookPart, i: number): void {
     audio.click();
     const c = { ...this.look };
     if (s === 'breed') {
@@ -114,7 +113,13 @@ export class CatCustomizeScene extends Phaser.Scene {
       this.pet(true);
       return;
     }
-    if (s === 'size') c.size = i;
+    if (s === 'expression') {
+      // A nap, a pet or a blink would hide the face just picked.
+      c.expression = i;
+      if (this.pose === 'nap') this.pose = 'sit';
+      this.happyT = this.blinkT = 0;
+      this.blinkIn = 2;
+    } else if (s === 'size') c.size = i;
     else if (s === 'coat') c.coat = i;
     else if (s === 'pattern') c.pattern = i;
     else c.patternColor = i;
@@ -150,7 +155,7 @@ export class CatCustomizeScene extends Phaser.Scene {
       patterns: PATTERNS.map((x, i) => ({ label: x.name, selected: i === c.pattern })),
       patternColors: PATTERN_COLORS.map((x, i) => ({ label: x.name, color: x.color, selected: i === c.patternColor })),
       patternColorMuted: PATTERNS[c.pattern].id === 'solid',
-      hairless: b.hairless === true,
+      look: c,
     });
   }
 

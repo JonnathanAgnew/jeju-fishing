@@ -2,7 +2,7 @@
 // tapered tubes); every pixel takes the nearest one, its slope picks one of the fur tones and its place
 // on that part picks the marking. Breed, size, pattern and coat are only numbers, so the same cat is the
 // same cat in every pose. No DOM or Phaser in here.
-import { BREEDS, COAT_COLORS, PATTERN_COLORS, PATTERNS, SIZES, type CatCosmetics, type EarStyle, type FaceStyle, type PatternId, type TailStyle } from '../../config/catCosmeticsData';
+import { BREEDS, COAT_COLORS, EXPRESSIONS, PATTERN_COLORS, PATTERNS, SIZES, type CatCosmetics, type EarStyle, type ExpressionId, type FaceStyle, type PatternId, type TailStyle } from '../../config/catCosmeticsData';
 import { clamp, dot, hash, ink, luma, mix, noise, type Raster, raster, smooth, tone } from '../fish/raster';
 
 export type CatBody = 'sit' | 'walk' | 'nap' | 'stand' | 'bow' | 'arch';
@@ -33,18 +33,19 @@ export interface CatBuild {
   scale: number; wide: number; // whole cat, and how much rounder the body is
   head: number; // head size against the body
   rim?: number; // evening light on the side facing left
+  expression?: ExpressionId; // the player's cat only
 }
 
 export function buildCat(l: CatCosmetics): CatBuild {
   const b = BREEDS[l.breed], size = SIZES[l.size], pat = PATTERN_COLORS[l.patternColor];
   const coat = b.hairless ? mix(COAT_COLORS[l.coat].color, 0xe6b4a4, 0.5) : COAT_COLORS[l.coat].color, black = luma(coat) < 0.26, ptn = PATTERNS[l.pattern].id as PatternId;
   return {
-    key: `${l.breed}.${l.size}.${l.coat}.${l.pattern}.${l.patternColor}`,
+    key: `${l.breed}.${l.size}.${l.coat}.${l.pattern}.${l.patternColor}.${l.expression}`,
     coat, soft: black ? mix(coat, 0xffffff, 0.2) : mix(coat, 0xfff8ec, 0.5), paw: black ? mix(coat, 0xffffff, ptn === 'solid' ? 0.12 : 0.7) : mix(coat, 0xfffaf0, ptn === 'solid' ? 0.4 : 0.72),
     mark: pat.color, mark2: luma(pat.color) < 0.3 ? 0xd8782a : 0x35303c, skin: b.hairless ? 0xe88e92 : 0xf29aa0, iris: b.eye,
     ears: b.ears, tail: b.tail, face: b.face, pattern: ptn, bald: !!b.hairless,
     fluff: b.hairless ? 0 : Math.min(3, b.fluff + size.fluff),
-    scale: size.scale, wide: size.wide * (b.hairless || b.face === 'wedge' ? 0.92 : 1), head: size.head,
+    scale: size.scale, wide: size.wide * (b.hairless || b.face === 'wedge' ? 0.92 : 1), head: size.head, expression: EXPRESSIONS[l.expression].id,
   };
 }
 
@@ -55,6 +56,36 @@ export const reachPaw = (c: CatBuild): { x: number; y: number } => ({ x: -5.3 * 
 export const QUEEN: CatBuild = {
   key: 'queen', coat: 0x2b2840, soft: 0x3a3654, paw: 0x3a3654, mark: 0x2b2840, mark2: 0x2b2840, skin: 0xc87890, iris: 0xffc23a,
   ears: 'pointed', tail: 'thin', face: 'wedge', pattern: 'solid', fluff: 0, bald: false, scale: 0.92, wide: 0.86, head: 0.95, rim: 0xf08a7a,
+};
+
+// ---------- expressions ----------
+/**
+ * A resting face, one character per pixel. Eyes are the one on the right, inner corner first, and are mirrored
+ * for the other; row 0 of a normal eye is `eyeTop` rows down. The mouth hangs from two pixels under the nose.
+ *   x line   f lid   I shaded iris   i iris   l lit iris   m inside of the mouth   t tongue   w tooth
+ */
+interface Mood { eyeTop: number; eye: string[]; /** Left, top, width, height in the eye. */ pupil: [number, number, number, number]; mouth: string[]; }
+const MOODS: Record<Exclude<ExpressionId, 'normal'>, Mood> = {
+  happy: {
+    eyeTop: 1, pupil: [2, 2, 2, 2],
+    eye: ['.xxxx.', 'xxIIxx', 'xiiiix', 'xiiiix', 'xxffxx', 'xf..fx'],
+    mouth: ['x..x..x', 'xmmmmmx', '.mtttm.', '..xxx..'],
+  },
+  angry: {
+    eyeTop: 2, pupil: [3, 3, 1, 3],
+    eye: ['....xx', '..xxxx', 'xxxxxx', 'xxxIIx', '.xiiix', '..xiix', '...ll.'],
+    mouth: ['.xxxxx.', 'xwmmmwx', 'x.....x'],
+  },
+  grumpy: {
+    eyeTop: 1, pupil: [2, 4, 2, 2],
+    eye: ['xxxxx.', 'ffffff', 'ffffff', 'xxxxxx', 'xiiiix', '.llll.'],
+    mouth: ['..xxx..', '.x...x.', 'x.....x'],
+  },
+  'big-eyes': {
+    eyeTop: 2, pupil: [2, 2, 3, 4],
+    eye: ['..xxx..', '.xIIIx.', 'xIIIIIx', 'xiiiiix', 'xiiiiix', 'xiiiiix', '.xlllx.'],
+    mouth: ['.x.', 'xtx', '.x.'],
+  },
 };
 
 // ---------- solids ----------
@@ -301,11 +332,25 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
     P(e < 0 ? left : left + w - 1, y0 + top, dark, 0.85);
     if (v.eyes !== 'half') { P(left + Math.max(in0, p0 - (near > 0 ? 1 : 0)), y0 + 1, 0xffffff); if (!small) P(left + p0 + 1, y0 + 3, 0xffffff, 0.35); }
   };
-  eye(ex - gap - ew + 1, -1); eye(ex + gap, 1);
+  // Lids that move (a blink, sleep, a pet, a startle) wipe the expression off the whole face.
+  const mood = v.eyes === 'open' && c.expression && c.expression !== 'normal' ? MOODS[c.expression] : null;
+  const moodEye = (m: Mood, e: number) => {
+    const w = m.eye[0].length, y0 = ey - 3 - m.eyeTop, near = v.look || (dir > 0.5 ? 1 : dir < -0.5 ? -1 : 0), at = (i: number) => ex + e * (gap + i);
+    const cols: Record<string, number> = { x: dark, f: tone(colAt((y0 + FLOOR) * W + at(2) + CX), -1), I: mix(c.iris, 0x2a1a10, 0.35), i: c.iris, l: mix(c.iris, 0xffffff, 0.4) };
+    m.eye.forEach((row, j) => { for (let i = 0; i < w; i++) if (row[i] !== '.') P(at(i), y0 + j, cols[row[i]]); });
+    const [pi, pj, pw, ph] = m.pupil, left = Math.min(at(pi), at(pi + pw - 1)) + near;
+    for (let j = 0; j < ph; j++) for (let i = 0; i < pw; i++) { const k = (left + i - ex) * e - gap; if ('Iil'.includes(m.eye[pj + j][k] ?? '.')) P(left + i, y0 + pj + j, 0x120c1a); }
+    P(left, y0 + pj, 0xffffff);
+    if (pw > 2) { P(left + 1, y0 + pj, 0xffffff); P(left, y0 + pj + 1, 0xffffff); P(left + pw - 1, y0 + pj + ph - 1, 0xffffff, 0.8); }
+  };
+  if (mood) { moodEye(mood, -1); moodEye(mood, 1); } else { eye(ex - gap - ew + 1, -1); eye(ex + gap, 1); }
   const ny = Math.round(my - (F === 'flat' ? 2.2 : 1.4) * R), nose = F === 'flat' ? mix(c.skin, 0x3a1c28, 0.35) : c.pattern === 'point' || luma(c.coat) < 0.26 ? mix(c.skin, 0x3a2030, 0.3) : mix(c.skin, 0xe06a78, 0.35), nx0 = ex;
   P(nx0 - 1, ny, nose); P(nx0, ny, mix(nose, 0xffffff, 0.35)); P(nx0 + 1 - (small ? 1 : 0), ny, nose); P(nx0, ny + 1, mix(nose, 0x3a1020, 0.35));
   if (v.mouth) { for (let r = 0; r < 3; r++) for (let i = -1; i <= 1; i++) P(nx0 + i, ny + 2 + r, r === 2 ? 0xe0707c : 0x4a1424); P(nx0 - 1, ny + 2, 0xffffff); P(nx0 + 1, ny + 2, 0xffffff); P(nx0 - 2, ny + 2, dark); P(nx0 + 2, ny + 2, dark); }
-  else { P(nx0, ny + 2, dark, 0.8); P(nx0 - 1, ny + 3, dark, 0.75); P(nx0 + 1, ny + 3, dark, 0.75); if (!small) { P(nx0 - 2, ny + 2, dark, 0.45); P(nx0 + 2, ny + 2, dark, 0.45); } }
+  else if (mood) {
+    const under = colAt((ny + 3 + FLOOR) * W + nx0 + CX), cols: Record<string, number> = { x: luma(under) < 0.3 ? mix(under, 0xffffff, 0.5) : dark, m: 0x4a1424, t: 0xe0707c, w: 0xffffff };
+    mood.mouth.forEach((row, j) => { for (let i = 0; i < row.length; i++) if (row[i] !== '.') P(nx0 + i - (row.length >> 1), ny + 2 + j, cols[row[i]]); });
+  } else { P(nx0, ny + 2, dark, 0.8); P(nx0 - 1, ny + 3, dark, 0.75); P(nx0 + 1, ny + 3, dark, 0.75); if (!small) { P(nx0 - 2, ny + 2, dark, 0.45); P(nx0 + 2, ny + 2, dark, 0.45); } }
   if (v.blush) for (const e of [-1, 1]) for (let k = 0; k < 3; k++) P(ex + e * (small ? 5 : 6) + k - 1, ey + 3, 0xff7a92, 0.62);
   if (!c.bald) for (const e of [-1, 1]) { const x0 = Math.round(hx + e * (hw - 0.6) * R), wy = Math.round(my); for (let k = -2; k < 4; k++) { P(x0 + e * k, wy - 1 - (k > 1 ? 1 : 0), 0xfffaf0, k < 0 ? 0.45 : 0.7); P(x0 + e * k, wy + 1 + (k > 1 ? 1 : 0), 0xfffaf0, k < 0 ? 0.4 : 0.6); } }
 

@@ -16,8 +16,8 @@ import { DECK, H, HORIZON, W, project, screenDir, unproject } from './view';
 const INK = 0x1c1a2c;
 type G = Phaser.GameObjects.Graphics;
 const MARGIN = 8; // spare art past the screen edge, seen while the camera shakes
-/** Where the crowd and the flagpoles stand on the deck. */
-export const FANS: [number, number][] = [[-2.1, 3.5], [-4.2, 3.6], [-6.5, 3.5], [-8.9, 3.6], [-3.2, 2.7], [-5.4, 2.6], [-7.7, 2.7]], POLES = [-3.1, -5.7, -8.3, -10.9];
+/** Where the crowd and the flagpoles stand on the deck: along the far edge, in the gaps between the rivals. */
+export const FANS: [number, number][] = [[-2.1, 3.5], [-4.2, 3.6], [-6.5, 3.5], [-8.9, 3.6]], POLES = [-3.1, -5.7, -8.3, -10.9];
 export const PIER = { end: 1.7, near: -4.3, far: 4.3 };
 
 // ------------------------------------------------------------------ backdrop
@@ -194,9 +194,9 @@ function paintPier(scene: Phaser.Scene): string {
   }
   const l0 = project(-0.2, PIER.near - 0.1, 2.2), l1 = project(-0.2, PIER.near - 0.1, -0.1);
   p.rect(l0.x - 3, l0.y, 1, l1.y - l0.y, 0xe07038); p.rect(l0.x + 3, l0.y, 1, l1.y - l0.y, 0xb04a2c); for (let y = l0.y + 2; y < l1.y; y += 4) p.rect(l0.x - 3, y, 7, 1, 0xf09a58);
-  // Bollards.
-  for (const [bx, bz] of [[-2.3, -3.1]]) {
-    const b = project(bx, bz, DECK), x = Math.round(b.x), y = Math.round(b.y);
+  // A bollard.
+  {
+    const b = project(-1.25, -3.1, DECK), x = Math.round(b.x), y = Math.round(b.y);
     p.rect(x - 5, y, 11, 2, 0x8f7e6c, 0.8); p.rect(x - 4, y - 8, 9, 9, INK); p.rect(x - 3, y - 7, 7, 7, 0xe05a3a); p.rect(x - 3, y - 7, 2, 7, 0xff9a70); p.rect(x + 2, y - 7, 2, 7, 0xa8362e);
     p.rect(x - 5, y - 10, 11, 3, INK); p.rect(x - 4, y - 9, 9, 1, 0xffb08a);
   }
@@ -227,8 +227,8 @@ function drawFlag(g: G, x: number, y: number, w: number, h: number, col: number,
   }
 }
 
-// The four rivals' colours: Hallasan, sunrise, a haenyeo's mask, an Udo peanut.
-const RIVAL_FLAGS = [
+// Village flags: Hallasan, sunrise, a haenyeo's mask, an Udo peanut.
+const FLAGS = [
   { col: 0x3f8f5c, trim: 0xf4ead2, e: { c: 0xffffff, rows: ['...##....', '..####...', '.######..', '#########'] } },
   { col: 0xe8743a, trim: 0xffd86a, e: { c: 0xfff0a0, rows: ['...###...', '..#####..', '.#######.', '#########'] } },
   { col: 0x2b4a86, trim: 0xe85a48, e: { c: 0xf4f0e4, rows: ['.#######.', '#..###..#', '#..###..#', '.###.###.'] } },
@@ -236,12 +236,13 @@ const RIVAL_FLAGS = [
 ];
 const BUNTING = [0xe2503c, 0xffd23e, 0x2f8fb0, 0xf8f2e2, 0x3f9c70];
 
-const look = (body: 'male' | 'female', hair: number, hairColor: number, skin: number, outfit: number, top: number, bottom: number): AvatarSettings =>
+/** An avatar's look, from the tables in config/avatarData.ts. */
+export const look = (body: 'male' | 'female', hair: number, hairColor: number, skin: number, outfit: number, top: number, bottom: number): AvatarSettings =>
   ({ body, hair: hair % HAIRSTYLES[body].length, hairColor, skin, outfit, top, bottom });
-/** Festival regulars. The same faces turn up on the podium. */
-export const LOCALS: AvatarSettings[] = [
-  look('female', 8, 5, 4, 0, 1, 3), look('male', 1, 0, 2, 2, 5, 2), look('female', 3, 0, 1, 0, 6, 5), look('male', 8, 0, 6, 1, 2, 1),
-  look('female', 6, 3, 3, 3, 3, 0), look('male', 0, 5, 4, 1, 4, 4), look('female', 1, 1, 2, 2, 7, 6), look('male', 6, 4, 1, 0, 3, 2),
+/** Festival regulars. */
+const LOCALS: AvatarSettings[] = [
+  look('female', 8, 5, 4, 0, 1, 3), look('male', 1, 0, 2, 2, 5, 2), look('female', 3, 0, 1, 0, 6, 5), look('male', 2, 3, 6, 1, 2, 1),
+  look('male', 6, 4, 1, 0, 3, 2), look('male', 0, 5, 4, 1, 4, 4),
 ];
 
 interface Dash { x: number; z: number; life: number; max: number; len: number; light: boolean; }
@@ -278,11 +279,11 @@ export class Port {
     if (!festive) return;
     FANS.forEach(([x, z], i) => {
       const at = project(x, z, DECK);
-      const s = makeAvatar(scene, at.x, at.y, { settings: LOCALS[i] }).setDepth(z > 3 ? 10 : 11);
+      const s = makeAvatar(scene, at.x, at.y, { settings: LOCALS[i] }).setDepth(10).setTint(0xbccbdc); // a step back from the rivals in front of them
       s.anims.setProgress(hash(i, 4));
       this.fans.push({ s, y: Math.round(at.y), ph: hash(i, 2) * 6 });
     });
-    [[24, 7], [6, 5]].forEach(([x, i]) => { const s = makeAvatar(scene, x, 211, { settings: LOCALS[i], anim: 'sit' }).setDepth(12); this.judges.push({ s, y: 211, ph: i }); });
+    [[24, 4], [6, 5]].forEach(([x, i]) => { const s = makeAvatar(scene, x, 211, { settings: LOCALS[i], anim: 'sit' }).setDepth(12); this.judges.push({ s, y: 211, ph: i }); });
   }
 
   cheer(size: number): void { this.joy = Math.max(this.joy, size); }
@@ -349,7 +350,7 @@ export class Port {
     if (this.festive) {
       this.poles.forEach((p, i) => {
         px(g, p.x - 1, p.top - 1, 3, p.y - p.top + 1, INK); px(g, p.x, p.top, 1, p.y - p.top, 0xf2e2c0); px(g, p.x - 1, p.top - 3, 3, 2, 0xffd23e);
-        const f = RIVAL_FLAGS[i];
+        const f = FLAGS[i];
         drawFlag(g, p.x + b.dir * 2, p.top + 1, 20, 9, f.col, f.trim, b, t + i * 0.7, f.e);
       });
       // Bunting from pole to pole, with red-and-blue cheongsachorong lanterns at the dips.
@@ -387,12 +388,12 @@ export class Port {
   private paintFront(t: number, tt: number): void {
     const g = this.front.clear();
     // Your cat has the best seat in the house.
-    const cx = 74, cy = 214, happy = this.joy > 0.3;
+    const cx = 79, cy = 216, happy = this.joy > 0.3;
     px(g, cx, cy - 1, 17, 2, 0x8f7e6c, 0.7);
     drawCatPose(g, state.catCosmetics, cx, cy - (happy && !this.still ? Math.round(Math.abs(Math.sin(t * 10)) * 3) : 0), { pose: 'sit', blink: t % 4.3 < 0.12, happy, mouth: false, step: false, t: tt });
-    if (!this.festive) { // a quiet practice pier: tackle box and a bucket
+    if (!this.festive) { // a quiet pier: tackle box and a bucket
       px(g, 22, 211, 16, 9, INK); px(g, 23, 212, 14, 7, 0x3c8f7c); px(g, 23, 212, 14, 2, 0x8fd8bc); px(g, 29, 213, 3, 2, 0xffd23e); px(g, 27, 209, 7, 2, INK);
-      px(g, 52, 193, 12, 11, INK); px(g, 53, 194, 10, 9, 0x4c8fc0); px(g, 53, 194, 3, 9, 0x9ccfe8); px(g, 53, 194, 10, 2, 0x1c4a6c); px(g, 54, 195, 8, 1, 0x7fd8dc);
+      px(g, 5, 203, 12, 11, INK); px(g, 6, 204, 10, 9, 0x4c8fc0); px(g, 6, 204, 3, 9, 0x9ccfe8); px(g, 6, 204, 10, 2, 0x1c4a6c); px(g, 7, 205, 8, 1, 0x7fd8dc);
       return;
     }
     // Judges' table under a tangerine parasol, with paddles for every landing.

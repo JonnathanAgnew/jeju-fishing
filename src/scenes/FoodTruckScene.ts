@@ -1,29 +1,35 @@
 // Night cycle, Location 2: the Coastal Food Truck. The view is from inside the kitchen, out through the serving window.
-// Up to three guests wait at the window; each wants a Po'Boy with a filling, a crust, a sauce and a garnish. You bake
-// rolls in a two-rack oven (the exact crust shows only with the door open), drag the filling onto the roll, dress it
-// and hand it through the window. Guests wait as long as it takes and nothing on a board times out.
+// The night opens with the Batch Bake on the workbench (knead, score, butter, bake, all on Space or a click) while the
+// guests wait behind the shut window. Then the window opens for service: up to three guests at a time, each wanting a
+// Po'Boy with a filling, a sauce and a garnish on tonight's bread. Drag the filling onto the roll, dress it and hand it
+// through the window. Guests wait as long as it takes and nothing on a board times out.
 //
-// Every rule lives in systems/FoodTruck.ts (FoodTruckNight); this scene draws and takes input. The truck is pixel art
-// (ui/truck/), replaced by render3d/TruckBackdrop3D when the 3D set is up; guests, rolls, crust bars, boards and plates
-// stay in Phaser. The HUD, tickets and trays are HTML (ui/dom/truckOverlay.ts).
+// Every rule lives in systems/BatchBake.ts and systems/FoodTruck.ts (FoodTruckNight); this scene draws and takes input.
+// The truck is pixel art (ui/truck/), replaced by render3d/TruckBackdrop3D when the 3D set is up; guests, dough, loaves,
+// boards and plates stay in Phaser. The HUD, tickets, trays and the bake's card are HTML (ui/dom/truckOverlay.ts).
 import Phaser from 'phaser';
 import { AUTO_END_NIGHT_DELAY, MAX_SEATED_CUSTOMERS, SERVE_FLY_MS, STREAK_BONUS_PER_PLATE } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
 import { fruitById } from '../config/fruitStandData';
 import { GLASS, PALETTE } from '../config/gameConfig';
-import { CRUSTS, CRUST_THRESHOLDS, GARNISHES, GARNISH_COLORS, OVEN as BAKE, SAUCES, SAUCE_COLORS } from '../config/truckData';
+import { GARNISHES, GARNISH_COLORS, SAUCES, SAUCE_COLORS } from '../config/truckData';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
-import { FoodTruckNight, crustOf, fillingName, type TruckGuest, type TruckPlate } from '../systems/FoodTruck';
+import { quickBakeOffered } from '../systems/BatchBake';
+import { FoodTruckNight, fillingName, type TruckGuest, type TruckPlate } from '../systems/FoodTruck';
 import { recordPlate } from '../systems/JournalSystem';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
-import { glassPanel, goTo, money, onKey, onKeyUp, text, type UIText } from '../ui/widgets';
+import { glassPanel, goTo, money, onKey, onKeyUp, text } from '../ui/widgets';
 import { fillJug, jugFull, jugLevel, newJug, type Jug } from '../ui/cooking/juicerStand';
-import { BOARD, GUEST_FEET_Y, OVEN, OVEN_GLASS, SEAT_X, SMOOTHIE_AT, type TruckLive, type TruckSetState } from '../ui/truck/layout';
+import { BOARD, BREAD_RACK, GUEST_FEET_Y, SEAT_X, SMOOTHIE_AT, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import { COLD_RAIL, TruckArt } from '../ui/truck/truckArt';
-import { BAND_COLORS, BOARD_KEY, PoBoyView, ROLL_KEY, SHRIMP_TEXTURE, crustOfBand, crustTint, ensureBreadTextures, fillingSprite } from '../ui/truck/poboyArt';
+import { Puffs, breadLook, type BreadLook } from '../ui/truck/bakeArt';
+import type { BakeCard } from '../ui/truck/bakeCard';
+import { BakeView } from '../ui/truck/bakeView';
+import { BOARD_KEY, PoBoyView, ROLL_KEY, SHRIMP_TEXTURE, breadRack, ensureBreadTextures, fillingSprite } from '../ui/truck/poboyArt';
 import { SmoothieStationArt, smoothieCup, smoothieCupTexture } from '../ui/truck/smoothieArt';
+import { WindowSash } from '../ui/truck/windowSash';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { TruckBackdrop3D } from '../render3d/TruckBackdrop3D';
 import { TruckOverlay, hexCss, mountTruckEmptyNight, type TruckTicketView } from '../ui/dom/truckOverlay';
@@ -32,17 +38,16 @@ import { SmoothieOverlay } from '../ui/dom/smoothieOverlay';
 const TRUCK_3D = backdropModule<TruckSetState>(() => import('../render3d/TruckBackdrop3D').then((m) => m.TruckBackdrop3D));
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
-/** Where a roll sits on its rack, and the crust bar beside it while the door is open. */
-const ROLL_X = OVEN_GLASS.x + 24;
-const BAR = { x: OVEN_GLASS.x + 46, w: OVEN_GLASS.w - 50 };
-/** The oven's steam vent, on its control strip. */
-const VENT = { x: OVEN.x + OVEN.w - 16, y: OVEN.y };
 const BOARD_CY = BOARD.y + BOARD.h / 2;
-
-interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
+/** The longest frame the night advances by, in seconds. A press can't be later than this after its frame either. */
+const MAX_DT = 0.05;
+/** Seconds the finished batch is shown before the window opens. */
+const RESULT_TIME = 2.6;
+/** How long the bench takes to roll away and the window to open, in ms. */
+const OPEN_MS = 520;
 
 export class FoodTruckScene extends Phaser.Scene {
-  /** Tonight's rules: oven, line, boards and pay. Read by the smoke test. */
+  /** Tonight's rules: bake, line, boards and pay. Read by the smoke test. */
   night!: FoodTruckNight;
   /** Tonight's Smoothie Station jug, null without the station. */
   jug: Jug | null = null;
@@ -50,15 +55,27 @@ export class FoodTruckScene extends Phaser.Scene {
   selected = -1;
   private seatSprites: Phaser.GameObjects.Image[] = [];
   private boards: PoBoyView[] = [];
-  /** A roll is on its way from the oven to this board, so the board doesn't show it yet. */
-  private landing: boolean[] = [];
+  /** The boards and their dressing, away while the workbench is out. */
+  private boardImgs: Phaser.GameObjects.Image[] = [];
   private boardG!: Phaser.GameObjects.Graphics;
-  private rolls: Phaser.GameObjects.Image[] = [];
-  private barG!: Phaser.GameObjects.Graphics;
-  private barLabels: UIText[] = [];
+  private bakeView: BakeView | null = null;
+  private bakeCard: BakeCard | null = null;
+  private sash: WindowSash | null = null;
+  /** What is holding the bake's button down. */
+  private heldBy: 'key' | 'pointer' | null = null;
+  /** When the last frame was drawn, in ms: a press between frames counts from here. */
+  private frameAt = 0;
+  /** Seconds the finished batch has been on show. */
+  private resultFor = 0;
+  /** The window is open: guests are ordering. */
+  private serving = false;
+  /** 1 while the workbench is out and the window is shut, 0 in service. */
+  private setup = { k: 0 };
+  private bread: BreadLook | null = null;
+  private hopIn = 0;
   private bin: { key: string; sprite: Phaser.GameObjects.Container | null } = { key: '', sprite: null };
   private drag: { seat: number; sprite: Phaser.GameObjects.Container } | null = null;
-  private puffs: Puff[] = [];
+  private puffs!: Puffs;
   private steamAcc = 0;
   private icons = new Map<string, string>();
   private coinFx!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -70,7 +87,7 @@ export class FoodTruckScene extends Phaser.Scene {
   private ui: TruckOverlay | null = null;
   private blender: SmoothieOverlay | null = null;
   private pause: PauseMenu | null = null;
-  /** False on an empty night: no guests and a cold oven. */
+  /** False on an empty night: no guests, no bread and a cold oven. */
   private lit = false;
   private ending = false;
   private finished = false;
@@ -83,12 +100,19 @@ export class FoodTruckScene extends Phaser.Scene {
     this.selected = -1;
     this.seatSprites = [];
     this.boards = [];
-    this.landing = Array(MAX_SEATED_CUSTOMERS).fill(false);
-    this.rolls = [];
-    this.barLabels = [];
+    this.boardImgs = [];
+    this.bakeView = null;
+    this.bakeCard = null;
+    this.sash = null;
+    this.heldBy = null;
+    this.frameAt = performance.now();
+    this.resultFor = 0;
+    this.serving = false;
+    this.setup = { k: 0 };
+    this.bread = null;
+    this.hopIn = 1;
     this.bin = { key: '', sprite: null };
     this.drag = null;
-    this.puffs = [];
     this.steamAcc = 0;
     this.art = null;
     this.station = null;
@@ -100,6 +124,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.lit = false;
     this.ending = false;
     this.finished = false;
+    state.batchTonight = null;
     state.resetNightLedger();
     state.served = [];
     state.unserved = 0;
@@ -110,6 +135,7 @@ export class FoodTruckScene extends Phaser.Scene {
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
     ensureBreadTextures(this);
+    this.puffs = new Puffs(this);
     this.art = this.scenery(() => new TruckArt(this));
     const jug = this.jug;
     if (jug) this.station = this.scenery(() => new SmoothieStationArt(this, jug));
@@ -120,18 +146,18 @@ export class FoodTruckScene extends Phaser.Scene {
       return;
     }
     this.lit = true;
+    this.setup.k = 1;
     this.makeSeats();
     this.makeBoards();
-    this.makeOven();
     this.makeBin();
     this.makeUi();
+    this.makeBake();
     this.coinFx = this.add.particles(0, 0, 'coin', {
       speed: { min: 60, max: 150 }, angle: { min: 220, max: 320 }, gravityY: 360, lifespan: { min: 600, max: 900 },
       rotate: { min: 0, max: 360 }, emitting: false,
     }).setDepth(40);
     this.pause = new PauseMenu(this, () => !this.ending, this.ui!.pauseHost);
     this.attach3d();
-    for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(300 + i * 450, () => this.seatNext(i));
   }
 
   // ---------- 3D set ----------
@@ -146,19 +172,17 @@ export class FoodTruckScene extends Phaser.Scene {
     this.set3d = attachBackdrop<TruckSetState, TruckBackdrop3D>(this, {
       module: TRUCK_3D,
       state: () => ({
-        lit: this.lit, doorOpen: this.night.oven.doorOpen, cat: state.catCosmetics,
+        live: this.live(), cat: state.catCosmetics,
         smoothie: this.jug && { fruit: this.jug.fruit, mix: this.jug.mix ?? null, level: jugLevel(this.jug) },
       }),
       on3d: (on) => showArt(this, this.flatArt, !on),
     });
   }
 
-  /** How hot the oven window looks, 0-1. It brightens as the hottest roll bakes: a rough read through the glass, where only the open door shows the crust. */
-  private glow(): number {
-    if (!this.lit) return 0;
-    const baking = this.night.oven.rolls.filter((c): c is number => c !== null);
-    if (!baking.length) return 0.2;
-    return 0.45 + 0.55 * Math.min(1, Math.max(...baking) / BAKE.maxCrust);
+  /** The oven idles hot, roars while the loaves colour, and stays warm for the rest of the batch. */
+  private live(): TruckLive {
+    const { bake } = this.night;
+    return { glow: !this.lit ? 0 : bake?.crust ? 0.65 + 0.35 * (bake.crust / 100) : 0.45, bench: this.setup.k };
   }
 
   // ---------- setup ----------
@@ -174,24 +198,13 @@ export class FoodTruckScene extends Phaser.Scene {
   private makeBoards(): void {
     this.boardG = this.add.graphics().setDepth(9);
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
-      this.add.image(SEAT_X[i], BOARD_CY, BOARD_KEY).setDepth(9);
+      this.boardImgs.push(this.add.image(SEAT_X[i], BOARD_CY, BOARD_KEY).setDepth(9));
       const view = new PoBoyView(this, SEAT_X[i], BOARD_CY - 1);
       view.root.setDepth(10);
       this.boards.push(view);
       const zone = this.add.zone(SEAT_X[i], BOARD_CY, BOARD.w, BOARD.h).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.select(i));
     }
-  }
-
-  private makeOven(): void {
-    OVEN.rackY.forEach((ry, r) => {
-      this.rolls.push(this.add.image(ROLL_X, ry + 6, ROLL_KEY).setOrigin(0.5, 1).setDepth(6).setVisible(false));
-      text(this, OVEN_GLASS.x + 3, ry - 1, String(r + 1), { origin: [0, 0.5], bold: true, color: 0xffe2b0, scale: 0.8, depth: 8 });
-      this.barLabels.push(text(this, BAR.x + BAR.w, ry - 7, '', { origin: [1, 0], bold: true, scale: 0.75, depth: 8 }).setVisible(false));
-    });
-    this.barG = this.add.graphics().setDepth(8);
-    const zone = this.add.zone(OVEN.x + OVEN.w / 2, OVEN.y + OVEN.h / 2, OVEN.w, OVEN.h).setInteractive({ useHandCursor: true });
-    zone.on('pointerdown', () => this.toggleDoor());
   }
 
   /** The cold rail holds the selected guest's filling; drag it onto their roll. */
@@ -208,9 +221,6 @@ export class FoodTruckScene extends Phaser.Scene {
     this.ui = new TruckOverlay(this, {
       closeUp: () => this.finish(),
       ticket: (i) => this.select(i),
-      bake: () => this.bake(),
-      door: () => this.toggleDoor(),
-      pull: (r) => this.pull(r),
       fill: () => this.fillSelected(),
       sauce: (i) => this.sauce(i),
       garnish: (i) => this.garnish(i),
@@ -228,10 +238,7 @@ export class FoodTruckScene extends Phaser.Scene {
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
       if (this.pause?.paused || this.ending) return;
       switch (e.code) {
-        case 'KeyB': this.bake(); break;
-        case 'KeyO': this.toggleDoor(); break;
-        case 'Digit1': this.pull(0); break;
-        case 'Digit2': this.pull(1); break;
+        case 'Space': this.pressBake(e.timeStamp, 'key'); break;
         case 'KeyF': this.fillSelected(); break;
         case 'Enter': this.serve(); break;
         case 'KeyS': this.openStation(); break;
@@ -239,20 +246,124 @@ export class FoodTruckScene extends Phaser.Scene {
         case 'ArrowRight': this.cycle(1); break;
       }
     });
-    onKeyUp(this, (e) => { if (this.blender?.open) this.blender.key(e.code, false); });
+    onKeyUp(this, (e) => {
+      if (this.blender?.open) this.blender.key(e.code, false);
+      else if (e.code === 'Space') this.letGo('key');
+    });
+  }
+
+  // ---------- the Batch Bake ----------
+  private makeBake(): void {
+    this.night.startBake();
+    this.sash = new WindowSash(this);
+    this.bakeView = new BakeView(this, this.puffs);
+    this.bakeCard = this.ui!.openBake({
+      press: (stamp) => this.pressBake(stamp, 'pointer'),
+      release: () => this.letGo('pointer'),
+      quick: quickBakeOffered(state) ? () => this.quickBake() : null,
+    });
+    // The first guests wait at the glass; their orders come once it opens.
+    this.seatSprites.slice(0, this.night.queue.length).forEach((s) => this.dress(s).setVisible(true));
+    for (const o of this.boardImgs) o.setAlpha(0);
+
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => { if (ptr.leftButtonDown()) this.pressBake(ptr.event.timeStamp, 'pointer'); });
+    const drop = () => this.letGo('pointer');
+    for (const type of [Phaser.Input.Events.POINTER_UP, Phaser.Input.Events.POINTER_UP_OUTSIDE, Phaser.Input.Events.GAME_OUT]) this.input.on(type, drop);
+    const blur = () => { if (this.heldBy) this.letGo(this.heldBy); };
+    window.addEventListener('blur', blur);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('blur', blur));
+  }
+
+  /** The one button. `stamp` is the event's own time, so a press between frames is graded for when it happened. */
+  private pressBake(stamp: number, by: 'key' | 'pointer'): void {
+    const { bake } = this.night;
+    if (!bake || this.night.open || this.finished || this.pause?.paused) return;
+    this.heldBy = by;
+    const { step, marker } = bake;
+    const grade = bake.press(Phaser.Math.Clamp((stamp - this.frameAt) / 1000, 0, MAX_DT));
+    this.bakeView!.pressed(step, marker, grade, bake);
+    if (grade === 'perfect') this.seatSprites.forEach((s, i) => this.hop(s, i * 70));
+  }
+
+  private letGo(by: 'key' | 'pointer'): void {
+    if (this.heldBy !== by) return;
+    this.heldBy = null;
+    this.night.bake?.release();
+  }
+
+  private quickBake(): void {
+    if (this.night.open || this.finished || this.pause?.paused) return;
+    audio.click();
+    this.night.bake!.skip();
+    this.bakeView!.skipped();
+  }
+
+  /** While the bread is made, and for a moment after it, the window stays shut. */
+  private updateBake(dt: number): void {
+    const bake = this.night.bake!, pulls = bake.pulls.length;
+    this.night.update(dt);
+    // A tray nobody pulled came out by itself.
+    if (bake.pulls.length > pulls) this.bakeView!.pressed('bake', 1, bake.pulls[pulls], bake);
+    this.bakeView!.update(dt, bake);
+    this.bakeCard!.show(bake);
+    this.hopIn -= dt;
+    if (this.hopIn <= 0) { this.hopIn = Phaser.Math.FloatBetween(0.9, 2); this.hop(Phaser.Math.RND.pick(this.seatSprites)); }
+    if (!this.night.open) return;
+    if (!state.batchTonight) this.showBatch();
+    this.resultFor += dt;
+    if (this.resultFor >= (bake.quick ? RESULT_TIME / 2 : RESULT_TIME)) this.openWindow();
+  }
+
+  /** The tray is out: tonight's bread has a name. */
+  private showBatch(): void {
+    const bake = this.night.bake!, batch = bake.batch!;
+    state.batchTonight = batch.id;
+    this.bread = breadLook(batch.id, this.bakeView!.crust);
+    this.bakeCard!.result(batch);
+    if (batch.id === 'golden') { audio.perfect(); this.coinFx.explode(18, 343, 150); } else audio.chime();
+    this.seatSprites.forEach((s, i) => this.hop(s, 150 + i * 90));
+  }
+
+  /** The bench rolls away, the glass slides up and the first guests order. */
+  private openWindow(): void {
+    this.serving = true;
+    const bread = this.bread!;
+    this.bakeCard!.close();
+    this.bakeView!.clear(bread, OPEN_MS);
+    this.ui!.startService(this.night.bake!.batch!);
+    audio.lid(true);
+    this.tweens.add({ targets: this.setup, k: 0, duration: OPEN_MS, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: this.boardImgs, alpha: 1, duration: 260, delay: OPEN_MS - 260 });
+    const rack = breadRack(this, bread).setDepth(10).setAlpha(0);
+    this.tweens.add({ targets: rack, alpha: 1, y: { from: BREAD_RACK.y - 6, to: BREAD_RACK.y }, duration: 240, delay: OPEN_MS - 80, ease: 'Bounce.easeOut' });
+    for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(OPEN_MS + i * 160, () => this.seatNext(i));
   }
 
   // ---------- guests ----------
+  private dress(s: Phaser.GameObjects.Image): Phaser.GameObjects.Image { return s.setTexture(`cust-${Phaser.Math.Between(0, 5)}`); }
+
+  /** A cheerful little jump. */
+  private hop(s: Phaser.GameObjects.Image, delay = 0): void {
+    if (s.visible && !this.tweens.isTweening(s)) this.tweens.add({ targets: s, y: GUEST_FEET_Y - 5, duration: 110, delay, yoyo: true, ease: 'Quad.easeOut' });
+  }
+
   private seatNext(i: number): void {
     if (this.finished || !this.night.seatNext(i)) return;
     const s = this.seatSprites[i];
-    s.setTexture(`cust-${Phaser.Math.Between(0, 5)}`).setVisible(true).setAlpha(0).setPosition(SEAT_X[i], GUEST_FEET_Y + 10);
-    this.tweens.add({ targets: s, alpha: 1, y: GUEST_FEET_Y, duration: 300, ease: 'Back.easeOut' });
+    if (s.visible) this.hop(s);
+    else {
+      this.dress(s).setVisible(true).setAlpha(0).setPosition(SEAT_X[i], GUEST_FEET_Y + 10);
+      this.tweens.add({ targets: s, alpha: 1, y: GUEST_FEET_Y, duration: 300, ease: 'Back.easeOut' });
+    }
+    // Their roll hops over from the cooling rack.
+    const { root } = this.boards[i];
+    this.tweens.add({ targets: root, x: { from: BREAD_RACK.x + BREAD_RACK.w / 2, to: SEAT_X[i] }, duration: 260, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: root, y: { from: BOARD_CY - 1, to: BOARD_CY - 18 }, duration: 130, yoyo: true, ease: 'Sine.easeOut' });
     if (this.selected < 0) this.selected = i;
   }
 
   /** Can the player act on the kitchen right now? */
-  private busy(): boolean { return !this.lit || this.finished || !!this.pause?.paused || !!this.blender?.open; }
+  private busy(): boolean { return !this.serving || this.finished || !!this.pause?.paused || !!this.blender?.open; }
 
   private select(i: number): void {
     if (this.busy() || !this.night.seats[i]) return;
@@ -290,77 +401,19 @@ export class FoodTruckScene extends Phaser.Scene {
       dish: fillingName(o.filling),
       icon: this.icon(fish ? fishTexture(fish.species) : SHRIMP_TEXTURE),
       craving: !!fish && state.isCraving(fish.tier),
-      crust: o.crust, sauce: o.sauce, garnish: o.garnish,
+      sauce: o.sauce, garnish: o.garnish,
       sauceColor: hexCss(SAUCE_COLORS[o.sauce]), garnishColor: hexCss(GARNISH_COLORS[o.garnish]),
-      done: { roll: this.landing[i] ? null : b.crust, filling: b.filled, sauce: b.sauce, garnish: b.garnish },
+      done: { filling: b.filled, sauce: b.sauce, garnish: b.garnish },
       ready: this.night.ready(i),
       selected: i === this.selected,
     };
   }
 
-  // ---------- oven ----------
-  private bake(): void {
-    if (this.busy()) return;
-    if (this.night.oven.insert() < 0) { this.flash('Both racks are full. Pull a roll first.', 'info'); return; }
-    audio.clank();
-  }
-
-  private toggleDoor(): void {
-    if (this.busy()) return;
-    const oven = this.night.oven;
-    oven.doorOpen = !oven.doorOpen;
-    audio.lid(oven.doorOpen);
-  }
-
-  private pull(rack: number): void {
-    if (this.busy()) return;
-    const oven = this.night.oven;
-    const crust = oven.crustAt(rack);
-    if (crust === null) { this.flash(`Rack ${rack + 1} is empty. Bake a roll first.`, 'info'); return; }
-    const seat = this.seat();
-    // A burnt roll can always be thrown out, even with no board free for it.
-    if (crust === 'Burnt' && (seat < 0 || this.night.boards[seat].crust)) { this.night.toss(rack); this.tossed(rack); return; }
-    if (seat < 0) { this.flash('Pick a ticket first', 'info'); return; }
-    if (this.night.boards[seat].crust) { this.flash('That board already has a roll', 'info'); return; }
-    const got = this.night.pull(rack, seat);
-    if (got === null) {
-      this.flash('Still doughy', 'warn');
-      this.tweens.add({ targets: this.rolls[rack], x: { from: ROLL_X - 2, to: ROLL_X + 2 }, duration: 60, yoyo: true, repeat: 2, onComplete: () => this.rolls[rack].setX(ROLL_X) });
-      return;
-    }
-    if (got === 'Burnt') { this.tossed(rack); return; }
-    // The roll hops from its rack onto the guest's board.
-    audio.whoosh(0.3);
-    this.landing[seat] = true;
-    const fly = this.add.image(ROLL_X, OVEN.rackY[rack], ROLL_KEY).setTint(crustOfBand(got)).setDepth(36);
-    const tx = SEAT_X[seat], ty = BOARD_CY - 2;
-    this.tweens.addCounter({
-      from: 0, to: 1, duration: 280, ease: 'Sine.easeInOut',
-      onUpdate: (tw) => {
-        const t = tw.getValue() ?? 0;
-        fly.setPosition(Phaser.Math.Linear(ROLL_X, tx, t), Phaser.Math.Linear(OVEN.rackY[rack], ty, t) - Math.sin(t * Math.PI) * 24);
-      },
-      onComplete: () => { fly.destroy(); this.landing[seat] = false; audio.click(); },
-    });
-  }
-
-  /** A burnt roll goes in the bin and the system has already put a fresh one in its place. */
-  private tossed(rack: number): void {
-    this.flash('Burnt. Tossed it, a fresh roll is in.', 'warn');
-    audio.snap();
-    const y = OVEN.rackY[rack];
-    for (let k = 0; k < 8; k++) {
-      const p = this.add.image(ROLL_X + Phaser.Math.Between(-14, 14), y, 'smoke').setTint(0x5a4a44).setAlpha(0.8).setDepth(8).setScale(0.7);
-      this.puffs.push({ s: p, vx: Phaser.Math.FloatBetween(-10, 10), vy: Phaser.Math.FloatBetween(-30, -14), life: 0, max: Phaser.Math.FloatBetween(0.7, 1.1) });
-    }
-  }
-
   // ---------- building ----------
-  /** Why the selected board can't take a topping yet, or -1 when it can. */
+  /** The seat being worked on. Says so and gives -1 when no ticket is picked. */
   private prepSeat(): number {
     const seat = this.seat();
-    if (seat < 0) { this.flash('Pick a ticket first', 'info'); return -1; }
-    if (!this.night.boards[seat].crust || this.landing[seat]) { this.flash('Pull a roll for them first', 'info'); return -1; }
+    if (seat < 0) this.flash('Pick a ticket first', 'info');
     return seat;
   }
 
@@ -388,7 +441,10 @@ export class FoodTruckScene extends Phaser.Scene {
   private fill(seat: number): boolean {
     if (!this.night.fill(seat)) return false;
     audio.chop();
-    this.tweens.add({ targets: this.boards[seat].root, y: { from: BOARD_CY - 3, to: BOARD_CY - 1 }, duration: 160, ease: 'Bounce.easeOut' });
+    const { root } = this.boards[seat];
+    this.tweens.killTweensOf(root);
+    root.setX(SEAT_X[seat]);
+    this.tweens.add({ targets: root, y: { from: BOARD_CY - 3, to: BOARD_CY - 1 }, duration: 160, ease: 'Bounce.easeOut' });
     return true;
   }
 
@@ -415,7 +471,6 @@ export class FoodTruckScene extends Phaser.Scene {
   /** What the selected Po'Boy still needs before it can go out. */
   private missing(seat: number): string {
     const b = this.night.boards[seat];
-    if (!b.crust || this.landing[seat]) return 'Pull a roll for them first';
     const need = [!b.filled && 'the filling', !b.sauce && 'a sauce', !b.garnish && 'a garnish'].filter(Boolean);
     return need.length ? `Still needs ${need.join(', ').replace(/, ([^,]*)$/, ' and $1')}` : 'Out of shrimp for that order';
   }
@@ -423,12 +478,12 @@ export class FoodTruckScene extends Phaser.Scene {
   // ---------- serving ----------
   private serve(): void {
     if (this.busy()) return;
-    const seat = this.seat();
-    if (seat < 0) { this.flash('Pick a ticket first', 'info'); return; }
-    if (this.landing[seat] || !this.night.ready(seat)) { this.flash(this.missing(seat), 'warn'); return; }
+    const seat = this.prepSeat();
+    if (seat < 0) return;
+    if (!this.night.ready(seat)) { this.flash(this.missing(seat), 'warn'); return; }
     const guest = this.night.seats[seat]!;
     const fly = this.boards[seat].snapshot().setDepth(35);
-    const plate = this.night.serve(seat, { tightPack: state.tightPack, smoothie: !!this.jug && jugFull(this.jug) });
+    const plate = this.night.serve(seat, { tightPack: state.tightPack, smoothie: !!this.jug && jugFull(this.jug), bread: this.night.bake?.batch?.tip });
     if (!plate) { fly.destroy(); return; }
     const species = guest.order.filling.kind === 'fish' ? guest.order.filling.fish.species : undefined;
     const awards = recordPlate(plate.pay, plate.perfect, species);
@@ -448,7 +503,8 @@ export class FoodTruckScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
-        if (plate.smoothie > 0 && this.jug) this.popTip(tx, plate.smoothie, smoothieCupTexture(this, this.jug.fruit, this.jug.mix), 106);
+        if (plate.bread > 0) this.popTip(tx, plate.bread, ROLL_KEY, 107, this.bread!.tint);
+        if (plate.smoothie > 0 && this.jug) this.popTip(tx, plate.smoothie, smoothieCupTexture(this, this.jug.fruit, this.jug.mix), 88);
         showAwards(this, awards);
       },
     });
@@ -460,7 +516,7 @@ export class FoodTruckScene extends Phaser.Scene {
     const mood = p.perfect ? 'Perfect!' : p.acc >= 0.85 ? 'Great' : p.acc >= 0.6 ? 'Nice' : p.acc >= 0.35 ? 'Hmm...' : 'Yikes';
     const moodColor = p.acc >= 0.6 ? GLASS.mint : p.acc >= 0.35 ? GLASS.amber : GLASS.rose;
     const line2 = p.streakBonus > 0 ? `\nstreak +${Math.round(p.streakBonus * 100)}%` : '';
-    const pop = this.add.container(v.x, 72).setDepth(30);
+    const pop = this.add.container(v.x, 62).setDepth(30);
     const pt = text(this, 0, 0, `${mood} +${money(p.pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, align: 1, bold: true });
     const pw = pt.width + 12, ph = pt.height + 5;
     const pbg = this.add.graphics();
@@ -475,9 +531,9 @@ export class FoodTruckScene extends Phaser.Scene {
     });
   }
 
-  /** A smoothie lands on the ledge beside the guest with its tip. */
-  private popTip(x: number, tip: number, key: string, y: number): void {
-    const icon = this.add.image(0, 0, key).setOrigin(0, 0.5);
+  /** A flat tip pops up by the guest with a picture of what earned it. */
+  private popTip(x: number, tip: number, key: string, y: number, tint = 0xffffff): void {
+    const icon = this.add.image(0, 0, key).setOrigin(0, 0.5).setTint(tint);
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;
@@ -512,7 +568,7 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   // ---------- smoothie station ----------
-  /** Up close at the station. The oven waits, like the grill waits for the juicer. */
+  /** Up close at the station. */
   private openStation(): void {
     if (!this.jug || this.busy() || this.ending) return;
     if (jugFull(this.jug)) { this.flash('The jug is full. Every paid plate goes out with a smoothie.', 'info'); return; }
@@ -565,20 +621,19 @@ export class FoodTruckScene extends Phaser.Scene {
 
   // ---------- loop ----------
   update(_t: number, deltaMs: number): void {
-    const dt = Math.min(deltaMs / 1000, 0.05);
+    const dt = Math.min(deltaMs / 1000, MAX_DT);
+    this.frameAt = performance.now();
     const frozen = !!this.pause?.paused;
-    const doorOpen = this.night.oven.doorOpen;
-    const glow = this.glow();
-    const set3d = this.set3d?.current;
-    if (set3d) {
-      const live: TruckLive = { doorOpen, glow, guests: this.seatSprites.map((s) => (s.visible ? s.alpha : 0)) };
-      set3d.setLive(live);
-    } else this.art?.update(frozen ? 0 : dt, { open: doorOpen, glow });
-    if (!this.lit || frozen) return;
-    if (this.blender?.open) { this.blender.update(dt); return; } // the oven waits while you blend
-    this.night.update(dt);
+    const live = this.live(), set3d = this.set3d?.current;
+    if (set3d) set3d.setLive(live);
+    else this.art?.update(frozen ? 0 : dt, live);
+    if (!this.lit) return;
+    if (frozen) { if (this.heldBy) this.letGo(this.heldBy); return; }
+    if (this.blender?.open) { this.blender.update(dt); return; }
+    this.puffs.update(dt);
+    this.sash!.shut(this.setup.k);
+    if (!this.serving) { this.updateBake(dt); this.updateTop(); return; }
     this.updateSteam(dt);
-    this.drawOven();
     this.drawBoards();
     this.updateBin();
     this.updateUi();
@@ -590,43 +645,13 @@ export class FoodTruckScene extends Phaser.Scene {
     }
   }
 
-  /** Rolls on the racks, and the exact crust bar for each while the door is open. */
-  private drawOven(): void {
-    const oven = this.night.oven, open = oven.doorOpen;
-    const g = this.barG.clear();
-    oven.rolls.forEach((c, r) => {
-      const img = this.rolls[r], label = this.barLabels[r];
-      img.setVisible(c !== null);
-      label.setVisible(open && c !== null);
-      if (c === null) return;
-      // Behind the smoked glass a roll is only a shape.
-      if (open) img.setTint(crustTint(c)).setAlpha(1);
-      else img.setTint(0x2a140c).setAlpha(0.85);
-      if (!open) return;
-      const y = OVEN.rackY[r] + 1;
-      g.fillStyle(GLASS.navy, 0.9).fillRoundedRect(BAR.x - 2, y - 2, BAR.w + 4, 8, 3);
-      CRUSTS.forEach((band, k) => {
-        const a = CRUST_THRESHOLDS[band] / BAKE.maxCrust;
-        const b = k + 1 < CRUSTS.length ? CRUST_THRESHOLDS[CRUSTS[k + 1]] / BAKE.maxCrust : 1;
-        g.fillStyle(BAND_COLORS[band]).fillRect(Math.round(BAR.x + a * BAR.w), y, Math.ceil((b - a) * BAR.w), 4);
-        if (k > 0) g.fillStyle(GLASS.navy).fillRect(Math.round(BAR.x + a * BAR.w), y, 0.5, 4);
-      });
-      g.fillStyle(0xffffff, 0.35).fillRect(BAR.x, y, BAR.w, 1);
-      const mx = Math.round(BAR.x + (c / BAKE.maxCrust) * BAR.w);
-      g.fillStyle(GLASS.navy).fillRoundedRect(mx - 2, y - 3.5, 4, 11, 2);
-      g.fillStyle(0xffffff).fillRoundedRect(mx - 1, y - 2.5, 2, 9, 1);
-      const band = crustOf(c);
-      label.setText(band).setTint(band === 'Burnt' ? GLASS.rose : band === 'Doughy' ? 0xf4ecd8 : BAND_COLORS[band]);
-    });
-  }
-
   private drawBoards(): void {
     const g = this.boardG.clear();
     const dragOver = this.drag ? this.drag.seat : -1;
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       const guest = this.night.seats[i], b = this.night.boards[i];
       this.boards[i].set({
-        crust: guest && !this.landing[i] ? b.crust : null,
+        bread: guest ? this.bread : null,
         filling: guest && b.filled ? this.fillingId(guest) : null,
         sauce: b.sauce, garnish: b.garnish,
       });
@@ -639,7 +664,7 @@ export class FoodTruckScene extends Phaser.Scene {
     }
   }
 
-  /** Show the selected guest's filling in the cold rail, bright when their roll is ready for it. */
+  /** Show the selected guest's filling in the cold rail, bright until it's on their roll. */
   private updateBin(): void {
     const seat = this.seat();
     const guest = seat >= 0 ? this.night.seats[seat] : null;
@@ -649,47 +674,39 @@ export class FoodTruckScene extends Phaser.Scene {
       this.bin = { key, sprite: key ? fillingSprite(this, key, COLD_RAIL.x + COLD_RAIL.w / 2, COLD_RAIL.y + COLD_RAIL.h / 2).setDepth(10) : null };
     }
     const b = seat >= 0 ? this.night.boards[seat] : null;
-    this.bin.sprite?.setAlpha(b && b.crust && !b.filled ? 1 : 0.45);
+    this.bin.sprite?.setAlpha(b && !b.filled ? 1 : 0.45);
   }
 
-  /** Steam from the vent with the door shut, billowing out of the cavity with it open. More as the crust builds. */
+  /** A Golden Batch steams all night, on its rack and on every board. */
   private updateSteam(dt: number): void {
-    const oven = this.night.oven;
-    const baking = oven.rolls.filter((c): c is number => c !== null);
-    if (baking.length) {
-      this.steamAcc += dt * ((oven.doorOpen ? 8 : 1.5) + (Math.max(...baking) / BAKE.maxCrust) * 6);
-      for (; this.steamAcc >= 1; this.steamAcc -= 1) {
-        const x = oven.doorOpen ? OVEN_GLASS.x + Phaser.Math.Between(4, OVEN_GLASS.w - 4) : VENT.x + Phaser.Math.Between(-3, 3);
-        const y = oven.doorOpen ? OVEN_GLASS.y : VENT.y;
-        const s = this.add.image(x, y, 'smoke').setTint(0xf4f0ea).setAlpha(0.5).setDepth(8).setScale(0.5);
-        this.puffs.push({ s, vx: Phaser.Math.FloatBetween(-6, 6), vy: Phaser.Math.FloatBetween(-24, -12), life: 0, max: Phaser.Math.FloatBetween(0.8, 1.4) });
-      }
+    if (!this.bread?.golden) return;
+    this.steamAcc += dt * 5;
+    for (; this.steamAcc >= 1; this.steamAcc -= 1) {
+      const from = [...this.boards.filter((b, i) => this.night.seats[i] && b.root.visible).map((b) => ({ x: b.root.x, y: b.root.y - 6 })), { x: BREAD_RACK.x + BREAD_RACK.w / 2, y: BREAD_RACK.y + 2 }];
+      const at = Phaser.Math.RND.pick(from);
+      this.puffs.steam(at.x + Phaser.Math.Between(-13, 13), at.y, 11);
     }
-    this.puffs = this.puffs.filter((p) => {
-      p.life += dt;
-      const k = p.life / p.max;
-      if (k >= 1) { p.s.destroy(); return false; }
-      p.s.setPosition(p.s.x + p.vx * dt, p.s.y + p.vy * dt).setAlpha(0.5 * (1 - k)).setScale(0.5 + k * 0.9);
-      return true;
-    });
   }
 
   private updateUi(): void {
-    const ui = this.ui!, night = this.night, oven = night.oven;
+    const ui = this.ui!, { night } = this;
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) ui.setTicket(i, this.ticketView(i));
-    ui.setOven({ doorOpen: oven.doorOpen, racks: oven.rolls.map((c) => c !== null), full: !oven.rolls.includes(null) });
     const seat = this.seat(), b = seat >= 0 ? night.boards[seat] : null;
-    const rolled = !!b?.crust && !this.landing[seat];
     ui.setTray({
       selected: seat >= 0,
       sauce: b?.sauce ? SAUCES.indexOf(b.sauce) : -1,
       garnish: b?.garnish ? GARNISHES.indexOf(b.garnish) : -1,
-      canDress: rolled, canFill: rolled && !b!.filled, ready: rolled && night.ready(seat),
+      canDress: !!b, canFill: !!b && !b.filled, ready: !!b && night.ready(seat),
     });
-    ui.setTop({
+    this.updateTop();
+    ui.setCloseLabel(night.done ? 'End the night' : 'Close up');
+  }
+
+  private updateTop(): void {
+    const { night } = this;
+    this.ui!.setTop({
       night: state.day, rating: state.rating, earned: money(night.earnings), left: night.total - state.served.length,
       streak: night.streak, streakPct: Math.round(Math.max(0, night.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
     });
-    ui.setCloseLabel(night.done ? 'End the night' : 'Close up');
   }
 }

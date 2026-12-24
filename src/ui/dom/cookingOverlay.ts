@@ -11,6 +11,7 @@ import Phaser from 'phaser';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { JUICE_TIP, REEF_GARNISH_TIP } from '../../config/cookingData';
 import { SQUEEZE } from '../../config/fruitStandData';
+import type { TicketLight } from '../../systems/TicketLink';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -42,7 +43,7 @@ export interface TicketView {
   /** Footer line, e.g. "Click to start grilling". Never shows exact progress while the lid is closed. */
   status: string;
   state: 'waiting' | 'cooking' | 'ready';
-  selected: boolean;
+  light: TicketLight;
 }
 
 export interface TopView { night: number; rating: number; earned: string; fishLeft: number; streak: number; streakPct: number; }
@@ -87,6 +88,7 @@ function classSlot(el: HTMLElement, cls: string) {
 
 interface TicketEls {
   root: HTMLElement;
+  paper: HTMLElement;
   key: string;
 }
 
@@ -157,13 +159,15 @@ export class CookingOverlay {
     const rail = h('div', { class: 'cook-rail' });
     for (let i = 0; i < 3; i++) {
       const root = h('div', { class: `cook-ticket ui-interactive seat-${i}`, role: 'button', tabindex: '-1', hidden: true });
+      const paper = h('div', { class: 'cook-ticket__paper' });
+      root.append(paper);
       root.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
         this.on.ticket(i);
       });
       rail.append(root);
-      this.tickets.push({ root, key: '' });
+      this.tickets.push({ root, paper, key: '' });
     }
 
     // ---------- bottom-left: temperature gauge + lid ----------
@@ -236,21 +240,21 @@ export class CookingOverlay {
     const key = t ? JSON.stringify(t) : '';
     if (key === el.key) return;
     el.key = key;
-    if (!t) { el.root.hidden = true; el.root.replaceChildren(); return; }
+    if (!t) { el.root.hidden = true; el.paper.replaceChildren(); return; }
     el.root.hidden = false;
-    el.root.classList.toggle('is-selected', t.selected);
-    el.root.classList.toggle('is-cooking', t.state !== 'waiting');
+    el.root.classList.toggle('is-lit', t.light === 'lit');
+    el.root.classList.toggle('is-dim', t.light === 'dim');
     el.root.setAttribute('aria-label', `${t.guest} wants ${t.fish}, ${t.doneness}, ${SEASON_LABELS[t.seasonIdx]}, ${TOPPING_LABELS[t.toppingIdx]}`);
-    el.root.replaceChildren(
+    const extra = (color: string, label: string) => h('span', { class: 'cook-ticket__pill' }, h('span', { class: 'cook-swatch', style: `--sw:${color}` }), label);
+    el.paper.replaceChildren(
       h('div', { class: 'cook-ticket__head' },
         h('span', { class: 'cook-ticket__guest' }, t.guest),
         t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
-      h('div', { class: 'cook-ticket__line' },
-        h('span', { class: 'cook-ticket__fish' }, t.fish),
-        h('span', { class: `cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness)),
-      h('div', { class: 'cook-ticket__chips' },
-        h('span', { class: 'cook-ticket__add' }, h('span', { class: 'cook-swatch', style: `--sw:${t.seasonColor}` }), SEASON_LABELS[t.seasonIdx]),
-        h('span', { class: 'cook-ticket__add' }, h('span', { class: 'cook-swatch', style: `--sw:${t.toppingColor}` }), TOPPING_LABELS[t.toppingIdx])),
+      h('div', { class: 'cook-ticket__fish' }, t.fish),
+      h('div', { class: 'cook-ticket__wants' },
+        h('span', { class: `cook-ticket__pill cook-ticket__done done-${t.doneness.replace(/\W+/g, '').toLowerCase()}` }, t.doneness),
+        extra(t.seasonColor, SEASON_LABELS[t.seasonIdx]),
+        extra(t.toppingColor, TOPPING_LABELS[t.toppingIdx])),
       h('div', { class: `cook-ticket__status is-${t.state}` }, t.status));
   }
 

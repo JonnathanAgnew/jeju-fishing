@@ -1,84 +1,67 @@
-// Casting Derby HUD in HTML glass (theme-nautical): the start card with its two modes, the wind, the
-// board with the three casts that count, the power bar and arc dial by the angler, a pop where the
-// bobber lands, and the results card. The scene owns every rule and number.
+// Casting Derby HUD in HTML glass (theme-nautical): the start card with its two modes, the wind, the live board
+// with your three rings and all four scores, the glass selector by the angler, a pop where the bobber lands, and the
+// results card. The scene owns every rule and number.
 import type Phaser from 'phaser';
-import { CAST, DERBY, MEDAL_COPY, PURSES, RINGS, type Medal, type Zone } from '../../config/derbyData';
-import { nextPurse, type CastResult, type DerbyRound, type Wind } from '../../systems/DerbyCast';
+import { DERBY, DERBY_RIVALS, MEDAL_COPY, PURSES, RINGS, type Medal, type Zone } from '../../config/derbyData';
+import { nextPurse, type CastResult, type DerbyMode, type DerbyRound, type Wind } from '../../systems/DerbyCast';
+import type { Standing } from '../../systems/DerbyRivals';
+import { GlassSelector, svg } from '../derby/glassSelector';
 import { Podium } from '../derby/podiumArt';
 import { money } from '../widgets';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './derbyOverlay.css';
 
-const NS = 'http://www.w3.org/2000/svg';
-const svg = (tag: string, attrs: Record<string, string | number>, ...kids: Element[]): SVGElement => {
-  const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
-  e.append(...kids);
-  return e;
-};
 const num = (n: number) => Math.round(n).toLocaleString('en-US');
-export const ZONE_NAME: Record<Zone, string> = { gold: 'Bullseye!', inner: 'Inner ring', outer: 'Outer ring', miss: 'Splash' };
-const PIVOT = { x: 8, y: 66, r: 58 };
-const at = (deg: number, r: number) => `${(PIVOT.x + Math.cos((deg * Math.PI) / 180) * r).toFixed(1)} ${(PIVOT.y - Math.sin((deg * Math.PI) / 180) * r).toFixed(1)}`;
-const band = (a: number, b: number, r0: number, r1: number) => `M${at(a, r0)} L${at(a, r1)} A${r1} ${r1} 0 0 0 ${at(b, r1)} L${at(b, r0)} A${r0} ${r0} 0 0 1 ${at(a, r0)}Z`;
-
-const PLACE = ['', 'New best cast', 'New 2nd best', 'New 3rd best'];
+const ZONE_NAME: Record<Zone, string> = { gold: 'Bullseye!', inner: 'Inner ring', outer: 'Outer ring', miss: 'Splash' };
+const PLACE = ['', '1st', '2nd', '3rd', '4th'];
+const FINISH = ['', 'You win the derby!', 'Second place', 'Third place', 'Fourth place'];
 const plural = (n: number, one: string) => `${num(n)} ${one}${n === 1 ? '' : 's'}`;
 const title = (m: string) => m[0].toUpperCase() + m.slice(1);
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
-export type DerbyMode = 'best3' | 'practice';
-export type MeterStep = 'ready' | 'power' | 'arc' | 'off';
-export interface DerbyCard { purse: boolean; medal: Medal; cash: number; round: DerbyRound; best: number; nextDay: number; still: boolean; }
-export interface DerbyUiHooks { onMode(m: DerbyMode): void; onLeave(): void; onMain(): void; onAgain(): void; }
+export interface DerbyCard { purse: boolean; medal: Medal; cash: number; round: DerbyRound; standings: Standing[]; best: number; nextDay: number; still: boolean; }
+export interface DerbyUiHooks { onMode(m: DerbyMode): void; onLeave(): void; onMain(): void; onAgain(): void; onFreshWind(): void; }
+
+/** One line of a standings list. */
+function standingRow(s: Standing): HTMLElement {
+  const row = h('li', { class: `cd-row${s.you ? ' is-you' : ''}` }, h('span', { class: 'cd-place' }, PLACE[s.place]), h('i', { class: 'cd-float' }), h('span', { class: 'cd-name' }, s.name), h('b', {}, num(s.score)));
+  if (!s.you) row.style.setProperty('--c', hex(s.color));
+  return row;
+}
 
 export class DerbyOverlay {
+  /** The power and angle panel. */
+  readonly selector: GlassSelector;
   private layer: HTMLElement;
   private hud: HTMLElement;
+  private windEl: HTMLElement;
   private arrow: HTMLElement;
-  private knots: HTMLElement;
-  private windWord: HTMLElement;
-  private windTip: HTMLElement;
-  private boardEl: HTMLElement;
+  private knots = h('b', {});
+  private windWord = h('span', { class: 'cd-word' });
+  private windTip = h('span', { class: 'cd-soft' });
+  private boardEl = h('div', { class: 'glass cd-board' });
+  private ringsEl = h('div', { class: 'cd-rings' });
+  private list: HTMLElement | null = null;
+  private rows = new Map<string, HTMLElement>();
   private mode: DerbyMode = 'best3';
-  private meter: HTMLElement;
-  private fill: HTMLElement;
-  private tick: HTMLElement;
-  private needle: SVGElement;
-  private msg: HTMLElement;
   private leaveBtn: HTMLButtonElement;
   private card: HTMLElement | null = null;
   private podium: Podium | null = null;
-  private last = { msg: '', step: '' };
 
-  constructor(private scene: Phaser.Scene, private hooks: DerbyUiHooks) {
+  constructor(private scene: Phaser.Scene, private hooks: DerbyUiHooks, still: boolean) {
     this.layer = mountSceneUi(scene, 'nautical', 'derby-ui');
+    this.selector = new GlassSelector(still);
     this.arrow = h('span', { class: 'cd-arrow' });
     this.arrow.append(svg('svg', { viewBox: '0 0 48 48', 'aria-hidden': 'true' },
       svg('circle', { cx: 24, cy: 24, r: 22, class: 'cd-dial' }),
       ...Array.from({ length: 8 }, (_, i) => svg('path', { d: 'M24 4v3.4', transform: `rotate(${i * 45} 24 24)`, class: 'cd-tickmark' })),
       svg('path', { d: 'M41 24 L28.5 14.5 V20.4 H8 V27.6 H28.5 V33.5 Z', class: 'cd-ptr' })));
-    this.knots = h('b', {}); this.windWord = h('span', { class: 'cd-word' }); this.windTip = h('span', { class: 'cd-soft' });
-    this.boardEl = h('div', { class: 'glass cd-board' });
-    this.fill = h('span', { class: 'cd-fill' });
-    this.tick = h('span', { class: 'cd-calm' }, h('i'), h('em', {}, 'no wind'));
-    this.needle = svg('g', { class: 'cd-needle' }, svg('path', { d: `M${PIVOT.x} ${PIVOT.y - 2} L${PIVOT.x + PIVOT.r + 2} ${PIVOT.y} L${PIVOT.x} ${PIVOT.y + 2}Z` }), svg('circle', { cx: PIVOT.x, cy: PIVOT.y, r: 4.5 }));
-    const dial = svg('svg', { viewBox: '0 0 78 76', class: 'cd-arcdial', role: 'img', 'aria-label': 'Arc, from flat to high' },
-      svg('path', { d: band(CAST.arcMin, CAST.skipBelow, 40, PIVOT.r), class: 'is-flat' }),
-      svg('path', { d: band(CAST.skipBelow, 54, 40, PIVOT.r), class: 'is-mid' }),
-      svg('path', { d: band(54, CAST.arcMax, 40, PIVOT.r), class: 'is-high' }),
-      svg('path', { d: `M${at(45, 38)} L${at(45, PIVOT.r + 4)}`, class: 'is-tick' }), this.needle);
-    this.msg = h('p', { class: 'cd-msg', 'aria-live': 'polite' });
-    this.meter = h('div', { class: 'glass cd-meter' }, this.msg,
-      h('div', { class: 'cd-gauges' },
-        h('div', { class: 'cd-power' }, h('span', { class: 'cd-label' }, 'Power'), h('div', { class: 'cd-track' }, this.fill, this.tick)),
-        h('div', { class: 'cd-arc' }, h('div', { class: 'cd-arclabels' }, h('span', { class: 'cd-label' }, 'Arc'), h('span', { class: 'cd-soft' }, 'Flat skips'), h('span', { class: 'cd-soft' }, 'High drifts')), dial)));
+    this.windEl = h('div', { class: 'glass cd-wind', role: 'img' }, this.arrow, h('div', { class: 'cd-windtext' }, h('span', { class: 'cd-kn' }, this.knots, ' knots'), this.windWord, this.windTip));
     this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'cd-leave' });
     this.hud = h('div', { class: 'cd-hud' },
-      h('div', { class: 'glass cd-wind', role: 'img' }, this.arrow, h('div', { class: 'cd-windtext' }, h('span', { class: 'cd-kn' }, this.knots, ' knots'), this.windWord, this.windTip)),
-      this.boardEl,
-      this.meter, this.leaveBtn);
+      h('div', { class: 'cd-air' }, this.windEl, glassButton('New wind', hooks.onFreshWind, { class: 'cd-fresh' })),
+      this.boardEl, this.selector.el, this.leaveBtn);
     this.layer.append(this.hud);
-    this.arc(0);
   }
 
   /** The welcome card: how it works, and the two ways to play. */
@@ -89,20 +72,21 @@ export class DerbyOverlay {
       b.append(h('b', {}, name), h('span', {}, note));
       return b;
     };
-    const { points: pt, reach, skip } = DERBY;
+    const { points: pt, reach, skip } = DERBY, names = DERBY_RIVALS.map((r) => r.name);
+    const field = `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
     this.setCard(h('section', { class: 'glass cd-card cd-start', role: 'dialog', 'aria-label': 'Casting Derby' },
       h('div', { class: 'cd-result' },
         h('h2', {}, o.purse ? 'Derby day' : 'Casting Derby'),
-        h('p', { class: 'cd-line' }, `Land the bobber in a floating ring. Cast as often as you like, and a miss costs nothing.${o.best ? ` Your best score is ${num(o.best)}.` : ''}`),
+        h('p', { class: 'cd-line' }, `Three rings, up to ${DERBY.chances} casts at each. Your best cast at a ring counts, and a gold center moves you on at once. A miss costs nothing.${o.best ? ` Your best score is ${num(o.best)}.` : ''}`),
         h('dl', { class: 'cd-how' },
-          h('dt', {}, 'Aim'), h('dd', {}, ...(touch ? ['Tap a ring'] : ['Point at a ring, or press ', key('A'), ' ', key('D')])),
-          h('dt', {}, 'Power'), h('dd', {}, ...(touch ? ['Hold, then let go'] : ['Hold ', key('Space'), ' or the mouse, then let go'])),
-          h('dt', {}, 'Arc'), h('dd', {}, 'Press once more. Low casts skip, high ones drift'),
+          h('dt', {}, 'Power'), h('dd', {}, ...(touch ? ['Hold'] : ['Hold ', key('Space'), ' or the mouse']), ', then let go'),
+          h('dt', {}, 'Angle'), h('dd', {}, 'Press once more. Low casts skip, high ones drift'),
+          h('dt', {}, 'Wind'), h('dd', {}, 'Stays the same at a ring, then changes for the next'),
           h('dt', {}, 'Points'), h('dd', {}, h('span', { class: 'cd-legend' }, h('span', { class: 'z-outer' }, String(pt.outer)), h('span', { class: 'z-inner' }, String(pt.inner)), h('span', { class: 'z-gold' }, String(pt.gold))),
             `Middle ring +${reach.mid}, far ring +${reach.far}, a skip +${skip}`)),
         h('div', { class: 'cd-modes' },
-          mode('best3', 'Best of 3', o.purse ? `Your three best casts win up to ${money(PURSES[0].cash)}` : `Your three best casts make the score. Purses return on day ${o.nextDay}`, 'cd-main'),
-          mode('practice', 'Practice', 'Just casting. Nothing is scored', '')))));
+          mode('best3', 'Three rings', o.purse ? `Against ${field}. Your score wins up to ${money(PURSES[0].cash)}` : `Against ${field}. Purses return on day ${o.nextDay}`, 'cd-main'),
+          mode('practice', 'Practice', 'Any ring, as long as you like. Nothing is scored', '')))));
     this.leaveBtn.textContent = 'Back to the harbor';
   }
 
@@ -111,15 +95,21 @@ export class DerbyOverlay {
     this.mode = mode;
     this.card?.remove(); this.card = null; this.podium = null;
     this.hud.classList.remove('is-card');
+    this.hud.dataset.mode = mode;
     this.leaveBtn.textContent = 'Change mode';
     this.leaveBtn.hidden = false;
     this.leaveBtn.classList.remove('is-finish');
-    this.last.step = '';
+    this.rows.clear();
+    if (mode === 'practice') return;
+    const list = h('ol', { class: 'cd-standings', 'aria-label': 'Standings' });
+    this.boardEl.replaceChildren(this.ringsEl, list);
+    this.list = list;
   }
-  /** The first scored cast is on the board. */
+  /** The first scored cast is in the air: leaving now ends the round. */
   setStarted(): void { this.leaveBtn.textContent = 'Finish'; this.leaveBtn.classList.add('is-finish'); }
 
-  wind(w: Wind, dir: { x: number; y: number }): void {
+  /** Show the wind. `fresh` marks one that has just changed. */
+  wind(w: Wind, dir: { x: number; y: number }, fresh = false): void {
     const along = Math.cos(w.angle), tail = along > 0, kn = Math.round(w.knots);
     this.arrow.style.setProperty('--turn', `${((Math.atan2(dir.y, dir.x) * 180) / Math.PI).toFixed(1)}deg`);
     this.arrow.style.setProperty('--gust', String((0.72 + (w.knots / 14) * 0.34).toFixed(2)));
@@ -127,52 +117,53 @@ export class DerbyOverlay {
     this.knots.textContent = String(kn);
     this.windWord.textContent = tail ? 'Tailwind' : 'Headwind';
     this.windTip.textContent = kn < 4 ? (tail ? 'Adds a little' : 'Costs a little') : tail ? 'Casts carry farther' : 'Casts fall short';
-    this.arrow.parentElement!.setAttribute('aria-label', `${tail ? 'Tailwind' : 'Headwind'}, ${kn} knots`);
+    this.windEl.setAttribute('aria-label', `${tail ? 'Tailwind' : 'Headwind'}, ${kn} knots`);
+    this.windEl.classList.remove('is-new');
+    if (!fresh) return;
+    void this.windEl.offsetWidth; // restarts the glow
+    this.windEl.classList.add('is-new');
   }
 
-  /** The board. `fresh` is the cast that just landed. */
+  /** Your side of the board: the three rings, or practice's tally. `fresh` is the cast that just landed. */
   board(r: DerbyRound, fresh?: CastResult): void {
-    const casts = h('span', { class: 'cd-soft' }, plural(r.casts, 'cast'));
     if (this.mode === 'practice') {
-      this.boardEl.replaceChildren(h('div', { class: 'cd-boardtop' }, h('span', { class: 'cd-label' }, 'Practice'), casts),
-        h('div', { class: 'cd-scoreline is-tally' }, h('b', { class: 'cd-score' }, num(r.hits)), h('span', { class: 'cd-soft' }, 'on target')));
+      this.boardEl.replaceChildren(h('div', { class: 'cd-boardtop' }, h('span', { class: 'cd-label' }, 'Practice'), h('span', { class: 'cd-soft' }, plural(r.casts, 'cast'))),
+        h('div', { class: 'cd-tally' }, h('b', {}, num(r.hits)), h('span', { class: 'cd-soft' }, 'on target')));
       return;
     }
-    const next = nextPurse(r.score), full = r.best.length === DERBY.best;
-    const slots = Array.from({ length: DERBY.best }, (_, i) => {
-      const c = r.best[i];
-      return h('span', { class: `cd-slot${c && c === fresh ? ' is-new' : ''}${full && i === DERBY.best - 1 ? ' is-last' : ''}` }, h('i', { class: 'cd-bob', 'data-zone': c?.zone ?? 'none' }), h('b', {}, c ? num(c.points) : '\u2013'));
-    });
-    this.boardEl.replaceChildren(h('div', { class: 'cd-boardtop' }, h('span', { class: 'cd-label' }, 'Best 3'), casts),
-      h('div', { class: 'cd-slots', 'aria-label': 'The casts that count' }, ...slots),
-      h('div', { class: 'cd-scoreline' }, h('b', { class: 'cd-score' }, num(r.score)), h('span', { class: 'cd-goal' }, next ? `${title(next.medal)} at ${num(next.score)}` : 'Gold score!')),
-      h('span', { class: 'cd-soft' }, full ? `Beat ${num(r.toBeat)} to replace your 3rd` : 'Your next hit counts'));
+    const next = nextPurse(r.score);
+    this.ringsEl.replaceChildren(
+      h('div', { class: 'cd-boardtop' }, h('span', { class: 'cd-label' }, RINGS[r.aim].name),
+        h('span', { class: 'cd-left', role: 'img', 'aria-label': `${plural(r.left, 'cast')} left` }, ...Array.from({ length: DERBY.chances }, (_, i) => h('i', { class: `cd-float${i < r.left && !r.ringDone ? '' : ' is-spent'}` })))),
+      h('div', { class: 'cd-slots', 'aria-label': 'Your best cast at each ring' }, ...r.best.map((c, i) =>
+        h('span', { class: `cd-slot${c && c === fresh ? ' is-new' : ''}${i === r.aim ? ' is-here' : ''}` }, h('i', { class: 'cd-bob', 'data-zone': c?.points ? c.zone : 'none' }), h('b', {}, c ? num(c.points) : '–')))),
+      h('span', { class: 'cd-goal' }, next ? `${title(next.medal)} at ${num(next.score)}` : 'Gold score!'));
   }
 
-  step(s: MeterStep): void {
-    if (s === this.last.step) return;
-    this.last.step = s;
-    this.meter.dataset.step = s;
-    if (s === 'ready') { this.power(0); this.arc(0); }
-  }
-  power(v: number): void { this.fill.style.transform = `scaleX(${v.toFixed(3)})`; }
-  /** Where the bar should stop with no wind at a middle arc. */
-  calm(v: number): void { this.tick.style.left = `${(v * 100).toFixed(1)}%`; }
-  arc(u: number): void { this.needle.setAttribute('transform', `rotate(${-(CAST.arcMin + (CAST.arcMax - CAST.arcMin) * u)} ${PIVOT.x} ${PIVOT.y})`); }
-
-  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void {
-    if (text === this.last.msg) return;
-    this.last.msg = text;
-    this.msg.textContent = text || '\u00a0';
-    this.msg.dataset.tone = tone;
+  /** The four scores. Rows slide past each other as places change. */
+  standings(all: Standing[]): void {
+    for (const s of all) {
+      const old = this.rows.get(s.name), row = standingRow(s);
+      if (!old) { this.rows.set(s.name, row); this.list!.append(row); row.style.setProperty('--at', String(s.place - 1)); continue; }
+      const jump = old.querySelector('b')!.textContent !== num(s.score);
+      old.replaceChildren(...row.childNodes);
+      old.style.setProperty('--at', String(s.place - 1));
+      if (!jump) continue;
+      old.classList.remove('is-new');
+      void old.offsetWidth;
+      old.classList.add('is-new');
+    }
   }
 
-  /** Score where the bobber landed (world px). */
-  pop(x: number, y: number, r: CastResult): void {
-    const extra = [DERBY.reach[RINGS[r.ring].id] && `${RINGS[r.ring].name.split(' ')[0].toLowerCase()} +${DERBY.reach[RINGS[r.ring].id]}`, r.skipped && `skip +${DERBY.skip}`].filter(Boolean).join(', ');
-    const place = this.mode === 'practice' || !r.points ? '' : r.rank ? PLACE[r.rank] : 'Your best 3 stand';
-    const el = h('div', { class: `cd-pop z-${r.zone}`, role: 'status' }, h('b', {}, r.points ? (this.mode === 'practice' ? ZONE_NAME[r.zone] : `+${num(r.points)}`) : ZONE_NAME.miss),
-      r.points && this.mode === 'best3' ? h('span', {}, `${extra ? `${ZONE_NAME[r.zone].replace('!', '')}, ${extra}` : ZONE_NAME[r.zone]}`) : null, place ? h('span', { class: 'cd-place' }, place) : null);
+  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void { this.selector.message(text, tone); }
+
+  /** Score where the bobber landed (world px); `kept` is your best at that ring. */
+  pop(x: number, y: number, r: CastResult, kept: number): void {
+    const scored = this.mode === 'best3' && r.points > 0, reach = DERBY.reach[RINGS[r.ring].id];
+    const extra = [reach && `${RINGS[r.ring].name.split(' ')[0].toLowerCase()} +${reach}`, r.skipped && `skip +${DERBY.skip}`].filter(Boolean).join(', ');
+    const note = !scored || r.gain === r.points ? '' : r.best ? 'Best at this ring' : `Your ${num(kept)} stands`;
+    const el = h('div', { class: `cd-pop z-${r.zone}`, role: 'status' }, h('b', {}, scored ? num(r.points) : ZONE_NAME[r.zone]),
+      scored && h('span', {}, extra ? `${ZONE_NAME[r.zone].replace('!', '')}, ${extra}` : ZONE_NAME[r.zone]), note && h('span', {}, note));
     el.style.left = `${(Math.max(70, Math.min(410, x)) / 480) * 100}%`;
     el.style.top = `${(y / 270) * 100}%`;
     this.layer.append(el);
@@ -182,26 +173,24 @@ export class DerbyOverlay {
   // ------------------------------------------------------------------ results
 
   showCard(o: DerbyCard): void {
-    const r = o.round, copy = MEDAL_COPY[o.medal], next = nextPurse(r.score), cash = PURSES.find((p) => p.medal === o.medal)?.cash ?? 0;
-    const rows = Array.from({ length: DERBY.best }, (_, i) => {
-      const c = r.best[i];
-      return h('li', { class: c ? `z-${c.zone}` : 'is-unused' }, h('i', { class: 'cd-bob', 'data-zone': c?.zone ?? 'none' }),
-        h('span', { class: 'cd-where' }, c ? `${RINGS[c.ring].name}, ${c.zone === 'gold' ? 'gold' : c.zone}${c.skipped ? ', skipped' : ''}` : 'No hit'), h('b', {}, c ? num(c.points) : ''));
-    });
-    const head = !r.hits ? 'The fish are safe' : o.purse ? copy.title : o.medal === 'none' ? 'A good warm-up' : `A ${o.medal} score`;
-    const gap = next ? `${num(next.score - r.score)} more points for ${next.medal}.` : '';
-    const line = o.purse ? `${copy.line} ${gap}` : `${cash ? `That wins ${money(cash)} on a derby day. ` : ''}The next derby is on day ${o.nextDay}. ${gap}`;
-    const total = h('div', { class: 'cd-total' }, h('span', { class: 'cd-soft' }, 'Best 3'), h('b', {}, num(r.score)),
-      r.score > o.best ? h('span', { class: 'cd-newbest' }, 'New best!') : o.best ? h('span', { class: 'cd-soft' }, `Best ${num(o.best)}`) : null);
+    const r = o.round, copy = MEDAL_COPY[o.medal], next = nextPurse(r.score), worth = PURSES.find((p) => p.medal === o.medal)?.cash ?? 0;
+    const gap = next ? `${num(next.score - r.score)} more points for ${next.medal}.` : 'Nothing pays more.';
+    const purse = o.purse
+      ? [h('span', { class: 'cd-pursename' }, copy.title, h('small', {}, `Your own score sets the purse. ${gap}`)), h('b', {}, money(o.cash))]
+      : [h('span', { class: 'cd-pursename' }, worth ? `A ${o.medal} score` : 'No purse today', h('small', {}, `${worth ? `Worth ${money(worth)} on a derby day` : 'Purses are for derby days'}. The next is day ${o.nextDay}`))];
+    const list = h('ol', { class: 'cd-standings', 'aria-label': 'Final standings' }, ...o.standings.map(standingRow));
+    if (r.score > o.best) list.querySelector('.is-you .cd-name')!.append(h('span', { class: 'cd-newbest' }, 'New best'));
     const buttons = o.purse
       ? [glassButton(o.cash ? `Collect ${money(o.cash)}` : 'Back to the harbor', this.hooks.onMain, { variant: 'primary', class: 'cd-main' })]
       : [glassButton('Play again', this.hooks.onAgain, { variant: 'primary', class: 'cd-main' }), glassButton('Back to the harbor', this.hooks.onMain, {})];
-    this.podium = o.purse ? new Podium(this.scene, o.medal, o.still) : null;
-    this.setCard(h('section', { class: `glass cd-card m-${o.medal}`, role: 'dialog', 'aria-label': 'Derby results' },
-      this.podium ? h('div', { class: 'cd-podium' }, this.podium.canvas) : null,
-      h('div', { class: 'cd-result' }, h('h2', {}, head), h('p', { class: 'cd-line' }, line.trim()), total,
-        h('ul', { class: 'cd-rows' }, ...rows), h('p', { class: 'cd-line' }, `${plural(r.casts, 'cast')}, ${num(r.hits)} on target`),
-        o.cash ? h('p', { class: 'cd-purse' }, h('span', {}, 'Cash purse'), h('b', {}, money(o.cash))) : null,
+    this.podium = new Podium(this.scene, o.standings, o.still);
+    const place = o.standings.find((s) => s.you)!.place;
+    this.setCard(h('section', { class: `glass cd-card cd-final p-${place}`, role: 'dialog', 'aria-label': 'Derby results' },
+      h('div', { class: 'cd-podium' }, this.podium.canvas),
+      h('div', { class: 'cd-result' }, h('h2', {}, FINISH[place]), o.purse && h('p', { class: 'cd-line' }, copy.line), list,
+        h('div', { class: 'cd-bests', 'aria-label': 'Your best cast at each ring' }, ...r.best.map((c, i) =>
+          h('span', {}, h('small', {}, RINGS[i].name), h('span', {}, h('i', { class: 'cd-bob', 'data-zone': c?.points ? c.zone : 'none' }), h('b', {}, c ? num(c.points) : '–'))))),
+        h('div', { class: 'cd-purse' }, ...purse),
         h('div', { class: 'cd-buttons' }, ...buttons))));
     this.leaveBtn.hidden = true;
   }
@@ -219,7 +208,7 @@ export class DerbyOverlay {
   /** Paid: the purse line turns into the cash jar. */
   paid(): (n: number) => void {
     const row = this.card!.querySelector('.cd-purse')!, jar = h('b', {});
-    row.replaceChildren(h('span', {}, 'In your jar'), jar);
+    row.replaceChildren(h('span', { class: 'cd-pursename' }, 'In your jar'), jar);
     this.card!.querySelector('.cd-main')!.textContent = 'Back to the harbor';
     return (n) => { jar.textContent = money(n); };
   }

@@ -3,7 +3,7 @@
 // from these, so the three line up in both graphics modes.
 //
 // The view is from inside the truck's kitchen, looking out through the serving window: guests stand outside at
-// the top, the window ledge runs under them, and the oven, prep boards and smoothie station are inside below it.
+// the top, the window ledge runs under them, and the oven, prep boards, workbench and smoothie station are inside below it.
 import type { CatCosmetics } from '../../config/catCosmeticsData';
 import type { FruitId } from '../../config/fruitStandData';
 
@@ -17,19 +17,30 @@ export const GUEST_FEET_Y = 112;
 export const LEDGE = { y: 108, h: 12 };
 /** One prep board per seat, under its guest, on the steel counter. */
 export const BOARD = { y: 150, w: 70, h: 26 };
-/** The oven, bottom left: two racks behind one glass door. */
-export const OVEN = { x: 14, y: 176, w: 118, h: 72, rackY: [196, 224] as const };
-/** The glass in the oven door, over the cavity: rolls and crust bars show through it. */
-export const OVEN_GLASS = { x: OVEN.x + 10, y: OVEN.y + 14, w: OVEN.w - 20, h: 48 };
+/** The deck oven, bottom left. */
+export const OVEN = { x: 14, y: 176, w: 190, h: 74 };
+/** Its open mouth. The loaves bake here and the rest of the batch keeps warm here all night. */
+export const OVEN_MOUTH = { x: OVEN.x + 10, y: OVEN.y + 11, w: OVEN.w - 20, h: 38 };
+/** The handle under the mouth. The crust bar covers it while the loaves bake. */
+export const OVEN_BAR = { x: OVEN.x + 20, y: OVEN.y + 57, w: OVEN.w - 40, h: 5 };
+/** Tonight's rolls on their cooling rack, at the counter's left end. */
+export const BREAD_RACK = { x: 3, y: 142, w: 42, h: 34 };
+/**
+ * The wooden workbench rolled up to the counter for the Batch Bake, and away before service: its top from the back edge
+ * to the front, then the front board. It runs off the right of the screen and hides the Smoothie Station.
+ */
+export const BENCH = { x: 212, y: 164, w: 268, h: 70, edge: 8 };
+/** The dough and the loaves lie centred here, and the markers glide this far across them. */
+export const DOUGH = { x: 343, y: 200, span: 180 };
+/** Middle of each loaf's row on the bench, back to front. */
+export const LOAF_Y = [181, 200, 219] as const;
 /** The Smoothie Station, bottom right, when owned. */
 export const SMOOTHIE_AT = { x: 392, y: 172, w: 74, h: 76 };
 
 /** What the 3D set builds from. Changes come through the backdrop handle's sync(). */
 export interface TruckSetState {
-  /** False on an empty night: the oven stays cold. */
-  lit: boolean;
-  /** The oven door when the set appears (it must not swing on a graphics switch). */
-  doorOpen: boolean;
+  /** The oven and bench as the set appears, so a graphics switch shows no jump. */
+  live: TruckLive;
   cat: CatCosmetics;
   /** The Smoothie Station's jug, or null without the station. `level` is 0-1. */
   smoothie: { fruit: FruitId; mix: FruitId | null; level: number } | null;
@@ -37,9 +48,8 @@ export interface TruckSetState {
 
 /** What the scene hands the 3D set every frame, through TruckBackdrop3D.setLive(). */
 export interface TruckLive {
-  doorOpen: boolean;
-  /** Oven glow 0-1: how hot the window looks. Never the exact crust. */
+  /** Oven heat, 0 (cold, on an empty night) to 1. */
   glow: number;
-  /** How visible the guest at each seat is, 0..1. */
-  guests: number[];
+  /** The workbench: 1 rolled up to the counter, 0 put away. */
+  bench: number;
 }
