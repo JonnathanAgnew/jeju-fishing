@@ -1,6 +1,6 @@
 // The Food Truck's Smoothie Station up close: pick two fruits, hold Blend and let go on the line. Short of the line you
-// keep blending; on it or past it the jug fills for the night. Nothing can fail and there is no clock; the scene holds
-// the oven still while this is open and drives update().
+// keep blending; on it or past it the jug fills for the night. Nothing can fail and there is no clock; the scene drives
+// update() while this is open.
 import Phaser from 'phaser';
 import { SMOOTHIE_STATION } from '../../config/truckData';
 import { FRUITS, fruitById, type FruitId } from '../../config/fruitStandData';

@@ -1,7 +1,8 @@
 // Plays the built game headlessly through the real buttons: Title -> Harbor -> Fishing (through a forced rain squall and
-// sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save, then on a v8 save it buys the Food Truck and its
-// Smoothie Station and serves a Po'Boy at the truck.
-// It runs twice at once, on software WebGL and with no WebGL at all; both must land in 2D Lite.
+// sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
+// Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
+// and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale.
+// Everything runs twice at once, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -13,10 +14,30 @@ const PORT = 4319;
 const STEP_TIMEOUT = 30_000;
 const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
+const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
 const GUEST_WAIT_MINUTES = 5;
+const UI_SCALES = 4;
+
+/** Order pills on visible tickets that wrap or overflow, and with `equal`, ones that don't share one row and width. */
+const badPills = (page, ticket, pill, equal = false) => page.evaluate(([t, p, same]) => [...document.querySelectorAll(`${t}:not([hidden])`)].flatMap((el) => {
+  const pills = [...el.querySelectorAll(p)], first = pills[0]?.getBoundingClientRect();
+  if (!first) return ['a ticket has no pills'];
+  return pills.filter((q) => {
+    const b = q.getBoundingClientRect(), lines = new Set([...q.childNodes].flatMap((n) => { const range = document.createRange(); range.selectNodeContents(n); return [...range.getClientRects()].map((c) => Math.round(c.top)); }));
+    return q.scrollWidth > q.clientWidth || lines.size > 1 || (same && (Math.abs(b.top - first.top) > 1 || Math.abs(b.width - first.width) > 1.5));
+  }).map((q) => q.textContent);
+}), [ticket, pill, equal]);
+
+/** Move to the next UI Scale through the pause menu, as a player does. */
+async function nextUiScale(page) {
+  await page.getByRole('button', { name: 'Pause (Esc or P)' }).click();
+  await page.getByRole('button', { name: 'UI scale' }).click();
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await page.waitForTimeout(250);
+}
 
 const RUNS = [
   { name: 'software-webgl', webgl: true, prefix: '' },
@@ -265,37 +286,36 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await page.keyboard.press('Space');
 
   await scene('FoodTruck');
-  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').night.seats.every(Boolean));
-  // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
-  const waited = await page.evaluate((minutes) => {
-    const s = globalThis.__game.scene.getScene('FoodTruck');
-    const seen = () => JSON.stringify([s.night.seats, s.night.queue.length, s.night.boards, globalThis.__state.served.length]);
-    const was = seen();
-    let now = s.time.now;
-    for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
-    return { was, now: seen() };
-  }, GUEST_WAIT_MINUTES);
-  check(waited.was === waited.now, `Truck guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.was} After: ${waited.now}`);
+  check(await page.locator('.bake-quick').count() === 0, 'Quick bake is offered on the first truck night. ROOT CAUSE: the button ignores quickBakeOffered(). FIX: show it only when that is true.');
+  // Leave the guests waiting for minutes of game time, before the bake and after it: nobody may go, and nothing may be lost.
+  const waitForMinutes = async (when) => {
+    const waited = await page.evaluate((minutes) => {
+      const s = globalThis.__game.scene.getScene('FoodTruck');
+      const seen = () => JSON.stringify([s.night.seats, s.night.queue.length, s.night.boards, s.night.bake.step, s.night.bake.score, globalThis.__state.served.length]);
+      const was = seen();
+      let now = s.time.now;
+      for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
+      return { was, now: seen() };
+    }, GUEST_WAIT_MINUTES);
+    check(waited.was === waited.now, `Truck guests changed while waiting ${GUEST_WAIT_MINUTES} minutes ${when}. Before: ${waited.was} After: ${waited.now}`);
+  };
+  await waitForMinutes('for the bake');
+  await bakeGoldenBatch({ page, shot });
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('FoodTruck'); return s.serving && s.night.seats.every(Boolean); });
+  await waitForMinutes('to order');
 
-  // The first guest orders a Golden roll with the longest sauce name, so the ticket's width gets tested.
+  // The first guest asks for the longest sauce and garnish names, so the ticket's width gets tested.
   const order = await page.evaluate(() => {
     const o = globalThis.__game.scene.getScene('FoodTruck').night.seats[0].order;
-    o.crust = 'Golden';
     o.sauce = 'Hallabong Tartar';
     return o;
   });
   await page.locator('.truck-ticket.seat-0').click();
-  await exact('Bake a roll');
-  // Bake with the door shut, open it once the roll is Golden, and pull it while the bar shows Golden.
-  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').night.oven.crustAt(0) === 'Golden');
-  await exact('Open the door');
-  await page.waitForTimeout(300);
-  await shot('truck-oven');
-  const cut = await cutOff(page, '.truck-ticket:not([hidden]) *');
-  check(!cut.length, `Truck ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the ticket's text or let it wrap in truckOverlay.`);
-  const crust = await page.evaluate(() => globalThis.__game.scene.getScene('FoodTruck').night.oven.crustAt(0));
-  check(crust === 'Golden', `The roll was ${crust} when it came out, not Golden.`);
-  await exact('Pull roll 1');
+  for (let i = 0; i < UI_SCALES; i++) {
+    const cut = [...await cutOff(page, '.truck-ticket:not([hidden]) *'), ...await badPills(page, '.truck-ticket', '.truck-ticket__add')];
+    check(!cut.length, `Truck ticket text is cut off at UI Scale step ${i}: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the ticket's text or widen the ticket in truckOverlay.`);
+    await nextUiScale(page);
+  }
   await exact('Add filling');
   await exact(order.sauce);
   await exact(order.garnish);
@@ -318,6 +338,227 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const served = await page.evaluate(() => globalThis.__state.served[0]);
   check(served.accuracy === 1 && served.payout > 0, `A perfect Po'Boy scored ${served.accuracy} and paid $${served.payout}.`);
+  const bread = await page.evaluate(() => globalThis.__state.ledger.breadTips);
+  check(bread.count === 1 && bread.tipEarned === 8, `A perfect Po'Boy on a Golden Batch roll earned ${JSON.stringify(bread)} in fresh-bread tips, expected one of $8.`);
+}
+
+/** Bake by real presses of Space, timed off the marker and the crust on screen. */
+async function bakeGoldenBatch({ page, shot }) {
+  const bake = (fn, arg) => page.waitForFunction(fn, arg, { polling: 'raf' });
+  const press = () => page.keyboard.press('Space');
+  const still = async (name) => {
+    await page.evaluate(() => globalThis.__game.loop.sleep());
+    await shot(name);
+    await page.evaluate(() => globalThis.__game.loop.wake());
+  };
+  for (const [step, done, picture] of [['knead', 'folds', 2], ['score', 'cuts', 1]]) {
+    await bake((s) => globalThis.__game.scene.getScene('FoodTruck').night.bake.step === s, step);
+    await press();
+    await bake(() => globalThis.__game.scene.getScene('FoodTruck').night.bake.running);
+    for (;;) {
+      await page.evaluate(() => { globalThis.__lastMarker = 0; });
+      await bake(() => {
+        const b = globalThis.__game.scene.getScene('FoodTruck').night.bake, last = globalThis.__lastMarker;
+        globalThis.__lastMarker = b.marker;
+        return !b.running || (b.marker > last && b.marker > b.mark - 0.05 && b.marker < b.mark + 0.03);
+      });
+      const now = await page.evaluate((s) => { const b = globalThis.__game.scene.getScene('FoodTruck').night.bake; return { step: b.step, folds: b.folds.length, cuts: b.cuts.length, s }; }, step);
+      if (now.step !== step) break;
+      if (now[done] === picture && !(await page.evaluate((n) => globalThis.__shotOf === n, step))) {
+        await page.evaluate((n) => { globalThis.__shotOf = n; }, step);
+        await still(`truck-${step}`);
+        continue; // the picture took time: wait for the marker to come round again
+      }
+      await press();
+    }
+  }
+  await page.keyboard.down('Space');
+  await bake(() => globalThis.__game.scene.getScene('FoodTruck').night.bake.step === 'bake');
+  await page.keyboard.up('Space');
+  await press();
+  await bake(() => { const ready = globalThis.__game.scene.getScene('FoodTruck').night.bake.crust >= 63; if (ready) globalThis.__game.loop.sleep(); return ready; });
+  await still('truck-bake');
+  await press();
+  await page.waitForFunction(() => globalThis.__state.batchTonight);
+  const batch = await page.evaluate(() => { const b = globalThis.__game.scene.getScene('FoodTruck').night.bake; return { score: b.score, folds: b.folds, cuts: b.cuts, pulls: b.pulls, tonight: globalThis.__state.batchTonight }; });
+  check(batch.score >= 4.5 && batch.tonight === 'golden', `Pressing on every mark did not bake a Golden Batch: ${JSON.stringify(batch)}`);
+}
+
+/** v10 save: the pots' price, the cat's faces and a derby round. */
+async function pierJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(url);
+  await scene('Title');
+  await page.evaluate(() => { globalThis.__catMode = 2; }); // the cat sits up in full view
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const saved = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.derbyBestScore, s.catCosmetics.expression, s.bakedBefore]; });
+  check(JSON.stringify(saved) === '[19,2615,1400,0,false]', `The v10 save came back as [day, money, derby best, cat face, baked before] = ${JSON.stringify(saved)}, expected [19,2615,1400,0,false].`);
+
+  await click(/Crab & Shrimp Pots/);
+  const card = await page.locator('.pier-sheet--pots').innerText();
+  check(card.includes('$150 each. About three Perfect spots pay one back.') && card.includes('Buy a pot for $150'), `The pots' Harbor card doesn't give the $150 price: ${JSON.stringify(card)}`);
+  await page.waitForTimeout(300);
+  await shot('pot-prices');
+  await page.locator('.pier-sheet--pots .pier-close').click();
+
+  await click('Your Cat');
+  await scene('CatCustomize');
+  check(await page.locator('.cl-face').count() === 5, 'The cat customizer does not show five faces.');
+  await exact('Grumpy');
+  check(await page.evaluate(() => globalThis.__state.catCosmetics.expression) === 3, 'Picking Grumpy did not change the cat.');
+  await page.waitForTimeout(300);
+  await shot('cat-expressions');
+  await click('Back to harbor');
+  await scene('UpgradeShop');
+  await page.waitForTimeout(1500);
+  await shot('cat-grumpy-harbor');
+
+  await derbyRound({ page, scene, shot, click });
+}
+
+/** v10 save: today's favorite fish at sea, then order tickets at the two-slot grill. */
+async function eveningJourney({ page, scene, shot, click, url }) {
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await click(/Serve tonight at Beach Grill/);
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  // Bring some favorites (Tier 1 today) and some plain Tier 2 fish into view together, still and clear of the hook.
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'sinking');
+  await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing');
+    s.weather.plan = null;
+    for (const f of s.fish) if (f.tier <= 2) f.sprite.x = 20;
+    for (const [tier, y] of [[1, 235], [2, 300]]) {
+      s.fish.filter((f) => f.tier === tier && !f.legendary && !f.hooked).slice(0, 4).forEach((f, i) => { f.sprite.x = [80, 160, 330, 410][i]; f.baseY = y + (i % 2) * 24; f.speed = 0; });
+    }
+  });
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Fishing'); return s.mode === 'fighting' || s.hookY > 230; });
+  await shot('favorite-fish');
+  await page.keyboard.up('Space');
+  const favorites = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing');
+    return s.stock.favorites.map((t) => s.fishViews().filter((f) => f.tier === t && !f.hooked && !f.legendary && !f.away).length);
+  });
+  check(favorites.length === 2 && favorites.every((n) => n >= 3), `Hookable fish in each favorite tier: ${JSON.stringify(favorites)}, expected at least 3 in both.`);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Fishing'); if (s.mode === 'fighting' && s.minigame) s.minigame.result = 'caught'; return s.mode === 'ready'; });
+  await endDayWithFish({ page, click });
+
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
+  await page.evaluate(() => { for (const g of globalThis.__game.scene.getScene('Cooking').seats) Object.assign(g.order, { doneness: 'Well-Blackened', seasoning: 'Garlic & Herb', topping: 'Tartar Sauce' }); });
+  await page.locator('.cook-ticket').nth(0).click();
+  await page.waitForTimeout(500); // two quick clicks would serve
+  await page.locator('.cook-ticket').nth(1).click();
+  await page.waitForTimeout(400);
+  const link = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Cooking');
+    return { tickets: [...document.querySelectorAll('.cook-ticket')].map((t) => (t.classList.contains('is-lit') ? 'lit' : t.classList.contains('is-dim') ? 'dim' : 'plain')), marks: s.spotlight.parts.map((p) => p.visible && Math.round(p.x)) };
+  });
+  check(link.tickets.join() === 'dim,lit,dim' && link.marks.every((x) => x === 240), `Selecting the second guest's fish lit the wrong things: ${JSON.stringify(link)}`);
+  await shot('ticket-link');
+  for (let i = 0; i < UI_SCALES; i++) {
+    const cut = [...await cutOff(page, '.cook-ticket:not([hidden]) *'), ...await badPills(page, '.cook-ticket', '.cook-ticket__pill', true)];
+    check(!cut.length, `Order pills wrap or are cut off at UI Scale step ${i}: ${JSON.stringify(cut)}. ROOT CAUSE: the pill is narrower than its text. FIX: widen the ticket or shorten the text in cookingOverlay.`);
+    await nextUiScale(page);
+  }
+}
+
+/** The selector stays clear of the rings at every UI Scale, then one scored round by real holds and clicks. */
+async function derbyRound({ page, scene, shot, click }) {
+  const backAtHarbor = async () => {
+    await scene('UpgradeShop');
+    await page.locator('.pier-scrim:not([hidden]) .pier-close').click();
+  };
+  const enter = async () => {
+    await click(/^Pier Activities/);
+    await page.locator('.pier-row', { hasText: 'Casting Derby' }).getByRole('button').click();
+    await scene('CastingDerby');
+    await page.waitForFunction(() => globalThis.__game.scene.getScene('CastingDerby').u > 0.35);
+    await page.locator('.cd-mode.cd-main').click();
+    await page.waitForFunction(() => globalThis.__game.scene.getScene('CastingDerby').phase === 'ready');
+    await page.waitForTimeout(300);
+  };
+  for (let i = 0; i < UI_SCALES; i++) {
+    await enter();
+    // Let the rings drift and bob for two minutes, and compare their bounds with the glass panel's.
+    const hits = await page.evaluate(() => {
+      const s = globalThis.__game.scene.getScene('CastingDerby'), was = [s.round.clock, s.t];
+      const view = globalThis.__game.canvas.getBoundingClientRect(), k = view.width / 480, m = document.querySelector('.cd-meter').getBoundingClientRect();
+      const panel = { x: (m.x - view.x) / k, y: (m.y - view.y) / k, w: m.width / k, h: m.height / k };
+      const found = new Set();
+      for (let at = 0; at < 120; at += 0.5) {
+        s.round.clock = s.t = at;
+        s.paintBay(0);
+        s.ringBoxes.forEach((r, n) => { if (r.x < panel.x + panel.w && r.x + r.w > panel.x && r.y < panel.y + panel.h && r.y + r.h > panel.y) found.add(n); });
+      }
+      [s.round.clock, s.t] = was;
+      return { panel, rings: [...found], drawn: s.ringBoxes.length };
+    });
+    check(hits.panel.w > 0 && hits.drawn === 3 && !hits.rings.length, `The derby selector covers a ring at UI Scale step ${i}: ${JSON.stringify(hits)}. ROOT CAUSE: the panel outgrew the space beside the angler. FIX: cap its size or move it in derbyOverlay.css.`);
+    await page.locator('.cd-leave').click(); // back to the card, then to the Harbor with its sheet still open
+    await page.waitForFunction(() => globalThis.__game.scene.getScene('CastingDerby').phase === 'menu');
+    await page.locator('.cd-leave').click();
+    await backAtHarbor();
+    await nextUiScale(page);
+  }
+
+  await enter();
+  const tookShot = new Set();
+  let casts = 0;
+  for (; casts < 9; casts++) {
+    const phase = await page.waitForFunction(() => { const p = globalThis.__game.scene.getScene('CastingDerby').phase; return (p === 'ready' || p === 'summary') && p; }).then((h) => h.jsonValue());
+    if (phase === 'summary') break;
+    await page.mouse.move(300, 300); // open water
+    await page.mouse.down();
+    if (!tookShot.has('selector')) {
+      tookShot.add('selector');
+      await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('CastingDerby'); if (s.fill <= 0.35) return false; globalThis.__game.loop.sleep(); return true; }, null, { polling: 'raf' });
+      await shot('derby-selector');
+      await page.evaluate(() => globalThis.__game.loop.wake());
+    }
+    // Let go on the tube's no-wind tick.
+    await page.waitForFunction(() => { return globalThis.__game.scene.getScene('CastingDerby').fill >= Number(document.querySelector('.cd-calm').style.getPropertyValue('--at')); }, null, { polling: 'raf' });
+    await page.mouse.up();
+    await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('CastingDerby'); return s.phase === 'arc' && s.u > 0.12 && s.arc >= 0.5; }, null, { polling: 'raf' });
+    await page.mouse.down();
+    await page.mouse.up();
+    if (!tookShot.has('rivals')) {
+      const both = await page.waitForFunction(() => {
+        const s = globalThis.__game.scene.getScene('CastingDerby');
+        const ready = s.phase === 'flight' && s.u > 0.25 && s.crew.shots.some((q) => !q.down && q.u > 0.15);
+        if (ready) globalThis.__game.loop.sleep();
+        return ready ? 'both' : ['landed', 'reel', 'ready', 'summary'].includes(s.phase) && 'missed';
+      }, null, { polling: 'raf' }).then((h) => h.jsonValue());
+      if (both === 'both') {
+        tookShot.add('rivals');
+        await shot('derby-rivals');
+        await page.evaluate(() => globalThis.__game.loop.wake());
+      }
+    }
+  }
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('CastingDerby').phase === 'summary');
+  check(tookShot.has('rivals'), 'No rival cast while the player\'s own bobber was in the air, so there is no derby-rivals picture.');
+  const round = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('CastingDerby'); return { score: s.round.score, rows: document.querySelectorAll('.cd-final li').length || document.querySelectorAll('.cd-standings li').length }; });
+  check(casts >= 3 && round.rows === 4, `The derby round ended after ${casts} casts with ${round.rows} places: ${JSON.stringify(round)}`);
+  await page.waitForTimeout(400);
+  await shot('derby-results');
+  await page.getByRole('button', { name: 'Back to the harbor' }).last().click();
+  await backAtHarbor();
 }
 
 if (!existsSync('dist/index.html')) {
@@ -336,6 +577,8 @@ try {
   const journeys = (run) => [
     play(browser, url, run, SAVE, 'grill', grillJourney),
     play(browser, url, run, SAVE_V8, 'truck', truckJourney),
+    play(browser, url, run, SAVE_V10, 'pier', pierJourney),
+    play(browser, url, run, SAVE_V10, 'evening', eveningJourney),
   ];
   results = await Promise.all(RUNS.flatMap(journeys));
 } catch (e) {

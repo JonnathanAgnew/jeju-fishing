@@ -67,6 +67,7 @@
 .shop-ui .pier-sheet--pots { width: 30em; }
 .shop-ui .pier-sheet--pots .pier-list { display: flex; flex-direction: column; gap: 0.8em; }
 .shop-ui .pier-sheet--pots p { margin: 0; font-size: 0.9em; color: var(--glass-text-soft); }
+.shop-ui .pier-sheet--pots .pier-note { color: var(--brass-2); font-weight: 600; }
 .shop-ui .pier-haul { font-size: 1em; }
 .shop-ui .pier-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em 0.9em; }
 .shop-ui .pier-tools .g-switch { width: auto; gap: 0.7em; font-size: 0.86em; padding: 0.2em; }

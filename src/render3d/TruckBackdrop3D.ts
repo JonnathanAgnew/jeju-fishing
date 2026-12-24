@@ -12,7 +12,7 @@ import { fruitIcon } from '../ui/fruit/fruitArt';
 import { BENCH, BOARD, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { label, seongsan } from './art/backdrops';
-import { playerCat } from './art/gameArt';
+import { playerCat, swish } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, hex, makeCanvas, rng, speckle } from './art/sprites';
 import { Billboard, box, darkWood, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U, wood } from './kit3d';
@@ -405,15 +405,15 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   /** Everything that changes from frame to frame. */
   setLive(l: TruckLive): void { this.live = l; }
 
-  /** Your cat naps at the far end of the counter, past the last prep board. */
+  /** Your cat sits at the far end of the counter, past the last prep board. */
   private setCat(look: CatCosmetics): void {
     const key = JSON.stringify(look);
     if (key === this.catKey) return;
     this.catKey = key;
     if (this.cat) { this.scene.remove(this.cat); this.cat.free(); disposeTree(this.cat); }
     const p = onLevel(SEAT_X[2] + BOARD.w / 2 + 16, OVEN.y - 5, COUNTER);
-    this.cat = new Card(40, 28, depthScale(p.z), 0.42, 'a', () => playerCat(look, { pose: 'nap' }));
-    this.cat.show('b', () => playerCat(look, { pose: 'nap', t: 0.7 }));
+    this.cat = new Card(40, 28, depthScale(p.z), 0.42, 'blink', () => playerCat(look, { blink: true }));
+    for (const [name, frame] of swish((i) => playerCat(look, { t: i / 5 + 0.01 }))) this.cat.show(name, () => frame);
     this.cat.position.copy(p); this.scene.add(this.cat);
   }
 
@@ -596,7 +596,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     o.halo.material.opacity = 0.16 * g * flick;
     o.pilot.color.setHex(glow > 0 ? 0xff8a2a : 0x3a2420).multiplyScalar(glow > 0 ? 1.8 : 1);
 
-    this.cat?.frame(Math.floor(t / 1.6) % 2 ? 'b' : 'a');
+    this.cat?.frame(t % 6.1 < 0.15 ? 'blink' : `s${Math.floor(t * 5) % 8}`);
     if (!still) this.palms.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.5 + i * 1.7) * 0.025; });
     this.lamps.forEach((l, i) => l.tick(t, i));
     this.bulbBase.forEach((c, i) => this.bulbs.setColorAt(i, this.col.copy(c).multiplyScalar(0.86 + 0.14 * Math.sin(t * 2 + i * 1.9))));

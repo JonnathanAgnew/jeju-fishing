@@ -12,7 +12,7 @@
 // Gear previews are pixel-art snapshots shown at an integer multiple of their pixel size.
 import Phaser from 'phaser';
 import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
-import { BOATS, GRILL_UPGRADES, JUICER, LOCKED_LOCATIONS, RODS } from '../../config/upgradeData';
+import { BOATS, GRILL_UPGRADES, JUICER, LOCKED_LOCATIONS, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
@@ -324,6 +324,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     return h('article', { class: 'glass card card--rod', 'aria-label': 'Fishing Rod' },
       h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Fishing Rod'), pips(lvl, RODS.length)),
       h('p', { class: 'card__sub' }, `${rod.name} · level ${rod.level}`),
+      h('p', { class: 'card__perk' }, rodPerk(rod)),
       previews,
       h('div', { class: 'card__body' }, grid),
       cta(next, act.buyRod));

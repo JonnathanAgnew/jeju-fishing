@@ -9,7 +9,7 @@ Where sections disagree, the newest one wins, and the code wins over all of them
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
 
 ### Core Loop (Day → Cooler → Night → Upgrade)
-1. **Morning Briefing & Day Cycle — Fishing (90-second timer):**
+1. **Morning Briefing & Day Cycle — Fishing (a 90-second timer, 120 from Day 6 and 150 from Day 11):**
    - Before casting, show **Tonight's 2 Cravings** (2.0× sell bonus, weighted to roll Tier 1–3 fish more often than Tier 4–5 so lower/mid fish stay competitive).
    - Fish from your boat (starts as a Plywood Raft with a **5-slot Lunchbox**; v0.4).
    - Drop your hook vertically through 5 ocean depth tiers (**all 5 tiers unlocked from Day 1**): Tier 1 at the surface → Tier 3 mid-depth → Tier 5 at the bottom.
@@ -164,9 +164,9 @@ Where this section disagrees with an older one, this one is right.
 Replaces the v0.6 descriptions of these games.
 - **Beach Metal Detector:** free-roam 1440x640 Miami-style beach (WASD, arrows, click or hold to walk). Rules in `DetectorHunt.ts` (burying, collision, path finding, signal), layout and tuning in `detectorData.ts` (`HUNT.battery` 48 s, 6-8 targets), art and crowd in `ui/detector/`. Median about $62.
 - **Surfboard Shop:** a free paint studio with no doneness, sanding, polishing or grading. Paint engine `ui/surf/workBoard.ts`, patterns `ui/surf/patterns.ts`, tools and pay in `surfboardData.ts`: flat $70, +$5 when shape and fins match the wish, +$5 when the wished color shows. Pays once at Finish (or on leaving after the first paint). The finish card saves into any of the 3 rack slots.
-- **Casting Derby:** Best of 3 (sum of the three best of unlimited casts, misses free) and Practice, offered every day; the purse is paid once, on derby days. Bronze 300 / Silver 900 / Gold 1,750, maximum 1,950 (`DERBY_MAX_SCORE` in `GameState.ts` must match `derbyData.ts`).
+- **Casting Derby:** three rings with up to three casts each (the sum of each ring's best, a gold center moves on at once) against three rivals, and Practice, offered every day; the purse is paid once, on derby days. Bronze 450 / Silver 900 / Gold 1,400, maximum 1,800 (`DERBY_MAX_SCORE` in `GameState.ts` must match `derbyData.ts`).
 - **Haenyeo Reef Dive:** separate Air (22 s) and Time (80 s) meters. Surfacing refills the air; the dive ends when time runs out (haul kept), on purpose at the surface, or by running out of air underwater (haul lost). About $73 a typical dive.
-- **Crab & Shrimp Pots:** `TrapHaulScene` opens the placement game (`ui/traps/potPlacement.ts`, rules `systems/PotSpots.ts`, map seeded by day) when pots are on deck, and the haul when they're ready. Clues meeting in one place grade a drop Low / Good / Perfect, saved by `dropPots(spots)` in `crabTraps.spots`, biggest pot on the best ground. Three pots average about $64 / $125 / $196.
+- **Crab & Shrimp Pots:** `TrapHaulScene` opens the placement game (`ui/traps/potPlacement.ts`, rules `systems/PotSpots.ts`, map seeded by day) when pots are on deck, and the haul when they're ready. Clues meeting in one place grade a drop Low / Good / Perfect, saved by `dropPots(spots)` in `crabTraps.spots`, hauled worst ground first. Every pot costs $150 and holds the same kind of haul for its ground (`POT_HAULS`): about $15 / $30 / $47 before the clean-haul bonus.
 
 ## v0.8 Alpha, Pass 3 (built): HD-2D look everywhere
 Every scene now has a 3D set and a 2D Lite version, so "side games and other screens stay 2D" in v0.7 no longer holds.
@@ -182,7 +182,7 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Evening drive to the Food Truck:** `ShoreSet` parks `screens/foodTruck.ts` where the shack stands when the next scene is `FoodTruck`.
 
 ## Spec 01 (built): Location 2, the Coastal Food Truck
-- **Rules** in `systems/FoodTruck.ts` (oven, crust bands, guests, scoring, pay, buying, tonight's location, shrimp pantry, blending),
+- **Rules** in `systems/FoodTruck.ts` (guests, scoring, pay, buying, tonight's location, shrimp pantry, blending),
   numbers in `config/truckData.ts`, tests in `tests/foodTruck.test.ts`. Po'Boys pay through `platePay()` with a `listPrice`
   (fish list price x 1.2, Shrimp $24) and the same craving, streak and Fresh-Packed rules; the smoothie tip is flat, after them.
 - **Save format v9:** `truckOwned`, `tonightLocation`, `shrimpStock`, `hasSmoothieStation`. v8 saves stock the pantry from
@@ -193,8 +193,8 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   `next` is `FoodTruck`.
 - **Scene** `FoodTruckScene` (key `FoodTruck`): the view from inside the kitchen through the serving window. Layout shared by the 2D
   art (`ui/truck/`), the scene and the 3D set (`render3d/TruckBackdrop3D.ts`) lives in `ui/truck/layout.ts`. DOM: `truckOverlay.ts`
-  (HUD, tickets, oven, trays) and `smoothieOverlay.ts` (pick two fruits, hold Blend, stop on the line). The oven waits while the
-  station is open. A Burnt roll is thrown away and replaced free; Doughy rolls stay in.
+  (HUD, tickets, trays) and `smoothieOverlay.ts` (pick two fruits, hold Blend, stop on the line).
+- **Bread** is one Batch Bake at the start of the night: see Spec 02b.
 
 ## Spec 02 (built): weather events and rival boats
 - **Rules** in `systems/Weather.ts` (which day gets which event, the 5 s warning, waiting out a fight, effects, the fog tip) and
@@ -209,6 +209,21 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   `weather()` dims the light, thickens the haze and speeds the water. HUD: the weather pill in `fishingHud.ts`.
 - **Debug:** `__weather = 'squall' | 'fog' | 'swell' | 'sunbreak'` brings an event in during the day; `__rival = 0..3` before
   the day starts brings that rival out.
+
+## Spec 02b (built): playtest polish, derby overhaul, cat expressions, crab pots and the Batch Bake
+- **Save format v11:** `bakedBefore` (Quick bake is offered) and `catCosmetics.expression` (0-4). `derbyBestScore` is multiplied by 0.8.
+  `derbyRounds` and `batchTonight` last for the day only and are never saved.
+- **Grill:** `systems/TicketLink.ts` says whose fish is selected; `ui/cooking/guestSpotlight.ts` draws the beam, ring and marker as Phaser
+  images, so both graphics modes share them. Guests' names come from `config/guestNames.ts` through `systems/GuestLine.ts`.
+- **At sea:** `systems/DayClock.ts` sets the day's length. `systems/FishStock.ts` decides what swims in; `FishingScene.restock()` runs every frame
+  and right after each hook, snap and catch, because a hit-stop can end the frame early. Favorites shimmer through
+  `ui/fishing/favoriteShimmer.ts`, a painted rim and not a tint, since Phaser ignores tints without WebGL.
+- **Derby:** `systems/DerbyCast.ts` plays a round and `systems/DerbyRivals.ts` works out the rivals' whole round when it starts. The day and
+  the number of the round seed everything random. A round counts from its first cast. `ui/derby/glassSelector.ts` is the power tube and
+  angle dial, and `scene.ringBoxes` holds the rings' bounds it must stay clear of.
+- **Cat expressions:** `paintCat.ts` changes the face only while the eyes are open, and the expression is part of a cat's cache key.
+- **Batch Bake:** rules in `systems/BatchBake.ts`, played in `ui/truck/bakeView.ts` (art in `bakeArt.ts`, the panel in `bakeCard.ts`, the
+  window in `windowSash.ts`). `press(since)` takes the time since the last frame, so grades don't depend on the frame rate.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
