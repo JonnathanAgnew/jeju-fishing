@@ -28,7 +28,9 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Sushi: slicing | Left stick moves the knife, right stick turns it · hold **RT** to cut · **X** wipe the board · **A** done |
 | Sushi: assembling | D-pad picks a part · **A** adds it · **LB / RB** finish · **RT** serve |
 | Full Bar | D-pad picks a bottle · hold **RT** to pour · **X** shake · **Y** stir · **LB / RB** garnish · **A** hand it over |
-| Side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
+| Casting Derby | Hold **A** or **RT** for power, let go · press again for the angle · in Practice, D-pad picks a ring · **B** leaves, after asking |
+| Volleyball | Left stick or D-pad moves and aims · **A** hits and serves · **B** leaves, after asking |
+| Other side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
 | Surfboard, truck, hull and flag studios | Left stick moves the brush · **RT** paints, harder is thicker · **LB / RB** tool, sanding included · D-pad picks a paint or decal · **X** undo · **Y** Restore all or Match · hold **X** Clear · **View** Hull or Flag · **Menu** save or leave |
 | Skipping scenes | **A** skips the morning, the evening and spec 06's cutscenes |
 | Replay Cutscenes | D-pad picks a scene · **A** plays it · **B** back |
@@ -108,7 +110,7 @@ Unit, in `tests/controls.test.ts`:
 
 - [ ] Every action has a key or mouse control, a pad control and a label.
 - [ ] No step of any scene gives one input two jobs. A tap and a hold are separate inputs, and a hold never also fires its tap.
-- [ ] Every action in specs 01, 03, 04 and 06 to 10 has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board, sanding the truck, replaying a scene, opening the notes wall and the Trophy Wall, opening the postcard album, taking and exporting a photo, clearing a hull, switching Slow tide, and closing up.
+- [ ] Every action in specs 01, 02b, 03, 04 and 06 to 10, 09b included, has a pad binding in its step, including picking a guest or fruit, opening the bar, wiping the board, sanding the truck, replaying a scene, opening the notes wall and the Trophy Wall, opening the postcard album, taking and exporting a photo, clearing a hull, switching Slow tide, and closing up.
 - [ ] Photo Mode opens with a pad in every scene that allows it. A tap of View under 0.5 s never opens it, and a hold never does View's other job.
 - [ ] Every scene in `main.ts` is listed in the controls guide, except spec 04's on a save that hasn't sailed. Leaving any other out fails.
 - [ ] On that save, the guide contains none of spec 04's secret words, and nothing about an ending.
