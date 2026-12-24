@@ -146,7 +146,9 @@ export class CoveScene extends Phaser.Scene {
     onKeyUp(this, (e) => { this.held.delete(e.code); this.pressing.delete(e.code); });
     const drop = () => { this.held.clear(); this.pressing.clear(); };
     window.addEventListener('blur', drop);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('blur', drop));
+    // The Journal pauses the scene, and a paused scene never hears the key that opened it come up.
+    this.events.on(Phaser.Scenes.Events.PAUSE, drop);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { window.removeEventListener('blur', drop); this.events.off(Phaser.Scenes.Events.PAUSE, drop); });
   }
 
   private target(p: Phaser.Input.Pointer): CoveSpot | null {

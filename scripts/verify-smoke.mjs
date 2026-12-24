@@ -831,6 +831,9 @@ async function boxJourney({ page, scene, shot, click, url }) {
     check(!cut, 'The writing runs off the photo. ROOT CAUSE: the text is sized for one font. FIX: size .keep-writing in ending.css to fit the border.');
     if (i === 0) { await page.waitForTimeout(500); await shot('tackle-box-open'); await page.locator('.keep--photo').click(); await page.waitForTimeout(500); }
   }
+  await page.locator('.keep--necklace').focus();
+  await page.keyboard.press('Space');
+  check(await page.locator('.keep--necklace').getAttribute('aria-pressed') === 'true', "Space didn't pick up the necklace. ROOT CAUSE: onKey() cancels Space, so a button never clicks itself. FIX: click the focused button in boxOverlay.ts.");
   await click('Not yet');
   await page.locator('.keepbox').waitFor({ state: 'detached' });
   await pressBox();
@@ -880,7 +883,10 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await page.waitForTimeout(200);
   await shot('palawan-credits');
   const act = () => page.evaluate(() => globalThis.__game.scene.getScene('Cove').act);
-  const onHome = () => page.waitForFunction(() => document.activeElement?.textContent === 'Sail home');
+  const onHome = async (when) => {
+    const got = await page.waitForFunction(() => document.activeElement?.textContent === 'Sail home', null, { timeout: 5000 }).then(() => true, () => false);
+    check(got, `"Sail home" has no keyboard focus ${when}. ROOT CAUSE: CoveScene still counts a key as down, or didn't ask for focus again. FIX: clear \`pressing\` whenever the scene can miss a key-up, and reset \`chosen\` while paused.`);
+  };
   for (const key of ['Space', 'Enter', 'NumpadEnter']) {
     await page.evaluate(() => globalThis.__game.scene.getScene('Cove').roll());
     // Each further down() is a key repeat, as a keyboard sends while a key is held.
@@ -889,14 +895,22 @@ async function boxJourney({ page, scene, shot, click, url }) {
     for (let i = 0; i < 6; i++) { await page.keyboard.down(key); await page.waitForTimeout(50); }
     await page.keyboard.up(key);
     check(await act() === 'choice', `Skipping the credits with ${key} ended at "${await act()}", expected the choice. ROOT CAUSE: "Sail home" took focus while the key was still down, and its repeat pressed it. FIX: focus the choice only once every key in PRESS_KEYS is up.`);
-    await onHome();
+    await onHome(`after skipping with ${key}`);
     if (key === 'NumpadEnter') break;
     await click('Stay a while');
   }
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
   await page.keyboard.press('Escape');
-  await onHome(); // focus comes back after a pause
+  await onHome('after a pause');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Fish Journal' }).focus();
+  await page.keyboard.press('Enter');
+  await scene('FishJournal');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !globalThis.__game.scene.isActive('FishJournal') && globalThis.__game.scene.isActive('Cove'));
+  await page.keyboard.press('Escape');
+  await onHome('after the Journal, opened with Enter');
   await page.getByRole('button', { name: 'Stay a while' }).focus();
   await page.keyboard.press('Space');
   await cove(() => globalThis.__game.scene.getScene('Cove').act === 'here');
