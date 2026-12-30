@@ -190,13 +190,13 @@
 .g-switch[aria-checked='true'] .g-switch__knob { left: calc(100% - 1.18em); }
 
 .g-row {
-  display: flex; align-items: center; justify-content: space-between; gap: 1em;
+  display: flex; align-items: center; justify-content: space-between; gap: 0.6em;
   padding: 0.5em 0.2em;
 }
 /* ---------- Sliders (Music / Sound / Ambience) ----------------------------------------------------- */
 .g-slider { gap: 0.7em; padding: 0.32em 0.2em; }
-.g-slider .g-row__label { width: 5em; text-align: left; }
-.g-slider__value { width: 1.9em; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.g-slider .g-row__label { flex: none; width: 6em; text-align: left; }
+.g-slider__value { flex: none; width: 2.3em; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .g-slider__input {
   appearance: none; flex: 1; min-width: 0; height: 1.36em; margin: 0; background: none; cursor: pointer; border-radius: 999px;
 }
@@ -305,7 +305,7 @@
 /* Settings popover under the gear */
 .title-ui .settings {
   position: absolute; top: 3.7em; right: 0.9em;
-  width: 16.5em;
+  width: 18.2em;
   padding: 0.7em 0.9em 0.6em;
   border-radius: 1.1em;
   transform-origin: top right;
@@ -341,7 +341,7 @@
 .pause-ui .sheet {
   /* Capped so the whole menu fits at every UI Scale; Mini keeps comfortable buttons. */
   font-size: min(max(1em, 12px), 2.75cqh);
-  width: 18em;
+  width: 19.4em;
   max-height: calc(100% - 1.5em);
   overflow: auto;
   padding: 1em 1.2em 0.8em;

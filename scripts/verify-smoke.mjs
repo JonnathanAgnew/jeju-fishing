@@ -1029,8 +1029,19 @@ async function audioJourney({ page, scene, shot, click, url }) {
   const set = () => page.evaluate(() => JSON.parse(localStorage.getItem('jeju-fishing-audio-v1')));
   const saved = await set();
   check(saved.music > 20 && saved.music < 40 && saved.sound === 90 && saved.ambience === 0, `Dragging Music, stepping Sound twice and sending Ambience Home saved ${JSON.stringify(saved)}.`);
-  const cut = await page.evaluate(() => { const sheet = document.querySelector('.pause-ui .sheet'); return [...sheet.querySelectorAll('.g-row__label, .g-slider__value')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent).concat(sheet.scrollHeight > sheet.clientHeight + 1 ? ['the sheet scrolls'] : []); });
-  check(!cut.length, `The pause menu doesn't fit at Extra large: ${JSON.stringify(cut)}. ROOT CAUSE: its rows outgrew the sheet. FIX: lower the cqh cap on .pause-ui .sheet in glass.css.`);
+  const outgrown = () => page.evaluate(() => {
+    const sheet = document.querySelector('.pause-ui .sheet');
+    const cut = [...sheet.querySelectorAll('.g-row__label, .g-slider__value, .g-cycle')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
+    return cut.concat(sheet.scrollHeight > sheet.clientHeight + 1 ? ['the sheet scrolls'] : [], sheet.scrollWidth > sheet.clientWidth + 1 ? ['the sheet is too narrow'] : []);
+  });
+  const fits = async (font) => {
+    const cut = await outgrown();
+    check(!cut.length, `The pause menu doesn't fit at Extra large in ${font}: ${JSON.stringify(cut)}. ROOT CAUSE: its text outgrew its row or the sheet. FIX: in glass.css, widen that label, value or .pause-ui .sheet, or lower the sheet's cqh cap.`);
+  };
+  await fits("this computer's font");
+  const wideFont = await page.addStyleTag({ content: '.pause-ui .sheet { letter-spacing: 0.08em; }' });
+  await fits('a wide font');
+  await wideFont.evaluate((el) => el.remove());
   await page.waitForTimeout(700);
   const paused = await page.evaluate(() => globalThis.__audio.status().volume);
   await shot('audio-settings');
