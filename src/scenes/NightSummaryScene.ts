@@ -17,6 +17,9 @@ import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { currentBoatLook } from '../ui/boatArt';
+import { FestivalDecor } from '../ui/festival/decor';
+import { FireworksView } from '../ui/festival/fireworksView';
+import { festivalDress, type FestivalDress } from '../ui/festival/state';
 import { NightOverlay, type ReceiptRow } from '../ui/screens/nightOverlay';
 import { lanternString, light, Shimmer, vignette } from '../ui/screens/shine';
 import { drawCatPose } from '../ui/shop/harborArt';
@@ -32,14 +35,16 @@ export class NightSummaryScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(300, 23, 20, 28);
     this.ticks = [];
-    const art = captureArt(this, () => this.buildBeach()).objects;
+    const festival = festivalDress(state.day);
+    const art = captureArt(this, () => this.buildBeach(festival)).objects;
     attachBackdrop<ShoreState, ShoreSet>(this, {
       module: NIGHT_3D,
-      state: () => ({ mode: 'night', boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
+      state: () => ({ mode: 'night', festival, boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
       on3d: (on) => showArt(this, art, !on),
     });
     audio.setAmbient('night');
     audio.stopLoops();
+    if (festival) this.closingShow();
 
     const night = state.day;
     const prev = state.rating;
@@ -50,6 +55,7 @@ export class NightSummaryScene extends Phaser.Scene {
     state.totalEarned += res.earnings;
     state.rating = res.newRating;
     settleBake(state);
+    if (festival && state.served.length) state.festivals[festival.id] += 1;
     state.lastNight = { earnings: res.earnings, stars: res.stars, prevRating: prev };
     // Rival milestones: check against tonight's rivals before they drift for tomorrow.
     const rivalAwards = checkRivalMilestones();
@@ -79,14 +85,23 @@ export class NightSummaryScene extends Phaser.Scene {
     for (const f of this.ticks) f(dt);
   }
 
+  /** The festival's last fireworks, over either set. */
+  private closingShow(): void {
+    const show = new FireworksView(this, 'beach');
+    this.ticks.push((dt) => show.update(dt));
+    show.launch();
+  }
+
   /** 2D Lite: the moonlit beach after closing, lanterns still lit, you and the cat by the last coals. */
-  private buildBeach(): void {
-    this.add.image(0, 0, 'night').setOrigin(0);
+  private buildBeach(festival: FestivalDress | null): void {
+    // Fireworks go off between the sky and everything else.
+    this.add.image(0, 0, 'night').setOrigin(0).setDepth(-2);
     light(this, 444, 74, 60, 0xc8d4ff, 0.4);
     const sea = new Shimmer(this, { x: 444, top: 92, bottom: 119, color: 0xfff0c8, swell: 0x8aa8e8, k: 0.9 });
     this.ticks.push((dt) => sea.update(dt));
     light(this, 240, 226, 120, 0xff8a3a, 0.34, 0.4);
     lanternString(this, [150, 64], [330, 64], 6, 22, (fn) => this.ticks.push(fn));
+    if (festival) { const decor = new FestivalDecor(this, 'beach', festival); decor.cheer(); this.ticks.push((dt) => decor.update(dt)); }
     this.add.ellipse(214, 233, 44, 7, 0x0c0814, 0.5); this.add.ellipse(268, 236, 56, 7, 0x0c0814, 0.5);
     makeAvatar(this, 214, 233, { scale: 2 });
     const cat = this.add.graphics().setScale(2).setX(268), glow = light(this, 240, 214, 40, 0xff7a30, 0.3);

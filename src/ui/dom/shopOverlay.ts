@@ -16,6 +16,7 @@ import { SUSHI } from '../../config/sushiData';
 import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
 import { BOATS, GRILL_UPGRADES, JUICER, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
+import { festivalNotice, festivalOn } from '../../systems/Festivals';
 import { sushiNeeds } from '../../systems/SushiCounter';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
@@ -24,6 +25,7 @@ import { JUICER_H, JUICER_W, juicerPreview } from '../shop/juicerPreview';
 import { onUiScale } from '../uiScale';
 import { money } from '../widgets';
 import { checkIcon, coinIcon, lockIcon } from './icons';
+import { festivalBadge } from '../festival/badge';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { truckThumb } from '../truck/truckPicture';
 import { createPierHub, type PierHub } from './pierHub';
@@ -136,6 +138,13 @@ function pips(level: number, max: number): HTMLElement {
   return el;
 }
 
+/** Tonight's festival, or the news of the next one. Null on a quiet day. */
+function festivalSign(): HTMLElement | null {
+  const today = festivalOn(state.day), news = today ? null : festivalNotice(state.day), f = today ?? news?.festival;
+  if (!f) return null;
+  return h('p', { class: `fest-sign ${today ? 'fest-sign--tonight' : ''}`.trim() }, festivalBadge(f.def.id, f.season), h('span', {}, today ? `Tonight: ${f.def.name}` : news!.text));
+}
+
 export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOverlay {
   const layer = mountSceneUi(scene, 'boathouse', 'shop-ui');
 
@@ -143,7 +152,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   const walletText = h('span', { class: 'wallet__amt' });
   const wallet = h('div', { class: 'wallet', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'wallet__coin' }, coinIcon()), walletText);
   const pauseSlot = h('span', { class: 'pause-slot' });
-  const head = h('header', { class: 'glass shop-head' }, h('h1', { class: 'shop-title' }, 'Harbor Shop'), h('div', { class: 'shop-head__end' }, wallet, pauseSlot));
+  const head = h('header', { class: 'glass shop-head' }, h('h1', { class: 'shop-title' }, 'Harbor Shop'), festivalSign(), h('div', { class: 'shop-head__end' }, wallet, pauseSlot));
 
   // ---- Cards ----
   const row = h('div', { class: 'cards-row' });

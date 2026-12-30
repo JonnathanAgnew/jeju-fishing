@@ -11,12 +11,14 @@ import { FINISH_COLORS } from '../config/sushiData';
 import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SHELF, SUN, TRAYS, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
 import { paintLane, SIDE_LANE, SIDE_WINDOW } from '../ui/sushi/sideWindowArt';
 import type { TruckLook } from '../systems/TruckLook';
+import type { FestivalDress } from '../ui/festival/state';
 import { campingGrill3D } from './screens/campingGrill';
 import { foodTruck3D } from './screens/foodTruck';
 import { playerCat } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, type Ctx, makeCanvas, rng, speckle } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
+import { Festival3D } from './festival3d';
 import { box, contactShadow, deck, flat, type Grade, halo, pixTex, setRim, tex, U } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { WindowCamera } from './windowCamera';
@@ -325,6 +327,7 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
   private cat: NapCat | null = null;
   private bed!: THREE.Group;
   private catKey = '';
+  private festival: Festival3D | null = null;
   private readonly dayLight = new THREE.Color(0xffd2a4);
   private readonly duskLight = new THREE.Color(0xe88a9a);
   private readonly dayHaze = new THREE.Color(1, 1, 1);
@@ -333,6 +336,7 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
   mount(s: SushiSetState): void {
     this.buildLights();
     this.buildOutside();
+    if (s.festival) this.buildFestival(s.festival);
     this.buildFront();
     this.buildSideWindow(s.truck);
     this.buildCounter();
@@ -401,6 +405,22 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     const dark = new THREE.MeshBasicMaterial({ color: 0x4a2f48 });
     s.add(front(270, 79, 274, 98, -60, 1, dark), front(279, 83, 283, 99, -58, 1, dark));
     s.add(new Far(gull(), 267, 79, -59));
+  }
+
+  /** Out on the pier, either side of the sun: two poles frame it, and nothing hangs between them. */
+  private buildFestival(dress: FestivalDress): void {
+    const f = this.festival = new Festival3D(dress, { tint: 0xe8c4c0, power: 1.05, seed: 3 });
+    const spot = (px: number, py: number) => at(px, py, EYE.back - (EYE.back * (DECK_Y - EYE.up)) / (wy(py) - EYE.up));
+    for (const px of [38, 440]) { const p = spot(px, 104); f.stall(p, 0.8 * depthScale(p.z)); }
+    const mid = spot(358, 105); f.heart(mid, 0.72 * depthScale(mid.z));
+    f.crowd([[222, 102, 0], [262, 101, 1], [276, 103, 0], [416, 101, 0], [64, 101, 1], [105, 102, 0]].map(([px, py, stroll]) => { const at = spot(px, py); return { at, scale: 0.8 * depthScale(at.z), stroll: !!stroll }; }));
+    const rack = spot(268, 98); f.boards(rack, 0.6 * depthScale(rack.z));
+    const flowers = spot(312, 109); f.planter(flowers, 0.7 * depthScale(flowers.z), 2);
+    const k = depthScale(RAIL_Z), poles = [-10, 128, 280, 344, 490].map((px) => { const top = at(px, 57, RAIL_Z + 0.6); return f.mast(top.clone().setY(DECK_Y), top.y - DECK_Y, k * 0.7); });
+    for (const [a, b, count] of [[0, 1, 5], [1, 2, 6], [3, 4, 6]]) f.string(poles[a], poles[b], { count, sag: 5 * U * k, scale: 0.55 * k });
+    f.petalsIn(at(240, 70, -18), new THREE.Vector3(66, 14, 12), 40, 2);
+    f.lamp(at(400, 84, -16), 26, 20).lamp(at(60, 84, -16), 22, 18);
+    this.scene.add(f.finish());
   }
 
   /** Lintel, noren and lanterns across the top of the open front. */
@@ -594,6 +614,7 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     for (const f of this.far) { f.material.color.copy(this.dayHaze).lerp(this.duskHaze, k * 0.7); if (f.bob && !still) f.shift(Math.sin(t * 0.05 + f.rest.x) * 6 * f.bob, Math.sin(t * 0.9 + f.rest.x) * 0.7); }
     this.noren.forEach((n, i) => { n.rotation.x = still ? 0 : Math.sin(t * 0.8 + i * 0.7) * 0.07 + Math.sin(t * 1.9 + i * 1.9) * 0.03; });
     for (const l of this.lanterns) l.tick(t, k, still);
+    this.festival?.tick(t, still);
     this.cat?.tick(still ? 0 : t);
   }
 

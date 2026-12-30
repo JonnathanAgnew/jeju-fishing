@@ -25,6 +25,7 @@ import { showLine } from '../ui/dom/dockLine';
 import { openOldBox } from '../ui/oldBox';
 import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
+import { festivalDress } from '../ui/festival/state';
 import { goTo, onKey, stopOverlays } from '../ui/widgets';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { HarborBackdrop3D, HarborState } from '../render3d/HarborBackdrop3D';
@@ -58,7 +59,9 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     audio.setAmbient('day');
 
+    const festival = festivalDress(state.day);
     const art = captureArt(this, () => createHarborDock(this, {
+      festival,
       catMode: UpgradeShopScene.catMode(),
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
       catLook: state.catCosmetics,
@@ -67,7 +70,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.dock = art.result;
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
-      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state) }),
+      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival }),
       on3d: (on) => showArt(this, art.objects, !on),
     });
     this.pet3d();
