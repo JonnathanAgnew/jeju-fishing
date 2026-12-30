@@ -5,6 +5,7 @@
 // The view is the chef's: guests sit across the counter with the sunset sea behind them, their plates stand on the
 // raised shelf in front of them, and the cutting board, the trays and the bar are on the near side.
 import type { CatCosmetics } from '../../config/catCosmeticsData';
+import type { LegendMount } from '../../systems/LegendWall';
 import type { TruckLook } from '../../systems/TruckLook';
 
 /** The open front of the restaurant. The sea, the sun and the guests show through it. */
@@ -26,6 +27,18 @@ export const BOARD = { x: 122, y: 156, w: 236, h: 66 };
 export const TRAYS = { x: 10, y: 156, w: 104, h: 66 };
 /** The Full Bar's shelf of bottles right of the board, when it's owned. Without it, spare plates stand here. */
 export const BAR_AT = { x: 366, y: 152, w: 104, h: 72 };
+/** The side window's frame between the first two guests, in world px. The glass starts `frame` px in. */
+export const SIDE_WINDOW = { x: 118, y: 62, w: 88, h: 50, frame: 3 };
+/**
+ * The low cypress wall left of the first guest, where the Legendaries hang. It starts below the lowest an order tag
+ * reaches at Extra large, and ends at the shelf.
+ */
+export const TROPHY_WALL = { x: 8, y: 75, w: 62, h: 37 };
+/** One mount's board. */
+export const MOUNT = { w: 28.5, h: 16.5 };
+/** Top left of mount `i`: two by two, left to right. */
+export const mountAt = (i: number): { x: number; y: number; w: number; h: number } =>
+  ({ x: TROPHY_WALL.x + 2 + (i % 2) * (MOUNT.w + 1), y: TROPHY_WALL.y + 2 + Math.floor(i / 2) * (MOUNT.h + 1), ...MOUNT });
 /** From here down the HUD's tray covers the counter. */
 export const HUD_Y = 226;
 
@@ -33,4 +46,4 @@ export const HUD_Y = 226;
 export interface SushiLive { /** Tonight's service so far, 0-1: the sun sinks with it. */ dusk: number; }
 
 /** What the 3D set builds from. Changes come through the backdrop handle's sync(). */
-export interface SushiSetState { live: SushiLive; cat: CatCosmetics; fullBar: boolean; /** The paint on the truck parked outside the side window. */ truck: TruckLook | null; }
+export interface SushiSetState { live: SushiLive; cat: CatCosmetics; fullBar: boolean; /** The paint on the truck parked outside the side window. */ truck: TruckLook | null; /** The trophy wall's mounts, null for a bare board. */ wall: (LegendMount | null)[]; }

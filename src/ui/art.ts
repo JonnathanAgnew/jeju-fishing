@@ -68,7 +68,7 @@ export function fromRows(scene: Phaser.Scene, key: string, rows: string[], pal: 
   tex.refresh();
 }
 
-const canvasOf = (r: Raster, w = r.w, h = r.h): HTMLCanvasElement => {
+export const canvasOf = (r: Raster, w = r.w, h = r.h): HTMLCanvasElement => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   c.getContext('2d')!.putImageData(new ImageData(r.data, r.w, r.h), 0, 0);
   return c;

@@ -15,6 +15,7 @@ import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { drinkById, type DrinkOrder } from '../systems/Bar';
 import { recordPlate } from '../systems/JournalSystem';
+import { legendMounts, type LegendMount } from '../systems/LegendWall';
 import { SushiNight, guideLines, orderText, slashFrom, slashX, type Point, type ServedSushi, type Slash, type SushiOrder } from '../systems/SushiCounter';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
@@ -27,6 +28,7 @@ import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandl
 import type { SushiBackdrop3D } from '../render3d/SushiBackdrop3D';
 import { BarOverlay } from '../ui/dom/barOverlay';
 import { SushiOverlay, mountSushiEmptyNight, type SushiTicketView, type SushiTrayView, type TagFact } from '../ui/dom/sushiOverlay';
+import { TrophyWallOverlay } from '../ui/dom/trophyWallOverlay';
 
 const SUSHI_3D = backdropModule<SushiSetState>(() => import('../render3d/SushiBackdrop3D').then((m) => m.SushiBackdrop3D));
 
@@ -79,6 +81,8 @@ export class SushiScene extends Phaser.Scene {
   private set3d: BackdropHandle<SushiSetState, SushiBackdrop3D> | null = null;
   private ui: SushiOverlay | null = null;
   private pause: PauseMenu | null = null;
+  private mounts: (LegendMount | null)[] = [];
+  private wall: TrophyWallOverlay | null = null;
   /** Tonight's service so far, eased so the sun never jumps. */
   private dusk = 0;
   /** False on an empty night. */
@@ -106,6 +110,8 @@ export class SushiScene extends Phaser.Scene {
     this.set3d = null;
     this.ui = null;
     this.pause = null;
+    this.mounts = legendMounts(state.legendRecords);
+    this.wall = null;
     this.dusk = 0;
     this.lit = false;
     this.ending = false;
@@ -119,13 +125,19 @@ export class SushiScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
-    const { result, objects } = captureArt(this, () => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook }));
+    const { result, objects } = captureArt(this, () => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook, wall: this.mounts }));
     this.art = result;
     this.flatArt = objects;
 
     if (!this.night.total) {
       this.attach3d();
-      mountSushiEmptyNight(this, () => this.finish());
+      const closed = mountSushiEmptyNight(this, () => this.finish()), button = closed.querySelector('button')!;
+      this.wall = new TrophyWallOverlay(this, this.mounts, {
+        canOpen: () => !this.busy(),
+        shown: (on) => { closed.classList.toggle('is-busy', on); closed.toggleAttribute('inert', on); if (!on) button.focus({ preventScroll: true }); },
+      });
+      // onKey() stops Space, so a focused button is pressed here.
+      onKey(this, (e) => { if (!this.wall!.key(e.code) && e.code === 'Space' && document.activeElement === button) button.click(); });
       return;
     }
     this.lit = true;
@@ -144,7 +156,7 @@ export class SushiScene extends Phaser.Scene {
   private attach3d(): void {
     this.set3d = attachBackdrop<SushiSetState, SushiBackdrop3D>(this, {
       module: SUSHI_3D,
-      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar, truck: state.truckLook }),
+      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar, truck: state.truckLook, wall: this.mounts }),
       on3d: (on) => showArt(this, this.flatArt, !on),
     });
   }
@@ -238,12 +250,17 @@ export class SushiScene extends Phaser.Scene {
       drink: () => this.openBar(),
       serve: () => this.serve(),
     }, (p, species) => this.partSrc(p, species));
+    this.wall = new TrophyWallOverlay(this, this.mounts, {
+      canOpen: () => !this.busy() && !this.stroke,
+      shown: (on) => { this.ui!.setBusy(on); this.held.clear(); this.hover = null; },
+    });
     if (state.hasFullBar) {
       this.add.zone(BAR_AT.x + BAR_AT.w / 2, BAR_AT.y + BAR_AT.h / 2, BAR_AT.w, BAR_AT.h).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openBar());
     }
 
     onKey(this, (e) => {
       if (this.bar?.open) { this.bar.key(e.code, true); return; }
+      if (this.wall!.key(e.code)) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
       if (this.busy() || this.ending) return;
       const focused = this.ui!.focused;
@@ -277,7 +294,7 @@ export class SushiScene extends Phaser.Scene {
   }
 
   /** Is the counter out of the player's hands right now? */
-  private busy(): boolean { return this.finished || !!this.pause?.paused || !!this.bar?.open; }
+  private busy(): boolean { return this.finished || !!this.pause?.paused || !!this.bar?.open || !!this.wall?.open; }
 
   private select(i: number): void {
     if (this.busy() || this.stroke || !this.night.seats[i] || i === this.selected) return;
@@ -434,12 +451,14 @@ export class SushiScene extends Phaser.Scene {
     this.held.clear();
     this.hover = null;
     this.ui!.setBusy(true);
+    this.wall!.setEnabled(false);
     this.bar.show(mix, this.night.seats[seat]!.name);
   }
 
   private barClosed(): void {
     for (const d of this.night.drinks) d?.stop();
     this.ui?.setBusy(false);
+    this.wall?.setEnabled(true);
   }
 
   private drinkKey(o: DrinkOrder): string {
@@ -548,6 +567,7 @@ export class SushiScene extends Phaser.Scene {
     this.ending = true;
     this.ui?.setCloseEnabled(false);
     this.bar?.close();
+    this.wall?.close();
     audio.stopLoops();
     const { night } = this;
     state.unserved = night.queue.length + night.seats.filter(Boolean).length;
@@ -614,7 +634,7 @@ export class SushiScene extends Phaser.Scene {
     const seat = this.seat(), o = this.sushi(seat), slicing = this.night.step(seat) === 'slice';
     if (!slicing) this.stroke = null;
     let aim: Slash | null = null, tip = FILLET.y - 2;
-    if (slicing && !this.bar?.open) {
+    if (slicing && !this.bar?.open && !this.wall?.open) {
       aim = this.aim;
       if (this.hover) { aim = this.pointerAim(this.hover); tip = this.hover.y; }
     }
