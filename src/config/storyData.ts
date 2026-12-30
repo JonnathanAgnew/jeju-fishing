@@ -42,6 +42,12 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
 export const CUES = {
   /** The thumb pushing the feed up, from and to: once past each joke post. */
   flicks: [[1.15, 1.5], [2.5, 2.95]],
+  /** In the let-go beat: the letter leaves the hand, and how long before the cut it reaches the sea. */
+  release: 0.35, splash: 0.1,
+  /** In the set-down beat: the case touches the sand, and the walk away starts. */
+  caseDown: 0.3, walkOff: 0.55,
+  /** In the water beat: the stick is in hand, and the walk to the sea starts. */
+  pickUp: 0.4, toWater: 0.75,
   /** In the buy beat: the press, and the Sold stamp. */
   tap: 0.5, sold: 1,
   /** In the delivery beat: the truck has rolled to a stop, and the hatch drops. */

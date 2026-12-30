@@ -131,13 +131,14 @@ function houseProps(t: number): Prop[] {
   return props;
 }
 
-function introProps(beat: string, t: number): Prop[] {
-  if (beat === 'arrive') return [...shore(t), prop('suit', lerp(-14, 96, seg(t, 0, 3)), 122, { frame: `walk${stride(t)} case paper` })];
+/** `sec` is how long the beat runs, so every walk ends with it. */
+function introProps(beat: string, t: number, sec: number): Prop[] {
+  if (beat === 'arrive') return [...shore(t), prop('suit', lerp(-14, 96, seg(t, 0, sec)), 122, { frame: `walk${stride(t)} case paper` })];
   if (beat === 'letter') return [prop('page', 120, 142 - 6 * ease(seg(t, 0, 0.5)), { close: true, turn: Math.sin(t * 2.2) * 0.012 - 0.03 })];
   if (beat === 'let-go') {
     // Out of the hand, across the sun, into the sea.
-    const k = ease(seg(t, 0.35, 2.4)), u = 1 - k, x = u * u * 97 + 2 * u * k * 142 + k * k * 214, y = u * u * 83 + 2 * u * k * 6 + k * k * 88;
-    const held = t < 0.35;
+    const k = ease(seg(t, CUES.release, sec - CUES.splash)), u = 1 - k, x = u * u * 97 + 2 * u * k * 142 + k * k * 214, y = u * u * 83 + 2 * u * k * 6 + k * k * 88;
+    const held = t < CUES.release;
     return [
       prop('gull', 40 + t * 6, 74, { key: 'gull-1', up: 44, frame: String(Math.floor(t * 4) % 2) }),
       prop('suit', 72, 139, { scale: 2, frame: held ? 'reach paper' : 'reach' }),
@@ -145,8 +146,8 @@ function introProps(beat: string, t: number): Prop[] {
     ];
   }
   if (beat === 'set-down') {
-    const down = t < 0.55, x = down ? 96 : lerp(96, 142, seg(t, 0.55, 1.5));
-    return [...shore(3 + t), prop('case', 108, 123, { alpha: t < 0.3 ? 0 : 1 }), prop('suit', x, 122, { frame: t < 0.3 ? 'stoop case' : down ? 'stoop' : `walk${stride(t)}` })];
+    const down = t < CUES.walkOff, x = down ? 96 : lerp(96, 142, seg(t, CUES.walkOff, sec)), arrived = beatsOf('intro').find((b) => b.id === 'arrive')!.to;
+    return [...shore(arrived + t), prop('case', 108, 123, { alpha: t < CUES.caseDown ? 0 : 1 }), prop('suit', x, 122, { frame: t < CUES.caseDown ? 'stoop case' : down ? 'stoop' : `walk${stride(t)}` })];
   }
   if (beat === 'stick') return [
     prop('steps', 76, 88), prop('case', 38, 60),
@@ -155,12 +156,12 @@ function introProps(beat: string, t: number): Prop[] {
     prop('shell', 62, 118, { key: 'shell-1', frame: '0' }), prop('shell', 172, 124, { key: 'shell-2', frame: '1' }), prop('weed', 24, 104, { key: 'weed-2', flip: true }),
   ];
   // Picks it up, then walks away from us to the water.
-  const bend = t < 0.75, k = seg(t, 0.75, 2.5);
+  const bend = t < CUES.toWater, k = seg(t, CUES.toWater, sec);
   return [
     prop('jetty', 92, 74), prop('case', 40, 104, { scale: 0.75 }),
     prop('gull', 60 + t * 6, 74, { key: 'gull-1', up: 42, frame: String(Math.floor(t * 4) % 2) }), prop('gull', 196 - t * 5, 74, { key: 'gull-2', up: 30, scale: 0.75, flip: true, frame: String(Math.floor(t * 4 + 1) % 2) }),
-    ...(t < 0.4 ? [prop('stick', 122, 127, { scale: 0.5 })] : []),
-    prop('suit', bend ? 104 : lerp(106, 134, k), bend ? 125 : lerp(125, 97, k), { scale: bend ? 1.25 : Math.round(lerp(5, 3, k)) / 4, frame: bend ? (t < 0.4 ? 'stoop' : 'stoop stick') : `away${stride(t)} stick` }),
+    ...(t < CUES.pickUp ? [prop('stick', 122, 127, { scale: 0.5 })] : []),
+    prop('suit', bend ? 104 : lerp(106, 134, k), bend ? 125 : lerp(125, 97, k), { scale: bend ? 1.25 : Math.round(lerp(5, 3, k)) / 4, frame: bend ? (t < CUES.pickUp ? 'stoop' : 'stoop stick') : `away${stride(t)} stick` }),
   ];
 }
 
@@ -174,7 +175,7 @@ export function beatsOf(id: CutsceneId): { id: string; shot: StoryShot; from: nu
 export function stageAt(scene: CutsceneId, clock: number): Stage {
   const beats = beatsOf(scene), now = Math.max(0, clock), b = beats.find((x) => now < x.to) ?? beats[beats.length - 1];
   const t = Math.min(now, b.to) - b.from, k = t / (b.to - b.from);
-  const props = scene === 'intro' ? introProps(b.id, t) : scene === 'ribbon' ? houseProps(b.from + t) : b.shot === 'room' ? roomProps(b.from + t) : pierProps(t);
+  const props = scene === 'intro' ? introProps(b.id, t, b.to - b.from) : scene === 'ribbon' ? houseProps(b.from + t) : b.shot === 'room' ? roomProps(b.from + t) : pierProps(t);
   return {
     scene, beat: b.id, shot: b.shot, t, k, props,
     pan: b.id === 'parked' ? 44 * ease(seg(t, 0, 1.6)) : 0,

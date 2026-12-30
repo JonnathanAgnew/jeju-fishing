@@ -137,6 +137,20 @@ describe('what is on stage', () => {
     expect(frame('truck', start('truck', 'delivery') - 0.01, 'phone')).not.toContain('open');
   });
 
+  it('the intro still joins up and finishes its walks when its beats are cut shorter', () => {
+    const beats = CUTSCENES.intro.beats, was = beats.map((b) => b.sec);
+    const x = (t: number, key: string) => stageAt('intro', t).props.find((p) => p.key === key)!.x;
+    try {
+      const asBuilt = beatsOf('intro').filter((b) => ['set-down', 'water'].includes(b.id)).map((b) => x(b.to - 1e-6, 'suit'));
+      beats.forEach((b) => { b.sec *= 0.7; });
+      const now = beatsOf('intro'), end = (id: string) => now.find((b) => b.id === id)!.to;
+      const [cut, back] = [end('arrive') - 1e-6, now.find((b) => b.id === 'set-down')!.from];
+      for (const key of ['suit', 'gull-1']) expect(x(back, key), key).toBeCloseTo(x(cut, key), 2);
+      ['set-down', 'water'].forEach((id, i) => expect(x(end(id) - 1e-6, 'suit'), id).toBeCloseTo(asBuilt[i], 2));
+      expect(stageAt('intro', end('let-go') - 1e-6).props.find((p) => p.key === 'sheet')!.frame).toBe('float');
+    } finally { beats.forEach((b, i) => { b.sec = was[i]; }); }
+  });
+
   it('a painted truck is still delivered rusty, and stands painted at the opening', () => {
     beginRun(state);
     const paint = new TruckPaint(null);
