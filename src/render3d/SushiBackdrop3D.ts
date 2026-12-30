@@ -9,6 +9,10 @@ import * as THREE from 'three';
 import type { CatCosmetics } from '../config/catCosmeticsData';
 import { FINISH_COLORS } from '../config/sushiData';
 import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SHELF, SUN, TRAYS, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
+import { paintLane, SIDE_LANE, SIDE_WINDOW } from '../ui/sushi/sideWindowArt';
+import type { TruckLook } from '../systems/TruckLook';
+import { campingGrill3D } from './screens/campingGrill';
+import { foodTruck3D } from './screens/foodTruck';
 import { playerCat } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, type Ctx, makeCanvas, rng, speckle } from './art/sprites';
@@ -330,6 +334,7 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     this.buildLights();
     this.buildOutside();
     this.buildFront();
+    this.buildSideWindow(s.truck);
     this.buildCounter();
     this.buildTrays();
     this.live = s.live; this.dusk = s.live.dusk;
@@ -415,6 +420,18 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
       g.add(new THREE.Mesh(panel, this.cloth)); this.noren.push(g); s.add(g);
     }
     LANTERN_X.forEach((px, i) => { const l = new PaperLantern(px, i * 2.1); this.lanterns.push(l); s.add(l); });
+  }
+
+  /** The lane beside the restaurant, behind a cypress frame. The truck and the grill are models, sized for the pixels they cover. */
+  private buildSideWindow(look: TruckLook | null): void {
+    const s = this.scene, { x, y, w, h, frame: f } = SIDE_WINDOW, { truck, grill } = SIDE_LANE, back = FRONT - 3, stand = FRONT - 1.4;
+    const lane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: pixTex(paintLane()) })), k = U * depthScale(back);
+    lane.position.copy(at(x + w / 2, y + h / 2, back)); lane.scale.set(w * k, h * k, 1); s.add(lane);
+    const van = foodTruck3D(look), kt = (truck.w * U * depthScale(stand)) / 10.5, foot = at(truck.x + truck.w / 2, truck.y, stand);
+    van.glow(0); van.g.scale.setScalar(kt); van.g.position.copy(foot).add(new THREE.Vector3(-1.15 * kt, 0, -1.8 * kt)); s.add(van.g);
+    const g = campingGrill3D(); g.scale.setScalar((17 * U * depthScale(stand)) / 1.1); g.position.copy(at(grill.x, grill.y, stand + 0.3)); s.add(g);
+    const wood = painted(hinoki(60, 12, 12, ['#f0d09a', '#c99a62', '#b48450', '#553620'], 24));
+    for (const [x0, y0, x1, y1] of [[x, y, x + w, y + f], [x, y + h - f, x + w, y + h + 2], [x, y, x + f, y + h], [x + w - f, y, x + w, y + h]]) { const b = front(x0, y0, x1, y1, FRONT, 0.4, wood); b.castShadow = false; s.add(b); }
   }
 
   private buildCounter(): void {

@@ -1,7 +1,7 @@
 // Pictures for the 2D crossing (a 240x135 stage, like the morning vignette) and for the cabin window, which both
 // renderers show.
-import type { Ctx, RGB } from './paint';
-import { canvasOf, clamp01, D, hash, mixRgb, noise, perPixel, ramp, rgb, step, stroke } from './paint';
+import type { Ctx, RGB } from '../paint/pixels';
+import { canvasOf, clamp01, D, hash, mixRgb, noise, perPixel, ramp, rgb, step, stroke } from '../paint/pixels';
 import { paintFar, paintNear } from './coveArt';
 import { paintChain, paintPendant } from './keepsakes';
 

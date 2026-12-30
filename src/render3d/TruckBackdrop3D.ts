@@ -10,6 +10,9 @@ import { fruitById, type FruitId } from '../config/fruitStandData';
 import { GARNISH_COLORS, GARNISHES, SAUCE_COLORS, SAUCES } from '../config/truckData';
 import { fruitIcon } from '../ui/fruit/fruitArt';
 import { BENCH, BOARD, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
+import { MIRROR, paintMirror } from '../ui/truck/mirrorArt';
+import { truckKey } from '../ui/truck/truckPixels';
+import type { TruckLook } from '../systems/TruckLook';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { label, seongsan } from './art/backdrops';
 import { playerCat, swish } from './art/gameArt';
@@ -382,6 +385,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   mount(s: TruckSetState): void {
     const bulbs: { p: THREE.Vector3; r: number }[] = [];
     this.buildNight(bulbs);
+    this.buildMirror(s.truck);
     this.buildAwning(bulbs);
     this.buildKitchen();
     this.oven = buildOven(this.scene);
@@ -486,6 +490,15 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     }
     this.flies = new Embers(26, { x: [-70, 70], y: [PROMENADE, PROMENADE + 9], z: [PALMS - 2, SEAWALL + 10] }, [0xd8ff8a, 0xfff0a0], 0.015, 0.45);
     s.add(this.flies);
+  }
+
+  /** The road mirror on the lamp post. Its glass is lit by the truck it shows, so the night never dims it. */
+  private buildMirror(look: TruckLook | null): void {
+    const z = SEAWALL + 2.4, k = U * depthScale(z), { x, y, w, h } = MIRROR, map = tex(paintMirror(look));
+    map.name = truckKey(look);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, fog: false }));
+    face.position.copy(at(x, y + h / 2, z)); this.scene.add(face);
+    this.scene.add(slab(x - 5, y + h / 2 - 5, x + 5, y + h / 2 + 5, z - 0.1, 0.8, flat(0xa84c1c, 0.6)));
   }
 
   /** The striped awning outside, seen from under it: it slopes off the wall and ends in a scalloped valance. */

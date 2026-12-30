@@ -14,6 +14,10 @@ const set3d = {
   selector: "ImportDeclaration[importKind!='type'][source.value=/render3d\\u002F(?!(backdrop|graphicsMode)$)/]",
   message: 'A 3D set imported at runtime. ROOT CAUSE: it pulls Three.js into the main bundle for 2D Lite players. FIX: `import type` for its types, and backdropModule(() => import(...)) for the code. Only render3d/backdrop and render3d/graphicsMode are safe to import directly.',
 };
+const secretSets = {
+  selector: "ImportExpression[source.value=/render3d\\u002FExtras3D$/]",
+  message: "The ending's 3D sets, loaded by another scene. ROOT CAUSE: they come in one file with the ending's words and pictures, so whoever plays that scene downloads the secret. FIX: load that scene's own set from src/render3d/. Only VoyageScene and CoveScene may load Extras3D.",
+};
 const CAMERA = 'callee.object.property.name=/^main$|cam(era)?$/i';
 const camera = [
   {
@@ -54,7 +58,8 @@ const everywhere = [camera, patience];
 export default [
   { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },
   // Later entries replace earlier ones for the same file, so each lists everything that applies to it.
-  only(['src/**/*.ts'], storage, three, set3d, sceneStart, deadClick, everywhere),
+  only(['src/**/*.ts'], storage, three, set3d, secretSets, sceneStart, deadClick, everywhere),
+  only(['src/scenes/{Voyage,Cove}Scene.ts'], storage, three, set3d, sceneStart, deadClick, everywhere),
   only(['src/render3d/**/*.ts', 'src/demo/**/*.ts'], storage, everywhere),
   only(['src/render3d/{backdrop,graphicsMode}.ts'], storage, three, everywhere),
   only(['src/state/SaveSystem.ts'], three, set3d, sceneStart, everywhere),

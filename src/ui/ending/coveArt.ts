@@ -1,7 +1,7 @@
 // The cove at first light, painted as cutouts from back to front. 2D Lite stacks them; the 3D set stands the same
 // cutouts at different depths. The photo is a piece of this picture, which is why the view from the door matches it.
 import { COVE } from '../../config/endingData';
-import { canvasOf, clamp01, type Ctx, D, dither, hash, lerp, mixRgb, noise, perPixel, type Piece, ramp, rgb, type RGB, step, stroke } from './paint';
+import { canvasOf, clamp01, type Ctx, D, dither, hash, lerp, mixRgb, noise, perPixel, type Piece, ramp, rgb, type RGB, step, stroke } from '../paint/pixels';
 
 const W = 480, H = 270, HZ = COVE.horizon;
 /** Where the sun has just come up, in the gap between the far islands. */

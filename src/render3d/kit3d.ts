@@ -200,6 +200,12 @@ export class Lantern extends THREE.Group {
     this.power = power;
     if (power) { this.light = new THREE.PointLight(0xff9c48, power, reach, 1.7); this.light.position.y = -0.55; this.body.add(this.light); }
   }
+  /** Turn its glow up or down without touching the light count, which would rebuild every shader. */
+  dim(k: number): void {
+    const [paper, glow] = this.body.children as [THREE.InstancedMesh, THREE.Sprite];
+    (paper.material as THREE.MeshBasicMaterial).color.setScalar(0.22 + 0.78 * k); glow.material.opacity = 0.38 * k;
+    this.light?.color.set(0xff9c48).multiplyScalar(k);
+  }
   tick(t: number, i: number): void {
     this.body.rotation.z = Math.sin(t * 1.3 + i) * 0.1;
     if (this.light) this.light.intensity = this.power * (0.94 + Math.sin(t * 9 + i * 4) * 0.03 + Math.sin(t * 23 + i) * 0.03);

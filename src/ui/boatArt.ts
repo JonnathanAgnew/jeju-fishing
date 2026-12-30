@@ -94,6 +94,20 @@ export const ROD_COLORS = [0x8a6a3a, 0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd
  * Layers inside the bobbing rig: back (cabin, coolers, motor) -> rider -> front (hull side, decal)
  * -> deck lights -> rod. The foam line sits outside the rig so it stays on the water.
  */
+/** Stick & String, the Lv.1 rod: a crooked branch with a knotted string at the tip (no reel). */
+export function paintStick(g: Phaser.GameObjects.Graphics, b: Point, tip: Point): void {
+  const n = Math.max(Math.abs(tip.x - b.x), Math.abs(tip.y - b.y));
+  for (let i = 0; i <= n; i++) {
+    const s = i / n;
+    const x = Math.round(b.x + (tip.x - b.x) * s);
+    const y = Math.round(b.y + (tip.y - b.y) * s + Math.sin(s * Math.PI * 2) * 1.4 + (s > 0.4 && s < 0.85 ? 1 : 0)); // crooked, but ends on the tip
+    g.fillStyle(i % 6 === 2 ? 0x5e4426 : i % 3 === 0 ? 0xa07c4a : 0x8a6a3a, 1).fillRect(x, y, 1, 1);
+    if (i < n * 0.35) g.fillStyle(0x6e5232, 1).fillRect(x, y + 1, 1, 1);
+    if (i === Math.round(n * 0.45)) g.fillStyle(0x8a6a3a, 1).fillRect(x, y - 2, 1, 2); // side twig
+  }
+  g.fillStyle(0xe8e0c8, 1).fillRect(tip.x - 1, tip.y, 2, 1); // knot of string at the tip
+}
+
 export class BoatView extends Phaser.GameObjects.Container {
   look: BoatLook;
   /** Bobbing sub-container; children of the boat that should ride the waves go in here. */
@@ -196,7 +210,7 @@ export class BoatView extends Phaser.GameObjects.Container {
     const col = ROD_COLORS[Phaser.Math.Clamp(state.rodLevel, 1, ROD_COLORS.length) - 1];
     g.clear();
     const n = Math.max(Math.abs(tip.x - b.x), Math.abs(tip.y - b.y));
-    if (state.rodLevel <= 1) { this.drawStick(g, b, tip, n); return; }
+    if (state.rodLevel <= 1) { paintStick(g, b, tip); g.setVisible(this.rodVisible); return; }
     for (let i = 0; i <= n; i++) {
       const s = i / n;
       const x = Math.round(b.x + (tip.x - b.x) * s);
@@ -207,20 +221,6 @@ export class BoatView extends Phaser.GameObjects.Container {
     // Reel
     g.fillStyle(0x141020, 1).fillRect(b.x + 2, b.y + 1, 3, 2);
     g.fillStyle(0xd8dce0, 1).fillRect(b.x + 3, b.y + 1, 1, 1);
-    g.setVisible(this.rodVisible);
-  }
-
-  /** Stick & String: a crooked branch with a knotted string at the tip (no reel). */
-  private drawStick(g: Phaser.GameObjects.Graphics, b: Point, tip: Point, n: number): void {
-    for (let i = 0; i <= n; i++) {
-      const s = i / n;
-      const x = Math.round(b.x + (tip.x - b.x) * s);
-      const y = Math.round(b.y + (tip.y - b.y) * s + Math.sin(s * Math.PI * 2) * 1.4 + (s > 0.4 && s < 0.85 ? 1 : 0)); // crooked, but ends on the tip
-      g.fillStyle(i % 6 === 2 ? 0x5e4426 : i % 3 === 0 ? 0xa07c4a : 0x8a6a3a, 1).fillRect(x, y, 1, 1);
-      if (i < n * 0.35) g.fillStyle(0x6e5232, 1).fillRect(x, y + 1, 1, 1);
-      if (i === Math.round(n * 0.45)) g.fillStyle(0x8a6a3a, 1).fillRect(x, y - 2, 1, 2); // side twig
-    }
-    g.fillStyle(0xe8e0c8, 1).fillRect(tip.x - 1, tip.y, 2, 1); // knot of string at the tip
     g.setVisible(this.rodVisible);
   }
 

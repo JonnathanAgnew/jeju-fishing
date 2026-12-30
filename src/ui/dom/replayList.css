@@ -1,0 +1,9 @@
+/* Replay cutscenes: a strip of pictures, as wide as the scenes it holds. */
+.pause-ui .sheet.replay { width: max-content; max-width: calc(100cqw - 2em); align-items: center; }
+.pause-ui .replay__list { display: flex; justify-content: center; gap: 0.7em; margin-bottom: 0.5em; }
+.pause-ui .sheet .g-btn.replay__scene {
+  width: min(16em, 29cqw); margin: 0; padding: 0.45em 0.45em 0.55em; border-radius: 0.9em;
+  display: flex; flex-direction: column; align-items: center; gap: 0.45em; font-size: 1em; white-space: normal;
+}
+.pause-ui .replay__scene canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 0.55em; }
+.pause-ui .sheet .g-btn.replay__back { width: 12em; }

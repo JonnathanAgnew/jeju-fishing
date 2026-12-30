@@ -5,28 +5,24 @@ import * as THREE from 'three';
 import type { CatCosmetics } from '../../config/catCosmeticsData';
 import type { NightLocation } from '../../config/truckData';
 import type { AvatarSettings } from '../../state/GameState';
+import type { TruckLook } from '../../systems/TruckLook';
 import type { BoatLook } from '../../ui/boatArt';
 import type { PhaserView } from '../backdrop';
 import { box, contactShadow, darkWood, deck, halo, type Lantern, lightRig, piling, setRim, rigWater, shack, Smoke, U, wire } from '../kit3d';
 import { Boat, type Cat, Dusk, type Fisher, kettle, ScreenSet, stars } from './base';
 import { foodTruck3D } from './foodTruck';
+import { campingGrill3D } from './campingGrill';
 import { sushiHouse3D } from './sushiHouse';
 
-/** `location` is what stands on the pier in the evening, the shack unless given. At night it's always the shack. */
-export type ShoreState = { mode: 'evening' | 'night'; location?: NightLocation; boat: BoatLook; avatar: AvatarSettings; cat: CatCosmetics };
+interface ShoreLook { boat: BoatLook; avatar: AvatarSettings; cat: CatCosmetics }
+/** `location` is what stands on the pier in the evening, and `truck` the paint on the Food Truck. At night it's always the shack. */
+export type ShoreState = ShoreLook & ({ mode: 'night' } | { mode: 'evening'; location: NightLocation; truck: TruckLook | null });
 
 const DY = 1.25, HOUSE = 6.9, GRILL = new THREE.Vector3(7.6, DY, -0.2);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const seg = (t: number, a: number, b: number) => clamp01((t - a) / (b - a));
 const ease = (t: number) => 1 - Math.pow(1 - t, 3);
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
-
-/** Turn a lantern's glow up or down without touching the light count (which would rebuild every shader). */
-function dim(l: Lantern, k: number): void {
-  const [paper, glow] = l.children[0].children as [THREE.InstancedMesh, THREE.Sprite];
-  (paper.material as THREE.MeshBasicMaterial).color.setScalar(0.22 + 0.78 * k); glow.material.opacity = 0.38 * k;
-  l.light?.color.set(0xff9c48).multiplyScalar(k);
-}
 
 export class ShoreSet extends ScreenSet<ShoreState> {
   /** Evening only: the scene's own clock, in seconds. */
@@ -50,6 +46,8 @@ export class ShoreSet extends ScreenSet<ShoreState> {
   private pane: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
   private houseLamp: THREE.PointLight | null = null;
   private wake = 0;
+  /** The camera's drift: where it looks along the pier at the start and the end, and how close it gets. */
+  private lean = { from: -0.4, to: 2.8, scale: 27.5 };
 
   constructor() { super('sunset'); }
 
@@ -63,16 +61,18 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     this.rig = lightRig(this.scene, 'sunset', { area: 15, at: new THREE.Vector3(4, 0, 0) });
     if (night) setRim(this.scene, 0xa8c0ff, 0.4, [-0.6, 0.8]);
     const posts: [number, number, number][] = [];
-    for (const x of [0.2, 4.6, 9, 13.4]) for (const z of [2.7, -6.4]) { posts.push([x, z, 0.24]); this.scene.add(piling(x, z, DY + (z > 0 ? 0.55 : 0.1))); }
+    const end = s.mode === 'evening' && s.location === 'sushi' ? 27 : 17;
+    for (let x = 0.2; x < end; x += 4.4) for (const z of [2.7, -6.4]) { posts.push([x, z, 0.24]); this.scene.add(piling(x, z, DY + (z > 0 ? 0.55 : 0.1))); }
     this.water = this.add(rigWater('sunset', { w: 300, d: 230, z: -70, posts }));
     this.bed(); this.peaks({ hallasan: [-22, -88], seongsan: [25, -62], tint: 0x8a6480, near: 0x6c4a66 });
     this.dusk = new Dusk(this.rig, this.water, this.grade, this.scene.fog as THREE.Fog);
     this.scene.add(this.sky);
 
-    this.scene.add(deck(-0.1, 17, -6.6, 2.6, DY, 6));
-    if (!night && s.location === 'truck') this.park(); else if (!night && s.location === 'sushi') this.restaurant(); else this.build(night);
+    this.scene.add(deck(-0.1, end, -6.6, 2.6, DY, 6));
+    const at = s.mode === 'night' ? 'grill' : s.location;
+    if (s.mode === 'evening' && at === 'truck') this.park(s.truck); else if (s.mode === 'evening' && at === 'sushi') this.restaurant(s.truck); else this.build(night);
 
-    if (night || s.location !== 'sushi') this.stringLanterns(night);
+    if (at !== 'sushi') this.stringLanterns(night);
 
     this.smoke = this.add(new Smoke(16));
     this.crate(HOUSE + 3.6, DY, 0.9, 0.9, 0.3); this.float(1.0, DY, -1.2, 0xf39a2b); this.float(1.5, DY, -1.5, 0xe0402a); this.ropeCoil(1.1, DY, 1.6);
@@ -110,8 +110,8 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     this.scene.add(this.fireLight, this.fireGlow, contactShadow(1.7, 0.9, fire.g.position.x, DY + 0.02, fire.g.position.z, 0.5));
   }
 
-  private park(): void {
-    const t = foodTruck3D(); this.glow = t.glow; t.g.position.set(HOUSE + 0.6, DY, -2.6); this.scene.add(t.g);
+  private park(look: TruckLook | null): void {
+    const t = foodTruck3D(look); this.glow = t.glow; t.g.position.set(HOUSE + 0.6, DY, -2.6); this.scene.add(t.g);
     this.stop.copy(t.g.position).add(t.step); this.rise.copy(t.g.position).add(t.vent);
     this.scene.add(contactShadow(12, 4.6, HOUSE + 1.6, DY + 0.02, -2.4, 0.5));
   }
@@ -123,13 +123,19 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     for (let i = 0; i < 9; i++) { const p = w.at((i + 0.5) / 9), l = this.lamp(p.x, p.y, p.z, i === 2 || i === 6 ? (night ? 8 : 9) : 0, 12); this.lights.push({ l, at: 1.9 + i * 0.055 + (i === 4 ? 0.12 : 0) }); }
   }
 
-  private restaurant(): void {
+  private restaurant(look: TruckLook | null): void {
     const h = sushiHouse3D(), at = h.g.position; this.glow = h.glow; at.set(HOUSE + 0.9, DY, -3.1); this.scene.add(h.g);
     this.stop.copy(at).add(h.step); this.rise.copy(at).add(h.vent);
     this.lampPost(0.45, DY, 1.7, 3.1, 7);
     this.lights.push({ l: this.lamps[this.lamps.length - 1], at: 1.82 });
     h.lanterns.forEach((p, i) => this.lights.push({ l: this.lamp(at.x + p.x, at.y + p.y, at.z + p.z, i % 3 ? 0 : 6), at: 1.9 + i * 0.1 }));
     this.scene.add(contactShadow(9.6, 5.4, at.x, DY + 0.02, at.z + 0.2, 0.5));
+    // Parked beside it for good: the truck, and the grill it all began with.
+    const truck = foodTruck3D(look), t = truck.g.position; t.set(HOUSE + 10.9, DY, -3.4); this.scene.add(truck.g);
+    const grill = campingGrill3D(); grill.position.set(HOUSE + 5.7, DY, -0.9); this.scene.add(grill);
+    this.scene.add(contactShadow(12, 4.6, t.x + 1, DY + 0.02, t.z + 0.2, 0.5), contactShadow(1.6, 0.9, grill.position.x, DY + 0.02, grill.position.z, 0.5));
+    truck.glow(0);
+    this.lean = { from: -0.4, to: 11.6, scale: 20 };
   }
 
   protected tick(dt: number, t: number, v: PhaserView): void {
@@ -163,7 +169,7 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     this.meShade.position.set(me.position.x, DY + 0.02, me.position.z); (this.meShade.material as THREE.MeshBasicMaterial).opacity = t < 1 ? 0 : 0.5;
     this.tom.show({ pose: 'sit', t, happy: t > 1.6 });
     // Lights catch from left to right; the fifth stutters.
-    for (const { l, at } of this.lights) dim(l, t >= at && !(at > 2.1 && at < 2.3 && t > at + 0.02 && t < at + 0.06) ? 1 : 0);
+    for (const { l, at } of this.lights) l.dim(t >= at && !(at > 2.1 && at < 2.3 && t > at + 0.02 && t < at + 0.06) ? 1 : 0);
     const warm = 0.25 + 0.75 * seg(t, 1.85, 2.1), heat = seg(t, 1.9, 2.4), f = 0.88 + Math.sin(t * 23) * 0.08 + Math.sin(t * 37) * 0.05;
     for (const q of this.pane) q.m.color.copy(q.c).multiplyScalar(warm);
     if (this.houseLamp) this.houseLamp.intensity = 9 * warm;
@@ -171,6 +177,6 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     if (this.fire) { this.fire.coals.color.set(0xff6a24).multiplyScalar(0.12 + 2 * heat * f); this.fireLight.intensity = 8 * heat * f; this.fireGlow.material.opacity = 0.55 * heat * f; }
     if (heat > 0 && Math.random() < dt * 14) this.smoke!.puff(this.rise.x, this.rise.y, this.rise.z, 0.34, 0.5);
     // The camera leans in toward tonight's location.
-    if (!v.reducedMotion) { const c = -(Math.cos(Math.PI * seg(t, 0.2, 2.5)) - 1) / 2; this.shot.at.x = lerp(-0.4, 2.8, c); this.shot.scale = lerp(24, 27.5, c); }
+    if (!v.reducedMotion) { const c = -(Math.cos(Math.PI * seg(t, 0.2, 2.5)) - 1) / 2; this.shot.at.x = lerp(this.lean.from, this.lean.to, c); this.shot.scale = lerp(24, this.lean.scale, c); }
   }
 }

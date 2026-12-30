@@ -21,6 +21,7 @@ describe('pitfalls that lint blocks', () => {
     ['src/scenes/TitleScene.ts', "import * as THREE from 'three'; THREE;", 'Three.js imported at runtime'],
     ['src/render3d/backdrop.ts', "import { Scene } from 'three/webgpu'; Scene;", 'Three.js imported at runtime'],
     ['src/scenes/TitleScene.ts', "import { HarborBackdrop3D } from '../render3d/HarborBackdrop3D'; HarborBackdrop3D;", 'A 3D set imported at runtime'],
+    ['src/scenes/CutsceneScene.ts', "import('../render3d/Extras3D');", "The ending's 3D sets, loaded by another scene"],
     ['src/scenes/CookingScene.ts', 'this.cameras.main.setVisible(false);', 'Camera hidden with setVisible(false)'],
     ['src/scenes/CookingScene.ts', 'this.uiCam.setVisible(false);', 'Camera hidden with setVisible(false)'],
     ['src/scenes/CookingScene.ts', 'this.cameras.main.setBounds(0, 0, 1, 1);', 'Camera setBounds()'],
@@ -41,6 +42,7 @@ describe('pitfalls that lint blocks', () => {
 
   it.each([
     ['src/state/SaveSystem.ts', "localStorage.getItem('k');"],
+    ['src/scenes/VoyageScene.ts', "import('../render3d/Extras3D');"],
     ['src/scenes/TitleScene.ts', "import type * as THREE from 'three'; export type A = THREE.Scene;"],
     ['src/scenes/TitleScene.ts', "import { attachBackdrop } from '../render3d/backdrop'; attachBackdrop;"],
     ['src/render3d/kit3d.ts', "import * as THREE from 'three'; THREE;"],

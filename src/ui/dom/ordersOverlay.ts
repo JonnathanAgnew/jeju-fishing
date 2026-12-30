@@ -6,6 +6,7 @@
 import type Phaser from 'phaser';
 import type { NoteBox } from '../orders/boardArt';
 import { money } from '../widgets';
+import { loadPenFont, PEN_FONT_HREF, penFontReady } from './penFont';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './ordersOverlay.css';
 
@@ -23,13 +24,6 @@ export interface NoteView {
   done: boolean;
 }
 export interface OrdersView { money: number; message: string; cleared: boolean; leave: string; notes: NoteView[]; }
-
-// Handwriting for the notes: Gaegu, a Korean pen face. Loaded without blocking; Fredoka until then.
-const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Gaegu:wght@700&display=swap';
-function loadPenFont(): void {
-  if (document.querySelector(`link[href="${FONT_HREF}"]`)) return;
-  document.head.append(h('link', { rel: 'stylesheet', href: FONT_HREF }));
-}
 
 /** World px to CSS, tracking the canvas size. */
 const wpx = (n: number) => `calc(${(n * 2).toFixed(1)}px * var(--k, 1))`;
@@ -57,9 +51,9 @@ export class OrdersOverlay {
     this.board = h('main', { class: 'od-board' }, ...this.notes);
     this.layer.append(this.board, head, this.leave);
     // Offline the fallback face runs wider, so the notes use a smaller size until the pen font is in.
-    const penReady = () => { void document.fonts.load('700 16px Gaegu').then((f) => this.layer.classList.toggle('has-pen', f.length > 0)).catch(() => undefined); };
+    const penReady = () => { void penFontReady().then((ok) => this.layer.classList.toggle('has-pen', ok)); };
     penReady();
-    document.querySelector(`link[href="${FONT_HREF}"]`)?.addEventListener('load', penReady, { once: true });
+    document.querySelector(`link[href="${PEN_FONT_HREF}"]`)?.addEventListener('load', penReady, { once: true });
   }
 
   render(v: OrdersView): void {

@@ -6,6 +6,7 @@
 // the top, the window ledge runs under them, and the oven, prep boards, workbench and smoothie station are inside below it.
 import type { CatCosmetics } from '../../config/catCosmeticsData';
 import type { FruitId } from '../../config/fruitStandData';
+import type { TruckLook } from '../../systems/TruckLook';
 
 /** The serving window's opening. Guests and the night outside show through it. */
 export const WINDOW = { x: 12, y: 16, w: 456, h: 92 };
@@ -42,6 +43,8 @@ export interface TruckSetState {
   /** The oven and bench as the set appears, so a graphics switch shows no jump. */
   live: TruckLive;
   cat: CatCosmetics;
+  /** The paint that shows in the road mirror across the promenade. */
+  truck: TruckLook | null;
   /** The Smoothie Station's jug, or null without the station. `level` is 0-1. */
   smoothie: { fruit: FruitId; mix: FruitId | null; level: number } | null;
 }

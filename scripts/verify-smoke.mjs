@@ -3,7 +3,8 @@
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
 // and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale. On a v11 save it buys the
 // Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
-// the old box, sails, quits partway, sails again, comes home and heads out for the next day.
+// the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
+// and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -275,6 +276,71 @@ async function grillJourney({ page, scene, shot, click, url }) {
 }
 
 /** v8 save: buy the truck and the Smoothie Station, pick the truck for tonight and serve one perfect Po'Boy. */
+/** Stop the game with a story scene `sec` into itself, take its picture and carry on. */
+async function storyShot({ page, shot }, name, sec) {
+  await page.waitForFunction((at) => {
+    const s = globalThis.__game.scene.getScene('Cutscene');
+    if (!s.scene.isActive() || s.player.clock < at) return false;
+    globalThis.__game.loop.sleep();
+    return true;
+  }, sec, { polling: 'raf' });
+  await page.waitForTimeout(100);
+  await shot(name);
+  await page.evaluate(() => globalThis.__game.loop.wake());
+}
+
+/** In the paint studio: sand the truck, paint its lower half, add two decals and save, all by hand. */
+async function paintTruck({ page, scene, click }) {
+  const button = (name) => page.getByRole('button', { name, exact: true });
+  await scene('TruckStudio');
+  const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+  const go = (x, y, steps = 1) => page.mouse.move(at.x + x * at.k, at.y + y * at.k, { steps });
+  const drag = async (y, x0 = 44, x1 = 436) => { await go(x0, y); await page.mouse.down(); await go(x1, y, 10); await page.waitForTimeout(60); await page.mouse.up(); };
+  const layer = () => page.evaluate(() => { const l = globalThis.__game.scene.getScene('TruckStudio').truck.layer; return { worn: l.worn, painted: l.painted }; });
+  check((await layer()).worn && await button('Sanding (key Q)').getAttribute('aria-pressed') === 'true', 'A rusty truck should open the studio with the sanding block in hand.');
+  for (let y = 38; y <= 178; y += 14) await drag(y);
+  await page.waitForTimeout(500); // the last stroke is laid on the next frame
+  check(!(await layer()).worn, 'Sanding across the whole truck left rust on it. ROOT CAUSE: a stroke skips pixels, or worn pixels sit where the hand can\'t reach. FIX: PaintLayer strokes, or REACH in TruckStudioScene.ts.');
+  await button('Tea green').click();
+  for (const y of [137, 150, 163]) await drag(y);
+  for (const [decal, paint, x, y] of [['Shrimp', 'Coral', 306, 116], ['Tangerine', 'Tangerine', 162, 146]]) {
+    await page.getByRole('group', { name: 'Decals' }).getByRole('button', { name: decal, exact: true }).click();
+    await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: paint, exact: true }).click();
+    const was = await page.evaluate(() => [...globalThis.__game.scene.getScene('TruckStudio').truck.picture.colors].join());
+    await go(x, y);
+    await page.mouse.down();
+    await page.waitForFunction((old) => [...globalThis.__game.scene.getScene('TruckStudio').truck.picture.colors].join() !== old, was, { timeout: 5000 })
+      .catch(() => { throw new Error(`The ${decal} decal left no mark where it was pressed.`); });
+    await page.mouse.up();
+  }
+  await go(240, 20);
+  await click('Save look');
+  const kept = await page.evaluate(() => ({ look: globalThis.__state.truckLook, saved: JSON.parse(localStorage.getItem('jeju-fishing-save-v1')).truckLook }));
+  check(kept.look && JSON.stringify(kept.look) === JSON.stringify(kept.saved), 'Save look did not put the truck\'s paint in the save.');
+}
+
+/** New Game with a save in place: the opening scene, skipped, then the new fisher and the first morning. */
+async function storyJourney({ page, scene, shot, click, url }) {
+  await page.goto(url);
+  await scene('Title');
+  await click('New Game');
+  await storyShot({ page, shot }, 'story-letter', 4.3);
+  await storyShot({ page, shot }, 'story-stick', 10.6);
+  await click('Skip');
+  await scene('AvatarCustomize');
+  // Quitting here comes back to the new fisher, without the scene again.
+  await page.reload();
+  await scene('Title');
+  await click(/^Continue/);
+  await scene('AvatarCustomize');
+  await page.keyboard.press('Enter');
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  const run = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.scenesSeen, s.truckOwned]; });
+  check(JSON.stringify(run) === '[1,["intro"],false]', `A new game started as [day, scenes seen, truck] = ${JSON.stringify(run)}, expected [1,["intro"],false].`);
+}
+
 async function truckJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
   await page.goto(url);
@@ -284,6 +350,15 @@ async function truckJourney({ page, scene, shot, click, url }) {
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.truckOwned, s.tonightLocation, s.shrimpStock]; });
   check(JSON.stringify(before) === '[14,1912,false,"grill",6]', `The v8 save came back as [day, money, truck, tonight, shrimp] = ${JSON.stringify(before)}, expected [14,1912,false,"grill",6].`);
   await click(/Buy Food Truck/);
+  await storyShot({ page, shot }, 'story-listing', 5.4);
+  await scene('TruckStudio'); // nobody pressed Skip: it plays to its end
+  await page.waitForTimeout(400);
+  await shot('truck-studio-before');
+  await paintTruck({ page, scene, click });
+  await page.waitForTimeout(400);
+  await shot('truck-studio-after');
+  await exact('Leave');
+  await scene('UpgradeShop');
   await click(/Buy Smoothie Station/);
   const bought = await page.evaluate(() => { const s = globalThis.__state; return [s.money, s.truckOwned, s.hasSmoothieStation, s.nightScene]; });
   check(JSON.stringify(bought) === '[162,true,true,"FoodTruck"]', `After buying, [money, truck, station, tonight's scene] = ${JSON.stringify(bought)}, expected [162,true,true,"FoodTruck"].`);
@@ -619,12 +694,31 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('UpgradeShop');
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.rating, s.truckOwned, s.sushiOwned, s.hasFullBar]; });
   check(JSON.stringify(before) === '[24,7450,4.2,true,false,false]', `The v11 save came back as [day, money, rating, truck, restaurant, bar] = ${JSON.stringify(before)}, expected [24,7450,4.2,true,false,false].`);
+  await exact('Paint the Food Truck');
+  await paintTruck({ page, scene, click });
+  await exact('Leave');
+  await scene('UpgradeShop');
   await click(/Buy Pier Sunset Restaurant/);
+  await storyShot({ page, shot }, 'story-ribbon', 5.7);
+  await click('Skip');
+  await scene('UpgradeShop');
   await click(/Buy Full Bar/);
   const bought = await page.evaluate(() => { const s = globalThis.__state; return [s.money, s.sushiOwned, s.hasFullBar, s.nightScene]; });
   check(JSON.stringify(bought) === '[250,true,true,"Sushi"]', `After buying, [money, restaurant, bar, tonight's scene] = ${JSON.stringify(bought)}, expected [250,true,true,"Sushi"].`);
   await page.waitForTimeout(600);
   await shot('sushi-harbor');
+  await page.getByRole('button', { name: 'Pause (Esc or P)' }).click();
+  await exact('Replay cutscenes');
+  await page.waitForTimeout(300);
+  await shot('replay-list');
+  await exact('Needs love');
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cutscene'); return s.scene.isActive() && s.player.clock > 0.6; });
+  const kept = await page.evaluate(() => localStorage.getItem('jeju-fishing-save-v1'));
+  await click('Skip');
+  await page.waitForFunction(() => { const m = globalThis.__game.scene; return !m.isActive('Cutscene') && m.isActive('UpgradeShop'); });
+  check(kept === await page.evaluate(() => localStorage.getItem('jeju-fishing-save-v1')), 'Replaying a cutscene changed the save.');
+  await exact('Back');
+  await exact('Resume');
   for (let i = 0; i < UI_SCALES; i++) {
     const strip = await page.evaluate(() => {
       const el = document.querySelector('.boardwalk');
@@ -717,6 +811,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   for (const name of ['Rice', 'Wasabi', 'Fish', 'Yuzu']) await exact(name);
   await page.waitForTimeout(2200); // the hint about the wrong part is gone
   await shot('sushi-counter');
+  await shot('sushi-tribute');
 
   await exact('Make drink');
   const pour = page.getByRole('button', { name: 'Pour', exact: true });
@@ -947,7 +1042,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY1, 'box', boxJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;
