@@ -2,6 +2,7 @@
 // marker overhead, all in their seat's color. Phaser objects, so 3D and 2D Lite show the same thing.
 import type Phaser from 'phaser';
 import { dyed } from '../dye';
+import { asHud } from '../hud';
 
 // Guests are drawn at 2x. Art at the same scale with odd widths lands on their pixel grid.
 const SCALE = 2;
@@ -57,7 +58,7 @@ export class GuestSpotlight {
 
   constructor(private readonly scene: Phaser.Scene, private readonly feetY: number) {
     makeTextures(scene);
-    const add = (key: string, y: number, depth: number, scale = SCALE) => scene.add.image(0, y, key).setOrigin(0.5, 1).setScale(scale).setDepth(depth).setVisible(false);
+    const add = (key: string, y: number, depth: number, scale = SCALE) => asHud(scene.add.image(0, y, key).setOrigin(0.5, 1).setScale(scale).setDepth(depth).setVisible(false));
     // The ring's near half passes in front of the guest's shoes, the rest stays behind them.
     const near = Math.ceil(RING.h / 2), ringY = feetY + 4;
     this.marker = add(MARKER.key, feetY - MARKER_UP, 1, 1);

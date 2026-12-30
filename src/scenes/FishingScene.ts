@@ -74,7 +74,7 @@ export class FishingScene extends Phaser.Scene {
   private hookedFromY = 0;
   private minigame: CatchMinigame | null = null;
   private keys!: Record<'A' | 'D' | 'LEFT' | 'RIGHT' | 'SPACE', Phaser.Input.Keyboard.Key>;
-  private pointerActiveUntil = 0;
+  private pointerSteersFor = 0; // seconds the hook keeps following a pointer that stopped
   private steerSource: 'mouse' | 'keys' = 'mouse'; // whichever moved last steers the catch needle
   private day1Hint = false;
   private day1HintLeft = 0;
@@ -203,7 +203,7 @@ export class FishingScene extends Phaser.Scene {
     this.input.on('pointerupoutside', release);
     const blur = () => { this.holdSpace = false; this.holdMouse = false; };
     window.addEventListener('blur', blur);
-    this.input.on('pointermove', () => { this.pointerActiveUntil = this.time.now + 1500; this.steerSource = 'mouse'; });
+    this.input.on('pointermove', () => { this.pointerSteersFor = 1.5; this.steerSource = 'mouse'; });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { window.removeEventListener('blur', blur); audio.stopLoops(); });
 
     // Nautical sea-glass DOM HUD (removed with the scene's layer on shutdown).
@@ -609,6 +609,7 @@ export class FishingScene extends Phaser.Scene {
     const dt = Math.min(deltaMs / 1000, 0.05);
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
     this.elapsed += dt;
+    this.pointerSteersFor -= dt;
     this.coast.update(dt);
     for (const p of this.plankton) {
       p.s.x += p.vx * dt; p.s.y += p.vy * dt;
@@ -644,7 +645,7 @@ export class FishingScene extends Phaser.Scene {
     const pointerX = pointer.x / RENDER_ZOOM; // screen X in world units (the camera never scrolls sideways)
     const steerInput = () => {
       let steer = (right ? 1 : 0) - (left ? 1 : 0);
-      if (!steer && this.time.now < this.pointerActiveUntil) {
+      if (!steer && this.pointerSteersFor > 0) {
         const dx = pointerX - this.hookX;
         if (Math.abs(dx) > 3) steer = Math.sign(dx) * Math.min(1, Math.abs(dx) / 30);
       }

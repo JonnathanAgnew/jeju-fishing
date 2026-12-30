@@ -18,6 +18,7 @@ import { recordPlate } from '../systems/JournalSystem';
 import { SushiNight, guideLines, orderText, slashFrom, slashX, type Point, type ServedSushi, type Slash, type SushiOrder } from '../systems/SushiCounter';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
+import { asHud } from '../ui/hud';
 import { glassPanel, goTo, money, onKey, onKeyUp, text, type TextOpts } from '../ui/widgets';
 import { drinkIcon } from '../ui/sushi/barArt';
 import { SushiCounterArt } from '../ui/sushi/counterArt';
@@ -153,7 +154,7 @@ export class SushiScene extends Phaser.Scene {
 
   // ---------- setup ----------
   private makeSeats(): void {
-    this.marker = this.add.graphics().setDepth(9);
+    this.marker = asHud(this.add.graphics().setDepth(9));
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       this.guests.push(this.add.image(SEAT_X[i], GUEST_FEET_Y, 'cust-0').setOrigin(0.5, 1).setScale(2).setDepth(2).setVisible(false));
       const plate = new PlateView(this, SEAT_X[i], PLATE.y);
@@ -168,7 +169,7 @@ export class SushiScene extends Phaser.Scene {
   private makeBoard(): void {
     this.fillet = new FilletView(this);
     this.fillet.root.setDepth(12);
-    this.trailG = this.add.graphics().setDepth(13);
+    this.trailG = asHud(this.add.graphics().setDepth(13));
     this.knife = new KnifeView(this);
     this.knife.root.setDepth(14);
 
@@ -502,7 +503,7 @@ export class SushiScene extends Phaser.Scene {
     const w = label.width + 12, ht = label.height + 5;
     const bg = this.add.graphics();
     glassPanel(bg, -w / 2, -ht / 2, w, ht, { tone: 'night', radius: Math.min(ht / 2, 6), alpha: 1.2 });
-    const pop = this.add.container(v.x, 76, [bg, label]).setDepth(30);
+    const pop = asHud(this.add.container(v.x, 76, [bg, label]).setDepth(30));
     this.tweens.add({ targets: pop, y: 54, alpha: 0, duration: 1400, delay: 400, onComplete: () => pop.destroy() });
     audio.coin();
     if (p.perfect) this.perfectStamp(v.x, v.y - 30);
@@ -519,7 +520,7 @@ export class SushiScene extends Phaser.Scene {
     const w = icon.width + 3 + label.width, ht = icon.height + 4;
     const bg = this.add.graphics();
     glassPanel(bg, -6, -ht / 2, w + 13, ht, { tone: 'night', radius: 9, alpha: 1.2 });
-    const pop = this.add.container(Math.round(x - w / 2), 104, [bg, icon, label]).setDepth(47).setScale(0.3).setAlpha(0);
+    const pop = asHud(this.add.container(Math.round(x - w / 2), 104, [bg, icon, label])).setDepth(47).setScale(0.3).setAlpha(0);
     this.tweens.add({ targets: pop, scale: 1, alpha: 1, duration: 200, delay: 140, ease: 'Back.easeOut', onStart: () => audio.clink() });
     this.tweens.add({ targets: pop, y: 88, alpha: 0, duration: 700, delay: 1150, ease: 'Sine.easeIn', onComplete: () => pop.destroy() });
   }
@@ -534,7 +535,7 @@ export class SushiScene extends Phaser.Scene {
     bg.fillStyle(GLASS.shadow, 0.3).fillRoundedRect(-w / 2, -ht / 2 + 2, w, ht, 6);
     bg.fillStyle(GLASS.gold, 0.96).fillRoundedRect(-w / 2, -ht / 2, w, ht, 6);
     bg.lineStyle(1, 0xffffff, 0.85).strokeRoundedRect(-w / 2, -ht / 2, w, ht, 6);
-    const stamp = this.add.container(240, 96, [bg, label]).setDepth(45).setAngle(-6).setScale(2).setAlpha(0);
+    const stamp = asHud(this.add.container(240, 96, [bg, label])).setDepth(45).setAngle(-6).setScale(2).setAlpha(0);
     this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 160, ease: 'Back.easeOut' });
     this.tweens.add({ targets: stamp, alpha: 0, y: 80, duration: 400, delay: 750, onComplete: () => stamp.destroy() });
     this.cameras.main.shake(90, 0.004);

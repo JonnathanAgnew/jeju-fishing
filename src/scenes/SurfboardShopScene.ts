@@ -19,6 +19,7 @@ import { type Ink, brushR } from '../ui/paint/paintLayer';
 import { STAMP_R, inStamp } from '../ui/paint/patterns';
 import { SurferBust } from '../ui/surf/surferArt';
 import { WorkBoard } from '../ui/surf/workBoard';
+import { asHud } from '../ui/hud';
 import { goTo, onKey } from '../ui/widgets';
 
 /** build: shaping and painting. finish: the clear coat runs and the board is lifted up. card: sold, rack open. */
@@ -81,7 +82,7 @@ export class SurfboardShopScene extends Phaser.Scene {
     this.surfer = new SurferBust(this, this.wish.surfer.id, 200, WIN.y + WIN.h, this.still);
     this.board = new WorkBoard(this, BOARD.x, BOARD.y);
     this.board.image.setDepth(10);
-    this.toolG = this.add.graphics().setDepth(14);
+    this.toolG = asHud(this.add.graphics().setDepth(14));
     this.fxG = this.add.graphics().setDepth(24);
 
     this.ui = new SurfboardOverlay(this, this.wish, { shape: this.board.shape, fins: this.board.fins, paint: this.paint, brush: this.brush, opacity: this.opacity }, {

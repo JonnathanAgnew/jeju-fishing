@@ -11,6 +11,7 @@ import Phaser from 'phaser';
 import { LEGENDARY, MINIGAME, fightStats, speciesById, type FightStats, type FishTier } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
 import type { RodDef } from '../config/upgradeData';
+import { asHud } from '../ui/hud';
 import { glassPanel, glassPill, text } from '../ui/widgets';
 import { stepNeedle, type Needle } from './FightNeedle';
 import { audio } from './AudioManager';
@@ -105,7 +106,7 @@ export class CatchMinigame {
     this.bubbleIn = Phaser.Math.FloatBetween(...MINIGAME.bubble.firstDelay);
 
     const panelW = bw + 40;
-    this.root = scene.add.container(Math.round((GAME_WIDTH - panelW) / 2), 194).setScrollFactor(0).setDepth(50);
+    this.root = asHud(scene.add.container(Math.round((GAME_WIDTH - panelW) / 2), 194).setScrollFactor(0).setDepth(50));
     this.barX = 20;
     const bg = scene.add.graphics();
     glassPanel(bg, 0, 0, panelW, 68, { radius: 12, tone: 'night' });

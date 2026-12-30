@@ -1,5 +1,5 @@
 // Pause overlay for Day, Night and the Harbor: Esc / P / HUD button. Freezes the scene clock and tweens.
-// Holds the settings too: sound, music, UI scale, plus the Fish Journal, the cutscenes and Return to title.
+// Holds the settings too: sound, music, UI scale, plus the Fish Journal, Photo Mode, the cutscenes and Return to title.
 // Drawn in HTML Liquid Glass over the canvas (themed per scene); the DOM layer hides itself while the
 // Fish Journal or a replayed cutscene is on top and is removed when the scene shuts down. While open, the layer stacks
 // above every other DOM layer (.is-open in glass.css) and the rest of the UI is inert.
@@ -9,6 +9,7 @@ import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { goTo } from './widgets';
 import { replayList } from './dom/replayList';
 import { graphicsRow } from './dom/graphicsRow';
+import { openPhotoMode } from './photo/photoMode';
 import { glassButton, glassSwitch, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
 
 const THEMES: Record<string, GlassTheme> = { Cooking: 'ember', UpgradeShop: 'boathouse' };
@@ -79,6 +80,7 @@ export class PauseMenu {
       h('h2', {}, 'Paused'),
       resumeBtn,
       glassButton('Fish Journal', () => this.openJournal()),
+      glassButton('Photo Mode', () => openPhotoMode()),
       glassButton('Replay cutscenes', () => this.openReplays()),
       h('div', { class: 'g-divider' }),
       glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),

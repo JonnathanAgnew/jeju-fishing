@@ -2,6 +2,7 @@
 // Everything moves off delta time and holds still when the player prefers reduced motion.
 import Phaser from 'phaser';
 import { PALETTE, RENDER_ZOOM } from '../../config/gameConfig';
+import { asHud } from '../hud';
 
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 type Img = Phaser.GameObjects.Image;
@@ -103,7 +104,7 @@ export function warmCard(scene: Phaser.Scene, x: number, y: number, w: number, h
     rim.addColorStop(0, 'rgba(255,222,170,0.85)'); rim.addColorStop(0.12, 'rgba(255,214,150,0.42)'); rim.addColorStop(1, 'rgba(255,205,140,0.26)');
     c.strokeStyle = rim; c.lineWidth = 0.5; path(0.25); c.stroke();
   });
-  return scene.add.image(x - pad, y - pad, key).setOrigin(0).setDisplaySize(w + pad * 2, h + pad * 2);
+  return asHud(scene.add.image(x - pad, y - pad, key).setOrigin(0).setDisplaySize(w + pad * 2, h + pad * 2));
 }
 /** Give Phaser text the same typefaces as the HTML glass: Fredoka for titles, Plus Jakarta Sans for the rest. */
 export function uiFont<T extends Phaser.GameObjects.GameObject>(o: T, title = false): T {

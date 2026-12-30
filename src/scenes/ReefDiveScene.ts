@@ -15,6 +15,7 @@ import { ReefOverlay, type Sorting } from '../ui/dom/reefOverlay';
 import { ensureCritters, itemFrame, jellyFrame, netKey } from '../ui/reef/critterArt';
 import { Diver, type DiverPose } from '../ui/reef/diverArt';
 import { Reef } from '../ui/reef/reefArt';
+import { asHud } from '../ui/hud';
 import { goTo, onKey, onKeyUp, text } from '../ui/widgets';
 
 const REEF_3D = backdropModule<ReefState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.ReefBackdrop3D));
@@ -83,7 +84,7 @@ export class ReefDiveScene extends Phaser.Scene {
     this.reef = new Reef(this);
     for (const i of this.sim.items) this.items.set(i, this.add.image(i.x, i.y, itemFrame(i.kind, 0)).setDepth(8));
     for (let k = 0; k < this.sim.jellies.length; k++) this.jellies.push({ glow: this.add.image(0, 0, 'reef-jelly-glow').setDepth(10).setBlendMode(Phaser.BlendModes.ADD), bell: this.add.image(0, 0, 'reef-jelly-0').setOrigin(0.5, 0.3).setDepth(16) });
-    this.ring = this.add.graphics().setDepth(17);
+    this.ring = asHud(this.add.graphics().setDepth(17));
     this.diver = new Diver(this, state.avatar, 14);
     this.pose = { mode: 'float', heading: -Math.PI / 2, roll: 1, look: 0, stroke: 0, kick: 0, effort: 0, lever: 0, haul: 0, t: 0, flash: false };
     this.shade = this.add.rectangle(-8, -8, VIEW_W + 16, VIEW_H + 16, 0x041a2e).setOrigin(0).setScrollFactor(0).setDepth(41).setAlpha(0);

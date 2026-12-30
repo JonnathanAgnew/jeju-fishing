@@ -1,0 +1,148 @@
+/* Photo Mode and the Logbook's album. The Polaroid card is sized by its own width, so it is the same picture at every size;
+   everything around it is in em and follows UI Scale. */
+
+.polaroid {
+  position: relative; margin: 0; width: 100%; aspect-ratio: 1040 / 700;
+  container-type: inline-size;
+  color: #2f3350;
+  background: linear-gradient(180deg, #fffefa 0%, #f8f5ee 40%, #f3eee3 100%);
+  box-shadow: inset 0 0 0 1px rgba(90, 74, 50, 0.16), 0 0.2em 0.35em rgba(4, 12, 20, 0.34), 0 0.9em 1.8em -0.5em rgba(4, 12, 20, 0.6);
+}
+.polaroid__pic {
+  position: absolute; left: 3.846%; top: 5.714%; width: 92.308%; height: 77.143%;
+  display: block; image-rendering: auto;
+  outline: 1px solid rgba(60, 50, 40, 0.28);
+}
+.polaroid .polaroid__words {
+  position: absolute; left: 4%; right: 4%; bottom: 2.4%; height: 13%;
+  display: block; margin: 0; padding: 0;
+  font: 700 5.6cqw/9cqw 'Gaegu', 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: inherit; letter-spacing: 0;
+}
+#ui-root input.polaroid__words {
+  width: 92%; border: 0; border-radius: 0.2em; background: transparent; outline: none;
+  pointer-events: auto; user-select: text; -webkit-user-select: text; cursor: text;
+  font-size: 5cqw;
+  border-bottom: 0.35cqw dashed rgba(47, 51, 80, 0.28);
+}
+#ui-root input.polaroid__words:hover { border-bottom-color: rgba(47, 51, 80, 0.55); }
+#ui-root input.polaroid__words:focus { background: rgba(226, 182, 100, 0.2); border-bottom: 0.35cqw solid #c06a34; }
+#ui-root input.polaroid__words::placeholder { color: rgba(47, 51, 80, 0.45); }
+
+/* ---------- viewfinder ---------- */
+.ui-layer.photo-ui { z-index: 60; pointer-events: auto; outline: none; transition: none; background: radial-gradient(ellipse at 50% 42%, rgba(10, 26, 40, 0.8) 0%, rgba(4, 12, 22, 0.94) 78%); }
+.ph-body {
+  position: absolute; inset: 0; padding: 0.8em 0.8em 0.55em;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr) auto; gap: 0.5em 0.9em; align-items: center;
+}
+.ph-desk { container-type: size; width: 100%; height: 100%; display: grid; place-items: center; }
+.ph-desk > .polaroid { width: min(100cqw, 148.571cqh); }
+.ph-view { cursor: crosshair; touch-action: none; }
+.ph-view.is-loose { cursor: grab; }
+.ph-view.is-loose:active { cursor: grabbing; }
+.ph-foot { grid-column: 1 / -1; margin: 0; text-align: center; font-size: 0.82em; color: var(--glass-text-soft); }
+.ph-side { border-radius: 1.1em; padding: 0.55em; display: flex; flex-direction: column; align-items: stretch; gap: 0.45em; }
+
+.ph-look { flex-direction: column; gap: 0.25em; padding: 0.35em 0.35em 0.3em; border-radius: 0.7em; font-size: 0.8em; border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.ph-look canvas { width: 6.4em; aspect-ratio: 16 / 9; display: block; border: 0.18em solid #f8f5ee; border-radius: 0.12em; image-rendering: auto; }
+.ph-look[aria-pressed='true'] { background: rgba(var(--rim-hi), 0.14); border-color: var(--accent); color: var(--accent); }
+
+.ph-camera { align-items: center; gap: 0.7em; padding: 0.7em 0.6em; }
+.ph-zoom { display: flex; align-items: center; gap: 0.25em; }
+.ph-zoom .g-btn { width: 1.9em; height: 1.9em; font-size: 0.95em; }
+.ph-zoom .g-btn:disabled { opacity: 0.35; cursor: default; }
+.ph-zoom__at { min-width: 1.9em; text-align: center; color: var(--accent); }
+.ph-swing { display: flex; flex-direction: column; align-items: center; gap: 0.3em; font-size: 0.82em; }
+#ui-root .ph-swing__dial { pointer-events: auto; width: 7em; margin: 0; accent-color: var(--accent); cursor: ew-resize; }
+.ph-shutter.g-btn {
+  width: 4em; height: 4em; border: 0.28em solid #f4efe4;
+  background: #2a2630; box-shadow: 0 0.18em 0 #b9b09e, var(--depth-sm);
+}
+.ph-shutter__cap { width: 2.7em; height: 2.7em; border-radius: 50%; background: radial-gradient(circle at 38% 30%, #ff9a6a 0%, #e4552f 45%, #b8341c 100%); box-shadow: inset 0 0.12em 0 rgba(255, 224, 190, 0.6), inset 0 -0.2em 0.35em rgba(90, 14, 4, 0.5); transition: transform 90ms ease; }
+.ph-shutter:active .ph-shutter__cap { transform: scale(0.9); }
+.ph-leave { font-size: 0.86em; }
+
+/* ---------- the photo comes out and develops ---------- */
+.ph-body.is-developed { grid-template-columns: minmax(0, 1fr) auto; padding-left: 9%; }
+.ph-done { padding: 0.8em; gap: 0.55em; }
+.ph-out { width: min(94cqw, 136cqh); }
+/* The camera's lip, with the three stripes down its front. */
+.ph-lip {
+  position: relative; z-index: 1; height: 1.5em; margin: 0 -1.1em; border-radius: 0.7em 0.7em 0.25em 0.25em;
+  background: linear-gradient(90deg, transparent 46%, #e4552f 46% 48.6%, #f2b03c 48.6% 51.3%, #2f9f98 51.3% 54%, transparent 54%), linear-gradient(180deg, #f8f5ee 0%, #ded6c6 78%, #8d8474 79%, #2a2630 86%);
+  box-shadow: 0 0.3em 0.6em rgba(4, 12, 20, 0.5);
+}
+.ph-slide { overflow: hidden; margin: 0 -1.4em; padding: 0 1.4em 1.4em; }
+.ph-slide .polaroid { animation: ph-out 900ms steps(22) both; }
+.ph-slide .polaroid__pic { animation: ph-develop var(--develop, 2.6s) steps(16) 420ms both; }
+@keyframes ph-out { from { transform: translateY(-102%); } to { transform: none; } }
+@keyframes ph-develop {
+  0% { filter: brightness(0.32) contrast(0.3) sepia(0.75) hue-rotate(120deg) saturate(0.6); }
+  45% { filter: brightness(0.8) contrast(0.5) sepia(0.5) hue-rotate(40deg) saturate(0.7); }
+  100% { filter: none; }
+}
+
+/* ---------- a full album ---------- */
+.ph-replace {
+  position: absolute; inset: 4% 9%; z-index: 2; border-radius: 1.3em; padding: 0.9em 1.1em 0.8em;
+  display: flex; flex-direction: column; gap: 0.35em; background: var(--sheen), rgba(8, 30, 46, 0.94);
+}
+.ph-replace h2 { margin: 0; font: 700 1.5em/1.1 'Fredoka', system-ui, sans-serif; }
+.ph-replace p { margin: 0; color: var(--glass-text-soft); }
+.ph-replace__grid { flex: 1; min-height: 0; overflow-y: auto; pointer-events: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(8.6em, 1fr)); align-content: start; gap: 0.8em; padding: 0.6em 0.5em; }
+.ph-pick { font: inherit; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 0.15em; }
+.ph-pick[aria-pressed='true'] { outline: 0.2em solid var(--accent); outline-offset: 0.16em; }
+.ph-replace__foot { display: flex; justify-content: flex-end; gap: 0.7em; }
+.ph-replace__foot .g-btn:disabled { opacity: 0.45; cursor: default; }
+
+/* ---------- the album in the Logbook ---------- */
+/* Places are shares of the canvas, like the book Phaser draws under them. */
+.album-ui.is-open { z-index: 40; }
+.album-photo {
+  position: absolute; width: 21.6%; padding: 0; border: 0; background: none; cursor: pointer;
+  transform: rotate(var(--tilt)); transition: transform 140ms ease;
+}
+.album-photo .polaroid { box-shadow: inset 0 0 0 1px rgba(90, 74, 50, 0.2), 0.1em 0.18em 0.3em rgba(58, 34, 14, 0.42); }
+.album-photo .polaroid__words { font-size: 7.6cqw; bottom: 1%; height: 15%; line-height: 10cqw; }
+/* A strip of washi tape. */
+.album-photo::before {
+  content: ''; position: absolute; z-index: 1; left: 39%; top: -4.5%; width: 22%; height: 11%; transform: rotate(-3deg);
+  background: repeating-linear-gradient(90deg, rgba(63, 198, 192, 0.62) 0 12%, rgba(120, 220, 214, 0.62) 12% 24%);
+}
+.album-photo:nth-of-type(even)::before { background: repeating-linear-gradient(90deg, rgba(243, 154, 43, 0.6) 0 12%, rgba(250, 190, 104, 0.6) 12% 24%); transform: rotate(4deg); }
+.album-photo:hover { transform: rotate(0deg) translateY(-2%); z-index: 1; }
+.album-photo:focus-visible { outline: 2px solid #8e2a1c; outline-offset: 3px; z-index: 1; }
+.album-photo.at-0 { left: 7.6%; top: 16.6%; }
+.album-photo.at-1 { left: 25%; top: 38.5%; }
+.album-photo.at-2 { left: 7.9%; top: 61%; }
+.album-photo.at-3 { left: 51.4%; top: 16.8%; }
+.album-photo.at-4 { left: 68.4%; top: 36.5%; }
+.album-photo.at-5 { left: 51.8%; top: 59.6%; }
+.album-nav {
+  position: absolute; left: 70%; width: 20.6%; top: 80.4%; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0.1em 0.9em;
+  font: 700 min(0.95em, calc(17px * var(--k, 1)))/1.3 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; color: #6e5232;
+}
+.album-nav span { order: -1; flex-basis: 100%; text-align: center; font-weight: 400; font-style: italic; }
+.album-turn { font: inherit; color: #8e2a1c; background: none; border: 0; padding: 0.1em 0.3em; cursor: pointer; text-decoration: underline; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+.album-turn:disabled { color: #9a7e56; text-decoration: none; opacity: 0.6; cursor: default; }
+.album-turn:focus-visible { outline: 2px solid #8e2a1c; outline-offset: 2px; }
+.album-empty { position: absolute; left: 9%; top: 30%; width: 36%; text-align: center; color: #6e5232; }
+.album-empty__frame { width: 58%; margin: 0 auto 1em; aspect-ratio: 1040 / 700; border: 2px dashed rgba(138, 106, 68, 0.7); position: relative; transform: rotate(-2deg); }
+.album-empty__frame::after { content: ''; position: absolute; left: 3.8%; top: 5.7%; width: 92.3%; height: 77%; border: 1px dashed rgba(138, 106, 68, 0.6); }
+.album-empty p { margin: 0; font: italic 700 min(1.05em, calc(19px * var(--k, 1)))/1.35 "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+
+.album-large {
+  position: absolute; inset: 0; pointer-events: auto; outline: none; padding: 0.9em;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 0.7em; justify-items: center;
+  background: rgba(14, 8, 6, 0.78);
+}
+.album-large__photo { container-type: size; width: 100%; height: 100%; display: grid; place-items: center; }
+.album-large__photo .polaroid { width: min(100cqw, 148.571cqh); }
+.album-large__row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.6em; color: var(--glass-text); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-slide .polaroid, .ph-slide .polaroid__pic { animation: none; }
+  .album-photo, .ph-shutter__cap { transition: none; }
+  .album-photo:hover { transform: rotate(var(--tilt)); }
+}

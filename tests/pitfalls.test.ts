@@ -18,6 +18,12 @@ describe('pitfalls that lint blocks', () => {
   it.each([
     ['src/ui/uiScale.ts', "localStorage.setItem('k', 'v');", 'Direct browser storage'],
     ['src/ui/uiScale.ts', "window['localStorage'].clear();", 'Direct browser storage'],
+    ['src/ui/photo/albumPage.ts', "indexedDB.open('jeju-fishing-photos');", 'IndexedDB opened outside the photo album'],
+    ['src/state/SaveSystem.ts', "window['indexedDB'].open('x');", 'IndexedDB opened outside the photo album'],
+    ['src/ui/widgets.ts', "self.indexedDB.open('x');", 'IndexedDB opened outside the photo album'],
+    ['src/render3d/Stage3D.ts', "indexedDB.open('x');", 'IndexedDB opened outside the photo album'],
+    ['src/scenes/SushiScene.ts', "indexedDB.open('x');", 'IndexedDB opened outside the photo album'],
+    ['src/state/PhotoStore.ts', "localStorage.setItem('k', 'v');", 'Direct browser storage'],
     ['src/scenes/TitleScene.ts', "import * as THREE from 'three'; THREE;", 'Three.js imported at runtime'],
     ['src/render3d/backdrop.ts', "import { Scene } from 'three/webgpu'; Scene;", 'Three.js imported at runtime'],
     ['src/scenes/TitleScene.ts', "import { HarborBackdrop3D } from '../render3d/HarborBackdrop3D'; HarborBackdrop3D;", 'A 3D set imported at runtime'],
@@ -42,6 +48,7 @@ describe('pitfalls that lint blocks', () => {
 
   it.each([
     ['src/state/SaveSystem.ts', "localStorage.getItem('k');"],
+    ['src/state/PhotoStore.ts', "indexedDB.open('jeju-fishing-photos');"],
     ['src/scenes/VoyageScene.ts', "import('../render3d/Extras3D');"],
     ['src/scenes/TitleScene.ts', "import type * as THREE from 'three'; export type A = THREE.Scene;"],
     ['src/scenes/TitleScene.ts', "import { attachBackdrop } from '../render3d/backdrop'; attachBackdrop;"],

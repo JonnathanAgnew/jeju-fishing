@@ -17,6 +17,7 @@ import { state } from '../state/GameState';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
 import { frostBehind, light, Shimmer, uiFont, warmCard } from '../ui/screens/shine';
+import { asHud } from '../ui/hud';
 import { goTo, onKey, text } from '../ui/widgets';
 import {
   DECK_Y, DOCK_END, DOCK_X, EVENING_PAN, HZ, PAN, SKY_W, STALL, SUSHI_DECK_Y, SUSHI_HOUSE, SUSHI_LANTERNS, SUSHI_ROOMS, SUSHI_STAND_X, VH, VW, WATER, ensureVignetteArt, shoreX,
@@ -143,7 +144,7 @@ export class TransitionScene extends Phaser.Scene {
     const kind = this.data0.kind;
     const y0 = UI_Y;
     // Soft navy scrim at the foot of the frame so the glass caption reads over bright water.
-    const scrim = this.add.graphics();
+    const scrim = asHud(this.add.graphics());
     for (let i = 0; i < SCRIM; i++) {
       scrim.fillStyle(GLASS.navy, 0.42 * ((i + 1) / SCRIM) ** 1.6).fillRect(0, y0 + GAME_HEIGHT - SCRIM + i, GAME_WIDTH, 1);
     }
@@ -158,8 +159,8 @@ export class TransitionScene extends Phaser.Scene {
     const cardW = Math.round(20 + t.width + 8 + st.width + 14 - 8);
     warmCard(this, 8, cardY, cardW, CARD_H, 11, 'rgba(22,20,40,0.62)').setDepth(-1);
     this.trackW = cardW - 24;
-    this.add.graphics().fillStyle(0xfff0da, 0.2).fillRoundedRect(20, cardY + CARD_H - 6, this.trackW, 1.5, 0.75);
-    this.progress = this.add.rectangle(20, cardY + CARD_H - 6, 0, 1.5, kind === 'morning' ? 0xffd27a : 0xff9a4a).setOrigin(0);
+    asHud(this.add.graphics().fillStyle(0xfff0da, 0.2).fillRoundedRect(20, cardY + CARD_H - 6, this.trackW, 1.5, 0.75));
+    this.progress = asHud(this.add.rectangle(20, cardY + CARD_H - 6, 0, 1.5, kind === 'morning' ? 0xffd27a : 0xff9a4a).setOrigin(0));
 
     // Skip hint: a small navy glass pill, bottom right.
     const skip = uiFont(text(this, 0, 0, 'Click or Space to skip', { origin: [1, 0.5], color: 0xf4e2cc, scale: 0.9 }));

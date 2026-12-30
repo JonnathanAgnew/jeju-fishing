@@ -15,6 +15,7 @@ import { bayer, css, ditherGradient, rgb } from '../ui/art';
 import { avatarId, ensureAvatar, makeAvatar, playAvatar } from '../ui/avatarArt';
 import { harborBackdrop, windowFrame } from '../ui/gearPreview';
 import { frostBehind, light, Shimmer, uiFont, vignette, warmCard } from '../ui/screens/shine';
+import { asHud } from '../ui/hud';
 import { button, glassPanel, goTo, onKey, text, type Button } from '../ui/widgets';
 
 const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
@@ -69,7 +70,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     }).objects;
     const solid = warmCard(this, x, y, w, h, 12, 'rgba(26,24,42,0.8)'), clear = warmCard(this, x, y, w, h, 12, 'rgba(20,24,40,0.5)').setVisible(false);
     const frost = frostBehind(this, [[x, y, w, h, 12]]);
-    const g = this.add.graphics();
+    const g = asHud(this.add.graphics());
 
     const newGame = !!this.data0.newGame;
     text(this, 12, 6, newGame ? 'Create your fisher' : 'Your fisher', { scale: 2, color: 0xfff0da }).setName('title');
@@ -83,7 +84,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
       this.tabButtons.push(b);
     });
 
-    this.content = this.add.container(0, 0);
+    this.content = asHud(this.add.container(0, 0));
 
     // Bottom bar.
     button(this, STAGE.x, 244, 72, 18, 'Randomize', () => this.randomize(), { variant: 'glass' });
