@@ -8,8 +8,12 @@
 // boards, Po'Boys, guests and the window's sash are drawn by the scene.
 import Phaser from 'phaser';
 import { SAUCES, SAUCE_COLORS } from '../../config/truckData';
+import { state } from '../../state/GameState';
+import { addHiResTexture } from '../hires';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../art';
 import { Px, hash } from '../hallabong/px';
+import { MIRROR, MIRROR_DENSITY, paintMirror } from './mirrorArt';
+import { truckKey } from './truckPixels';
 import { BENCH, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, WINDOW, type TruckLive } from './layout';
 
 const W = 480, H = 270;
@@ -271,6 +275,9 @@ export class TruckArt {
     if (!scene.textures.exists(FRONT_KEY)) scene.textures.addCanvas(FRONT_KEY, paintFront());
     if (!scene.textures.exists(BENCH_KEY)) scene.textures.addCanvas(BENCH_KEY, paintBench());
     scene.add.image(0, 0, NIGHT_KEY).setOrigin(0).setDepth(-20);
+    const mirror = `truck-mirror-${truckKey(state.truckLook)}`;
+    if (!scene.textures.exists(mirror)) addHiResTexture(scene, mirror, paintMirror(state.truckLook), MIRROR_DENSITY);
+    scene.add.image(MIRROR.x, MIRROR.y, mirror).setOrigin(0.5, 0).setDepth(-19);
     this.fx = scene.add.graphics().setDepth(-10);
     scene.add.image(0, 0, FRONT_KEY).setOrigin(0).setDepth(4);
     this.heat = scene.add.graphics().setDepth(5);

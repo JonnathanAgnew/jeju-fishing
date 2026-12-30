@@ -340,7 +340,7 @@
 .pause-ui .scrim[hidden] { display: none; }
 .pause-ui .sheet {
   /* Capped so the whole menu fits at every UI Scale; Mini keeps comfortable buttons. */
-  font-size: min(max(1em, 12px), 2.75cqh);
+  font-size: min(max(1em, 12px), 2.5cqh);
   width: 19.4em;
   max-height: calc(100% - 1.5em);
   overflow: auto;

@@ -25,6 +25,10 @@ export interface Facts {
   paused?: boolean;
   /** Everything but sound effects falls silent. */
   hush?: boolean;
+  /** Only the ambience plays. */
+  noMusic?: boolean;
+  /** Runs on top of a paused scene, whose sound comes back when this one ends. */
+  over?: boolean;
 }
 
 export interface TrackMix {
@@ -84,6 +88,8 @@ export function readLevels(raw: string | null): Levels {
 export class MusicDirector {
   private scene = '';
   private place: SceneAudio = { music: 'silence', ambience: null };
+  /** The paused scene under one that runs `over` it. */
+  private beneath: { scene: string; place: SceneAudio } | null = null;
   private facts = new Map<string, Facts>();
   private lengths = new Map<TrackId, number>();
   private playing = new Map<TrackId, Playing>();
@@ -108,8 +114,15 @@ export class MusicDirector {
   /** The scene on screen. Calling it again with the same scene changes nothing. */
   enter(scene: string): void {
     const next = SCENE_AUDIO[scene];
-    if (scene === this.scene || !next || next.music === 'keep') return;
-    this.facts.delete(this.scene);
+    if (scene === this.scene || !next) return;
+    if (this.beneath) {
+      this.facts.delete(this.scene);
+      ({ scene: this.scene, place: this.place } = this.beneath);
+      this.beneath = null;
+    }
+    if (scene === this.scene || next.music === 'keep') return;
+    if (this.facts.get(scene)?.over) this.beneath = { scene: this.scene, place: this.place };
+    else this.facts.delete(this.scene);
     this.scene = scene;
     this.place = next;
   }
@@ -122,7 +135,8 @@ export class MusicDirector {
 
   /** The track this place calls for, whether or not it can play yet. */
   get wanted(): TrackId | null {
-    const { music } = this.place, stars = this.facts.get(this.scene)?.stars;
+    const { music } = this.place, { stars, noMusic } = this.facts.get(this.scene) ?? {};
+    if (noMusic) return null;
     if (music === 'stars') return stars === undefined ? null : nightTrack(stars);
     return music === 'silence' || music === 'keep' ? null : music;
   }

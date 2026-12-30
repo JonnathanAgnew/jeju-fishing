@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SaveSystem } from '../state/SaveSystem';
 import { GameState, state } from '../state/GameState';
+import { beginRun, continueTo } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
 import { openOldBox } from '../ui/oldBox';
 import { goTo, money, onKey } from '../ui/widgets';
@@ -153,13 +154,12 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private newGame(): void {
-    state.newGame();
+    beginRun(state);
     SaveSystem.save();
-    // New fishers start at the avatar screen, then the morning vignette.
-    goTo(this, 'AvatarCustomize', { returnTo: 'Transition', returnData: { kind: 'morning', next: 'Fishing' }, newGame: true });
+    goTo(this, 'Cutscene', { id: 'intro' });
   }
 
-  /** Continue picks up where you left: the cove or the Harbor if you quit from there, else the next morning. */
+  /** Continue picks up where you left: making your fisher, the cove or the Harbor if you quit from there, else the next morning. */
   private continueGame(): void {
     if (!SaveSystem.load()) return;
     if (state.resumeAt === 'shore') {
@@ -167,7 +167,6 @@ export class TitleScene extends Phaser.Scene {
       openOldBox(this).then((box) => go(box.SHORE), () => go('UpgradeShop'));
       return;
     }
-    if (state.resumeAt === 'harbor') goTo(this, 'UpgradeShop');
-    else goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
+    goTo(this, ...continueTo(state));
   }
 }

@@ -1,0 +1,15 @@
+/* The truck's paint studio. The tray and the cards come from surfboardOverlay.css; this is what differs. */
+.truck-studio-ui .tp-help {
+  position: absolute; left: var(--edge); top: var(--edge); width: calc(222 * var(--p)); margin: 0;
+  font: 600 min(1.05em, calc(17 * var(--p)))/1.25 'Fredoka', system-ui, sans-serif; color: #fff0d8; text-wrap: balance;
+  text-shadow: 0 1px 0 #2a1a34, 0 0 0.7em rgba(30, 14, 40, 0.9);
+}
+.truck-studio-ui .sf-exits { font-size: min(1em, calc(15 * var(--p))); }
+.truck-studio-ui .tp-save { padding: 0.45em 1em; }
+.truck-studio-ui .tp-save:disabled { opacity: 0.55; cursor: default; transform: none; filter: none; }
+.truck-studio-ui .sf-box { font-size: min(1em, calc(12.1 * var(--p))); padding: 0.55em 0.7em 0.6em; }
+.truck-studio-ui .sf-tray { gap: 0.8em; }
+.truck-studio-ui .sf-group--stamps .sf-opts { grid-template-columns: repeat(5, auto); }
+.truck-studio-ui .sf-sand { width: auto; padding: 0 0.6em; }
+.truck-studio-ui .sf-undo { gap: 0.25em; }
+.truck-studio-ui .sf-undo .sf-small { padding: 0.32em 0.9em; }

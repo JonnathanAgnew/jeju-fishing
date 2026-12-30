@@ -2,7 +2,7 @@
 import { INSCRIPTION_LINES, PHOTO } from '../../config/endingData';
 import { h } from '../dom/UiOverlay';
 import { paintEmptyCove } from './coveArt';
-import { canvasOf, type Ctx, D, stroke } from './paint';
+import { canvasOf, type Ctx, D, stroke } from '../paint/pixels';
 
 /** The family name the lettering is bundled under (see ending.css). */
 export const HAND = 'Nothing You Could Do';

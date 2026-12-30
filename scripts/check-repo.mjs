@@ -1,6 +1,6 @@
 // Repository rules that a linter can't see: the locked invariants, CLAUDE.md's size, and the feature queue.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const LOCKED = 'tests/invariants.test.ts';
 const CLAUDE_MD_MAX = 150;
@@ -75,9 +75,22 @@ function checkQueue() {
   }
 }
 
+/** Two doc comments in a row: something was put between the first one and the code it describes. */
+function checkDocComments() {
+  for (const dir of ['src', 'scripts', 'tests'].filter((d) => existsSync(d))) {
+    for (const f of readdirSync(dir, { recursive: true }).filter((n) => /\.(ts|mjs)$/.test(n))) {
+      const text = readFileSync(`${dir}/${f}`, 'utf8');
+      for (const m of text.matchAll(/\*\/[ \t]*\n[ \t]*\/\*\*/g)) {
+        problems.push(`${dir}/${f}:${text.slice(0, m.index).split('\n').length}: a doc comment with no code under it. ROOT CAUSE: something was inserted between the comment and the code it describes, so it now describes the wrong thing. FIX: move the comment back above its own code.`);
+      }
+    }
+  }
+}
+
 checkInvariants();
 checkClaudeMd();
 checkQueue();
+checkDocComments();
 for (const p of problems) console.error(`✖ ${p}\n`);
 if (problems.length) process.exit(1);
-console.log('✓ Locked invariants, CLAUDE.md size and feature queue');
+console.log('✓ Locked invariants, CLAUDE.md size, feature queue and doc comments');

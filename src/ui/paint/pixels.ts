@@ -1,4 +1,4 @@
-// Small painting helpers for the ending's art. World sizes in, a canvas at SPRITE_DENSITY pixels per unit out.
+// Small painting helpers for full-screen pixel art. World sizes in, a canvas at SPRITE_DENSITY pixels per unit out.
 import { SPRITE_DENSITY } from '../hires';
 
 export type Ctx = CanvasRenderingContext2D;

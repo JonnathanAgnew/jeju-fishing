@@ -118,7 +118,7 @@ export class SushiScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
-    const { result, objects } = captureArt(this, () => new SushiCounterArt(this, { fullBar: state.hasFullBar }));
+    const { result, objects } = captureArt(this, () => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook }));
     this.art = result;
     this.flatArt = objects;
 
@@ -143,7 +143,7 @@ export class SushiScene extends Phaser.Scene {
   private attach3d(): void {
     this.set3d = attachBackdrop<SushiSetState, SushiBackdrop3D>(this, {
       module: SUSHI_3D,
-      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar }),
+      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar, truck: state.truckLook }),
       on3d: (on) => showArt(this, this.flatArt, !on),
     });
   }

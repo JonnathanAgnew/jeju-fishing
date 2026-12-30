@@ -270,10 +270,10 @@ export function goTo(scene: Phaser.Scene, key: string, data?: object): void {
   });
 }
 
-/** Stop overlay scenes (currently the Fish Journal) so a scene change never leaves one running. */
+/** Stop overlay scenes (the Fish Journal, a replayed cutscene) so a scene change never leaves one running. */
 export function stopOverlays(scene: Phaser.Scene): void {
   const mgr = scene.scene;
-  if (scene.scene.key !== 'FishJournal' && (mgr.isActive('FishJournal') || mgr.isPaused('FishJournal'))) mgr.stop('FishJournal');
+  for (const key of ['Cutscene', 'FishJournal']) if (scene.scene.key !== key && (mgr.isActive(key) || mgr.isPaused(key))) mgr.stop(key);
 }
 
 /** One DOM keydown listener per scene (non-repeating), removed when the scene shuts down. */

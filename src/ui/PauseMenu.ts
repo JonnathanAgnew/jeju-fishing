@@ -1,12 +1,13 @@
 // Pause overlay for Day, Night and the Harbor: Esc / P / HUD button. Freezes the scene clock and tweens.
-// Holds the settings too: volumes, UI scale, plus the Fish Journal and Return to title.
+// Holds the settings too: volumes, UI scale, plus the Fish Journal, the cutscenes and Return to title.
 // Drawn in HTML Liquid Glass over the canvas (themed per scene); the DOM layer hides itself while the
-// Fish Journal is open on top and is removed when the scene shuts down. While open, the layer stacks
+// Fish Journal or a replayed cutscene is on top and is removed when the scene shuts down. While open, the layer stacks
 // above every other DOM layer (.is-open in glass.css) and the rest of the UI is inert.
 import Phaser from 'phaser';
 import { audio } from '../systems/AudioManager';
 import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { goTo } from './widgets';
+import { replayList } from './dom/replayList';
 import { graphicsRow } from './dom/graphicsRow';
 import { volumeSliders } from './dom/volumeSliders';
 import { glassButton, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
@@ -28,6 +29,8 @@ function pauseIcon(): SVGSVGElement {
 
 export class PauseMenu {
   paused = false;
+  /** The replay list is up in place of the menu. */
+  private listing = false;
   private layer: HTMLElement;
   private scrim: HTMLElement | null = null;
 
@@ -43,7 +46,8 @@ export class PauseMenu {
   }
 
   toggle(): void {
-    if (this.paused) this.resume();
+    if (this.listing) this.build();
+    else if (this.paused) this.resume();
     else if (this.canPause()) this.pause();
   }
 
@@ -65,6 +69,7 @@ export class PauseMenu {
   }
 
   private build(): void {
+    this.listing = false;
     this.scrim?.remove();
     const scaleBtn = h('button', { type: 'button', class: 'g-cycle', 'aria-label': 'UI scale' }, uiScaleLabel());
     scaleBtn.addEventListener('click', (e) => {
@@ -77,6 +82,7 @@ export class PauseMenu {
       h('h2', {}, 'Paused'),
       resumeBtn,
       glassButton('Fish Journal', () => this.openJournal()),
+      glassButton('Replay cutscenes', () => this.openReplays()),
       h('div', { class: 'g-divider' }),
       ...volumeSliders(),
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
@@ -97,9 +103,16 @@ export class PauseMenu {
     s.scene.launch('FishJournal', { returnTo: s.scene.key, overlay: true });
   }
 
+  private openReplays(): void {
+    this.listing = true;
+    const list = replayList(this.scene, () => this.build());
+    this.scrim!.replaceChildren(list);
+    list.querySelector('button')!.focus({ preventScroll: true });
+  }
+
   resume(): void {
     if (!this.paused) return;
-    this.paused = false;
+    this.paused = this.listing = false;
     audio.report(this.scene.scene.key, { paused: false });
     this.cover(false);
     this.scene.time.paused = false;

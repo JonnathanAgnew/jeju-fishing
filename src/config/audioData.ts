@@ -73,6 +73,9 @@ export const SCENE_AUDIO: Record<string, SceneAudio> = {
   SurfboardShop: PIER_GAME,
   ReefDive: { ...PIER_GAME, sounds: ['perfect'] },
   CastingDerby: { ...PIER_GAME, sounds: ['reel', 'perfect'] },
+  TruckStudio: PIER_GAME,
+  // The Harbor's sound carries the truck and restaurant scenes. The intro reports `noMusic`.
+  Cutscene: { music: 'harbor', ambience: 'day' },
   Voyage: { music: 'silence', ambience: 'sea' },
   Cove: { music: 'piano', ambience: 'sea', sounds: ['cast'] },
 };

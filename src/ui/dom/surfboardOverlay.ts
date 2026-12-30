@@ -3,27 +3,23 @@
 // color, brush, pattern and stamp). The scene owns all state; this only paints it and reports picks.
 import type Phaser from 'phaser';
 import {
-  BRUSHES, FINS, OPACITIES, PAINTS, PATTERNS, PAY, SHAPES, STAMPS, shapeName,
-  type BoardSale, type BoardWish, type BrushId, type FinId, type PatternId, type ShapeId, type StampId,
+  FINS, PAY, SHAPES, STAMPS, shapeName,
+  type BoardSale, type BoardWish, type BrushId, type FinId, type ShapeId, type StampId,
 } from '../../config/surfboardData';
 import { BOARD_NAME_MAX, RACK_SLOTS, type SurfboardDesign } from '../../state/GameState';
 import { rackBoard } from '../../systems/SurfboardRack';
 import { boardThumb, finThumb } from '../surf/boardArt';
-import { patternThumb, stampThumb } from '../surf/patterns';
+import { stampThumb } from '../paint/patterns';
 import { money } from '../widgets';
+import { PaintTray, press, swatch, trayOption, type PaintMode, type TrayHooks } from './paintTray';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './surfboardOverlay.css';
 
-export interface SurfUiHooks {
+export interface SurfUiHooks extends TrayHooks<StampId> {
   onShape(s: ShapeId): void; onFins(f: FinId): void;
-  onPaint(i: number): void; onBrush(b: BrushId): void; onEraser(): void; onOpacity(o: number): void;
-  onPattern(p: PatternId): void; onStamp(s: StampId): void; onUndo(): void; onClear(): void;
   onFinish(): void; onLeave(): void; onKeep(): void; onSell(): void; onSave(slot: number, name: string): void;
 }
 interface Start { shape: ShapeId; fins: FinId; paint: number; brush: BrushId; opacity: number; }
-
-const swatch = (hex: string) => { const s = h('i', { class: 'sf-swatch' }); s.style.setProperty('--c', hex); return s; };
-const press = (list: HTMLElement[], on: number) => list.forEach((b, i) => b.setAttribute('aria-pressed', String(i === on)));
 
 export class SurfboardOverlay {
   private layer: HTMLElement;
@@ -35,14 +31,7 @@ export class SurfboardOverlay {
   private tag: HTMLElement;
   private shapes: HTMLButtonElement[];
   private finOpts: HTMLButtonElement[];
-  private paints: HTMLButtonElement[];
-  private brushes: HTMLButtonElement[];
-  private stamps: HTMLButtonElement[];
-  private eraser: HTMLButtonElement;
-  private slider: HTMLInputElement;
-  private undoBtn: HTMLButtonElement;
-  private clearBtn: HTMLButtonElement;
-  private names = { paint: h('b', {}), brush: h('b', {}), opacity: h('b', {}) };
+  private tray: PaintTray<StampId>;
   private card: HTMLElement | null = null;
   private places: HTMLElement | null = null;
   private replacing = false;
@@ -59,58 +48,29 @@ export class SurfboardOverlay {
       h('h2', {}, `${wish.surfer.name}'s wish`), h('dl', {}, ...this.wishes), h('p', {}, 'The rest is up to you.'));
 
     // Board tray
-    this.shapes = SHAPES.map((s, i) => this.option(s.name, boardThumb({ shape: s.id, baseColor: '', stripeColor: '', decal: '', fins: '' }, Math.round(s.len / 6), true), () => { press(this.shapes, i); hooks.onShape(s.id); }, true));
-    this.finOpts = FINS.map((f, i) => this.option(f.name, finThumb(f.id), () => { press(this.finOpts, i); hooks.onFins(f.id); }, true));
+    this.shapes = SHAPES.map((s, i) => trayOption(s.name, boardThumb({ shape: s.id, baseColor: '', stripeColor: '', decal: '', fins: '' }, Math.round(s.len / 6), true), () => { press(this.shapes, i); hooks.onShape(s.id); }, true));
+    this.finOpts = FINS.map((f, i) => trayOption(f.name, finThumb(f.id), () => { press(this.finOpts, i); hooks.onFins(f.id); }, true));
     press(this.shapes, SHAPES.findIndex((s) => s.id === start.shape));
     press(this.finOpts, FINS.findIndex((f) => f.id === start.fins));
     const boardTray = h('div', { class: 'sf-tray sf-tray--board' },
       this.group('Foam blank', ...this.shapes), this.group('Fins', ...this.finOpts),
       h('p', { class: 'sf-help' }, 'Swap them anytime. Your paint stays on.'));
 
-    // Paint tray
-    this.paints = PAINTS.map((p, i) => this.option(p.name, swatch(p.hex), () => hooks.onPaint(i)));
-    this.brushes = BRUSHES.map((b, i) => this.option(`${b.name} (key ${i + 1})`, h('i', { class: `sf-dab is-${b.id}` }), () => hooks.onBrush(b.id)));
-    this.eraser = this.option('Eraser (key E)', h('i', { class: 'sf-block' }), () => hooks.onEraser());
-    this.slider = h('input', { type: 'range', class: 'sf-slider ui-interactive', min: '0', max: String(OPACITIES.length - 1), step: '1', 'aria-label': 'Opacity' });
-    this.slider.value = String(OPACITIES.indexOf(start.opacity as (typeof OPACITIES)[number]));
-    this.slider.addEventListener('input', () => this.opacityMoved());
-    this.slider.addEventListener('pointerup', () => this.slider.blur());
-    // Arrow keys on the slider move the slider, not the brush.
-    this.slider.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
-    this.stamps = STAMPS.map((s) => this.option(s.name, stampThumb(s.id), () => hooks.onStamp(s.id)));
-    this.undoBtn = glassButton('Undo', () => hooks.onUndo(), { class: 'sf-small' });
-    this.undoBtn.title = 'Ctrl+Z';
-    this.clearBtn = glassButton('Clear', () => hooks.onClear(), { class: 'sf-small' });
-    const paintTray = h('div', { class: 'sf-tray' },
-      h('div', { class: 'sf-group sf-group--paints', role: 'group', 'aria-label': 'Color' }, h('p', {}, 'Color', this.names.paint), h('div', { class: 'sf-opts' }, ...this.paints)),
-      h('div', { class: 'sf-group sf-group--brush', role: 'group', 'aria-label': 'Brush' },
-        h('p', {}, 'Brush', this.names.brush), h('div', { class: 'sf-opts' }, ...this.brushes, this.eraser),
-        h('div', { class: 'sf-opacity' }, h('p', {}, 'Opacity', this.names.opacity), this.slider)),
-      h('div', { class: 'sf-group sf-group--patterns', role: 'group', 'aria-label': 'Patterns' },
-        h('p', {}, 'Patterns, whole board'), h('div', { class: 'sf-opts' }, ...PATTERNS.map((p) => this.option(p.name, patternThumb(p.id), () => hooks.onPattern(p.id))))),
-      h('div', { class: 'sf-group sf-group--stamps', role: 'group', 'aria-label': 'Stamps' }, h('p', {}, 'Stamps'), h('div', { class: 'sf-opts' }, ...this.stamps)),
-      h('div', { class: 'sf-undo' }, this.undoBtn, this.clearBtn));
+    this.tray = new PaintTray<StampId>({ patterns: 'Patterns, whole board', stampTitle: 'Stamps', stamps: STAMPS.map((x) => ({ ...x, art: stampThumb(x.id) })), opacity: start.opacity }, hooks);
 
     const tabs = (['board', 'paint'] as const).map((id) => {
       const b = h('button', { type: 'button', class: 'sf-tab' }, id === 'board' ? 'Board' : 'Paint');
       b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); this.showTray(id); });
       return b;
     });
-    this.toolbox = h('section', { class: 'glass sf-box ui-interactive', 'aria-label': 'Toolbox' }, h('div', { class: 'sf-tabs' }, ...tabs), boardTray, paintTray);
+    this.toolbox = h('section', { class: 'glass sf-box ui-interactive', 'aria-label': 'Toolbox' }, h('div', { class: 'sf-tabs' }, ...tabs), boardTray, this.tray.root);
     this.hud = h('div', { class: 'sf-hud' }, ticket, this.bubble,
       h('div', { class: 'sf-exits' }, glassButton('Finish board', () => hooks.onFinish(), { variant: 'primary', class: 'sf-finish' }), this.leaveBtn),
       this.toolbox);
     this.layer.append(this.hud, this.tag);
     this.showTray('board');
-    this.opacityMoved();
-    this.history(false, false);
   }
 
-  private option(name: string, art: Node, pick: () => void, labelled = false): HTMLButtonElement {
-    const b = h('button', { type: 'button', class: `sf-opt${labelled ? ' sf-opt--text' : ''}`, 'aria-label': name, title: labelled ? undefined : name }, art, labelled ? h('span', {}, name) : null);
-    b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); pick(); });
-    return b;
-  }
   private group(label: string, ...opts: HTMLElement[]): HTMLElement {
     return h('div', { class: 'sf-group', role: 'group', 'aria-label': label }, h('p', {}, label), h('div', { class: 'sf-opts' }, ...opts));
   }
@@ -122,19 +82,8 @@ export class SurfboardOverlay {
 
   // ------------------------------------------------------------------ state from the scene
 
-  /** What is in hand. A stamp or the eraser shows instead of the brush size it hides. */
-  tool(brush: BrushId, stamp: StampId | null, erasing: boolean, paint: number): void {
-    const b = BRUSHES.findIndex((x) => x.id === brush);
-    press(this.brushes, stamp ? -1 : b);
-    press(this.stamps, STAMPS.findIndex((s) => s.id === stamp));
-    press(this.paints, erasing ? -1 : paint);
-    this.eraser.setAttribute('aria-pressed', String(erasing));
-    this.names.paint.textContent = erasing ? '' : PAINTS[paint].name;
-    this.names.brush.textContent = stamp ? '' : erasing ? `${BRUSHES[b].name} eraser` : BRUSHES[b].name;
-    this.toolbox.style.setProperty('--ink', erasing ? '#f4ead2' : PAINTS[paint].hex);
-  }
-
-  history(canUndo: boolean, painted: boolean): void { this.undoBtn.disabled = !canUndo; this.clearBtn.disabled = !painted; }
+  tool(brush: BrushId, stamp: StampId | null, mode: PaintMode, paint: number): void { this.tray.tool(brush, stamp, mode, paint); }
+  history(canUndo: boolean, painted: boolean): void { this.tray.history(canUndo, painted); }
   matches(...ok: boolean[]): void { this.wishes.forEach((el, i) => el.classList.toggle('is-ok', ok[i])); }
 
   say(text: string, tone: 'talk' | 'good' = 'talk'): void { this.bubble.textContent = text; this.bubble.dataset.tone = tone; }
@@ -151,20 +100,9 @@ export class SurfboardOverlay {
 
   // ------------------------------------------------------------------ keys
 
-  pressBrush(i: number): void { this.showTray('paint'); this.brushes[i].click(); }
-  pressEraser(): void { this.showTray('paint'); this.eraser.click(); }
-  stepOpacity(by: number): void {
-    this.showTray('paint');
-    this.slider.value = String(Number(this.slider.value) + by);
-    this.opacityMoved();
-  }
-  private opacityMoved(): void {
-    const o = OPACITIES[Number(this.slider.value)];
-    this.slider.setAttribute('aria-valuetext', `${o}%`);
-    this.names.opacity.textContent = `${o}%`;
-    this.toolbox.style.setProperty('--alpha', String(o / 100));
-    this.hooks.onOpacity(o);
-  }
+  pressBrush(i: number): void { this.showTray('paint'); this.tray.pressBrush(i); }
+  pressEraser(): void { this.showTray('paint'); this.tray.pressEraser(); }
+  stepOpacity(by: number): void { this.showTray('paint'); this.tray.stepOpacity(by); }
 
   /** Space on a focused button presses it. Returns false when no button of ours has focus. */
   pressFocused(): boolean {

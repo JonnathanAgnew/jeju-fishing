@@ -11,7 +11,7 @@ import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
 import { buildCat } from '../ui/cat/paintCat';
 import { SkipHint } from '../ui/ending/holdSkip';
-import { clamp01, lerp, smooth } from '../ui/ending/paint';
+import { clamp01, lerp, smooth } from '../ui/paint/pixels';
 import { type Light, PANE, paintAir, paintCabin, paintHanging, paintJeju, paintLandfall, paintStars, SEA_Y, SILL_Y, VH, VW } from '../ui/ending/voyageArt';
 import { addHiResTexture } from '../ui/hires';
 import { PauseMenu } from '../ui/PauseMenu';

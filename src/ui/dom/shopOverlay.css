@@ -375,6 +375,10 @@
 }
 .shop-ui .loc-chip__icon svg { width: 1.1em; height: 1.1em; display: block; }
 
+/* The truck as it is painted, and the way into its studio. */
+.shop-ui .g-btn.loc-paint { flex: none; padding: 0.2em 0.45em; border-radius: 0.7em; background: rgba(255, 236, 200, 0.14); border-color: rgba(255, 220, 160, 0.4); }
+.shop-ui .loc-paint canvas { display: block; width: 4em; height: 2em; image-rendering: pixelated; }
+
 /* ---------- Bottom nav -------------------------------------------------------------------------------- */
 .shop-ui .shop-nav {
   flex: none;

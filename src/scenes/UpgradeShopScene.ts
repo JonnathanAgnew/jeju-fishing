@@ -11,8 +11,9 @@ import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
 import { OLD_BOX } from '../config/oldBoxData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
-import { buySmoothieStation, buyTruck, chooseLocation } from '../systems/FoodTruck';
-import { buyFullBar, buySushi } from '../systems/SushiCounter';
+import { buyLocation } from '../systems/Cutscene';
+import { buySmoothieStation, chooseLocation } from '../systems/FoodTruck';
+import { buyFullBar } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { boxOpen, checkBox } from '../systems/TackleBox';
 import { audio } from '../systems/AudioManager';
@@ -77,9 +78,10 @@ export class UpgradeShopScene extends Phaser.Scene {
       buyRod: () => this.buy('rod'),
       buyGrill: () => this.buy('grill'),
       buyJuicer: () => this.buy('juicer'),
-      buyTruck: () => { if (buyTruck(state)) this.bought(); },
+      buyTruck: () => this.buyPlace('truck'),
+      paintTruck: () => this.leave('TruckStudio'),
       buySmoothie: () => { if (buySmoothieStation(state)) this.bought(); },
-      buySushi: () => { if (buySushi(state)) this.bought(); },
+      buySushi: () => this.buyPlace('sushi'),
       buyFullBar: () => { if (buyFullBar(state)) this.bought(); },
       pickLocation: (loc) => {
         if (state.tonightLocation === loc || !chooseLocation(state, loc)) return;
@@ -186,6 +188,14 @@ export class UpgradeShopScene extends Phaser.Scene {
     else state.grillLevel = GRILL_UPGRADES[state.grillLevel].level;
     if (kind === 'boat') this.dock.setBoatLook(currentBoatLook());
     this.bought();
+  }
+
+  /** A new place to cook. Its story plays the first time, once the purchase is saved. */
+  private buyPlace(id: 'truck' | 'sushi'): void {
+    const { bought, plays } = buyLocation(state, id);
+    if (!bought) return;
+    this.bought();
+    if (plays) goTo(this, 'Cutscene', { id: plays });
   }
 
   /** After any purchase: save, ring it up and show it on the dock and in the overlay. */

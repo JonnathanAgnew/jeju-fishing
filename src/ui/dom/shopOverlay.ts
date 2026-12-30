@@ -25,6 +25,7 @@ import { onUiScale } from '../uiScale';
 import { money } from '../widgets';
 import { checkIcon, coinIcon, lockIcon } from './icons';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
+import { truckThumb } from '../truck/truckPicture';
 import { createPierHub, type PierHub } from './pierHub';
 import './shopOverlay.css';
 
@@ -34,6 +35,7 @@ export interface ShopActions {
   buyGrill(): void;
   buyJuicer(): void;
   buyTruck(): void;
+  paintTruck(): void;
   buySmoothie(): void;
   buySushi(): void;
   buyFullBar(): void;
@@ -214,7 +216,9 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     const extra = state.hasSmoothieStation
       ? chip('Smoothies')
       : buyTile(SMOOTHIE_STATION.name, SMOOTHIE_STATION.cost, act.buySmoothie, 'loc-add', 'smoothie');
-    return h('div', { class: 'loc-row' }, pickTile('truck', 'Food Truck'), extra);
+    const studio = glassButton(truckThumb(state.truckLook), act.paintTruck, { class: 'loc-paint', ariaLabel: 'Paint the Food Truck' });
+    studio.title = 'Paint the Food Truck';
+    return h('div', { class: 'loc-row' }, pickTile('truck', 'Food Truck'), studio, extra);
   };
 
   const sushiRow = (): HTMLElement => {

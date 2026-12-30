@@ -267,8 +267,27 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Layers:** the fight drums and the streak melody are always built in, and play over a recording too. Give a recording its score's tempo and
   chords, or drop its melody layer.
 - **Memory:** a recording is dropped once its track has faded out, because a decoded minute takes some 20 MB.
+- **Replays:** a scene that reports `over` runs on top of a paused one. `MusicDirector` keeps the paused scene's facts and gives its sound
+  back when the replay ends. The intro reports `noMusic`.
 - **Debug:** `__audio.status()` says what is playing. The smoke run checks it in every scene, and plays to the grill with every sound file blocked.
 - **ElevenLabs terms (read 2026-12-30):** the free plan can't download music. Starter can, and indie games are allowed.
+
+## Spec 06 (built): story scenes and the truck paint studio
+- **Story scenes** play in `CutsceneScene` on one delta clock. `systems/Cutscene.ts` `stageAt(id, clock)` says what stands where, and both
+  `ui/story/storyStage.ts` (2D) and `render3d/screens/story.ts` (3D) draw exactly that, so they can't drift apart. Beat lengths and every
+  written word are in `config/storyData.ts`. Tests in `tests/cutscenes.test.ts`.
+- **When they play:** `beginRun()`, `buyLocation()` and `firstShowing()` decide, and the save is written before a scene starts, so quitting
+  partway loses nothing. A replay runs on top of the paused scene (`over`) and saves nothing. The list is `ui/dom/replayList.ts`, opened from the
+  pause menu and the Logbook.
+- **Save format v14:** `scenesSeen`, `truckLook` (the painted picture, packed, under `TRUCK_SAVE_MAX`) and `resumeAt: 'newFisher'`, which brings
+  Continue back to character creation after a new game is quit early. Older saves keep a truck they own, weathered until it is painted, and
+  never see a scene for something they already have.
+- **One truck everywhere:** `ui/truck/truckPicture.ts` draws the 128x64 picture from `state.truckLook`; the scenes, the Harbor tile, the evening
+  drive, the road mirror at the truck's own night and the sushi counter's side window all use it, in 2D and 3D. The camping grill is shared
+  the same way through `ui/truck/campingGrill.ts`.
+- **Paint studio** (`TruckStudioScene`) and the Surfboard Shop share `ui/paint/paintLayer.ts` (pixels, wear, undo), `ui/paint/paintHand.ts` (mouse
+  and keyboard strokes) and `ui/dom/paintTray.ts`. The truck's shape, factory colors, rust and decals are in `config/truckStudioData.ts`.
+- **Sound** for the scenes goes through `ui/story/sceneSound.ts` and nowhere else.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).

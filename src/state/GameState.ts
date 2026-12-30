@@ -12,6 +12,8 @@ import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmet
 import { SHRIMP, type BatchId, type NightLocation } from '../config/truckData';
 import { RIVAL_BOATS } from '../config/rivalBoatData';
 import { daySeed, seeded } from '../systems/Weather';
+import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
+import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
  *  v5 (v0.5 Pass 2) added the dock cat's look and per-species logbook records;
@@ -22,8 +24,9 @@ import { daySeed, seeded } from '../systems/Weather';
  *  v10 added rival boat races;
  *  v11 added the cat's expression and Quick bake, and moved the derby to one best cast per ring;
  *  v12 added the Pier Sunset Restaurant and its Full Bar;
- *  v13 added `oldBox`, and 'shore' to `resumeAt`. */
-export const SAVE_VERSION = 13;
+ *  v13 added `oldBox`, and 'shore' to `resumeAt`;
+ *  v14 added the story scenes seen, the Food Truck's paint, and 'newFisher' to `resumeAt`. */
+export const SAVE_VERSION = 14;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -194,7 +197,7 @@ export const emptyLedger = (): NightLedger => ({
 /** Where the old box by the dock stands. Players can read their save, so these names stay plain. */
 export type OldBox = 'shut' | 'open' | 'sailed';
 /** Where Continue picks up. */
-export type ResumeAt = 'morning' | 'harbor' | 'shore';
+export type ResumeAt = 'newFisher' | 'morning' | 'harbor' | 'shore';
 
 export interface SaveData {
   version?: number; // SAVE_VERSION; missing on v0.3 and older saves
@@ -241,6 +244,8 @@ export interface SaveData {
   hasFullBar?: boolean;
   // v13
   oldBox?: OldBox;
+  scenesSeen?: CutsceneId[];
+  truckLook?: TruckLook | null;
 }
 
 let nextFishId = 1;
@@ -304,6 +309,10 @@ export class GameState {
 
   /** Rules live in systems/TackleBox.ts (saved). */
   oldBox: OldBox = 'shut';
+  /** Story scenes that have had their one showing this run. */
+  scenesSeen: CutsceneId[] = [];
+  /** The Food Truck's paint. Null means weathered, as bought. */
+  truckLook: TruckLook | null = null;
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -472,7 +481,7 @@ export class GameState {
       hasJuicer: this.hasJuicer, savedSurfboards: this.savedSurfboards, selectedFruitId: this.selectedFruitId, unlocksSeenDay: this.unlocksSeenDay,
       truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
       rivalRaces: this.rivalRaces, bakedBefore: this.bakedBefore,
-      sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar, oldBox: this.oldBox,
+      sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar, oldBox: this.oldBox, scenesSeen: this.scenesSeen, truckLook: this.truckLook,
     };
   }
 
@@ -497,7 +506,9 @@ export class GameState {
     this.journal = sanitizeJournal(d.journal);
     this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
     this.oldBox = d.oldBox === 'open' || d.oldBox === 'sailed' ? d.oldBox : 'shut';
-    this.resumeAt = d.resumeAt === 'harbor' || (d.resumeAt === 'shore' && this.oldBox === 'sailed') ? d.resumeAt : 'morning';
+    this.scenesSeen = Array.isArray(d.scenesSeen) ? CUTSCENE_ORDER.filter((id) => d.scenesSeen!.includes(id)) : [];
+    this.truckLook = sanitizeTruckLook(d.truckLook);
+    this.resumeAt = d.resumeAt === 'harbor' || d.resumeAt === 'newFisher' || (d.resumeAt === 'shore' && this.oldBox === 'sailed') ? d.resumeAt : 'morning';
     this.autoPackOnArrival = d.autoPackOnArrival === true;
     this.catCosmetics = sanitizeCat(d.catCosmetics);
     this.specialOrders = sanitizeOrders(d.specialOrders);

@@ -231,6 +231,42 @@ describe('every scene', () => {
       expect(['keep', null, ...AMBIENCE_KINDS]).toContain(s.ambience);
     }
   });
+  it('plays no music over the intro, then brings some in for making a fisher', () => {
+    const d = director('Title');
+    run(d, 3);
+    d.report('Cutscene', { over: false, noMusic: true });
+    d.enter('Cutscene');
+    const intro = run(d, 2);
+    expect(intro.tracks).toEqual([]);
+    expect(intro.ambience).toBe('day');
+    d.report('Cutscene', { noMusic: false });
+    d.enter('AvatarCustomize');
+    expect(volume(run(d, 2), 'harbor')).toBe(1);
+  });
+  it.each(['UpgradeShop', 'FishJournal'])('hands a paused scene its sound back when a replay closes onto %s', (back) => {
+    const d = director('Cooking');
+    d.enter('UpgradeShop');
+    d.report('UpgradeShop', { paused: true });
+    const before = run(d, 3);
+    d.report('Cutscene', { over: true, noMusic: true });
+    d.enter('Cutscene');
+    expect(run(d, 2).tracks).toEqual([]);
+    d.report('Cutscene', { noMusic: false });
+    d.enter(back);
+    const after = run(d, 3);
+    expect(after.ambience).toBe(before.ambience);
+    expect(volume(after, 'harbor')).toBeCloseTo(volume(before, 'harbor'));
+    expect(volume(after, 'harbor')).toBeLessThan(0.5);
+  });
+  it('forgets the paused scene when a replay is left for the title', () => {
+    const d = director('UpgradeShop');
+    d.report('UpgradeShop', { paused: true });
+    d.report('Cutscene', { over: true });
+    d.enter('Cutscene');
+    d.enter('Title');
+    d.enter('UpgradeShop');
+    expect(volume(run(d, 3), 'harbor')).toBe(1);
+  });
   it('hears the piano in one place only', () => {
     expect(Object.entries(SCENE_AUDIO).filter(([, s]) => s.music === 'piano').map(([k]) => k)).toEqual(['Cove']);
   });

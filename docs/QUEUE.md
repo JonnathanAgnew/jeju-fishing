@@ -9,7 +9,7 @@ request can open. Tick the box in the same pull request: `npm run lint` rejects 
 - [x] `docs/specs/03-location3-sushi-bar.md` — Location 3: Pier Sunset Restaurant (Sushi slicing/assembly + Full Bar cocktail station)
 - [x] `docs/specs/04-palawan-ending.md` — Secret Endgame: Palawan Retirement Cove (weathered Day-1 tackle box, necklace, Polaroid: "Let’s Retire here together… 20 Feb 2020")
 - [ ] `docs/specs/05-audio-overhaul.md` — Cozy Soundtrack & Reactive Soundscape Overhaul
-- [ ] `docs/specs/06-storyline-cutscenes-and-truck-studio.md` — Storyline Cutscenes & Food Truck Paint Studio (resignation intro, Marketplace truck, ribbon cutting, your painted truck and first grill outside Location 3, Replay Cutscenes)
+- [x] `docs/specs/06-storyline-cutscenes-and-truck-studio.md` — Storyline Cutscenes & Food Truck Paint Studio (resignation intro, Marketplace truck, ribbon cutting, your painted truck and first grill outside Location 3, Replay Cutscenes)
 - [ ] `docs/specs/07-vip-regulars-and-harbor-gazette.md` — VIP Regular Customers & Harbor Morning Gazette (six locals with favorites, friendship ranks and framed notes; forecast, 1.5x Trending Fish and headlines)
 - [ ] `docs/specs/08-seasonal-festivals-and-night-markets.md` — Seasonal Festivals & Night Markets (lanterns and fireworks every 7-10 days, festival fish, combo platters)
 - [ ] `docs/specs/09-photo-mode-trophy-wall-and-boat-customizer.md` — Cozy Polaroid Photo Mode, Trophy Wall & Boat Customization (Logbook album with PNG export, mounted Legendaries, hull and flag painting)
