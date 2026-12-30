@@ -4,10 +4,9 @@
 // tools, wishes and pay in config/surfboardData.ts; money and save rules in PierActivities and SurfboardRack.
 import Phaser from 'phaser';
 import {
-  BRUSHES, PAINTS, SPRAY, rollBoardWish, sellBoard,
+  PAINTS, rollBoardWish, sellBoard,
   type BoardSale, type BoardWish, type BrushId, type FinId, type PatternId, type ShapeId, type StampId,
 } from '../config/surfboardData';
-import { RENDER_ZOOM } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
 import { state, type SurfboardDesign } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
@@ -15,20 +14,17 @@ import { beginDaily, payDaily, playedToday } from '../systems/PierActivities';
 import { rackBoard, saveBoardToRack } from '../systems/SurfboardRack';
 import { SurfboardOverlay } from '../ui/dom/surfboardOverlay';
 import { BOARD, ShapingBay, WIN, drawTool } from '../ui/surf/bayArt';
-import { STAMP_R, inStamp } from '../ui/surf/patterns';
+import { PaintHand, type Pt } from '../ui/paint/paintHand';
+import { type Ink, brushR } from '../ui/paint/paintLayer';
+import { STAMP_R, inStamp } from '../ui/paint/patterns';
 import { SurferBust } from '../ui/surf/surferArt';
-import { WorkBoard, type Ink } from '../ui/surf/workBoard';
-import { goTo, onKey, onKeyUp } from '../ui/widgets';
+import { WorkBoard } from '../ui/surf/workBoard';
+import { goTo, onKey } from '../ui/widgets';
 
 /** build: shaping and painting. finish: the clear coat runs and the board is lifted up. card: sold, rack open. */
 type Phase = 'build' | 'finish' | 'card';
-interface Pt { x: number; y: number; }
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: number; s: number; }
 
-const DIRS: Record<string, [number, number]> = {
-  ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
-};
-const KEY_SPEED = 120; // world px per second for the keyboard brush
 const LIFT = 114; // how far the finished board rises, clear of the card
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
@@ -59,14 +55,7 @@ export class SurfboardShopScene extends Phaser.Scene {
   private erasing = false;
   private paint = 0; // index into PAINTS
   private opacity = 100;
-  // Pointer
-  private down = false;
-  private hover = false;
-  private at: Pt = { x: BOARD.x, y: BOARD.y };
-  private queue: (Pt & { lift?: boolean })[] = [];
-  private prev: Pt | null = null;
-  // Keyboard hand
-  private kb = { active: false, held: new Set<string>(), press: false };
+  private hand!: PaintHand;
   private bits: Bit[] = [];
   private said = new Set<string>();
 
@@ -78,9 +67,6 @@ export class SurfboardShopScene extends Phaser.Scene {
     this.ready = this.begun = this.paid = this.leaving = this.asking = false;
     this.made = null; this.sale = null;
     this.brush = 'medium'; this.stamp = null; this.erasing = false; this.opacity = 100;
-    this.down = this.hover = false; this.queue = []; this.prev = null;
-    this.at = { x: BOARD.x, y: BOARD.y };
-    this.kb = { active: false, held: new Set(), press: false };
     this.bits = []; this.said.clear();
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (playedToday('surfboardDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
@@ -111,7 +97,7 @@ export class SurfboardShopScene extends Phaser.Scene {
       onKeep: () => this.keepPainting(), onSell: () => this.finish(),
       onSave: (slot, name) => this.save(slot, name),
     });
-    this.ui.tool(this.brush, this.stamp, this.erasing, this.paint);
+    this.ui.tool(this.brush, this.stamp, this.erasing ? 'erase' : 'paint', this.paint);
     this.ui.matches(this.board.shape === this.wish.shape, this.board.fins === this.wish.fins, false);
     this.ui.say(this.wish.line, 'talk');
     this.bindInput();
@@ -121,47 +107,18 @@ export class SurfboardShopScene extends Phaser.Scene {
   // ------------------------------------------------------------------ input
 
   private bindInput(): void {
-    const canvas = this.game.canvas;
-    const pos = (e: PointerEvent): Pt => {
-      const r = canvas.getBoundingClientRect();
-      return { x: ((e.clientX - r.left) / r.width) * (canvas.width / RENDER_ZOOM), y: ((e.clientY - r.top) / r.height) * (canvas.height / RENDER_ZOOM) };
-    };
-    const release = () => { this.down = false; };
-    const letGo = () => { release(); this.kb.held.clear(); this.kb.press = false; };
-    const downOn = (e: PointerEvent) => {
-      if (!this.sys.isActive() || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      const p = pos(e);
-      this.at = p; this.hover = true; this.kb.active = false;
-      if (!this.canPaint || this.bay.rackAt(p.x, p.y) >= 0) return;
-      this.down = true;
-      this.queue.push({ ...p, lift: true });
-    };
-    const move = (e: PointerEvent) => {
-      this.hover = e.target === canvas || this.down;
-      if (this.kb.active && !this.down && !(e.movementX || e.movementY)) return;
-      this.kb.active = false;
-      this.at = pos(e);
-      if (this.down) this.queue.push(this.at);
-    };
-    canvas.addEventListener('pointerdown', downOn);
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    window.addEventListener('blur', letGo);
-    document.addEventListener('visibilitychange', letGo);
+    this.hand = new PaintHand(this, {
+      target: {
+        local: (x, y) => this.board.local(x, y), over: (p) => this.board.over(p), begin: () => this.board.begin(this.ink),
+        drag: (ax, ay, bx, by, r) => this.board.drag(ax, ay, bx, by, r), mist: (ax, ay, bx, by, r, n) => this.board.mist(ax, ay, bx, by, r, n),
+      },
+      home: BOARD, bounds: { x0: 80, x1: 398, y0: 124, y1: 204 }, live: () => this.canPaint, taken: (p) => this.bay.rackAt(p.x, p.y) >= 0,
+    });
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pagehide', pageHide);
     onKey(this, (e) => this.keyDown(e));
-    onKeyUp(this, (e) => { this.kb.held.delete(e.code); if (e.code === 'Space') { this.kb.press = false; e.preventDefault(); } });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      canvas.removeEventListener('pointerdown', downOn);
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', release);
-      window.removeEventListener('pointercancel', release);
-      window.removeEventListener('blur', letGo);
-      document.removeEventListener('visibilitychange', letGo);
       window.removeEventListener('pagehide', pageHide);
-      canvas.style.cursor = '';
       audio.stopLoops();
       this.settle(); // whatever way we left, the board is paid for
     });
@@ -178,14 +135,7 @@ export class SurfboardShopScene extends Phaser.Scene {
     if (!this.canPaint) return;
     if (e.code === 'KeyZ') { e.preventDefault(); this.undo(); return; }
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (DIRS[e.code] || e.code === 'Space') {
-      e.preventDefault();
-      this.ui.dropFocus();
-if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) this.at = { x: BOARD.x, y: BOARD.y }; }
-      if (e.code !== 'Space') this.kb.held.add(e.code);
-      else if (!this.down) { this.kb.press = true; this.queue.push({ ...this.at, lift: true }); }
-      return;
-    }
+    if (this.hand.key(e)) { this.ui.dropFocus(); return; }
     const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
     if (digit) this.ui.pressBrush(Number(digit[1]) - 1);
     else if (e.code === 'KeyE') this.ui.pressEraser();
@@ -213,7 +163,7 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
 
   private pickedTool(): void {
     audio.click();
-    this.ui.tool(this.brush, this.stamp, this.erasing, this.paint);
+    this.ui.tool(this.brush, this.stamp, this.erasing ? 'erase' : 'paint', this.paint);
   }
 
   private get ink(): Ink { return { paint: this.erasing ? -1 : this.paint, opacity: this.opacity / 100 }; }
@@ -222,7 +172,7 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
     if (!this.canPaint) return;
     this.flush();
     this.erasing = false;
-    this.ui.tool(this.brush, this.stamp, this.erasing, this.paint);
+    this.ui.tool(this.brush, this.stamp, this.erasing ? 'erase' : 'paint', this.paint);
     this.board.pattern(p, this.ink);
     audio.whoosh(0.3);
     this.burst(18, parseInt(PAINTS[this.paint].hex.slice(1), 16));
@@ -269,29 +219,13 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
   /** Drop whatever stroke is under way, after laying down what was already drawn. */
   private flush(): void {
     this.runStrokes(0);
-    this.down = this.kb.press = false;
+    this.hand.lift();
   }
 
   private runStrokes(dt: number): void {
-    const q = this.queue; this.queue = [];
-    const spray = !this.stamp && this.brush === 'spray', pressed = this.down || this.kb.press;
-    if (!q.length && !(spray && pressed && this.prev)) return;
-    const r = BRUSHES.find((b) => b.id === this.brush)!.r;
-    // The can sprays by the clock, spread along this frame's path, so lingering builds up color.
-    const mist = spray ? Math.max(1, Math.round((SPRAY.rate * dt) / Math.max(1, q.length))) : 0;
-    let moved = 0;
-    const work = (a: Pt, b: Pt) => {
-      const p = this.board.local(a.x, a.y), n = this.board.local(b.x, b.y);
-      moved += Math.hypot(b.x - a.x, b.y - a.y);
-      if (spray) this.board.mist(p.x, p.y, n.x, n.y, r, mist); else this.board.drag(p.x, p.y, n.x, n.y, r);
-    };
-    if (!q.length) work(this.prev!, this.prev!);
-    for (const p of q) {
-      if (p.lift) this.board.begin(this.ink);
-      if (this.stamp) { if (p.lift) this.press(p); } else work(p.lift ? p : this.prev ?? p, p);
-      this.prev = p;
-    }
-    if (this.stamp || !this.board.landed) return;
+    const spray = !this.stamp && this.brush === 'spray';
+    const moved = this.hand.work(dt, { r: brushR(this.brush), spray, press: this.stamp && ((p) => this.press(p)) });
+    if (moved === null || this.stamp || !this.board.landed) return;
     if (spray) audio.rub('sand', 0.25); else if (moved > 0) audio.rub(this.erasing ? 'sand' : 'brush', Math.min(1, 0.25 + moved / 30));
     this.touched();
   }
@@ -304,17 +238,6 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
     this.touched();
   }
 
-  private runKeys(dt: number): void {
-    const k = this.kb;
-    if (!k.active || this.down) return;
-    let dx = 0, dy = 0;
-    for (const code of k.held) { dx += DIRS[code][0]; dy += DIRS[code][1]; }
-    const d = Math.hypot(dx, dy);
-    if (!d) return;
-    this.at = { x: Phaser.Math.Clamp(this.at.x + (dx / d) * KEY_SPEED * dt, 80, 398), y: Phaser.Math.Clamp(this.at.y + (dy / d) * KEY_SPEED * dt, 124, 204) };
-    if (k.press) this.queue.push(this.at);
-  }
-
   // ------------------------------------------------------------------ finishing, the rack and money
 
   private askOrFinish(): void {
@@ -324,7 +247,7 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
   }
   private ask(): void {
     this.flush();
-    this.kb.held.clear();
+    this.hand.dropKeys();
     this.asking = true;
     audio.click();
     this.ui.confirmFinish(this.board.painted);
@@ -375,11 +298,11 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
     if (!this.ready) return;
     const dt = Math.min(dms / 1000, 0.05);
     this.t += dt; this.u += dt;
-    if (this.canPaint) { this.runKeys(dt); this.runStrokes(dt); } else if (this.phase !== 'build') this.runFinish(dt);
+    if (this.canPaint) { this.hand.step(dt); this.runStrokes(dt); } else if (this.phase !== 'build') this.runFinish(dt);
     this.board.render(this.phase === 'build' ? 0 : this.phase === 'card' ? 2 : this.u / 0.8);
     this.bay.update(this.t, dt);
     this.surfer.update(this.t);
-    const slot = this.hover ? this.bay.rackAt(this.at.x, this.at.y) : -1;
+    const slot = this.hand.hover ? this.bay.rackAt(this.hand.at.x, this.hand.at.y) : -1;
     this.ui.rackTag(slot < 0 ? '' : rackBoard(slot)?.name ?? 'Empty place');
     this.paintTool();
     this.paintBits(dt);
@@ -399,12 +322,12 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
   // ------------------------------------------------------------------ drawing
 
   private paintTool(): void {
-    const g = this.toolG.clear(), { x, y } = this.at;
-    const live = this.canPaint && (this.kb.active || (this.hover && (this.down || (y > 114 && this.bay.rackAt(x, y) < 0))));
-    this.game.canvas.style.cursor = live && !this.kb.active ? 'none' : '';
+    const g = this.toolG.clear(), { hover, down, keys, pressed, at: { x, y } } = this.hand;
+    const live = this.canPaint && (keys || (hover && (down || (y > 114 && this.bay.rackAt(x, y) < 0))));
+    this.game.canvas.style.cursor = live && !keys ? 'none' : '';
     this.board.ghostFins(live && this.board.local(x, y).x < -60);
     if (!live) return;
-    const c = this.erasing ? 0xf4ead2 : parseInt(PAINTS[this.paint].hex.slice(1), 16), pressed = this.down || this.kb.press;
+    const c = this.erasing ? 0xf4ead2 : parseInt(PAINTS[this.paint].hex.slice(1), 16);
     if (this.stamp) {
       const mx = Math.floor(x), my = Math.floor(y);
       for (const [ox, a] of [[1, 0.35], [0, Math.max(0.4, this.opacity / 100)]] as const) { // a soft shadow, then the shape
@@ -413,7 +336,7 @@ if (!this.kb.active) { this.kb.active = true; if (!this.board.over(this.at)) thi
       }
       return;
     }
-    drawTool(g, this.erasing ? 'eraser' : this.brush === 'spray' ? 'spray' : 'brush', x, y, BRUSHES.find((b) => b.id === this.brush)!.r, c, pressed);
+    drawTool(g, this.erasing ? 'eraser' : this.brush === 'spray' ? 'spray' : 'brush', x, y, brushR(this.brush), c, pressed);
   }
 
   private push(b: Bit): void { if (this.bits.length < 120) this.bits.push(b); }

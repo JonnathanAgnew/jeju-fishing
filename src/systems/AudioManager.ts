@@ -626,6 +626,8 @@ class AudioManager {
   }
 
   // ---------- ambience (the "music" bus) ----------
+  /** What was asked for last, for a scene that borrows the sound and gives it back. */
+  get ambientNow(): Ambient { return this.wantAmbient; }
   setAmbient(kind: Ambient): void {
     this.wantAmbient = kind;
     if (kind === this.ambientKind) return;

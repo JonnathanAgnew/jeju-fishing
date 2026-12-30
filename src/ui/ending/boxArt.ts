@@ -1,5 +1,5 @@
 // Looking down into the open box: tin walls, a tray of old hooks folded back with the lid, and faded cloth.
-import { canvasOf, clamp01, dither, hash, noise, perPixel, rgb, step } from './paint';
+import { canvasOf, clamp01, dither, hash, noise, perPixel, rgb, step } from '../paint/pixels';
 
 /** The stage, in world units; ending.css lays the keepsakes over the cloth. */
 export const BOX_W = 300, BOX_H = 200;

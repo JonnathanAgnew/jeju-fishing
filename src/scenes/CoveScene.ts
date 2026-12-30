@@ -19,7 +19,7 @@ import { paintBeach, paintFar, paintHammock, paintHouse, paintJetty, paintLagoon
 import { mountCove, type CoveOverlay } from '../ui/ending/coveOverlay';
 import { PRESS_KEYS, SkipHint } from '../ui/ending/holdSkip';
 import { photoPicture } from '../ui/ending/keepsakes';
-import { clamp01, lerp, type Piece, smooth } from '../ui/ending/paint';
+import { clamp01, lerp, type Piece, smooth } from '../ui/paint/pixels';
 import { addHiResTexture } from '../ui/hires';
 import { PauseMenu } from '../ui/PauseMenu';
 import { light, Shimmer } from '../ui/screens/shine';

@@ -258,6 +258,23 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Scenes** `VoyageScene` and `CoveScene` run on their own `clock`. Their 3D sets are in `render3d/screens/crossing.ts` and `cove.ts`, loaded
   together through `render3d/Extras3D.ts`.
 
+## Spec 06 (built): story scenes and the truck paint studio
+- **Story scenes** play in `CutsceneScene` on one delta clock. `systems/Cutscene.ts` `stageAt(id, clock)` says what stands where, and both
+  `ui/story/storyStage.ts` (2D) and `render3d/screens/story.ts` (3D) draw exactly that, so they can't drift apart. Beat lengths and every
+  written word are in `config/storyData.ts`. Tests in `tests/cutscenes.test.ts`.
+- **When they play:** `beginRun()`, `buyLocation()` and `firstShowing()` decide, and the save is written before a scene starts, so quitting
+  partway loses nothing. A replay runs on top of the paused scene (`over`) and saves nothing. The list is `ui/dom/replayList.ts`, opened from the
+  pause menu and the Logbook.
+- **Save format v14:** `scenesSeen`, `truckLook` (the painted picture, packed, under `TRUCK_SAVE_MAX`) and `resumeAt: 'newFisher'`, which brings
+  Continue back to character creation after a new game is quit early. Older saves keep a truck they own, weathered until it is painted, and
+  never see a scene for something they already have.
+- **One truck everywhere:** `ui/truck/truckPicture.ts` draws the 128x64 picture from `state.truckLook`; the scenes, the Harbor tile, the evening
+  drive, the road mirror at the truck's own night and the sushi counter's side window all use it, in 2D and 3D. The camping grill is shared
+  the same way through `ui/truck/campingGrill.ts`.
+- **Paint studio** (`TruckStudioScene`) and the Surfboard Shop share `ui/paint/paintLayer.ts` (pixels, wear, undo), `ui/paint/paintHand.ts` (mouse
+  and keyboard strokes) and `ui/dom/paintTray.ts`. The truck's shape, factory colors, rust and decals are in `config/truckStudioData.ts`.
+- **Sound** for the scenes goes through `ui/story/sceneSound.ts` and nowhere else.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

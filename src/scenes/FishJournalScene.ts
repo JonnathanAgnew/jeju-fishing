@@ -21,6 +21,8 @@ import { state } from '../state/GameState';
 import { caughtOf, statsOf, totalCaught } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
+import { replayList } from '../ui/dom/replayList';
+import { h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
 import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
@@ -58,6 +60,7 @@ const secText = (s: number) => (s <= 0 ? '—' : `${s.toFixed(1)} s`);
 export class FishJournalScene extends Phaser.Scene {
   private data0: FishJournalData = {};
   private closing = false;
+  private replays: HTMLElement | null = null;
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
   private page: Phaser.GameObjects.GameObject[] = [];
@@ -69,6 +72,7 @@ export class FishJournalScene extends Phaser.Scene {
   init(data: FishJournalData): void {
     this.data0 = data ?? {};
     this.closing = false;
+    this.replays = null;
     this.page = [];
     this.tabObjs = [];
     this.tab = 'species';
@@ -105,6 +109,7 @@ export class FishJournalScene extends Phaser.Scene {
     hint.setShadow(0, 1, '#000', 2, false, true);
 
     onKey(this, (e) => {
+      if (this.replays) { if (e.code === 'Escape') { e.stopImmediatePropagation(); this.closeReplays(); } return; }
       if (e.code === 'Escape' || e.code === 'KeyJ') { e.stopImmediatePropagation(); this.close(); return; }
       const d = /^Digit([1-4])$/.exec(e.code);
       if (d) { this.setTab(TABS[Number(d[1]) - 1][0]); return; }
@@ -412,6 +417,11 @@ export class FishJournalScene extends Phaser.Scene {
       if (sp) this.ink(LP.x + LP.w - 14, y + 13, v, 7.5, INK_RED, { origin: [1, 0], bold: true });
     });
 
+    // A brass plate on the desk, beside Close.
+    const replay = this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6), b = replay.getBounds();
+    this.brassPlate(this.P(this.add.graphics().setDepth(5)), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
+    replay.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openReplays());
+
     // Right page: the medal shelf.
     const x0 = RP.x + 10, w = RP.w - 20;
     const earned = JOURNAL_BADGES.filter((b) => j.badges.includes(b.id)).length;
@@ -443,6 +453,15 @@ export class FishJournalScene extends Phaser.Scene {
       this.waxSeal(g, x0 + 22 + i * 46, RP.y + 213, 10, have ? 'legend' : null, l.price);
     });
   }
+
+  private openReplays(): void {
+    if (this.replays) return;
+    this.replays = mountSceneUi(this, 'nautical', 'pause-ui is-open');
+    const list = replayList(this, () => this.closeReplays());
+    this.replays.append(h('div', { class: 'scrim' }, list));
+    list.querySelector('button')!.focus({ preventScroll: true });
+  }
+  private closeReplays(): void { this.replays?.remove(); this.replays = null; }
 
   private inspectable(obj: Phaser.GameObjects.Image, def: BadgeDef, have: boolean): void {
     obj.setInteractive({ useHandCursor: false });

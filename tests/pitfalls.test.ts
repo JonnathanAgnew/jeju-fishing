@@ -21,6 +21,7 @@ describe('pitfalls that lint blocks', () => {
     ['src/scenes/TitleScene.ts', "import * as THREE from 'three'; THREE;", 'Three.js imported at runtime'],
     ['src/render3d/backdrop.ts', "import { Scene } from 'three/webgpu'; Scene;", 'Three.js imported at runtime'],
     ['src/scenes/TitleScene.ts', "import { HarborBackdrop3D } from '../render3d/HarborBackdrop3D'; HarborBackdrop3D;", 'A 3D set imported at runtime'],
+    ['src/scenes/CutsceneScene.ts', "import('../render3d/Extras3D');", "The ending's 3D sets, loaded by another scene"],
     ['src/scenes/CookingScene.ts', 'this.cameras.main.setVisible(false);', 'Camera hidden with setVisible(false)'],
     ['src/scenes/CookingScene.ts', 'this.uiCam.setVisible(false);', 'Camera hidden with setVisible(false)'],
     ['src/scenes/CookingScene.ts', 'this.cameras.main.setBounds(0, 0, 1, 1);', 'Camera setBounds()'],
@@ -41,6 +42,7 @@ describe('pitfalls that lint blocks', () => {
 
   it.each([
     ['src/state/SaveSystem.ts', "localStorage.getItem('k');"],
+    ['src/scenes/VoyageScene.ts', "import('../render3d/Extras3D');"],
     ['src/scenes/TitleScene.ts', "import type * as THREE from 'three'; export type A = THREE.Scene;"],
     ['src/scenes/TitleScene.ts', "import { attachBackdrop } from '../render3d/backdrop'; attachBackdrop;"],
     ['src/render3d/kit3d.ts', "import * as THREE from 'three'; THREE;"],
@@ -50,6 +52,24 @@ describe('pitfalls that lint blocks', () => {
     ['src/ui/dom/truckOverlay.ts', "h('button', { class: 'tile', role: 'button' });"],
   ])('allows %s: %s', async (file, code) => {
     expect(await messages(file, code)).toEqual([]);
+  });
+});
+
+describe('stray doc comments', () => {
+  it('two in a row are reported, with the line of the first', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'docs-'));
+    try {
+      for (const d of ['scripts', 'src']) mkdirSync(join(dir, d));
+      cpSync(resolve('scripts/check-repo.mjs'), join(dir, 'scripts/check-repo.mjs'));
+      for (const f of ['CLAUDE.md', 'scripts/verify-smoke.mjs']) writeFileSync(join(dir, f), '');
+      mkdirSync(join(dir, 'docs')); writeFileSync(join(dir, 'docs/QUEUE.md'), '');
+      writeFileSync(join(dir, 'src/good.ts'), '/** One. */\nconst a = 1;\n/** Two. */\nconst b = 2;\n');
+      writeFileSync(join(dir, 'src/bad.ts'), 'let x;\n/** The boat. */\n/** The stick. */\nfunction stick() {}\n');
+      let said = '';
+      try { execFileSync('node', ['scripts/check-repo.mjs'], { cwd: dir, stdio: 'pipe' }); } catch (e) { said = String((e as { stderr: unknown }).stderr); }
+      expect(said).toContain('src/bad.ts:2: a doc comment with no code under it. ROOT CAUSE');
+      expect(said).not.toContain('good.ts');
+    } finally { rmSync(dir, { recursive: true }); }
   });
 });
 

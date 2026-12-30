@@ -9,6 +9,7 @@ import type { PierSet } from '../render3d/ScreenBackdrops3D';
 import type { PierState } from '../render3d/screens/pier';
 import { state, type AvatarSettings } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
+import { fisherReady } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, rgb } from '../ui/art';
 import { avatarId, ensureAvatar, makeAvatar, playAvatar } from '../ui/avatarArt';
@@ -206,6 +207,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
 
   private confirm(): void {
     state.avatar = { ...this.edit };
+    if (this.data0.newGame) fisherReady(state);
     SaveSystem.save();
     goTo(this, this.data0.returnTo ?? 'Title', this.data0.returnData);
   }

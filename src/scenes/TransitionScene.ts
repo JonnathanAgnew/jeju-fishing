@@ -19,8 +19,9 @@ import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
 import { frostBehind, light, Shimmer, uiFont, warmCard } from '../ui/screens/shine';
 import { goTo, onKey, text } from '../ui/widgets';
 import {
-  DECK_Y, DOCK_END, DOCK_X, FOOD_TRUCK, HZ, PAN, SKY_W, STALL, SUSHI_DECK_Y, SUSHI_HOUSE, SUSHI_LANTERNS, SUSHI_ROOMS, SUSHI_STAND_X, TRUCK_HEM, TRUCK_VENT, TRUCK_WINDOW, VH, VW, WATER, ensureVignetteArt, shoreX,
+  DECK_Y, DOCK_END, DOCK_X, EVENING_PAN, HZ, PAN, SKY_W, STALL, SUSHI_DECK_Y, SUSHI_HOUSE, SUSHI_LANTERNS, SUSHI_ROOMS, SUSHI_STAND_X, VH, VW, WATER, ensureVignetteArt, shoreX,
 } from '../ui/vignette/vignetteArt';
+import { PARKED, parkTribute, parkTruck } from '../ui/vignette/parkedTruck';
 
 const DAWN_3D = backdropModule<DawnState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DawnSet));
 const DUSK_3D = backdropModule<ShoreState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.ShoreSet));
@@ -130,7 +131,7 @@ export class TransitionScene extends Phaser.Scene {
       const look = { boat: currentBoatLook(), avatar: state.avatar };
       this.set3d = (morning
         ? attachBackdrop<DawnState, DawnSet>(this, { module: DAWN_3D, state: () => look, on3d })
-        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', location: this.location, cat: state.catCosmetics }), on3d })) as unknown as typeof this.set3d;
+        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', location: this.location, cat: state.catCosmetics, truck: state.truckLook }), on3d })) as unknown as typeof this.set3d;
     };
     if (set.get()) { mount(); return; } // fetched while the title was up
     let late = false;
@@ -351,23 +352,24 @@ export class TransitionScene extends Phaser.Scene {
   // ------------------------------------------------------------------ evening
 
   private buildEvening(): void {
-    this.add.image(0, 0, 'vig-sunset-sky').setOrigin(0).setDepth(0);
-    const duskSky = this.add.image(0, 0, 'vig-dusk-sky').setOrigin(0).setDepth(0.5).setAlpha(0);
-    this.sun = this.add.image(50, HZ - 8, 'vig-sunset-sun').setDepth(1);
-    this.add.image(0, HZ + 1, 'vig-dusk-peaks').setOrigin(0, 1).setDepth(2);
-    this.add.image(0, HZ, 'vig-sunset-sea').setOrigin(0).setDepth(3);
-    const duskSea = this.add.image(0, HZ, 'vig-dusk-sea').setOrigin(0).setDepth(3.5).setAlpha(0);
+    const sf = 0.2; // the sky and the sea barely move as the camera pans toward the pier
+    this.add.image(0, 0, 'vig-sunset-sky').setOrigin(0).setScrollFactor(sf, 1).setDepth(0);
+    const duskSky = this.add.image(0, 0, 'vig-dusk-sky').setOrigin(0).setScrollFactor(sf, 1).setDepth(0.5).setAlpha(0);
+    this.sun = this.add.image(50, HZ - 8, 'vig-sunset-sun').setScrollFactor(sf, 1).setDepth(1);
+    this.add.image(0, HZ + 1, 'vig-dusk-peaks').setOrigin(0, 1).setScrollFactor(sf, 1).setDepth(2);
+    this.add.image(0, HZ, 'vig-sunset-sea').setOrigin(0).setScrollFactor(sf, 1).setDepth(3);
+    const duskSea = this.add.image(0, HZ, 'vig-dusk-sea').setOrigin(0).setScrollFactor(sf, 1).setDepth(3.5).setAlpha(0);
     this.duskLayers = [duskSky, duskSea];
-    this.addGlints(50, 4, 1);
+    this.addGlints(50, 4, sf);
     this.addStreaks(0xffb880, 0.3);
-    this.addSunlight(50, 0xff8a50, 0xffc8a0, 1);
+    this.addSunlight(50, 0xff8a50, 0xffc8a0, sf);
 
     this.add.image(0, HZ, 'vig-beach').setOrigin(0).setDepth(10);
     this.foam = this.add.graphics().setDepth(11);
     ({ grill: () => this.buildStall(), truck: () => this.buildTruck(), sushi: () => this.buildSushi() })[this.location]();
 
     // Night falls over the foreground too; the lamps and glow sit above this shade.
-    this.shade = this.add.rectangle(0, 0, VW, VH, PALETTE.indigo).setOrigin(0).setAlpha(0).setDepth(40);
+    this.shade = this.add.rectangle(0, 0, VW + EVENING_PAN[this.location], VH, PALETTE.indigo).setOrigin(0).setAlpha(0).setDepth(40);
 
     this.boatW = boatDims(state.boatLevel).w;
     this.boatX0 = -this.boatW;
@@ -396,26 +398,26 @@ export class TransitionScene extends Phaser.Scene {
 
   /** The Food Truck parked on the sand: the serving window lights up under string lights, steam from the roof vent. */
   private buildTruck(): void {
-    const top = FOOD_TRUCK.y - FOOD_TRUCK.h;
-    this.add.image(FOOD_TRUCK.x, FOOD_TRUCK.y, 'vig-truck').setOrigin(0, 1).setDepth(12);
-    this.stringLights({ x: FOOD_TRUCK.x + TRUCK_HEM.x0, y: top + TRUCK_HEM.y }, { x: FOOD_TRUCK.x + TRUCK_HEM.x1, y: top + TRUCK_HEM.y }, 3);
-    const win = { x: FOOD_TRUCK.x + TRUCK_WINDOW.x, y: top + TRUCK_WINDOW.y };
+    const truck = parkTruck(this, state.truckLook), win = truck.window;
+    this.stringLights(...truck.hem, 3);
     // The lit window sits above the night shade, like the bulbs, so it reads as a light source.
-    const lit = this.add.image(win.x, win.y, 'vig-truck-window').setOrigin(0).setAlpha(0).setDepth(41);
-    const pool = this.add.image(win.x + TRUCK_WINDOW.w / 2, FOOD_TRUCK.y + 4, 'vig-glow').setTint(0xffc060).setScale(2.4, 0.9)
+    const lit = truck.lit.setAlpha(0).setDepth(41);
+    const pool = this.add.image(win.x, PARKED.y + 4, 'vig-glow').setTint(0xffc060).setScale(2.9, 0.9)
       .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41);
-    const spill = this.add.image(win.x + TRUCK_WINDOW.w / 2, win.y + TRUCK_WINDOW.h / 2, 'vig-glow').setTint(0xffd080).setScale(1.5, 0.7)
+    const spill = this.add.image(win.x, win.y, 'vig-glow').setTint(0xffd080).setScale(1.8, 0.8)
       .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41);
     this.glows = [{ img: lit, peak: 1, flicker: false }, { img: spill, peak: 0.35, flicker: true }, { img: pool, peak: 0.3, flicker: true }];
     // At the back step, clear of the window, so its light stays in view.
-    this.stand = { x: FOOD_TRUCK.x + 3, y: FOOD_TRUCK.y + 1 };
-    this.smoke = { x: FOOD_TRUCK.x + TRUCK_VENT.x + 1, y: top + TRUCK_VENT.y, tint: 0xf0eef4, alpha: 0.5 };
+    this.stand = { x: PARKED.x + 3, y: PARKED.y + 1 };
+    this.smoke = { ...truck.vent, tint: 0xf0eef4, alpha: 0.5 };
   }
 
   /** The Pier Sunset Restaurant: paper lanterns under the eaves light one by one, then the rooms behind the noren. */
   private buildSushi(): void {
     const { x, y, h } = SUSHI_HOUSE, top = y - h;
     this.add.image(x, y, 'vig-sushi-house').setOrigin(0, 1).setDepth(12);
+    this.add.image(VW, y, 'vig-boardwalk').setOrigin(0, 1).setDepth(11.5);
+    parkTribute(this, state.truckLook);
     const glow = (key: string, gx: number, gy: number) => this.add.image(gx, gy, key)
       .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0).setDepth(41);
     SUSHI_LANTERNS.forEach((l, i) => {
@@ -465,6 +467,7 @@ export class TransitionScene extends Phaser.Scene {
     this.sun.setAlpha(1 - night * 0.4);
     this.sunGlow?.setY(this.sun.y).setAlpha(0.7 * (1 - night));
     this.shimmer?.g.setAlpha(1 - night * 0.7);
+    this.cameras.main.scrollX = Math.round(EVENING_PAN[this.location] * easeInOut(seg(t, 0.95, 2.05)));
 
     // Waves wash up and down the sand.
     const wash = (Math.sin(t * 3.2) + 1) * 1.6;

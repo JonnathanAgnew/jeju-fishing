@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import { AFTER_CREDITS, CREDITS, PHOTO, PHOTO_VIEW } from '../../config/endingData';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import { polaroid } from './keepsakes';
-import { clamp01, smooth } from './paint';
+import { clamp01, smooth } from '../paint/pixels';
 import './ending.css';
 
 export interface CoveOverlay {

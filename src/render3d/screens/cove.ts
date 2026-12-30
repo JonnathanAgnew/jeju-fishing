@@ -6,7 +6,7 @@ import { COVE } from '../../config/endingData';
 import type { BoatLook } from '../../ui/boatArt';
 import { paintFar, paintHouse, paintNear, paintPalms, shoreline, SUN } from '../../ui/ending/coveArt';
 import { photoPicture } from '../../ui/ending/keepsakes';
-import { D, type Piece } from '../../ui/ending/paint';
+import { D, type Piece } from '../../ui/paint/pixels';
 import { makeCanvas, rng, speckle } from '../art/sprites';
 import type { PhaserView } from '../backdrop';
 import { Billboard, contactShadow, deck, ground, halo, lightRig, piling, RIGS, type RigPreset, rigWater, U } from '../kit3d';

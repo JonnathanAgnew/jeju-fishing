@@ -173,7 +173,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.set3d = attachBackdrop<TruckSetState, TruckBackdrop3D>(this, {
       module: TRUCK_3D,
       state: () => ({
-        live: this.live(), cat: state.catCosmetics,
+        live: this.live(), cat: state.catCosmetics, truck: state.truckLook,
         smoothie: this.jug && { fruit: this.jug.fruit, mix: this.jug.mix ?? null, level: jugLevel(this.jug) },
       }),
       on3d: (on) => showArt(this, this.flatArt, !on),
