@@ -8,7 +8,7 @@ import { attachBackdrop, backdropModule, showArt, type BackdropHandle } from '..
 import type { StorySet, StoryState } from '../render3d/screens/story';
 import { state } from '../state/GameState';
 import { AFTER, CutscenePlayer, NEW_FISHER, STAGE } from '../systems/Cutscene';
-import { loadPenFont, penFontReady } from '../ui/dom/penFont';
+import { loadPenFont, onPenFont } from '../ui/dom/penFont';
 import { glassButton, mountSceneUi } from '../ui/dom/UiOverlay';
 import { beatSound, playSceneSound } from '../ui/story/sceneSound';
 import { StoryStage } from '../ui/story/storyStage';
@@ -44,8 +44,6 @@ export class CutsceneScene extends Phaser.Scene {
     if (this.over) this.hideBeneath();
     const quiet = playSceneSound();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { if (this.over) quiet(); });
-    // The letter is written on a canvas, which can't swap a late font in by itself.
-    if (id === 'intro') { loadPenFont(); void penFontReady(); }
 
     const skin = { avatar: state.avatar, cat: state.catCosmetics, truck: state.truckLook };
     this.stage = new StoryStage(this, id, skin);
@@ -55,6 +53,12 @@ export class CutsceneScene extends Phaser.Scene {
       on3d: (on) => { showArt(this, [this.stage.root], !on); cam.setBackgroundColor(on ? 'rgba(0,0,0,0)' : 0x05060f); },
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.stage.destroy());
+
+    // The letter is written on a canvas, which can't swap a late font in by itself.
+    if (id === 'intro') {
+      loadPenFont();
+      onPenFont((ready) => { if (ready && this.sys.isActive()) { this.stage.repaint(); this.set3d.current?.repaint(); } });
+    }
 
     const layer = mountSceneUi(this, 'nautical', 'story-ui');
     layer.append(glassButton('Skip', () => this.press(), { class: 'story-skip' }));

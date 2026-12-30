@@ -55,6 +55,24 @@ describe('pitfalls that lint blocks', () => {
   });
 });
 
+describe('stray doc comments', () => {
+  it('two in a row are reported, with the line of the first', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'docs-'));
+    try {
+      for (const d of ['scripts', 'src']) mkdirSync(join(dir, d));
+      cpSync(resolve('scripts/check-repo.mjs'), join(dir, 'scripts/check-repo.mjs'));
+      for (const f of ['CLAUDE.md', 'scripts/verify-smoke.mjs']) writeFileSync(join(dir, f), '');
+      mkdirSync(join(dir, 'docs')); writeFileSync(join(dir, 'docs/QUEUE.md'), '');
+      writeFileSync(join(dir, 'src/good.ts'), '/** One. */\nconst a = 1;\n/** Two. */\nconst b = 2;\n');
+      writeFileSync(join(dir, 'src/bad.ts'), 'let x;\n/** The boat. */\n/** The stick. */\nfunction stick() {}\n');
+      let said = '';
+      try { execFileSync('node', ['scripts/check-repo.mjs'], { cwd: dir, stdio: 'pipe' }); } catch (e) { said = String((e as { stderr: unknown }).stderr); }
+      expect(said).toContain('src/bad.ts:2: a doc comment with no code under it. ROOT CAUSE');
+      expect(said).not.toContain('good.ts');
+    } finally { rmSync(dir, { recursive: true }); }
+  });
+});
+
 describe('retired screenshots in the feature queue', () => {
   /** What check-repo says about a queue of two built specs, each asking for one picture the smoke run doesn't take. */
   const missing = (firstSays: string, secondSays: string): string => {

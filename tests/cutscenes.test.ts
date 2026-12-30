@@ -1,7 +1,7 @@
 // Spec 06 (docs/specs/06-storyline-cutscenes-and-truck-studio.md): the three story scenes, when they play, and the replay list.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import v13Save from './fixtures/save-v13.json';
-import { fakeScene } from './fakeScene';
+import { fakeScene, texturesIn } from './fakeScene';
 import { secretsIn, stringsIn } from './secretWords';
 import { SAVE_KEY } from '../src/config/gameConfig';
 import { CUTSCENES, CUTSCENE_ORDER, LETTER_LINES, MARKET, SKIP_GRACE_SEC, type CutsceneId } from '../src/config/storyData';
@@ -12,7 +12,11 @@ import { SaveSystem } from '../src/state/SaveSystem';
 import { AFTER, beatsOf, beginRun, buyLocation, continueTo, CutscenePlayer, fisherReady, listingPrice, sceneSec, stageAt, unlockedScenes, type PropId } from '../src/systems/Cutscene';
 import * as boatArt from '../src/ui/boatArt';
 import { paintProp, PROP_ART } from '../src/ui/story/propArt';
+import { storyStill } from '../src/ui/story/still';
 import { StoryStage } from '../src/ui/story/storyStage';
+import { TruckPaint } from '../src/ui/paint/truckPaint';
+import * as truckPicture from '../src/ui/truck/truckPicture';
+import { truckKey } from '../src/ui/truck/truckPixels';
 import { StorySet } from '../src/render3d/screens/story';
 
 vi.mock('../src/ui/boatArt', async (load) => { const real = await load<typeof boatArt>(); return { ...real, paintStick: vi.fn(real.paintStick) }; });
@@ -121,6 +125,51 @@ describe('what is on stage', () => {
       }
       expect(set.scene.children.filter((o) => o.visible && o.userData.prop).map((o) => o.name).sort()).toEqual(m.props.filter((p) => p.alpha > 0).map((p) => p.key).sort());
     }
+  });
+
+  it('actions keep to their beats: the scissors, the lanterns and the sale', () => {
+    const start = (id: CutsceneId, beat: string) => beatsOf(id).find((b) => b.id === beat)!.from;
+    const frame = (id: CutsceneId, t: number, key: string) => stageAt(id, t).props.find((p) => p.key === key)!.frame;
+    for (const [id, beat, key] of [['ribbon', 'snip', 'scissors'], ['ribbon', 'lamps', 'house']] as const) {
+      expect(frame(id, start(id, beat) + 0.01, key), beat).not.toBe(frame(id, start(id, beat) - 0.01, key));
+    }
+    expect(frame('truck', start('truck', 'buy'), 'phone')).toContain('open');
+    expect(frame('truck', start('truck', 'delivery') - 0.01, 'phone')).not.toContain('open');
+  });
+
+  it('a painted truck is still delivered rusty, and stands painted at the opening', () => {
+    beginRun(state);
+    const paint = new TruckPaint(null);
+    paint.restoreAll();
+    paint.save(state);
+    const painted = truckKey(state.truckLook), rusty = truckKey(null);
+    expect(painted).not.toBe(rusty);
+    for (const [id, wears] of [['truck', rusty], ['ribbon', painted]] as const) {
+      const flat = fakeScene(), stage = new StoryStage(flat.scene, id, skin()), set = new StorySet();
+      set.mount({ id, ...skin() });
+      for (const m of moments(id)) { stage.show(m); set.show(m); }
+      expect(flat.textures.filter((t) => t.startsWith(`story-${id}-truck`)), id).toEqual([`story-${id}-truck-${wears}`]);
+      expect(texturesIn(set.scene.getObjectByName('truck')!).join(), id).toContain(wears);
+      expect(texturesIn(set.scene.getObjectByName('truck')!).join(), id).not.toContain(wears === rusty ? painted : rusty);
+      const look = vi.spyOn(truckPicture, 'truckCanvas');
+      storyStill(id, skin());
+      expect(look.mock.calls.map(([l]) => truckKey(l)), id).toEqual([wears]);
+      look.mockRestore();
+    }
+  });
+
+  it('the letter is written again when its font arrives late, in 2D and in 3D', () => {
+    const flat = fakeScene(), stage = new StoryStage(flat.scene, 'intro', skin()), set = new StorySet(), at = stageAt('intro', 4);
+    set.mount({ id: 'intro', ...skin() });
+    const wrote: string[] = [], ctx = document.createElement('canvas').getContext('2d')!;
+    (ctx as unknown as { fillText: unknown }).fillText = (s: string) => wrote.push(s);
+    try {
+      stage.show(at); set.show(at); stage.show(at); set.show(at);
+      expect(wrote).toEqual([...LETTER_LINES, ...LETTER_LINES]);
+      wrote.length = 0;
+      stage.repaint(); set.repaint(); stage.show(at); set.show(at);
+      expect(wrote).toEqual([...LETTER_LINES, ...LETTER_LINES]);
+    } finally { delete (ctx as unknown as { fillText?: unknown }).fillText; }
   });
 
   it('the intro\'s stick is the Lv.1 rod, drawn with its own art', () => {

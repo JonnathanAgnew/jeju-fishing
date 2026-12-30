@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { CutsceneId, StoryShot } from '../../config/storyData';
 import { stageAt, type Prop, type PropId, type Stage } from '../../systems/Cutscene';
-import { paintProp, PROP_ART, type Skin } from '../../ui/story/propArt';
+import { paintProp, PROP_ART, skinFor, type Skin } from '../../ui/story/propArt';
 import { HORIZON, paintShot, shotWidth, SUN } from '../../ui/story/sceneryArt';
 import type { PhaserView } from '../backdrop';
 import { box, contactShadow, darkWood, deck, halo, Lantern, lightRig, piling, pixTex, RIGS, type RigPreset, rigWater, rimLit, tex, wire } from '../kit3d';
@@ -61,7 +61,7 @@ class Lens {
 const blank = (id: PropId): Canvas => { const a = PROP_ART[id]; return makeCanvas(Math.round(a.w * a.density), Math.round(a.h * a.density), () => undefined); };
 
 /** One prop on stage. */
-interface Actor { o: THREE.Object3D; pose(p: Prop, lens: Lens): void; free?(): void }
+interface Actor { o: THREE.Object3D; pose(p: Prop, lens: Lens): void; free?(): void; /** Paint the picture again on the next pose. */ stale?(): void }
 
 /** A painted prop as a standing card, turning about its middle. */
 function card(id: PropId, skin: Skin, glow: number): Actor {
@@ -70,7 +70,7 @@ function card(id: PropId, skin: Skin, glow: number): Actor {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.castShadow = true;
   let shown: string | null = null;
   return {
-    o: m,
+    o: m, stale() { shown = null; },
     pose(p, lens) {
       if (shown !== p.frame) { paintProp(id, p.frame, skin, canvas); map.needsUpdate = true; shown = p.frame; }
       const { at, unit } = lens.ground(p.x, p.y), k = unit * p.scale;
@@ -87,7 +87,7 @@ function held(id: PropId, skin: Skin, color = 0xffffff): Actor {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat); m.renderOrder = 20;
   let shown: string | null = null;
   return {
-    o: m,
+    o: m, stale() { shown = null; },
     pose(p, lens) {
       if (shown !== p.frame) { paintProp(id, p.frame, skin, canvas); map.needsUpdate = true; shown = p.frame; }
       const depth = 6, unit = (depth * 2) / FOCAL;
@@ -162,7 +162,7 @@ export class StorySet extends ScreenSet<StoryState> {
   constructor() { super('sunset'); }
 
   mount(s: StoryState): void {
-    this.id = s.id; this.skin = s; this.grade.blur = 0.45; this.grade.bloom = 0.22;
+    this.id = s.id; this.skin = skinFor(s.id, s); this.grade.blur = 0.45; this.grade.bloom = 0.22;
     this.rig = lightRig(this.scene, 'sunset', { area: 16, at: new THREE.Vector3(0, 0, -2) });
     this.water = this.add(rigWater('sunset', { w: 380, d: 300, z: -100 }));
     this.sun.material.fog = false; this.add(this.sun);
@@ -171,6 +171,9 @@ export class StorySet extends ScreenSet<StoryState> {
     if (s.id === 'truck') this.peaks({ hallasan: [-22, -88], seongsan: [22, -62], tint: 0x5e4274, near: 0x4a3462 });
     this.show(stageAt(s.id, 0));
   }
+
+  /** Paint every flat prop again. */
+  repaint(): void { for (const a of this.actors.values()) a.stale?.(); }
 
   /** Put a moment on stage. */
   show(s: Stage): void {

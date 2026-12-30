@@ -2,6 +2,7 @@
 // (render3d/screens/story.ts) stands them up or builds the real thing in their place. Sizes are in stage units (240x135),
 // each prop stands on the middle of its canvas's bottom row, and frames are the words systems/Cutscene.ts uses.
 import type { CatCosmetics } from '../../config/catCosmeticsData';
+import type { CutsceneId } from '../../config/storyData';
 import { TRUCK_PIC } from '../../config/truckStudioData';
 import type { PropId } from '../../systems/Cutscene';
 import type { AvatarSettings } from '../../state/GameState';
@@ -19,6 +20,8 @@ import { paintPage, paintPhone } from './paperArt';
 
 /** Whose story it is. */
 export interface Skin { avatar: AvatarSettings; cat: CatCosmetics; truck: TruckLook | null }
+/** The truck is always delivered as it was that day, rust and all, however it is painted since. */
+export const skinFor = (id: CutsceneId, skin: Skin): Skin => (id === 'truck' ? { ...skin, truck: null } : skin);
 export interface PropArt { w: number; h: number; /** Pixels per stage unit. */ density: number; draw(ctx: Ctx, frame: string, skin: Skin): void }
 
 type Px = (c: string, x: number, y: number, w?: number, h?: number) => void;

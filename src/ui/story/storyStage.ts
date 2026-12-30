@@ -4,10 +4,10 @@ import type { CutsceneId, StoryShot } from '../../config/storyData';
 import { type Prop, type Stage, STAGE } from '../../systems/Cutscene';
 import { addHiResTexture } from '../hires';
 import { truckKey } from '../truck/truckPixels';
-import { paintProp, PROP_ART, type Skin } from './propArt';
+import { paintProp, PROP_ART, skinFor, type Skin } from './propArt';
 import { HORIZON, paintShot, SUN } from './sceneryArt';
 
-interface Card { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; frame: string }
+interface Card { img: Phaser.GameObjects.Image; tex: Phaser.Textures.CanvasTexture; frame: string | null }
 
 export class StoryStage {
   readonly root: Phaser.GameObjects.Container;
@@ -16,7 +16,10 @@ export class StoryStage {
   private glints: Phaser.GameObjects.Graphics;
   private keys: string[] = [];
 
-  constructor(private scene: Phaser.Scene, private id: CutsceneId, private skin: Skin) {
+  private skin: Skin;
+
+  constructor(private scene: Phaser.Scene, private id: CutsceneId, skin: Skin) {
+    this.skin = skinFor(id, skin);
     this.root = scene.add.container(0, 0);
     this.glints = scene.add.graphics();
     this.root.add(this.glints);
@@ -61,6 +64,9 @@ export class StoryStage {
       g.fillStyle(0xfff6d0, a * 0.8).fillRect(sun.x + Math.sin(i * 5.1) * sun.r * (0.4 + d) - w / 2, top + d * (Math.min(shotFoot(s.shot), STAGE.h) - top), w, 0.5);
     }
   }
+
+  /** Paint every prop again the next time it shows. */
+  repaint(): void { for (const c of this.cards.values()) c.frame = null; }
 
   destroy(): void {
     this.root.destroy();

@@ -275,7 +275,6 @@ async function grillJourney({ page, scene, shot, click, url }) {
   check(served.accuracy === 1 && served.payout > 0, `A perfect plate scored ${served.accuracy} and paid $${served.payout}.`);
 }
 
-/** v8 save: buy the truck and the Smoothie Station, pick the truck for tonight and serve one perfect Po'Boy. */
 /** Stop the game with a story scene `sec` into itself, take its picture and carry on. */
 async function storyShot({ page, shot }, name, sec) {
   await page.waitForFunction((at) => {
@@ -321,10 +320,23 @@ async function paintTruck({ page, scene, click }) {
 
 /** New Game with a save in place: the opening scene, skipped, then the new fisher and the first morning. */
 async function storyJourney({ page, scene, shot, click, url }) {
+  // The handwriting arrives only once the letter is already up, as it does on a slow connection.
+  const pen = readFileSync(`dist/assets/${readdirSync('dist/assets').find((f) => /\.woff2$/.test(f))}`).toString('base64');
+  let arrive;
+  const late = new Promise((ok) => { arrive = ok; });
+  await page.route(/family=Gaegu/, async (r) => { await late; await r.fulfill({ status: 200, contentType: 'text/css', body: `@font-face{font-family:Gaegu;font-weight:700;src:url(data:font/woff2;base64,${pen}) format("woff2")}` }); });
   await page.goto(url);
   await scene('Title');
   await click('New Game');
-  await storyShot({ page, shot }, 'story-letter', 4.3);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cutscene'); if (!s.scene.isActive() || s.player.clock < 3.6) return false; globalThis.__game.loop.sleep(); return true; }, null, { polling: 'raf' });
+  const letter = () => page.evaluate(() => globalThis.__game.textures.get('story-intro-page').getSourceImage().toDataURL());
+  const plain = await letter();
+  arrive();
+  await page.waitForFunction(() => [...document.fonts].some((f) => /Gaegu/.test(f.family) && f.status === 'loaded'));
+  await page.evaluate(() => globalThis.__game.loop.wake());
+  await page.waitForFunction((was) => globalThis.__game.textures.get('story-intro-page').getSourceImage().toDataURL() !== was, plain, { timeout: 5000 })
+    .catch(() => { throw new Error("The letter stayed in the stand-in font after its handwriting arrived. ROOT CAUSE: it is painted once, on a canvas, and a late font doesn't repaint it. FIX: CutsceneScene must call repaint() from onPenFont()."); });
+  await storyShot({ page, shot }, 'story-letter', 4.6);
   await storyShot({ page, shot }, 'story-stick', 10.6);
   await click('Skip');
   await scene('AvatarCustomize');
@@ -341,6 +353,7 @@ async function storyJourney({ page, scene, shot, click, url }) {
   check(JSON.stringify(run) === '[1,["intro"],false]', `A new game started as [day, scenes seen, truck] = ${JSON.stringify(run)}, expected [1,["intro"],false].`);
 }
 
+/** v8 save: buy the truck, watch it arrive, paint it, add the Smoothie Station and serve one perfect Po'Boy. */
 async function truckJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
   await page.goto(url);

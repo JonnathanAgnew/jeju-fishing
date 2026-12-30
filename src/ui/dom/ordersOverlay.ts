@@ -6,7 +6,7 @@
 import type Phaser from 'phaser';
 import type { NoteBox } from '../orders/boardArt';
 import { money } from '../widgets';
-import { loadPenFont, PEN_FONT_HREF, penFontReady } from './penFont';
+import { loadPenFont, onPenFont } from './penFont';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './ordersOverlay.css';
 
@@ -51,9 +51,7 @@ export class OrdersOverlay {
     this.board = h('main', { class: 'od-board' }, ...this.notes);
     this.layer.append(this.board, head, this.leave);
     // Offline the fallback face runs wider, so the notes use a smaller size until the pen font is in.
-    const penReady = () => { void penFontReady().then((ok) => this.layer.classList.toggle('has-pen', ok)); };
-    penReady();
-    document.querySelector(`link[href="${PEN_FONT_HREF}"]`)?.addEventListener('load', penReady, { once: true });
+    onPenFont((ready) => this.layer.classList.toggle('has-pen', ready));
   }
 
   render(v: OrdersView): void {

@@ -38,6 +38,21 @@ export const CUTSCENES: Record<CutsceneId, CutsceneDef> = {
     ],
   },
 };
+/** When things happen inside a beat, in seconds from its start. */
+export const CUES = {
+  /** The thumb pushing the feed up, from and to: once past each joke post. */
+  flicks: [[1.15, 1.5], [2.5, 2.95]],
+  /** In the buy beat: the press, and the Sold stamp. */
+  tap: 0.5, sold: 1,
+  /** In the delivery beat: the truck has rolled to a stop, and the hatch drops. */
+  parked: 2.6, hatch: 2.95,
+  /** In the snip beat: the ribbon parts. */
+  part: 0.35,
+  /** In the lamps beat: seconds from one lantern to the next. */
+  lampEvery: 0.4,
+  /** In the parked beat: the chefs stop clapping. */
+  hush: 0.6,
+};
 /** The order they happen in, and the order the replay list shows them. */
 export const CUTSCENE_ORDER: readonly CutsceneId[] = ['intro', 'truck', 'ribbon'];
 

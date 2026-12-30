@@ -1,6 +1,6 @@
 // The story scenes as a clock: which beat is up, and where every prop stands. The 2D stage and the 3D set both draw
 // what stageAt() returns, so they can't drift apart. Also when a scene plays, and which ones the replay list holds.
-import { CUTSCENES, CUTSCENE_ORDER, FADE_IN_SEC, SKIP_GRACE_SEC, type CutsceneId, type StoryShot } from '../config/storyData';
+import { CUES, CUTSCENES, CUTSCENE_ORDER, FADE_IN_SEC, SKIP_GRACE_SEC, type CutsceneId, type StoryShot } from '../config/storyData';
 import { TRUCK } from '../config/truckData';
 import type { GameState } from '../state/GameState';
 import { buyTruck } from './FoodTruck';
@@ -67,12 +67,11 @@ const shore = (t: number): Prop[] => [
   prop('gull', 176 + t * 4, 74, { key: 'gull-2', up: 36, scale: 0.75, frame: String(Math.floor(t * 4 + 1) % 2) }),
 ];
 
-/** Seconds into the room at which the phone moves on, and which post it lands on: 0 and 1, then the truck. */
-const FLICKS = [[1.15, 1.5], [2.5, 2.95]];
-const TAP = 7.5, SOLD = 8;
+const startOf = (scene: CutsceneId, beat: string): number => beatsOf(scene).find((b) => b.id === beat)!.from;
+const TAP = startOf('truck', 'buy') + CUES.tap, SOLD = startOf('truck', 'buy') + CUES.sold;
 
 function roomProps(t: number): Prop[] {
-  const at = FLICKS.reduce((s, [a, b]) => s + ease(seg(t, a, b)), 0), flicking = FLICKS.some(([a, b]) => t > a - 0.12 && t < b);
+  const at = CUES.flicks.reduce((s, [a, b]) => s + ease(seg(t, a, b)), 0), flicking = CUES.flicks.some(([a, b]) => t > a - 0.12 && t < b);
   const thumb = t > TAP - 0.5 && t < SOLD ? (t > TAP && t < TAP + 0.2 ? 'tap' : 'buy') : flicking ? 'flick' : 'rest';
   return [
     prop('lantern', 92, 118, { up: 66 }),
@@ -83,27 +82,28 @@ function roomProps(t: number): Prop[] {
   ];
 }
 
-const HATCH = 2.95;
+/** How far along its way in the truck is, `t` seconds into the delivery. */
+const rollTo = (t: number) => clamp01(1 - (1 - seg(t, 0, CUES.parked)) ** 1.7);
 function pierProps(t: number): Prop[] {
   // It lurches: a cough, a roll, a cough. Then it stops with a sigh and the hatch gives way.
-  const k = seg(t, 0, 2.6), roll = clamp01(1 - (1 - k) ** 1.7 + Math.sin(k * Math.PI * 5) * 0.018 * (1 - k));
-  const x = Math.round(lerp(-72, 104, roll)), moving = k < 1, drop = seg(t, HATCH, HATCH + 0.16);
+  const k = seg(t, 0, CUES.parked), roll = clamp01(rollTo(t) + Math.sin(k * Math.PI * 5) * 0.018 * (1 - k));
+  const x = Math.round(lerp(-72, 104, roll)), moving = k < 1, drop = seg(t, CUES.hatch, CUES.hatch + 0.16);
   const props = [
     prop('truck', x, 120, { up: moving && Math.floor(t * 9) % 3 === 0 ? 1 : drop > 0 && drop < 1 ? 1 : 0, frame: drop >= 1 ? 'open' : drop > 0 ? 'half' : 'shut' }),
-    prop('me', 200, 122, { frame: t > HATCH + 0.2 ? 'cheer' : `idle${Math.floor(t * 1.8) % 2}`, flip: true }),
-    prop('pal', 222, 125, { frame: t > HATCH ? 'perk' : 'sit', flip: true }),
+    prop('me', 200, 122, { frame: t > CUES.hatch + 0.2 ? 'cheer' : `idle${Math.floor(t * 1.8) % 2}`, flip: true }),
+    prop('pal', 222, 125, { frame: t > CUES.hatch ? 'perk' : 'sit', flip: true }),
   ];
   // Smoke from the back, thickest when it coughs, and paint coming off along the way.
   for (let i = 0; i < 7; i++) {
     const born = i * 0.42, age = t - born;
     if (age < 0 || age > 1.3) continue;
-    const from = lerp(-72, 104, clamp01(1 - (1 - seg(born, 0, 2.6)) ** 1.7)) - 66;
+    const from = lerp(-72, 104, rollTo(born)) - 66;
     props.push(prop('puff', from - age * 9, 120, { key: `puff-${i}`, up: 6 + age * 15, scale: 1, frame: String(Math.min(3, Math.floor(age * 3.2))), alpha: 1 - age / 1.3 }));
   }
   for (let i = 0; i < 6; i++) {
     const born = 0.5 + i * 0.44, age = t - born;
     if (age < 0) continue;
-    const from = lerp(-72, 104, clamp01(1 - (1 - seg(born, 0, 2.6)) ** 1.7)) - 40 + ((i * 37) % 80), fall = Math.max(0, 24 + (i % 3) * 6 - age * 30);
+    const from = lerp(-72, 104, rollTo(born)) - 40 + ((i * 37) % 80), fall = Math.max(0, 24 + (i % 3) * 6 - age * 30);
     props.push(prop('flake', from + (fall > 0 ? Math.sin(age * 9 + i) * 2 : 0), 121 + (i % 3), { key: `flake-${i}`, up: fall, frame: String(i % 3), turn: fall > 0 ? age * 6 : 0 }));
   }
   return props;
@@ -111,11 +111,11 @@ function pierProps(t: number): Prop[] {
 
 /** The restaurant's door, where the ribbon hangs, and the row of chefs beside it. */
 const DOOR_X = 50, CHEF_X = [84, 97, 110, 123];
-const WALK_UP = 3, SNIP = 5, FALL = 0.35, LAMPS = 7;
+const WALK_UP = startOf('ribbon', 'chefs'), SNIP = startOf('ribbon', 'snip'), PART = SNIP + CUES.part, LAMPS = startOf('ribbon', 'lamps'), HUSH = startOf('ribbon', 'parked') + CUES.hush;
 function houseProps(t: number): Prop[] {
-  const walk = seg(t, 0, WALK_UP - 0.4), arrived = walk >= 1, cut = t >= SNIP + FALL, fall = seg(t, SNIP + FALL, SNIP + FALL + 0.9), clap = t > SNIP + FALL && t < 9.6;
+  const walk = seg(t, 0, WALK_UP - 0.4), arrived = walk >= 1, cut = t >= PART, fall = seg(t, PART, PART + 0.9), clap = t > PART && t < HUSH;
   const x = lerp(-14, DOOR_X - 24, ease(walk)), y = lerp(130, 121, ease(walk));
-  const lit = Math.max(0, Math.min(4, Math.floor((t - LAMPS) / 0.4) + 1)), bite = t >= SNIP && !cut;
+  const lit = Math.max(0, Math.min(4, Math.floor((t - LAMPS) / CUES.lampEvery) + 1)), bite = t >= SNIP && !cut;
   const props = [
     prop('house', DOOR_X, 113, { frame: String(lit) }),
     prop('ribbon', DOOR_X, 117, { up: 9, frame: cut ? `cut${Math.min(3, Math.floor(fall * 4))}` : 'whole' }),
@@ -125,7 +125,7 @@ function houseProps(t: number): Prop[] {
     prop('palm', 262, 124, { key: 'palm-near' }),
     prop('gull', 150 + t * 3, 80, { key: 'gull-1', up: 56, frame: String(Math.floor(t * 4) % 2) }),
     prop('pal', x - 21, y + 1, { frame: arrived ? (cut ? 'perk' : 'sit') : `trot${stride(t) % 2}` }),
-    prop('me', x, y, { frame: arrived ? (cut && t < 9.6 ? 'cheer' : `idle${Math.floor(t * 1.8) % 2}`) : `walk${stride(t)}` }),
+    prop('me', x, y, { frame: arrived ? (cut && t < HUSH ? 'cheer' : `idle${Math.floor(t * 1.8) % 2}`) : `walk${stride(t)}` }),
     prop('scissors', x + 13, y + 1, { up: arrived ? 10 : 6, turn: arrived ? 0 : -0.5, frame: bite ? 'shut' : 'wide' }),
   ];
   return props;

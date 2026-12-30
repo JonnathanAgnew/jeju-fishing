@@ -87,13 +87,6 @@ function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string
 /** Blank color per rod level (1 = Stick & String's driftwood brown). */
 export const ROD_COLORS = [0x8a6a3a, 0xc8a060, 0xe8e0c8, 0x4a4352, 0x2c3a6a, 0xd4a83a];
 
-/**
- * A boat sitting on the water. Origin = hull center at the waterline. It bobs on its own (call
- * setBobbing(false) to freeze it), draws an animated foam line, and can carry the avatar.
- *
- * Layers inside the bobbing rig: back (cabin, coolers, motor) -> rider -> front (hull side, decal)
- * -> deck lights -> rod. The foam line sits outside the rig so it stays on the water.
- */
 /** Stick & String, the Lv.1 rod: a crooked branch with a knotted string at the tip (no reel). */
 export function paintStick(g: Phaser.GameObjects.Graphics, b: Point, tip: Point): void {
   const n = Math.max(Math.abs(tip.x - b.x), Math.abs(tip.y - b.y));
@@ -108,6 +101,13 @@ export function paintStick(g: Phaser.GameObjects.Graphics, b: Point, tip: Point)
   g.fillStyle(0xe8e0c8, 1).fillRect(tip.x - 1, tip.y, 2, 1); // knot of string at the tip
 }
 
+/**
+ * A boat sitting on the water. Origin = hull center at the waterline. It bobs on its own (call
+ * setBobbing(false) to freeze it), draws an animated foam line, and can carry the avatar.
+ *
+ * Layers inside the bobbing rig: back (cabin, coolers, motor) -> rider -> front (hull side, decal)
+ * -> deck lights -> rod. The foam line sits outside the rig so it stays on the water.
+ */
 export class BoatView extends Phaser.GameObjects.Container {
   look: BoatLook;
   /** Bobbing sub-container; children of the boat that should ride the waves go in here. */

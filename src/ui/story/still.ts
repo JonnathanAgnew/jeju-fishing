@@ -2,7 +2,7 @@
 // ribbon's picture wears the truck's paint of today.
 import type { CutsceneId } from '../../config/storyData';
 import { STAGE, stageAt } from '../../systems/Cutscene';
-import { paintProp, PROP_ART, type Skin } from './propArt';
+import { paintProp, PROP_ART, skinFor, type Skin } from './propArt';
 import { paintShot } from './sceneryArt';
 
 /** Canvas pixels per stage unit. */
@@ -10,7 +10,8 @@ const D = 2;
 /** The second each scene is remembered by. */
 const MOMENT: Record<CutsceneId, number> = { intro: 2.2, truck: 12.6, ribbon: 5.8 };
 
-export function storyStill(id: CutsceneId, skin: Skin): HTMLCanvasElement {
+export function storyStill(id: CutsceneId, look: Skin): HTMLCanvasElement {
+  const skin = skinFor(id, look);
   const c = document.createElement('canvas'), s = stageAt(id, MOMENT[id]), ctx = c.getContext('2d')!;
   c.width = STAGE.w * D; c.height = STAGE.h * D;
   c.dataset.scene = id;
