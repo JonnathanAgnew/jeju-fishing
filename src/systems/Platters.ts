@@ -43,7 +43,7 @@ export class Platter<O, W = null> {
 }
 
 /** A guest at any location: `order` is the dish being made for them now. */
-export interface TableGuest<O, W = null> { order: O; platter: Platter<O, W> | null; }
+export interface TableGuest<O, W = null> { order: O; platter?: Platter<O, W> | null; }
 
 /** Turn a guest's table to dish i. */
 export function turnTo<O, W>(guest: TableGuest<O, W>, i: number): boolean {

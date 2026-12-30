@@ -16,6 +16,7 @@ import { audio } from '../systems/AudioManager';
 import { drinkById, type DrinkOrder } from '../systems/Bar';
 import { recordPlate } from '../systems/JournalSystem';
 import { SushiNight, guideLines, orderText, slashFrom, slashX, type Point, type ServedSushi, type Slash, type SushiOrder } from '../systems/SushiCounter';
+import { FESTIVAL_HINT, festivalNight, platterView, type FestivalNight } from '../ui/festival/festivalNight';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, onKeyUp, text, type TextOpts } from '../ui/widgets';
@@ -77,6 +78,7 @@ export class SushiScene extends Phaser.Scene {
   /** 2D scenery, hidden while the 3D set is up. */
   private flatArt: Phaser.GameObjects.GameObject[] = [];
   private set3d: BackdropHandle<SushiSetState, SushiBackdrop3D> | null = null;
+  private festival: FestivalNight | null = null;
   private ui: SushiOverlay | null = null;
   private pause: PauseMenu | null = null;
   /** Tonight's service so far, eased so the sun never jumps. */
@@ -103,6 +105,7 @@ export class SushiScene extends Phaser.Scene {
     this.icons.clear();
     this.art = null;
     this.flatArt = [];
+    this.festival = null;
     this.set3d = null;
     this.ui = null;
     this.pause = null;
@@ -119,9 +122,8 @@ export class SushiScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
-    const { result, objects } = captureArt(this, () => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook }));
-    this.art = result;
-    this.flatArt = objects;
+    this.art = this.scenery(() => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook }));
+    this.festival = festivalNight(this, 'sushi', state.day, (build) => this.scenery(build));
 
     if (!this.night.total) {
       this.attach3d();
@@ -139,12 +141,20 @@ export class SushiScene extends Phaser.Scene {
     this.pause = new PauseMenu(this, () => !this.ending, this.ui!.pauseHost);
     this.attach3d();
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(300 + i * 160, () => this.seatNext(i));
+    if (this.night.queue.some((g) => g.platter)) this.flash(FESTIVAL_HINT, 'info', 4500);
+  }
+
+  /** Build 2D art that the 3D set replaces. */
+  private scenery<T>(build: () => T): T {
+    const { result, objects } = captureArt(this, build);
+    this.flatArt.push(...objects);
+    return result;
   }
 
   private attach3d(): void {
     this.set3d = attachBackdrop<SushiSetState, SushiBackdrop3D>(this, {
       module: SUSHI_3D,
-      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar, truck: state.truckLook }),
+      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar, truck: state.truckLook, festival: this.festival?.dress ?? null }),
       on3d: (on) => showArt(this, this.flatArt, !on),
     });
   }
@@ -231,6 +241,7 @@ export class SushiScene extends Phaser.Scene {
     this.ui = new SushiOverlay(this, {
       closeUp: () => this.finish(),
       ticket: (i) => this.select(i),
+      dish: (seat, i) => this.pickDish(seat, i),
       wipe: () => this.wipe(),
       style: (s) => this.style(s),
       part: (p) => this.part(p),
@@ -253,6 +264,7 @@ export class SushiScene extends Phaser.Scene {
         // A button with the focus takes Space and Enter for itself. onKey() stops Space, so it is pressed here.
         case 'Space': if (focused) focused.click(); else this.chop(); break;
         case 'Enter': if (!focused) this.serve(); break;
+        case 'KeyQ': this.nextDish(); break;
         case 'KeyF': this.wipe(); break;
         case 'KeyD': this.openBar(); break;
       }
@@ -284,6 +296,21 @@ export class SushiScene extends Phaser.Scene {
     audio.click();
     this.pick(i);
     this.hop(this.guests[i]);
+  }
+
+  /** Work on dish i of a platter. */
+  private pickDish(seat: number, i: number): void {
+    if (this.busy() || this.stroke || !this.night.seats[seat]) return;
+    if (this.selected !== seat) this.select(seat);
+    if (this.night.pickDish(seat, i)) { audio.click(); this.pick(seat); }
+  }
+
+  /** Q walks through the dishes still to make on the picked platter. */
+  private nextDish(): void {
+    const seat = this.seat(), p = seat < 0 ? null : this.night.seats[seat]!.platter;
+    if (!p) return;
+    const n = p.dishes.length, next = Array.from({ length: n }, (_, k) => (p.current + 1 + k) % n).find((i) => p.dishes[i].acc === null);
+    if (next !== undefined) this.pickDish(seat, next);
   }
 
   /** Work on seat i, with the keyboard's knife back in the middle. */
@@ -466,14 +493,14 @@ export class SushiScene extends Phaser.Scene {
     if (seat < 0) return;
     if (!this.night.ready(seat)) { this.flash(this.missing(seat), 'warn'); return; }
     this.drawCounter();
-    const drink = this.night.drinks[seat]?.order ?? null;
+    const drink = this.night.drinks[seat]?.order ?? null, last = (this.night.seats[seat]!.platter?.left ?? 1) === 1;
     const fly = this.plates[seat].snapshot().setDepth(35);
-    if (drink) fly.add(this.add.image(DRINK_DX, PLATE.h / 2 - 2, this.drinkKey(drink)).setOrigin(0.5, 1));
+    if (drink && last) fly.add(this.add.image(DRINK_DX, PLATE.h / 2 - 2, this.drinkKey(drink)).setOrigin(0.5, 1));
     const plate = this.night.serve(seat, { tightPack: state.tightPack })!;
     const { order } = plate.guest;
     const awards = recordPlate(plate.pay, plate.perfect, order.kind === 'sushi' ? order.fish.species : undefined);
     this.ui!.focused?.blur();
-    const next = [1, 2].map((k) => (seat + k) % MAX_SEATED_CUSTOMERS).find((i) => this.night.seats[i]);
+    const next = plate.more ? seat : [1, 2].map((k) => (seat + k) % MAX_SEATED_CUSTOMERS).find((i) => this.night.seats[i]);
     this.pick(next ?? -1);
 
     const v = this.guests[seat], sx = fly.x, sy = fly.y, tx = v.x, ty = GUEST_FEET_Y - 14;
@@ -486,19 +513,20 @@ export class SushiScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
+        if (plate.guest.platter && !plate.more && this.festival) this.flash(this.festival.platterDone(plate.platter), 'good', 2600);
         if (plate.drink > 0 && drink) this.popTip(tx, plate.drink, this.drinkKey(drink));
         showAwards(this, awards);
       },
     });
   }
 
-  /** Rating popup by the guest once the plate lands, then they leave and the next in line sits down. */
+  /** Rating popup by the guest once the plate lands. With their whole order out, they leave and the next in line sits down. */
   private ratePlate(seat: number, p: ServedSushi): void {
     const v = this.guests[seat];
     const mood = p.perfect ? 'Perfect!' : p.acc >= 0.85 ? 'Great' : p.acc >= 0.6 ? 'Nice' : p.acc >= 0.35 ? 'Hmm...' : 'Yikes';
     const color = p.acc >= 0.6 ? GLASS.mint : p.acc >= 0.35 ? GLASS.amber : GLASS.rose;
     const streak = p.streakBonus > 0 ? `\nstreak +${Math.round(p.streakBonus * 100)}%` : '';
-    const label = inked(this, 0, 0, `${mood} +${money(p.total - p.drink)}${streak}`, { origin: [0.5, 0.5], color, align: 1, bold: true });
+    const label = inked(this, 0, 0, `${mood} +${money(p.total - p.drink - p.platter)}${streak}`, { origin: [0.5, 0.5], color, align: 1, bold: true });
     const w = label.width + 12, ht = label.height + 5;
     const bg = this.add.graphics();
     glassPanel(bg, -w / 2, -ht / 2, w, ht, { tone: 'night', radius: Math.min(ht / 2, 6), alpha: 1.2 });
@@ -506,6 +534,7 @@ export class SushiScene extends Phaser.Scene {
     this.tweens.add({ targets: pop, y: 54, alpha: 0, duration: 1400, delay: 400, onComplete: () => pop.destroy() });
     audio.coin();
     if (p.perfect) this.perfectStamp(v.x, v.y - 30);
+    if (p.more) { this.hop(v); return; }
     this.tweens.add({
       targets: v, alpha: 0, x: v.x + 30, duration: 500, delay: 500,
       onComplete: () => { v.setVisible(false).setX(SEAT_X[seat]); this.time.delayedCall(500, () => this.seatNext(seat)); },
@@ -550,7 +579,7 @@ export class SushiScene extends Phaser.Scene {
     this.bar?.close();
     audio.stopLoops();
     const { night } = this;
-    state.unserved = night.queue.length + night.seats.filter(Boolean).length;
+    state.unserved = night.hungry;
     // Fish nobody has cut stay raw in the cooler for the Harbor's Special Orders board.
     state.cooler = night.leftovers();
     state.caught = [];
@@ -564,6 +593,7 @@ export class SushiScene extends Phaser.Scene {
     const set3d = this.set3d?.current;
     if (set3d) set3d.setLive(this.live());
     else this.art?.update(frozen ? 0 : dt, this.live());
+    if (!frozen) this.festival?.update(dt, !!set3d);
     if (!this.lit) return;
     if (frozen) { this.stroke = null; this.held.clear(); return; }
     this.night.update(dt);
@@ -679,7 +709,7 @@ export class SushiScene extends Phaser.Scene {
       order: orderText(guest),
       dish: o.kind === 'sushi' ? speciesById(o.fish.species).shortName : SMALL_PLATE.name,
       icons: [...new Set(fish.map((f) => fishTexture(f.species)))].map((k) => this.src(k, () => this.textures.getBase64(k))),
-      craving: state.isCraving(fish[0].tier),
+      craving: state.craves(fish[0]),
       facts: o.kind === 'small' ? [] : [
         { text: o.style, state: mark(p.style, o.style) },
         { text: `${o.cut}, ${p.slices.length}`, state: p.slices.every(Boolean) ? 'done' : 'todo' },
@@ -688,6 +718,10 @@ export class SushiScene extends Phaser.Scene {
       drink: mix && { icon: this.src(this.drinkKey(mix.order), () => drinkIcon(mix.order).toDataURL()), name: drinkById(mix.order.id).name, zeroProof: mix.order.zeroProof, done: mix.done },
       ready: this.night.ready(i),
       selected: i === this.selected,
+      platter: platterView(guest.platter, (d) => {
+        const key = fishTexture(d.fish.species);
+        return { name: speciesById(d.fish.species).shortName, icon: this.src(key, () => this.textures.getBase64(key)), started: d.work.wiped || d.work.slices.some(Boolean) };
+      }),
     };
   }
 
@@ -698,7 +732,7 @@ export class SushiScene extends Phaser.Scene {
     const p = night.plates[seat], mix = night.drinks[seat], step = night.step(seat)!;
     view.drink = !mix ? 'none' : mix.done ? 'done' : 'todo';
     view.ready = step === 'serve';
-    const toServe = mix && !mix.done ? `Now the ${drinkById(mix.order.id).name}` : 'Ready to serve';
+    const toServe = step === 'drink' && mix ? `Now the ${drinkById(mix.order.id).name}` : 'Ready to serve';
     if (!o) return { ...view, mode: 'small', say: `Small fish go out as they are. ${toServe}` };
     Object.assign(view, { style: p.style, laid: this.laid(seat), species: o.fish.species, finish: p.finish });
     if (step === 'slice') {

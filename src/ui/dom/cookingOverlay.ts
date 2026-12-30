@@ -13,6 +13,8 @@ import { JUICE_TIP, REEF_GARNISH_TIP } from '../../config/cookingData';
 import { SQUEEZE } from '../../config/fruitStandData';
 import { onUiScale } from '../uiScale';
 import type { TicketLight } from '../../systems/TicketLink';
+import { platterChips } from './platterChips';
+import type { PlatterChip } from '../festival/festivalNight';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -27,6 +29,7 @@ export interface CookingHandlers {
   season(i: number): void;
   topping(i: number): void;
   ticket(i: number): void;
+  dish(seat: number, i: number): void;
   garnish(): void;
   juicer(): void;
 }
@@ -45,6 +48,8 @@ export interface TicketView {
   status: string;
   state: 'waiting' | 'cooking' | 'ready';
   light: TicketLight;
+  /** A festival platter's dishes, or null for a single order. */
+  platter: PlatterChip[] | null;
 }
 
 export interface TopView { night: number; rating: number; earned: string; fishLeft: number; streak: number; streakPct: number; }
@@ -268,6 +273,7 @@ export class CookingOverlay {
     el.paper.replaceChildren(
       h('div', { class: 'cook-ticket__head' },
         h('span', { class: 'cook-ticket__guest' }, t.guest),
+        t.platter && platterChips(t.platter, (d) => this.on.dish(i, d)),
         t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
       h('div', { class: 'cook-ticket__fish' }, t.fish),
       wants,
