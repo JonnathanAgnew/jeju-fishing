@@ -3,6 +3,7 @@
 // This is the only file that touches localStorage (enforced by eslint.config.js): device settings such as
 // UI scale, mutes and graphics mode go through readPref() / writePref().
 import { SAVE_KEY } from '../config/gameConfig';
+import { LEGENDARIES } from '../config/fishData';
 import { SHRIMP } from '../config/truckData';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
 import { GameState, SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
@@ -75,6 +76,7 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v14 -> v15: adds the trophy wall, painted hulls and the flag. Legendaries already landed go up with their record weight.
  * v13 -> v14: adds the story scenes seen and the truck's paint. fromSave() leaves the truck weathered.
  * v12 -> v13: adds `oldBox`. Nothing moves: fromSave() starts it shut, and the next Harbor visit checks it.
  * v11 -> v12: adds the Pier Sunset Restaurant and its Full Bar. Nothing moves: fromSave() starts with neither owned.
@@ -135,6 +137,14 @@ export function migrate(raw: unknown): SaveData {
   // v12 -> v13: `oldBox` is new. Nothing moves: a missing one means shut.
   // v13 -> v14: a location already owned counts as having had its scene, so nobody is interrupted on their next visit.
   if (version < 14) d.scenesSeen = ['intro', ...(d.truckOwned === true ? ['truck' as const] : []), ...(d.sushiOwned === true ? ['ribbon' as const] : [])];
+  // v14 -> v15: the wall starts from the logbook's record weights. No day was kept for them.
+  if (version < 15) {
+    d.legendRecords = {};
+    for (const { id } of LEGENDARIES) {
+      const weight = Number(d.journal?.stats?.[id]?.maxWeightKg) || 0;
+      if (weight > 0) d.legendRecords[id] = { weight, day: null };
+    }
+  }
   d.version = SAVE_VERSION;
   return d;
 }
