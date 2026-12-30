@@ -195,10 +195,10 @@
 }
 /* ---------- Sliders (Music / Sound / Ambience) ----------------------------------------------------- */
 .g-slider { gap: 0.7em; padding: 0.32em 0.2em; }
-.g-slider .g-row__label { flex: none; width: 6em; text-align: left; }
-.g-slider__value { flex: none; width: 2.3em; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.g-slider .g-row__label { flex: none; min-width: 6em; text-align: left; }
+.g-slider__value { flex: none; min-width: 2.3em; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 .g-slider__input {
-  appearance: none; flex: 1; min-width: 0; height: 1.36em; margin: 0; background: none; cursor: pointer; border-radius: 999px;
+  appearance: none; flex: 1; min-width: 4em; height: 1.36em; margin: 0; background: none; cursor: pointer; border-radius: 999px;
 }
 .g-slider__input::-webkit-slider-runnable-track {
   height: 0.5em; border-radius: 999px; border: 1px solid var(--glass-rim);
