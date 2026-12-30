@@ -33,6 +33,7 @@ import { SmoothieStationArt, smoothieCup, smoothieCupTexture } from '../ui/truck
 import { WindowSash } from '../ui/truck/windowSash';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { TruckBackdrop3D } from '../render3d/TruckBackdrop3D';
+import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { TruckOverlay, hexCss, mountTruckEmptyNight, type TruckTicketView } from '../ui/dom/truckOverlay';
 import { SmoothieOverlay } from '../ui/dom/smoothieOverlay';
 
@@ -40,6 +41,8 @@ const TRUCK_3D = backdropModule<TruckSetState>(() => import('../render3d/TruckBa
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
 const BOARD_CY = BOARD.y + BOARD.h / 2;
+/** The steel sill under the window, where the cat sits. */
+const SILL_Y = 117;
 /** The longest frame the night advances by, in seconds. A press can't be later than this after its frame either. */
 const MAX_DT = 0.05;
 /** Seconds the finished batch is shown before the window opens. */
@@ -92,6 +95,7 @@ export class FoodTruckScene extends Phaser.Scene {
   private lit = false;
   private ending = false;
   private finished = false;
+  private cat!: NightCat;
 
   constructor() { super('FoodTruck'); }
 
@@ -142,6 +146,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (jug) this.station = this.scenery(() => new SmoothieStationArt(this, jug));
 
     if (!this.night.total) {
+      this.makeCat();
       this.attach3d();
       mountTruckEmptyNight(this, () => this.finish());
       return;
@@ -149,6 +154,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.lit = true;
     this.setup.k = 1;
     this.makeSeats();
+    this.makeCat();
     this.makeBoards();
     this.makeBin();
     this.makeUi();
@@ -173,10 +179,10 @@ export class FoodTruckScene extends Phaser.Scene {
     this.set3d = attachBackdrop<TruckSetState, TruckBackdrop3D>(this, {
       module: TRUCK_3D,
       state: () => ({
-        live: this.live(), cat: state.catCosmetics, truck: state.truckLook,
+        live: this.live(), cat: this.cat.stage, truck: state.truckLook,
         smoothie: this.jug && { fruit: this.jug.fruit, mix: this.jug.mix ?? null, level: jugLevel(this.jug) },
       }),
-      on3d: (on) => showArt(this, this.flatArt, !on),
+      on3d: (on) => { this.cat.set3d(on); showArt(this, this.flatArt, !on); },
     });
   }
 
@@ -194,6 +200,20 @@ export class FoodTruckScene extends Phaser.Scene {
       const zone = this.add.zone(SEAT_X[i], 62, 150, 96).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.select(i));
     }
+  }
+
+  /** For the smoke run, and the console. */
+  get catPlay() { return this.cat.play; }
+
+  /** The cat has the sill between the second and third guest. */
+  private makeCat(): void {
+    this.cat = new NightCat(this, {
+      floor: SILL_Y, depth: 4,
+      food: () => SEAT_X.map((x) => ({ x: x - BOARD.w / 2, y: BOARD.y, w: BOARD.w, h: BOARD.h })),
+      live: () => this.lit && !this.finished && !this.pause?.paused && !this.blender?.open,
+      // During the Batch Bake a press anywhere works the dough.
+      grab: () => !this.busy(),
+    });
   }
 
   private makeBoards(): void {
@@ -228,6 +248,7 @@ export class FoodTruckScene extends Phaser.Scene {
       serve: () => this.serve(),
       smoothie: () => this.openStation(),
     }, { sauce: SAUCES.map((s) => hexCss(SAUCE_COLORS[s])), garnish: GARNISHES.map((g) => hexCss(GARNISH_COLORS[g])) }, !!this.jug);
+    this.cat.mountButtons(this.ui.catHost);
     if (this.jug) {
       const { x, y, w, h } = SMOOTHIE_AT;
       this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openStation());
@@ -506,6 +527,7 @@ export class FoodTruckScene extends Phaser.Scene {
         this.ratePlate(seat, plate);
         if (plate.bread > 0) this.popTip(tx, plate.bread, dyed(this, ROLL_KEY, this.bread!.tint), 107);
         if (plate.smoothie > 0 && this.jug) this.popTip(tx, plate.smoothie, smoothieCupTexture(this, this.jug.fruit, this.jug.mix), 88);
+        if (plate.cat > 0) { const { x, y } = this.cat.tipAt; this.popTip(x, plate.cat, pawTexture(this), y); this.cat.admire(v); }
         showAwards(this, awards);
       },
     });
@@ -628,6 +650,7 @@ export class FoodTruckScene extends Phaser.Scene {
     const live = this.live(), set3d = this.set3d?.current;
     if (set3d) set3d.setLive(live);
     else this.art?.update(frozen ? 0 : dt, live);
+    if (!frozen) this.cat.update(deltaMs / 1000);
     if (!this.lit) return;
     if (frozen) { if (this.heldBy) this.letGo(this.heldBy); return; }
     if (this.blender?.open) { this.blender.update(dt); return; }

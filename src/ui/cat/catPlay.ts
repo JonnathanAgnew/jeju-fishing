@@ -31,6 +31,8 @@ export interface CatSpot {
 }
 
 const HEART_SEC = 1.4;
+/** Seconds between purrs, so quick petting doesn't stack them. */
+const PURR_GAP = 1.1;
 const CARDS = '.glass, .ui-interactive, button, [role="dialog"]';
 /** Whether a card or a button covers a point of the game's 480x270 screen. */
 function cardAt(x: number, y: number, canvas: DOMRect): boolean {
@@ -45,13 +47,14 @@ export class CatPlay {
   readonly chase: CatChase;
   laser = false;
   private t = 0;
+  private purrAt = -PURR_GAP;
   private hearts: Heart[] = [];
   private pointer: { x: number; y: number } | null = null;
 
   constructor(private readonly scene: Phaser.Scene, readonly spot: CatSpot) {
     this.chase = new CatChase(spot.strip, spot.home, Math.random, {
       hearts: () => this.puff(3),
-      purr: () => audio.purr('tom'),
+      purr: () => { if (this.t - this.purrAt > PURR_GAP) { audio.purr('tom'); this.purrAt = this.t; } },
       crunch: () => audio.crunch(),
       played: () => { if (playedWithCat(state)) { this.puff(2); spot.changed?.(); } },
       petted: () => { if (petCat(state)) spot.changed?.(); },
@@ -122,8 +125,8 @@ export class CatPlay {
     paintPlay(g, { chase: this.chase, look: state.catCosmetics, collar: collarOn(state), floor: this.spot.floor, t: this.t, hearts: this.hearts, naps: this.spot.naps });
   }
 
-  puff(n: number): void {
-    const b = this.box();
-    for (let i = 0; i < n; i++) this.hearts.push({ x: b.x + b.w / 2 + (i - (n - 1) / 2) * 6, y: b.y - 1, age: -i * 0.14 });
+  /** `n` hearts rising from (x, y), by default from over his head. */
+  puff(n: number, x = this.chase.x, y = this.box().y - 1): void {
+    for (let i = 0; i < n; i++) this.hearts.push({ x: x + (i - (n - 1) / 2) * 6, y, age: -i * 0.14 });
   }
 }

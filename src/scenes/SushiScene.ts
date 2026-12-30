@@ -26,6 +26,7 @@ import { FilletView, KnifeView, PlateView, partIcon } from '../ui/sushi/plateArt
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { SushiBackdrop3D } from '../render3d/SushiBackdrop3D';
 import { BarOverlay } from '../ui/dom/barOverlay';
+import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { SushiOverlay, mountSushiEmptyNight, type SushiTicketView, type SushiTrayView, type TagFact } from '../ui/dom/sushiOverlay';
 
 const SUSHI_3D = backdropModule<SushiSetState>(() => import('../render3d/SushiBackdrop3D').then((m) => m.SushiBackdrop3D));
@@ -85,6 +86,7 @@ export class SushiScene extends Phaser.Scene {
   private lit = false;
   private ending = false;
   private finished = false;
+  private cat!: NightCat;
 
   constructor() { super('Sushi'); }
 
@@ -124,12 +126,14 @@ export class SushiScene extends Phaser.Scene {
     this.flatArt = objects;
 
     if (!this.night.total) {
+      this.makeCat();
       this.attach3d();
       mountSushiEmptyNight(this, () => this.finish());
       return;
     }
     this.lit = true;
     this.makeSeats();
+    this.makeCat();
     this.makeBoard();
     this.makeUi();
     this.coinFx = this.add.particles(0, 0, 'coin', {
@@ -144,8 +148,8 @@ export class SushiScene extends Phaser.Scene {
   private attach3d(): void {
     this.set3d = attachBackdrop<SushiSetState, SushiBackdrop3D>(this, {
       module: SUSHI_3D,
-      state: () => ({ live: this.live(), cat: state.catCosmetics, fullBar: state.hasFullBar, truck: state.truckLook }),
-      on3d: (on) => showArt(this, this.flatArt, !on),
+      state: () => ({ live: this.live(), cat: this.cat.stage, fullBar: state.hasFullBar, truck: state.truckLook }),
+      on3d: (on) => { this.cat.set3d(on); showArt(this, this.flatArt, !on); },
     });
   }
 
@@ -163,6 +167,18 @@ export class SushiScene extends Phaser.Scene {
       // The guest and their plate. The order tag above forwards its clicks here.
       this.add.zone(SEAT_X[i], 110, 130, 62).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.select(i));
     }
+  }
+
+  /** For the smoke run, and the console. */
+  get catPlay() { return this.cat.play; }
+
+  /** The cat has the shelf between the second and third plate. */
+  private makeCat(): void {
+    this.cat = new NightCat(this, {
+      floor: SHELF.y + 6, depth: 4,
+      food: () => SEAT_X.map((x) => ({ x: x - PLATE.w / 2, y: PLATE.y - PLATE.h / 2, w: PLATE.w, h: PLATE.h })),
+      live: () => this.lit && !this.busy() && !this.stroke,
+    });
   }
 
   private makeBoard(): void {
@@ -238,6 +254,7 @@ export class SushiScene extends Phaser.Scene {
       drink: () => this.openBar(),
       serve: () => this.serve(),
     }, (p, species) => this.partSrc(p, species));
+    this.cat.mountButtons(this.ui.catHost);
     if (state.hasFullBar) {
       this.add.zone(BAR_AT.x + BAR_AT.w / 2, BAR_AT.y + BAR_AT.h / 2, BAR_AT.w, BAR_AT.h).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openBar());
     }
@@ -486,7 +503,8 @@ export class SushiScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
-        if (plate.drink > 0 && drink) this.popTip(tx, plate.drink, this.drinkKey(drink));
+        if (plate.drink > 0 && drink) this.popTip(tx, plate.drink, this.drinkKey(drink), 104);
+        if (plate.cat > 0) { const { x, y } = this.cat.tipAt; this.popTip(x, plate.cat, pawTexture(this), y); this.cat.admire(v); }
         showAwards(this, awards);
       },
     });
@@ -498,7 +516,7 @@ export class SushiScene extends Phaser.Scene {
     const mood = p.perfect ? 'Perfect!' : p.acc >= 0.85 ? 'Great' : p.acc >= 0.6 ? 'Nice' : p.acc >= 0.35 ? 'Hmm...' : 'Yikes';
     const color = p.acc >= 0.6 ? GLASS.mint : p.acc >= 0.35 ? GLASS.amber : GLASS.rose;
     const streak = p.streakBonus > 0 ? `\nstreak +${Math.round(p.streakBonus * 100)}%` : '';
-    const label = inked(this, 0, 0, `${mood} +${money(p.total - p.drink)}${streak}`, { origin: [0.5, 0.5], color, align: 1, bold: true });
+    const label = inked(this, 0, 0, `${mood} +${money(p.total - p.drink - p.cat)}${streak}`, { origin: [0.5, 0.5], color, align: 1, bold: true });
     const w = label.width + 12, ht = label.height + 5;
     const bg = this.add.graphics();
     glassPanel(bg, -w / 2, -ht / 2, w, ht, { tone: 'night', radius: Math.min(ht / 2, 6), alpha: 1.2 });
@@ -512,16 +530,16 @@ export class SushiScene extends Phaser.Scene {
     });
   }
 
-  /** The drink's flat tip pops up by the guest. */
-  private popTip(x: number, tip: number, key: string): void {
+  /** A flat tip pops up by the guest with a picture of what earned it. */
+  private popTip(x: number, tip: number, key: string, y: number): void {
     const icon = this.add.image(0, 0, key).setOrigin(0, 0.5);
     const label = inked(this, icon.width + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.width + 3 + label.width, ht = icon.height + 4;
     const bg = this.add.graphics();
     glassPanel(bg, -6, -ht / 2, w + 13, ht, { tone: 'night', radius: 9, alpha: 1.2 });
-    const pop = this.add.container(Math.round(x - w / 2), 104, [bg, icon, label]).setDepth(47).setScale(0.3).setAlpha(0);
+    const pop = this.add.container(Math.round(x - w / 2), y, [bg, icon, label]).setDepth(47).setScale(0.3).setAlpha(0);
     this.tweens.add({ targets: pop, scale: 1, alpha: 1, duration: 200, delay: 140, ease: 'Back.easeOut', onStart: () => audio.clink() });
-    this.tweens.add({ targets: pop, y: 88, alpha: 0, duration: 700, delay: 1150, ease: 'Sine.easeIn', onComplete: () => pop.destroy() });
+    this.tweens.add({ targets: pop, y: y - 16, alpha: 0, duration: 700, delay: 1150, ease: 'Sine.easeIn', onComplete: () => pop.destroy() });
   }
 
   /** "Perfect!" stamp slams onto the screen with a coin burst from the guest. */
@@ -564,6 +582,7 @@ export class SushiScene extends Phaser.Scene {
     const set3d = this.set3d?.current;
     if (set3d) set3d.setLive(this.live());
     else this.art?.update(frozen ? 0 : dt, this.live());
+    if (!frozen) this.cat.update(deltaMs / 1000);
     if (!this.lit) return;
     if (frozen) { this.stroke = null; this.held.clear(); return; }
     this.night.update(dt);

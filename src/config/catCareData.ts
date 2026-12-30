@@ -89,8 +89,12 @@ export const MEAL = { eyesSec: 0.9, crunchSec: 0.8, happySec: 4 };
 
 /** The stretch he plays on, in world px: a finger dock at the Harbor, a ledge between two guests at night. */
 export const HARBOR_STRIP = { x0: 200, x1: 286 };
+/** The same in the Harbor's 3D set, where the open pier sits elsewhere. `mirrored` is for days he fishes off its other side. */
+export const HARBOR_STRIP_3D = { plain: { x0: 240, x1: 306 }, mirrored: { x0: 256, x1: 322 } };
 /** Where he joins and leaves it, for each of his four daily routines. */
-export const HARBOR_HOMES: readonly number[] = [282, 274, 262, 284];
+export const HARBOR_HOMES: readonly number[] = [280, 277, 281, 281];
 export const NIGHT_STRIP = { x0: 276, x1: 360 };
 /** Where he naps at night, between the guests' tickets. */
 export const NIGHT_HOME = 318;
+/** The black cat's seat by the grill, clear of the cook and the middle guest. */
+export const NIGHT_QUEEN_X = 198;

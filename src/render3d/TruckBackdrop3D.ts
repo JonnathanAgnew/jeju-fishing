@@ -5,7 +5,6 @@
 // window wall, and everything outside is placed by where it must show up through the window. Colours and places
 // follow the 2D Lite truck (ui/truck/truckArt), so a graphics switch keeps the same room.
 import * as THREE from 'three';
-import type { CatCosmetics } from '../config/catCosmeticsData';
 import { fruitById, type FruitId } from '../config/fruitStandData';
 import { GARNISH_COLORS, GARNISHES, SAUCE_COLORS, SAUCES } from '../config/truckData';
 import { fruitIcon } from '../ui/fruit/fruitArt';
@@ -15,11 +14,10 @@ import { truckKey } from '../ui/truck/truckPixels';
 import type { TruckLook } from '../systems/TruckLook';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { label, seongsan } from './art/backdrops';
-import { playerCat, swish } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, hex, makeCanvas, rng, speckle } from './art/sprites';
 import { Billboard, box, darkWood, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U, wood } from './kit3d';
-import { disposeTree } from './RenderCore';
+import { CatLedge } from './catLedge';
 import { WindowCamera } from './windowCamera';
 
 // ---------- layout ----------
@@ -370,8 +368,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   private bench!: THREE.Group;
   private lamp!: THREE.PointLight;
   private station: SmoothieStation | null = null;
-  private cat: Card | null = null;
-  private catKey = '';
+  private cat!: CatLedge;
   private palms: Billboard[] = [];
   private lamps: Lantern[] = [];
   private bulbs!: THREE.InstancedMesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
@@ -392,6 +389,8 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     this.bench = buildBench();
     this.scene.add(this.bench);
     this.buildBulbs(bulbs);
+    this.cat = new CatLedge(s.cat, this.camera, 0.42);
+    this.scene.add(this.cat);
     this.live = s.live;
     this.glow = s.live.glow;
     this.syncState(s);
@@ -403,23 +402,10 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
       this.station.visible = true;
       this.station.set(s.smoothie);
     } else if (this.station) this.station.visible = false;
-    this.setCat(s.cat);
   }
 
   /** Everything that changes from frame to frame. */
   setLive(l: TruckLive): void { this.live = l; }
-
-  /** Your cat sits at the far end of the counter, past the last prep board. */
-  private setCat(look: CatCosmetics): void {
-    const key = JSON.stringify(look);
-    if (key === this.catKey) return;
-    this.catKey = key;
-    if (this.cat) { this.scene.remove(this.cat); this.cat.free(); disposeTree(this.cat); }
-    const p = onLevel(SEAT_X[2] + BOARD.w / 2 + 16, OVEN.y - 5, COUNTER);
-    this.cat = new Card(40, 28, depthScale(p.z), 0.42, 'blink', () => playerCat(look, { blink: true }));
-    for (const [name, frame] of swish((i) => playerCat(look, { t: i / 5 + 0.01 }))) this.cat.show(name, () => frame);
-    this.cat.position.copy(p); this.scene.add(this.cat);
-  }
 
   private buildNight(bulbs: { p: THREE.Vector3; r: number }[]): void {
     const s = this.scene;
@@ -609,7 +595,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     o.halo.material.opacity = 0.16 * g * flick;
     o.pilot.color.setHex(glow > 0 ? 0xff8a2a : 0x3a2420).multiplyScalar(glow > 0 ? 1.8 : 1);
 
-    this.cat?.frame(t % 6.1 < 0.15 ? 'blink' : `s${Math.floor(t * 5) % 8}`);
+    this.cat.repaint();
     if (!still) this.palms.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.5 + i * 1.7) * 0.025; });
     this.lamps.forEach((l, i) => l.tick(t, i));
     this.bulbBase.forEach((c, i) => this.bulbs.setColorAt(i, this.col.copy(c).multiplyScalar(0.86 + 0.14 * Math.sin(t * 2 + i * 1.9))));
@@ -621,5 +607,5 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   }
 
   tickPoints(px: number): void { this.flies.tick(this.t, px); }
-  dispose(): void { this.cat?.free(); this.station?.free(); }
+  dispose(): void { this.station?.free(); }
 }

@@ -1,11 +1,11 @@
-// Night Beach Grill in 3D: a boardwalk tilting back to moonlit water, paper lanterns, the cats on their
-// crates, and one real grill per upgrade tier. Phaser still draws the chef, guests, fillets, cook bars and
+// Night Beach Grill in 3D: a boardwalk tilting back to moonlit water, paper lanterns, the cats on the
+// ledge, and one real grill per upgrade tier. Phaser still draws the chef, guests, fillets, cook bars and
 // every popup on top, so the set is laid out in Phaser pixels: the fillets lie on the plane z = 0, and the
 // grate, the terrace and the props are placed by where they must show up on screen.
 import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { SEASONING_COLORS, TOPPING_COLORS } from '../config/cookingData';
-import type { CatCosmetics } from '../config/catCosmeticsData';
+import type { CatStage } from '../ui/cat/nightCat';
 import { FRUITS, fruitById, type FruitId } from '../config/fruitStandData';
 import type { GrillLevel } from '../config/upgradeData';
 import type { SurfboardDesign } from '../state/GameState';
@@ -16,10 +16,10 @@ import { paintStand } from '../ui/fruit/standArt';
 import { drawBoard, shapeOf } from '../ui/surf/boardArt';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { coals, WOOD } from './art/backdrops';
-import { CAT_DENSITY, playerCat, queenCat, swish } from './art/gameArt';
 import { type Canvas, fromRows, glow, makeCanvas, planks, puff, rng, speckle } from './art/sprites';
 import { Billboard, box, columns, darkWood, Embers, flat, type Grade, halo, hexGrid, Lantern, makeWater, pixTex, setRim, skyDome, tex, U, voxels, waterTime, wire, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
+import { CatLedge } from './catLedge';
 import { WindowCamera } from './windowCamera';
 
 /** How hard the coals glow against the HD-2D demo (1 = demo). Kept low so the fillets' cook colours stay true. */
@@ -31,7 +31,7 @@ export interface GrillSetState {
   lit: boolean;
   /** Where the lid is when the set appears (it must not swing on a graphics switch). */
   lidClosed: boolean;
-  cat: CatCosmetics;
+  cat: CatStage;
   surfboard: SurfboardDesign | null;
   /** The fruit squeezing stand and how full its jug is (0-1), or null without one. */
   juicer: { fruit: FruitId; level: number } | null;
@@ -445,7 +445,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
   private wisp = 0;
   private embers: Embers[] = [];
   private coalEmbers: Embers | null = null;
-  private cats: { b: Billboard; phase: number }[] = [];
+  private cats!: CatLedge;
   private shadows: { m: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; px: number; py: number }[] = [];
   private juicer: JuiceStand | null = null;
   private neon: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
@@ -569,29 +569,13 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
   }
 
   private buildProps(st: GrillSetState): void {
-    const s = this.scene, crate = wood([0.5, 0.25]);
+    const s = this.scene;
     const soft = tex(glow(64, 1.1), { smooth: true });
     for (const [px, py] of [...SEATS.map((x) => [x, 112]), [CHEF.x, CHEF.y]]) { const m = contact(soft, 4.6, 2.2); s.add(m); this.shadows.push({ m, px, py }); }
 
-    // A slatted crate whose top sits under Phaser (px, py).
-    const perch = (px: number, py: number, w: number, h: number) => {
-      const p = onLevel(px, py, FLOOR + h);
-      s.add(box(w, h - 0.1, w * 0.72, darkWood([0.5, 0.4]), p.x, FLOOR + h / 2 - 0.05, p.z));
-      for (let i = 0; i < 3; i++) s.add(box(w + 0.1, h / 3 - 0.1, 0.08, crate, p.x, FLOOR + (h / 3) * (i + 0.5), p.z + w * 0.36 + 0.04));
-      for (const e of [-1, 1]) s.add(box(0.22, h, 0.1, wood([0.1, 0.4]), p.x + e * (w / 2 - 0.08), FLOOR + h / 2, p.z + w * 0.36 + 0.1));
-      s.add(box(w + 0.16, 0.12, w * 0.78, wood([0.7, 0.4]), p.x, FLOOR + h - 0.02, p.z));
-      return p;
-    };
     const stand = (c: Canvas, p: THREE.Vector3, scale: number, self: number) => { const b = new Billboard(c, p.x, p.y, p.z, self, scale); s.add(b); return b; };
 
-    // The player's cat on the left, the black queen on the right, both looking at the fish.
-    const tomAt = perch(62, 190, 3.0, 1.5), look = st.cat;
-    const tom = stand(playerCat(look), tomAt, 1.45 / CAT_DENSITY, 0.42); tom.position.y += 0.05;
-    tom.add2('blink', playerCat(look, { blink: true })); for (const [n, c] of swish((i) => playerCat(look, { t: i / 5 + 0.01 }))) tom.add2(n, c);
-    const queenAt = st.juicer ? perch(24, 190, 2.4, 1.5) : perch(446, 188, 2.6, 1.7); // the juicer stand takes her corner
-    const queen = stand(queenCat(), queenAt, 1.45 / CAT_DENSITY, 0.6); queen.scale.x = -1; queen.position.y += 0.05;
-    queen.add2('blink', queenCat({ eyes: 'shut' })); for (const [n, c] of swish((i) => queenCat({ tail: i }))) queen.add2(n, c);
-    this.cats.push({ b: tom, phase: 0 }, { b: queen, phase: 2.3 });
+    this.cats = new CatLedge(st.cat, this.camera, 0.5); s.add(this.cats);
 
     // Yeti-style cooler, with the tail that flicks out of it.
     const cool = onLevel(27, 162, FLOOR), cz = cool.z;
@@ -732,7 +716,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
       s.m.material.opacity = 0.62 * (i < SEATS.length ? L.guests[i] ?? 0 : on);
     });
 
-    this.cats.forEach((c) => { const p = (t + c.phase) % 6.1; c.b.frame(p < 0.15 || (p > 0.4 && p < 0.52) ? 'blink' : `s${Math.floor((t + c.phase) * 5) % 8}`); });
+    this.cats.repaint();
     this.lamps.forEach((l, i) => l.tick(t, i));
     this.tickExtras(dt);
     this.foam.offset.x = t * 0.004;

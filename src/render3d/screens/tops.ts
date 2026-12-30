@@ -105,10 +105,10 @@ export class DeckSet extends TopSet<DeckState> {
     const ring = (px: number, py: number) => {
       for (let i = 0; i < 8; i++) { const o = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.2, 9, 8, Math.PI / 4), flat(i % 2 ? 0xf4ead8 : 0xe0402a, 0.5)); o.rotation.set(Math.PI / 2, 0, (i * Math.PI) / 4); o.position.set(this.X(px), 0.2, this.Z(py)); o.castShadow = o.receiveShadow = true; f.add(o); }
     };
-    coil(178, 230);
+    coil(170, 234, 0.8);
     if (b.y > 74) { ring(312, 58); const p = (x: number, y: number, z: number) => new THREE.Vector3(this.X(x), y, this.Z(z)); const w = wire(p(158, 0.62, 44), p(236, 0.1, 58), 0.1); (w.mesh.material as THREE.MeshBasicMaterial).color.set(0xa88454); f.add(w.mesh); }
     // Tangerine floats rolled against the rail.
-    for (const [px, py, c, r] of [[205, 238, 0xf39a2b, 0.3], [217, 232, 0xe0402a, 0.24], [345, 214, 0xf5d94a, 0.28]] as const) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), flat(c, 0.5)); o.position.set(this.X(px), r, this.Z(py)); o.castShadow = o.receiveShadow = true; f.add(o); }
+    for (const [px, py, c, r] of [[192, 243, 0xf39a2b, 0.3], [203, 238, 0xe0402a, 0.24], [345, 214, 0xf5d94a, 0.28]] as const) { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), flat(c, 0.5)); o.position.set(this.X(px), r, this.Z(py)); o.castShadow = o.receiveShadow = true; f.add(o); }
   }
 
   /** Sunset sea from above: swell, a warm sheen, broken sun glints and foam along the hull. */

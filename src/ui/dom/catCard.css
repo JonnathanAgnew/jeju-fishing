@@ -1,0 +1,29 @@
+/* The Harbor's cat card, in the clear column between the gear cards. Sizes are in em; its width follows the column. */
+.shop-ui .shop-cards { position: relative; }
+.shop-ui .cat-card {
+  position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+  width: min(17.5em, calc(var(--gap-col) - 1.2em)); box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.42em; padding: 0.6em 0.7em;
+  border-radius: 1em; font-size: 0.86em; font-weight: 600;
+}
+.cat-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5em; white-space: nowrap; }
+.cat-card__rank { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.22em; font-weight: 600; line-height: 1.1; }
+.cat-card__mood { color: var(--brass-1); }
+.cat-card__bar { display: block; height: 0.42em; border-radius: 1em; background: rgba(8, 10, 22, 0.5); overflow: hidden; }
+.cat-card__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8ea6, #ff5c80); }
+.cat-card__next { font-size: 0.86em; line-height: 1.25; opacity: 0.86; }
+.cat-card__row { display: flex; gap: 0.35em; }
+.shop-ui .cat-card .g-btn { font-size: 0.9em; padding: 0.34em 0.6em; min-height: 0; white-space: nowrap; }
+.shop-ui .cat-card .cat-btn { min-width: 0; }
+.shop-ui .cat-card .cat-card__buy, .shop-ui .cat-card .cat-card__fish { flex: 1 1 0; display: inline-flex; justify-content: center; align-items: baseline; gap: 0.4em; }
+.cat-card__price { color: var(--brass-2); font-variant-numeric: tabular-nums; }
+.shop-ui .cat-card .cat-card__fish[hidden], .cat-card__price[hidden] { display: none; }
+.shop-ui .cat-card .is-full { opacity: 0.6; }
+/* A little driftwood shelf. */
+.cat-card__shelf {
+  list-style: none; margin: 0; padding: 0.1em 0 0; display: flex; justify-content: space-between;
+  border-bottom: 0.32em solid #8a5a34; border-radius: 0.12em; box-shadow: 0 0.1em 0 #4e301d;
+}
+.cat-card__shelf li { flex: 1 1 0; min-width: 0; line-height: 0; text-align: center; pointer-events: auto; }
+.cat-card__shelf img { width: 100%; max-width: 2.1em; aspect-ratio: 9 / 8; object-fit: contain; image-rendering: pixelated; }
+.cat-card__shelf li:not(.is-found) img { filter: brightness(0); opacity: 0.28; }

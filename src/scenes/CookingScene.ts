@@ -34,6 +34,7 @@ import { ensureJuiceIcon } from '../ui/hallabong/glassArt';
 import { critterImage, netKey } from '../ui/reef/critterArt';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { GrillBackdrop3D, GrillSetState } from '../render3d/GrillBackdrop3D';
+import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { CookingOverlay, hexCss, mountEmptyNight, type TicketView } from '../ui/dom/cookingOverlay';
 import { JuicerOverlay } from '../ui/dom/juicerOverlay';
 
@@ -64,6 +65,8 @@ interface Prep {
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
 const GUEST_FEET_Y = 112;
+/** The ledge between the kitchen and the guests, where the cats sit. */
+const LEDGE_Y = 117;
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
   Raw: 0xe89aa0, 'Light Sear': 0xf0c070, Medium: 0xc8803a, 'Well-Blackened': 0x6a3a20, Burnt: 0x201818,
 };
@@ -109,6 +112,7 @@ export class CookingScene extends Phaser.Scene {
   private juicer: JuicerOverlay | null = null;
   private ending = false;
   private finished = false;
+  private cat!: NightCat;
   private grillReady = false; // false on an empty night (no grill objects are built)
   private coinFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private art!: BeachShackArt;
@@ -179,6 +183,7 @@ export class CookingScene extends Phaser.Scene {
     if (!state.cooler.length) {
       this.art = this.scenery(() => new BeachShackArt(this, null, !!this.jug));
       this.makeStand();
+      this.makeCat();
       this.attach3d();
       mountEmptyNight(this, () => this.finish());
       return;
@@ -207,6 +212,7 @@ export class CookingScene extends Phaser.Scene {
     this.total = this.queue.length;
 
     this.makeSeats();
+    this.makeCat();
     this.makeGrill();
     this.makeUi();
     this.coinFx = this.add.particles(0, 0, 'coin', {
@@ -232,11 +238,12 @@ export class CookingScene extends Phaser.Scene {
     this.set3d = attachBackdrop<GrillSetState, GrillBackdrop3D>(this, {
       module: GRILL_3D,
       state: () => ({
-        level: state.grillLevel, lit: this.grillReady, lidClosed: this.grill.lidClosed, cat: state.catCosmetics, surfboard: state.lastSurfboard,
+        level: state.grillLevel, lit: this.grillReady, lidClosed: this.grill.lidClosed, cat: this.cat.stage, surfboard: state.lastSurfboard,
         juicer: this.jug && { fruit: this.jug.fruit, level: jugLevel(this.jug) }, neon: canvas('shack-neon-v1'),
       }),
       on3d: (on) => {
         this.in3d = on;
+        this.cat.set3d(on);
         // The shack also adds charcoal wisps as it runs; take the ones in flight along.
         const wisps = this.children.list.filter((o) => (o as Phaser.GameObjects.Image).texture?.key === 'smoke' && (o as Phaser.GameObjects.Image).depth === 3);
         showArt(this, [...this.flatArt, ...wisps], !on);
@@ -266,6 +273,18 @@ export class CookingScene extends Phaser.Scene {
       this.seatViews.push({ sprite });
     }
     this.spotlight = new GuestSpotlight(this, GUEST_FEET_Y);
+  }
+
+  /** For the smoke run, and the console. */
+  get catPlay() { return this.cat.play; }
+
+  /** The cats sit behind the grill and the plates that fly over it. */
+  private makeCat() {
+    this.cat = new NightCat(this, {
+      floor: LEDGE_Y, depth: 0, queen: true,
+      food: () => (this.grill.lidClosed ? [] : this.fishOnGrill.filter((f) => !!f).map((f) => f.getBounds())).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })),
+      live: () => this.grillReady && !this.finished && !this.pause?.paused && !this.prep && !this.juicer?.open,
+    });
   }
 
   private seatCX(i: number) { return 84 + i * 156; }
@@ -316,6 +335,7 @@ export class CookingScene extends Phaser.Scene {
       juicer: () => this.openJuicer(),
     }, SEASONINGS.map((s) => hexCss(SEASONING_COLORS[s])), TOPPINGS.map((t) => hexCss(TOPPING_COLORS[t])),
       this.reefLeft() > 0 ? { abalone: critterImage(this, 'abalone').src, uni: critterImage(this, 'uni').src } : null, !!this.jug);
+    this.cat.mountButtons(this.ui.catHost);
     if (this.jug) {
       const { x, y, w, h } = STAND_AT;
       const zone = this.add.zone(x + w / 2 + 1, y + h / 2, w - 4, h).setInteractive({ useHandCursor: true });
@@ -512,6 +532,7 @@ export class CookingScene extends Phaser.Scene {
         this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus });
         if (reef) this.popTip(tx, garnish, netKey(reef), juice ? 126 : 106);
         if (juice) this.popTip(tx, juice, ensureJuiceIcon(this, this.jug!.fruit), 106);
+        if (cat) { const { x, y } = this.cat.tipAt; this.popTip(x, cat, pawTexture(this), y); this.cat.admire(v.sprite); }
         showAwards(this, awards);
       },
     });
@@ -920,6 +941,7 @@ export class CookingScene extends Phaser.Scene {
         guests: this.seatViews.map((v) => (v.sprite.visible ? v.sprite.alpha : 0)),
       });
     } else this.art.update(frozen ? 0 : dt, this.grillReady ? this.heat01() : 0, this.grill.lidClosed);
+    if (!frozen) this.cat.update(deltaMs / 1000);
     if (!this.grillReady || frozen) return;
     this.elapsed += dt;
     if (this.prep) { this.drawPrepLines(); this.updateSmoke(dt); return; } // the grill waits while you fillet
