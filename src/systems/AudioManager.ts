@@ -569,6 +569,9 @@ class AudioManager {
     osc.stop(end); lfo.stop(end); src.stop(end);
   }
 
+  /** Small teeth on something crisp. */
+  crunch(): void { [0, 0.16, 0.3].forEach((delay, i) => this.noise(0.05, 0.13 - i * 0.03, 'bandpass', 2300 - i * 400, { q: 2, delay })); }
+
   /** A soft pixel meow: "mi-aa-ow" pitch and formant glide. The tom is warmer and lower, the queen sleek and higher. */
   meow(kind: CatVoice = 'tom', volume = 1): void {
     if (this.sfxMuted) return;

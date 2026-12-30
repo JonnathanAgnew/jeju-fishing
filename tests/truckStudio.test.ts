@@ -144,7 +144,7 @@ describe('the save', () => {
   });
 
   it('a save from the version before loads with its progress and a weathered truck', () => {
-    expect(v13Save.version).toBe(SAVE_VERSION - 1);
+    expect(v13Save.version).toBe(13);
     loadSave(v13Save);
     expect([state.money, state.day, state.boatLevel, state.rodLevel, state.grillLevel, state.sushiOwned, state.hasFullBar, state.oldBox]).toEqual([18240, 41, 5, 6, 3, true, true, 'open']);
     expect(state.truckLook).toBeNull();

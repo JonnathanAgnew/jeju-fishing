@@ -23,6 +23,7 @@ import { showAwards } from '../ui/milestonePopup';
 import { accuracy, platePay, receiptPieces, type Order } from '../systems/RatingSystem';
 import { litSeat, slotForSeat, ticketLight } from '../systems/TicketLink';
 import { fogTip } from '../systems/Weather';
+import { catTip } from '../systems/CatCare';
 import { PauseMenu } from '../ui/PauseMenu';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
@@ -470,13 +471,14 @@ export class CookingScene extends Phaser.Scene {
     const garnish = reef ? Math.round(base * REEF_GARNISH_TIP) : 0;
     // A sea fog catch sells for more: its own flat line, never multiplied.
     const fog = fish.bonus === 'fog' ? fogTip(speciesById(fish.species).price, pay) : 0;
+    const cat = catTip(state, pay, state.served.length);
     if (reef) {
       state.reefLuxuryToppings[reef] -= 1;
       if (this.reefLeft() < 1) this.garnishOn = false;
     }
-    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice + fog, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
-    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, fog, perfect });
-    this.earnings += pay + garnish + juice + fog;
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice + fog + cat, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, fog, cat, perfect });
+    this.earnings += pay + garnish + juice + fog + cat;
     if (juice) { this.jug!.poured += 1; this.showJug(); }
     const awards = recordPlate(pay + garnish, perfect, fish.species); // plate records leave the drink out
     this.grill.take(slotIdx);
@@ -645,9 +647,9 @@ export class CookingScene extends Phaser.Scene {
 
   // ---------- v0.5 receipt ----------
   /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the garnish, juice and fog tips. */
-  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; fog: number; perfect: boolean }) {
+  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; fog: number; cat: number; perfect: boolean }) {
     const pieces = receiptPieces({ ...r, list: speciesById(species).price, tightPack: state.tightPack });
-    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, fog: r.fog, perfect: r.perfect, missed: !r.perfect });
+    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, fog: r.fog, cat: r.cat, perfect: r.perfect, missed: !r.perfect });
   }
 
   // ---------- v0.5 hands-on grill ----------

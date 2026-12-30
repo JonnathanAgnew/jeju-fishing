@@ -13,6 +13,7 @@ import { SHRIMP, type BatchId, type NightLocation } from '../config/truckData';
 import { RIVAL_BOATS } from '../config/rivalBoatData';
 import { daySeed, seeded } from '../systems/Weather';
 import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
+import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCare';
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
@@ -25,8 +26,9 @@ import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
  *  v11 added the cat's expression and Quick bake, and moved the derby to one best cast per ring;
  *  v12 added the Pier Sunset Restaurant and its Full Bar;
  *  v13 added `oldBox`, and 'shore' to `resumeAt`;
- *  v14 added the story scenes seen, the Food Truck's paint, and 'newFisher' to `resumeAt`. */
-export const SAVE_VERSION = 14;
+ *  v14 added the story scenes seen, the Food Truck's paint, and 'newFisher' to `resumeAt`;
+ *  v15 added `catCare`. */
+export const SAVE_VERSION = 15;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -184,6 +186,8 @@ export interface NightLedger {
   drinkTips: { count: number; tipEarned: number };
   /** Sea fog catches: plates made from them and the flat tips they earned. */
   fogTips: { count: number; tipEarned: number };
+  /** Cat Charm: guests who stopped to admire the cat and their flat tips. */
+  catTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
   reefGarnish: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
@@ -191,7 +195,7 @@ export interface NightLedger {
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, catTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 /** Where the old box by the dock stands. Players can read their save, so these names stay plain. */
@@ -246,6 +250,7 @@ export interface SaveData {
   oldBox?: OldBox;
   scenesSeen?: CutsceneId[];
   truckLook?: TruckLook | null;
+  catCare?: CatCareState;
 }
 
 let nextFishId = 1;
@@ -313,6 +318,8 @@ export class GameState {
   scenesSeen: CutsceneId[] = [];
   /** The Food Truck's paint. Null means weathered, as bought. */
   truckLook: TruckLook | null = null;
+  /** Rules live in systems/CatCare.ts (saved). */
+  catCare: CatCareState = newCatCare();
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -423,7 +430,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; bread?: number; drink?: number; fog?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; bread?: number; drink?: number; fog?: number; cat?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = p.name ?? speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -446,6 +453,7 @@ export class GameState {
     if (p.bread) { L.breadTips.count += 1; L.breadTips.tipEarned += p.bread; }
     if (p.drink) { L.drinkTips.count += 1; L.drinkTips.tipEarned += p.drink; }
     if (p.fog) { L.fogTips.count += 1; L.fogTips.tipEarned += p.fog; }
+    if (p.cat) { L.catTips.count += 1; L.catTips.tipEarned += p.cat; }
     if (p.garnish) { L.reefGarnish.count += 1; L.reefGarnish.tipEarned += p.garnish; }
   }
 
@@ -482,6 +490,7 @@ export class GameState {
       truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
       rivalRaces: this.rivalRaces, bakedBefore: this.bakedBefore,
       sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar, oldBox: this.oldBox, scenesSeen: this.scenesSeen, truckLook: this.truckLook,
+      catCare: this.catCare,
     };
   }
 
@@ -508,6 +517,7 @@ export class GameState {
     this.oldBox = d.oldBox === 'open' || d.oldBox === 'sailed' ? d.oldBox : 'shut';
     this.scenesSeen = Array.isArray(d.scenesSeen) ? CUTSCENE_ORDER.filter((id) => d.scenesSeen!.includes(id)) : [];
     this.truckLook = sanitizeTruckLook(d.truckLook);
+    this.catCare = sanitizeCatCare(d.catCare);
     this.resumeAt = d.resumeAt === 'harbor' || d.resumeAt === 'newFisher' || (d.resumeAt === 'shore' && this.oldBox === 'sailed') ? d.resumeAt : 'morning';
     this.autoPackOnArrival = d.autoPackOnArrival === true;
     this.catCosmetics = sanitizeCat(d.catCosmetics);

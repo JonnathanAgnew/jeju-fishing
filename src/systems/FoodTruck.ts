@@ -11,6 +11,7 @@ import { GUEST_NAMES } from '../config/guestNames';
 import type { CaughtFish, GameState } from '../state/GameState';
 import { BatchBake } from './BatchBake';
 import { guestNames } from './GuestLine';
+import { catTip } from './CatCare';
 import { platePay, receiptPieces } from './RatingSystem';
 import { fogTip } from './Weather';
 
@@ -129,6 +130,8 @@ export interface TruckPlate {
   bread: number;
   /** Flat tip for a sea fog catch's filling (systems/Weather.ts). */
   fog: number;
+  /** An admirer's tip for the cat. */
+  cat: number;
   /** What the guest pays in all. */
   total: number;
 }
@@ -223,19 +226,21 @@ export class FoodTruckNight {
     const smoothie = opts.smoothie && pay > 0 ? smoothieTip(opts.rng ?? Math.random) : 0;
     const bread = pay > 0 ? opts.bread ?? 0 : 0;
     const fog = filling.kind === 'fish' && filling.fish.bonus === 'fog' ? fogTip(list, pay) : 0;
+    const cat = catTip(this.s, pay, this.s.served.length);
+    const total = pay + smoothie + bread + fog + cat;
     if (filling.kind === 'shrimp') this.s.shrimpStock -= SHRIMP.perPlate;
 
     this.s.served.push({
-      tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: pay + smoothie + bread + fog, craving,
+      tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: total, craving,
       doneness: 'Golden', targetDoneness: 'Golden', streak: this.streak,
     });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
-    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, perfect, missed: !perfect });
+    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, cat, perfect, missed: !perfect });
 
-    this.earnings += pay + smoothie + bread + fog;
+    this.earnings += total;
     this.seats[seat] = null;
     this.boards[seat] = emptyBoard();
-    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, total: pay + smoothie + bread + fog };
+    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, cat, total };
   }
 }
 

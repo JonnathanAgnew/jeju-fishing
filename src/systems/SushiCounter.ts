@@ -13,6 +13,7 @@ import type { CaughtFish, GameState } from '../state/GameState';
 import { DrinkMix, drinkName, rollDrink, type DrinkOrder } from './Bar';
 import { guestNames } from './GuestLine';
 import { platePay, receiptPieces } from './RatingSystem';
+import { catTip } from './CatCare';
 import { fogTip } from './Weather';
 
 type Rng = () => number;
@@ -164,6 +165,8 @@ export interface ServedSushi {
   drink: number;
   /** Flat tip for sea fog catches. */
   fog: number;
+  /** An admirer's tip for the cat. */
+  cat: number;
   /** What the guest pays in all. */
   total: number;
 }
@@ -288,19 +291,20 @@ export class SushiNight {
     const { base, pay, streakBonus } = platePay({ species, listPrice: list, acc, craving, streak, tightPack: opts.tightPack, crispy: false });
     const drink = pay > 0 ? this.drinks[seat]?.tip ?? 0 : 0;
     const fog = fish.filter((f) => f.bonus === 'fog').reduce((sum, f) => sum + fogTip(speciesById(f.species).price * (order.kind === 'sushi' ? SUSHI.priceFactor : 1), pay), 0);
-    const total = pay + drink + fog;
+    const cat = catTip(this.s, pay, this.s.served.length);
+    const total = pay + drink + fog + cat;
 
     this.s.served.push({ tier, species, accuracy: acc, payout: total, craving, doneness: 'Fresh', targetDoneness: 'Fresh', streak });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
     this.s.ledgerPlate({
-      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, perfect, missed: acc < 1,
+      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, cat, perfect, missed: acc < 1,
     });
 
     this.earnings += total;
     this.seats[seat] = null;
     this.plates[seat] = plateFor(null);
     this.drinks[seat] = null;
-    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, total };
+    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, cat, total };
   }
 
   /** Fish nobody has put a knife to, for the Harbor's Special Orders board after closing. */
