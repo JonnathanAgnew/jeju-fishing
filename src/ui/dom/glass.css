@@ -159,7 +159,7 @@
 .g-btn--icon svg { width: 1.15em; height: 1.15em; display: block; }
 .g-btn:hover { filter: brightness(1.09) saturate(1.06); transform: translateY(-1px); }
 .g-btn:active { transform: translateY(1px); filter: brightness(0.96); }
-.g-btn:focus-visible, .g-switch:focus-visible {
+.g-btn:focus-visible, .g-switch:focus-visible, .g-slider__input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -193,6 +193,24 @@
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
   padding: 0.5em 0.2em;
 }
+/* ---------- Sliders (Music / Sound / Ambience) ----------------------------------------------------- */
+.g-slider { gap: 0.7em; padding: 0.32em 0.2em; }
+.g-slider .g-row__label { width: 5em; text-align: left; }
+.g-slider__value { width: 1.9em; text-align: right; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+.g-slider__input {
+  appearance: none; flex: 1; min-width: 0; height: 1.36em; margin: 0; background: none; cursor: pointer; border-radius: 999px;
+}
+.g-slider__input::-webkit-slider-runnable-track {
+  height: 0.5em; border-radius: 999px; border: 1px solid var(--glass-rim);
+  background: linear-gradient(90deg, var(--primary-top) var(--at), rgba(255, 255, 255, 0.14) var(--at));
+}
+.g-slider__input::-moz-range-track { height: 0.5em; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.g-slider__input::-moz-range-progress { height: 0.5em; border-radius: 999px; background: var(--primary-top); }
+.g-slider__input::-webkit-slider-thumb {
+  appearance: none; width: 1.04em; height: 1.04em; margin-top: calc(-0.27em - 1px); border-radius: 50%;
+  background: #fff; box-shadow: 0 0.1em 0.3em rgba(0, 0, 0, 0.35);
+}
+.g-slider__input::-moz-range-thumb { width: 1.04em; height: 1.04em; border: 0; border-radius: 50%; background: #fff; }
 .g-row__label { color: var(--glass-text); white-space: nowrap; }
 .g-cycle {
   font: inherit; font-weight: 700; cursor: pointer;
@@ -293,6 +311,7 @@
   transform-origin: top right;
   animation: pop-in 160ms ease-out both;
 }
+.title-ui .settings__credit { margin: 0.35em 0.2em 0.1em; font-size: 0.78em; color: var(--glass-text-soft); }
 .title-ui .settings[hidden] { display: none; }
 .title-ui .settings h2 {
   margin: 0.1em 0.2em 0.35em;
@@ -321,7 +340,7 @@
 .pause-ui .scrim[hidden] { display: none; }
 .pause-ui .sheet {
   /* Capped so the whole menu fits at every UI Scale; Mini keeps comfortable buttons. */
-  font-size: min(max(1em, 12px), 3cqh);
+  font-size: min(max(1em, 12px), 2.75cqh);
   width: 18em;
   max-height: calc(100% - 1.5em);
   overflow: auto;

@@ -106,7 +106,6 @@ export class TrapHaulScene extends Phaser.Scene {
     }
 
     this.cameras.main.fadeIn(300, 236, 232, 214);
-    audio.setAmbient('day');
     ensureTrapSprites(this);
     this.sea = new DawnSea(this);
     attachBackdrop<void>(this, { module: HAUL_3D, state: () => undefined, on3d: (on) => showArt(this, this.sea.scenery, !on) });
@@ -128,7 +127,6 @@ export class TrapHaulScene extends Phaser.Scene {
   /** Pots on deck: find each one a spot. They only go down once all of them are placed and confirmed. */
   private startPlacing(): void {
     this.cameras.main.fadeIn(300, 23, 60, 72);
-    audio.setAmbient('day');
     const back = () => { this.cameras.main.resetFX(); goTo(this, 'UpgradeShop', { pots: true }); };
     this.placing = new PotPlacement(this, state.crabTraps.owned, {
       onPlaced: (grades) => { dropPots(grades); back(); },

@@ -16,7 +16,7 @@ import './ending.css';
 export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => void {
   const before = document.activeElement as HTMLElement | null;
   const layer = mountSceneUi(scene, 'boathouse', 'keepbox-ui');
-  audio.setAmbient(null);
+  audio.report(scene.scene.key, { hush: true });
   audio.hinge(true);
 
   const keep = (name: string, label: string, ...art: Node[]) => {

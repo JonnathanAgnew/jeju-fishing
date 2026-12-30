@@ -117,7 +117,6 @@ export class SushiScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(400, 23, 20, 28);
-    audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
     const { result, objects } = captureArt(this, () => new SushiCounterArt(this, { fullBar: state.hasFullBar }));
     this.art = result;
@@ -565,6 +564,7 @@ export class SushiScene extends Phaser.Scene {
     if (set3d) set3d.setLive(this.live());
     else this.art?.update(frozen ? 0 : dt, this.live());
     if (!this.lit) return;
+    audio.report('Sushi', { streak: this.night.streak });
     if (frozen) { this.stroke = null; this.held.clear(); return; }
     this.night.update(dt);
     if (this.bar?.open) this.bar.update(dt);

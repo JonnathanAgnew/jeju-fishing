@@ -78,7 +78,6 @@ export class CoveScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setOrigin(0, 0).setZoom(RENDER_ZOOM).setScroll(0, 0).setBackgroundColor(0x4d62a4);
     cam.fadeIn(900, 23, 20, 28);
-    audio.setAmbient('sea');
 
     const art = captureArt(this, () => this.buildPlace());
     this.buildPeople();

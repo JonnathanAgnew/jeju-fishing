@@ -80,7 +80,6 @@ export class MetalDetectorScene extends Phaser.Scene {
     if (playedToday('metalDetectorDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
 
     this.cameras.main.fadeIn(300, 236, 248, 246);
-    audio.setAmbient('day');
     ensureLootSprites(this);
     this.hunt = new DetectorHunt();
     this.beach = new Beach(this);

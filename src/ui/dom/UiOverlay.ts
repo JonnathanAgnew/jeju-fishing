@@ -138,3 +138,19 @@ export function glassSwitch(label: string, get: () => boolean, set: (v: boolean)
   });
   return b;
 }
+
+/** Keys a slider answers itself. Scenes use the arrows too, so they must not hear them. */
+const SLIDER_KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'];
+
+/** A row with a 0-100 slider and its number. `done` runs when the player lets go. */
+export function glassSlider(label: string, value: number, step: number, set: (v: number) => void, done?: () => void): HTMLElement {
+  const input = h('input', { type: 'range', class: 'g-slider__input ui-interactive', min: '0', max: '100', step: String(step), value: String(value), 'aria-label': label });
+  const number = h('span', { class: 'g-slider__value', 'aria-hidden': 'true' });
+  const paint = () => { number.textContent = input.value; input.style.setProperty('--at', `${input.value}%`); };
+  paint();
+  input.addEventListener('input', () => { set(Number(input.value)); paint(); });
+  input.addEventListener('change', () => done?.());
+  input.addEventListener('pointerup', () => input.blur());
+  input.addEventListener('keydown', (e) => { if (SLIDER_KEYS.includes(e.code)) e.stopPropagation(); });
+  return h('div', { class: 'g-row g-slider' }, h('span', { class: 'g-row__label' }, label), input, number);
+}

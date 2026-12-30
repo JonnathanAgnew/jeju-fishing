@@ -112,7 +112,7 @@ function next(scene: Phaser.Scene, r: Runner): void {
   const icon = iconFor(a);
   const el = build(scene, a, icon);
   r.current = el;
-  if (isBig(icon)) audio.perfect(); else audio.coin();
+  audio.award(isBig(icon));
   // Timed on the scene clock, so a toast waits while the game is paused.
   r.timer = scene.time.delayedCall(HOLD_MS, () => {
     r.timer = null;

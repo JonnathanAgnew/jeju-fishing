@@ -86,7 +86,6 @@ export class SurfboardShopScene extends Phaser.Scene {
     if (playedToday('surfboardDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
 
     this.cameras.main.fadeIn(300, 236, 244, 232);
-    audio.setAmbient('day');
     this.wish = rollBoardWish(state.day);
     this.paint = PAINTS.findIndex((p) => p.hex === this.wish.color.hex);
     this.bay = new ShapingBay(this, this.still);

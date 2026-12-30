@@ -60,6 +60,9 @@ const spawnBand = (tier: FishTier) => ({
 const FADE_IN = 0.6; // s
 const tierAt = (y: number): FishTier => Phaser.Math.Clamp(Math.floor((y - OCEAN.surfaceY) / OCEAN.bandHeight) + 1, 1, 5) as FishTier;
 
+/** The deepest the hook goes. */
+const HOOK_FLOOR = OCEAN.worldHeight - 30;
+
 export class FishingScene extends Phaser.Scene {
   private mode: HookState = 'briefing';
   private timeLeft = 0;
@@ -211,7 +214,6 @@ export class FishingScene extends Phaser.Scene {
     this.pause = new PauseMenu(this, () => this.mode !== 'briefing' && this.mode !== 'over');
     onUiScale(this, (sc) => this.minigame?.layout(sc));
     this.updateHud();
-    audio.setAmbient('day');
     this.showBriefing();
 
     // HD-2D: the 3D sea replaces only the painted coast. The coast keeps running, since its passing
@@ -663,7 +665,7 @@ export class FishingScene extends Phaser.Scene {
         if (!this.holding) { this.mode = 'reeling'; break; }
         const prevY = this.hookY;
         this.hookX = Phaser.Math.Clamp(this.hookX + steerInput() * state.rod.steerSpeed * dt + drift, 8, GAME_WIDTH - 8);
-        this.hookY = Math.min(OCEAN.worldHeight - 30, this.hookY + state.rod.dropSpeed * dt);
+        this.hookY = Math.min(HOOK_FLOOR, this.hookY + state.rod.dropSpeed * dt);
         this.checkBite(prevY);
         break;
       }
@@ -699,6 +701,9 @@ export class FishingScene extends Phaser.Scene {
         break;
       }
     }
+
+    const mg = this.mode === 'fighting' ? this.minigame : null;
+    audio.report('Fishing', { depth: this.mode === 'over' ? 0 : (this.hookY - OCEAN.surfaceY) / (HOOK_FLOOR - OCEAN.surfaceY), strain: mg ? 1 - mg.tension / mg.tensionMax : 0 });
 
     for (const f of this.fish) f.shimmer?.update(this.elapsed, this.still);
     this.drawSea(dt);

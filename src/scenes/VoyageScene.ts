@@ -6,7 +6,6 @@ import { GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { CrossingSet, CrossingState } from '../render3d/screens/crossing';
 import { state } from '../state/GameState';
-import { audio } from '../systems/AudioManager';
 import { voyageAt, type VoyageMoment } from '../systems/Voyage';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
@@ -56,7 +55,6 @@ export class VoyageScene extends Phaser.Scene {
     const cam = this.cameras.main;
     cam.setOrigin(0, 0).setZoom((GAME_WIDTH / VW) * RENDER_ZOOM).setScroll(0, 0).setBackgroundColor(0x05060f);
     cam.fadeIn(250, 23, 20, 28);
-    audio.setAmbient('sea');
 
     const art = captureArt(this, () => this.buildSea());
     this.buildCabin();

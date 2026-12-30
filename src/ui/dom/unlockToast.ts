@@ -20,7 +20,7 @@ export function showUnlockNews(scene: Phaser.Scene): void {
       h('div', { class: 'award-detail' }, news.news)));
   scene.time.delayedCall(500, () => {
     layer.append(el);
-    audio.chime();
+    audio.unlock();
     scene.time.delayedCall(HOLD_MS, () => {
       el.classList.add('is-leaving');
       scene.time.delayedCall(240, () => layer.remove());

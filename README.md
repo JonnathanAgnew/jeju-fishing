@@ -45,8 +45,11 @@ Progress saves to `localStorage` each night and after each purchase. In the brow
 | `boatCosmeticsData.ts` | Kayak paints ($100), decals per boat ($150), decal colors |
 | `journalData.ts` | Fish Journal medals, rival milestone bonuses |
 | `seaData.ts` | Daily Sea Conditions (Calm Seas, Strong Current, Tuna Run, Clear Waters) and their effects |
+| `audioData.ts` | Which music and ambience each scene plays, recorded sounds, volumes, fades and slider defaults |
+| `musicScores.ts` | The built-in music, note by note |
 
-All sound is synthesized at runtime in `src/systems/AudioManager.ts` (Web Audio, no files).
+Sound effects are files in `public/assets/audio/` (sources and licences in its `CREDITS.md`), with a synth version behind each one.
+The music is synthesized at runtime.
 
 ### Defaults I chose where the design notes were silent
 

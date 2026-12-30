@@ -1,41 +1,62 @@
-// Procedural retro Web Audio: every sound is synthesized at runtime, no audio files needed.
-// SFX and ambience run on separate buses so each can be muted from the pause menu.
+// Everything you hear. Sound effects are recorded files with a synth version behind each one; the music and the sound of
+// each place follow the mix that MusicDirector works out from what scenes report.
+// Music, sound and ambience run on separate buses, one per slider. Depth muffles music and ambience, never the effects.
 
+import {
+  AMBIENCE_FILES, AUDIO_DIR, BUS_TRIM, LOAD_TIMEOUT_MS, SCENE_AUDIO, SOUNDS, type AmbienceKind, type Levels, type SoundId,
+} from '../config/audioData';
 import { readPref, writePref } from '../state/SaveSystem';
+import { gainOf, MusicDirector, readLevels, type Facts, type Mix } from './MusicDirector';
+import { MusicPlayer } from './MusicPlayer';
 
 const PREFS_KEY = 'jeju-fishing-audio-v1';
-
-/** 'sea' is the waves alone. */
-type Ambient = 'day' | 'night' | 'sea' | null;
+const MASTER = 0.85;
+/** Seconds for a volume to settle after a change, short enough to follow the hook and long enough not to click. */
+const GLIDE = 0.03;
 
 /** Harbor cat voices: the orange tom and his black-cat girlfriend. */
 export type CatVoice = 'tom' | 'queen';
 
-interface Loop { nodes: AudioNode[]; sources: AudioScheduledSourceNode[]; gain: GainNode; timers: number[]; }
+interface Loop { sources: AudioScheduledSourceNode[]; gain: GainNode; timers: number[]; }
+/** Loop points skip the near-silent padding at either end of an MP3. */
+interface Sample { buf: AudioBuffer; loopStart: number; loopEnd: number; }
+
+function loopPoints(buf: AudioBuffer): { loopStart: number; loopEnd: number } {
+  const d = buf.getChannelData(0), quiet = 0.0015;
+  const limit = Math.min(d.length >> 2, Math.floor(buf.sampleRate * 0.08));
+  let a = 0, b = d.length - 1;
+  while (a < limit && Math.abs(d[a]) < quiet) a++;
+  while (d.length - 1 - b < limit && Math.abs(d[b]) < quiet) b--;
+  return { loopStart: a / buf.sampleRate, loopEnd: (b + 1) / buf.sampleRate };
+}
 
 class AudioManager {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private sfxBus!: GainNode;
   private musicBus!: GainNode;
+  private ambienceBus!: GainNode;
+  private duckGain!: GainNode;
+  private water!: BiquadFilterNode;
   private noiseBuf!: AudioBuffer;
-  sfxMuted = false;
-  musicMuted = false;
+  private levels: Levels = readLevels(readPref(PREFS_KEY));
 
-  private wantAmbient: Ambient = null;
+  private readonly director = new MusicDirector();
+  private player!: MusicPlayer;
+  private scene = '';
+  private mix: Mix | null = null;
+  private samples = new Map<string, Sample>();
+  private asked = new Set<string>();
+
+  private wantAmbient: AmbienceKind | null = null;
   private ambient: Loop | null = null;
-  private ambientKind: Ambient = null;
+  private ambientKind: AmbienceKind | null = null;
   private tension: { gain: GainNode; osc: OscillatorNode; lfo: OscillatorNode; filter: BiquadFilterNode } | null = null;
-  private sizzle: { gain: GainNode; lp: BiquadFilterNode; src: AudioBufferSourceNode; crackle: number } | null = null;
+  private sizzle: { gain: GainNode; lp: BiquadFilterNode; src: AudioBufferSourceNode; crackle: number; recorded: boolean } | null = null;
+  private reel: { src: AudioBufferSourceNode; gain: GainNode; lastCall: number; watch: number } | null = null;
+  private drone: GainNode | null = null;
+  private coals: GainNode | null = null;
   private lastRatchet = 0;
-
-  constructor() {
-    try {
-      const p = JSON.parse(readPref(PREFS_KEY) ?? '{}') as { sfx?: boolean; music?: boolean };
-      this.sfxMuted = !!p.sfx;
-      this.musicMuted = !!p.music;
-    } catch { /* defaults */ }
-  }
 
   /** Browsers only allow audio after a gesture: start the context on the first click or key. */
   init(): void {
@@ -45,6 +66,8 @@ class AudioManager {
     };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+    // The game stops in a hidden tab, so its sound does too.
+    document.addEventListener('visibilitychange', () => { void (document.hidden ? this.ctx?.suspend() : this.ctx?.resume()); });
   }
 
   private ensure(): AudioContext | null {
@@ -53,20 +76,24 @@ class AudioManager {
     if (!Ctor) return null;
     const ctx = new Ctor();
     this.ctx = ctx;
-    this.master = ctx.createGain();
-    this.master.gain.value = 0.7;
-    this.master.connect(ctx.destination);
-    this.sfxBus = ctx.createGain();
-    this.sfxBus.gain.value = this.sfxMuted ? 0 : 1;
-    this.sfxBus.connect(this.master);
-    this.musicBus = ctx.createGain();
-    this.musicBus.gain.value = this.musicMuted ? 0 : 1;
-    this.musicBus.connect(this.master);
+    const gain = (value: number, to: AudioNode) => { const g = ctx.createGain(); g.gain.value = value; g.connect(to); return g; };
+    this.master = gain(MASTER, ctx.destination);
+    this.water = ctx.createBiquadFilter();
+    this.water.type = 'lowpass';
+    this.water.frequency.value = Math.min(18000, ctx.sampleRate / 2);
+    this.water.connect(this.master);
+    this.sfxBus = gain(this.busLevel('sound'), this.master);
+    this.musicBus = gain(this.busLevel('music'), this.water);
+    this.ambienceBus = gain(this.busLevel('ambience'), this.water);
+    this.duckGain = gain(1, this.musicBus);
+    this.player = new MusicPlayer(ctx, this.duckGain, this.director, (file) => this.fetchAudio(file));
     // 2 s of white noise, reused by every noisy sound.
     this.noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = this.noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    if (this.wantAmbient) this.startAmbient(this.wantAmbient);
+    // Some browsers only reach 'running' a moment after the gesture.
+    ctx.addEventListener('statechange', () => this.setAmbient(this.wantAmbient));
+    this.setAmbient(this.wantAmbient);
     return ctx;
   }
 
@@ -74,20 +101,115 @@ class AudioManager {
     return this.ctx && this.ctx.state === 'running' ? this.ctx : null;
   }
 
-  private savePrefs() {
-    writePref(PREFS_KEY, JSON.stringify({ sfx: this.sfxMuted, music: this.musicMuted }));
+  // ---------- volume ----------
+  private busLevel(k: keyof Levels): number { return gainOf(this.levels[k]) * BUS_TRIM[k]; }
+
+  level(k: keyof Levels): number { return this.levels[k]; }
+
+  setLevel(k: keyof Levels, value: number): void {
+    this.levels = { ...this.levels, [k]: value };
+    writePref(PREFS_KEY, JSON.stringify(this.levels));
+    const bus = { music: this.musicBus, sound: this.sfxBus, ambience: this.ambienceBus }[k];
+    if (this.ctx) bus.gain.setTargetAtTime(this.busLevel(k), this.ctx.currentTime, GLIDE);
   }
 
-  setSfxMuted(v: boolean): void {
-    this.sfxMuted = v;
-    if (this.ctx) this.sfxBus.gain.setTargetAtTime(v ? 0 : 1, this.ctx.currentTime, 0.02);
-    this.savePrefs();
+  // ---------- what the game tells us ----------
+  /** Say what is happening in `scene`. The director decides how it sounds. */
+  report(scene: string, facts: Facts): void { this.director.report(scene, facts); }
+
+  /** Call every frame with the scene on screen. */
+  update(dt: number, scene: string): void {
+    this.director.enter(scene);
+    const ctx = this.ready();
+    if (!ctx) return;
+    if (scene !== this.scene) { this.scene = scene; this.loadSounds(scene); }
+    this.player.load();
+    const mix = this.mix = this.director.step(dt), t = ctx.currentTime;
+    this.player.apply(mix);
+    this.water.frequency.setTargetAtTime(Math.min(mix.cutoff, ctx.sampleRate / 2), t, GLIDE);
+    this.duckGain.gain.setTargetAtTime(mix.duck, t, GLIDE / 2);
+    this.setAmbient(mix.ambience);
+    this.setSizzle(mix.sizzle, mix.lidClosed);
+    if (mix.drone > 0 || this.drone) (this.drone ??= this.startDrone(ctx)).gain.setTargetAtTime(mix.drone * BUS_TRIM.drone, t, GLIDE);
+    if (mix.coals > 0 || this.coals) (this.coals ??= this.startCoals(ctx)).gain.setTargetAtTime(mix.coals * BUS_TRIM.coals, t, 0.2);
   }
 
-  setMusicMuted(v: boolean): void {
-    this.musicMuted = v;
-    if (this.ctx) this.musicBus.gain.setTargetAtTime(v ? 0 : 1, this.ctx.currentTime, 0.05);
-    this.savePrefs();
+  /** What is playing right now, for the smoke run and the browser console. */
+  status() {
+    const track = this.mix?.tracks.find((t) => t.id === this.director.wanted);
+    return {
+      running: this.ctx?.state === 'running', scene: this.scene, wanted: this.director.wanted, track: track?.id ?? null,
+      source: track ? this.player.source(track.id) : null, volume: (track?.volume ?? 0) * this.busLevel('music'),
+      resting: track?.resting ?? false, ambience: this.ambientKind, recorded: [...this.samples.keys()],
+    };
+  }
+
+  /** Two sines a hair apart, so the deep water beats slowly. */
+  private startDrone(ctx: AudioContext): GainNode {
+    const g = ctx.createGain();
+    g.gain.value = 0;
+    g.connect(this.duckGain);
+    for (const hz of [55, 55.4, 82.4]) { const o = ctx.createOscillator(); o.frequency.value = hz; o.connect(g); o.start(); }
+    return g;
+  }
+
+  /** The low breath of the fire itself, under the sizzle. */
+  private startCoals(ctx: AudioContext): GainNode {
+    const g = ctx.createGain(), lp = ctx.createBiquadFilter(), src = ctx.createBufferSource();
+    g.gain.value = 0;
+    lp.type = 'lowpass'; lp.frequency.value = 260;
+    src.buffer = this.noiseBuf; src.loop = true;
+    src.connect(lp).connect(g).connect(this.sfxBus);
+    src.start();
+    return g;
+  }
+
+  // ---------- recorded files ----------
+  /** Fetches and decodes one file. Rejects when it is missing, broken or too slow. */
+  private async fetchAudio(file: string): Promise<AudioBuffer> {
+    const res = await fetch(`${AUDIO_DIR}/${file}`, { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
+    if (!res.ok) throw new Error(`${file}: ${res.status}`);
+    return this.ctx!.decodeAudioData(await res.arrayBuffer());
+  }
+
+  /** Loads what a scene needs. A file that fails leaves its synth version in charge until a later scene asks again. */
+  private loadSounds(scene: string): void {
+    const { sounds = [], ambience } = SCENE_AUDIO[scene] ?? {};
+    const files = [...sounds.map((s) => SOUNDS[s]), ambience && ambience !== 'keep' ? AMBIENCE_FILES[ambience] : undefined];
+    for (const file of files) {
+      if (!file || this.asked.has(file)) continue;
+      this.asked.add(file);
+      this.fetchAudio(file).then((buf) => {
+        this.samples.set(file, { buf, ...loopPoints(buf) });
+        const kind = this.ambientKind;
+        if (kind && AMBIENCE_FILES[kind] === file) { this.stopAmbient(); this.startAmbient(kind); }
+      }).catch(() => { this.asked.delete(file); });
+    }
+  }
+
+  private sample(id: SoundId): Sample | undefined { return this.samples.get(SOUNDS[id]); }
+
+  /** Plays a recorded effect. False when there is none, so the caller plays its synth version. */
+  private play(id: SoundId, vol: number): boolean {
+    const s = this.sample(id), ctx = this.ready();
+    if (!s || !ctx) return false;
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = s.buf;
+    g.gain.value = vol;
+    src.connect(g).connect(this.sfxBus);
+    src.onended = () => g.disconnect();
+    src.start();
+    return true;
+  }
+
+  /** A looping source, not started yet. */
+  private looped(ctx: AudioContext, s: Sample): AudioBufferSourceNode {
+    const src = ctx.createBufferSource();
+    src.buffer = s.buf;
+    src.loop = true;
+    src.loopStart = s.loopStart;
+    src.loopEnd = s.loopEnd;
+    return src;
   }
 
   // ---------- building blocks ----------
@@ -130,6 +252,7 @@ class AudioManager {
 
   // ---------- fishing ----------
   cast(): void {
+    if (this.play('cast', 0.85)) return;
     this.noise(0.25, 0.18, 'bandpass', 2400, { to: 500, q: 2 });
     this.tone(320, 0.18, 'sine', 0.25, { to: 70, delay: 0.16 });
     this.noise(0.3, 0.2, 'lowpass', 1800, { to: 300, delay: 0.16 });
@@ -138,6 +261,8 @@ class AudioManager {
   /** Reel clicks; call every frame while reeling, it rate-limits itself (faster = higher pitch). */
   ratchet(speed01: number): void {
     const ctx = this.ready(); if (!ctx) return;
+    const recorded = this.sample('reel');
+    if (recorded) { this.reelLoop(ctx, recorded, speed01); return; }
     const gap = 0.09 - speed01 * 0.05;
     if (ctx.currentTime - this.lastRatchet < gap) return;
     this.lastRatchet = ctx.currentTime;
@@ -146,9 +271,36 @@ class AudioManager {
   }
 
   bite(): void {
+    if (this.play('bite', 0.9)) return;
     this.noise(0.35, 0.32, 'lowpass', 2600, { to: 400 });
     this.tone(140, 0.2, 'sine', 0.35, { to: 50 });
     this.tone(900, 0.06, 'square', 0.06, { to: 1400, delay: 0.02 });
+  }
+
+  /** Keeps running while ratchet() is called every frame, and fades out shortly after the calls stop. */
+  private reelLoop(ctx: AudioContext, s: Sample, speed01: number): void {
+    const now = performance.now(), t = ctx.currentTime;
+    if (!this.reel) {
+      const src = this.looped(ctx, s), gain = ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(gain).connect(this.sfxBus);
+      src.start(0, s.loopStart);
+      const watch = window.setInterval(() => { if (this.reel && performance.now() - this.reel.lastCall > 140) this.stopReel(); }, 60);
+      this.reel = { src, gain, lastCall: now, watch };
+    }
+    this.reel.lastCall = now;
+    this.reel.src.playbackRate.setTargetAtTime(0.85 + speed01 * 0.45, t, 0.05);
+    this.reel.gain.gain.setTargetAtTime(0.35 + speed01 * 0.2, t, 0.03);
+  }
+
+  private stopReel(): void {
+    const r = this.reel;
+    if (!r || !this.ctx) return;
+    this.reel = null;
+    clearInterval(r.watch);
+    r.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);
+    r.src.onended = () => r.gain.disconnect();
+    r.src.stop(this.ctx.currentTime + 0.2);
   }
 
   /** Continuous line creak; 0 silences it. Pitch and grit rise with danger. */
@@ -193,6 +345,8 @@ class AudioManager {
 
   snap(): void {
     this.setTension(0);
+    this.stopReel();
+    if (this.play('snap', 0.9)) return;
     this.noise(0.12, 0.4, 'highpass', 2500);
     this.tone(1300, 0.35, 'square', 0.12, { to: 90 });
     this.tone(2600, 0.08, 'triangle', 0.1, { to: 600 });
@@ -200,12 +354,15 @@ class AudioManager {
 
   land(): void {
     this.setTension(0);
+    this.stopReel();
+    if (this.play('land', 0.75)) return;
     this.noise(0.45, 0.35, 'lowpass', 3000, { to: 350 });
     [0, 0.07, 0.15, 0.22].forEach((d, i) => this.tone(500 + i * 180, 0.07, 'sine', 0.12, { to: 900 + i * 200, delay: 0.1 + d }));
   }
 
   // ---------- grill ----------
   lid(open: boolean): void {
+    if (this.play(open ? 'lidOpen' : 'lidClose', 0.8)) return;
     const base = open ? 1 : 0.85;
     [330, 523, 817, 1290].forEach((f, i) => this.tone(f * base, 0.25 - i * 0.04, i % 2 ? 'square' : 'triangle', 0.09 - i * 0.015));
     this.noise(0.08, 0.25, 'bandpass', 1800, { q: 3 });
@@ -241,28 +398,38 @@ class AudioManager {
       }
       return;
     }
+    const recorded = this.sample('sizzle');
+    if (this.sizzle && recorded && !this.sizzle.recorded) { this.setSizzle(0, muffled); }
     if (!this.sizzle) {
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuf;
-      src.loop = true;
-      const hp = ctx.createBiquadFilter();
-      hp.type = 'highpass'; hp.frequency.value = 2800;
-      const lp = ctx.createBiquadFilter();
+      const lp = ctx.createBiquadFilter(), gain = ctx.createGain();
       lp.type = 'lowpass'; lp.frequency.value = 9000;
-      const gain = ctx.createGain();
       gain.gain.value = 0;
-      src.connect(hp).connect(lp).connect(gain).connect(this.sfxBus);
-      src.start();
-      // Random fat pops on top of the hiss.
-      const crackle = window.setInterval(() => {
-        if (this.sizzle && Math.random() < this.sizzleLevel) this.noise(0.03, 0.05 + this.sizzleLevel * 0.08, 'bandpass', 2000 + Math.random() * 3000, { q: 4 });
-      }, 70);
-      this.sizzle = { gain, lp, src, crackle };
+      lp.connect(gain).connect(this.sfxBus);
+      let src: AudioBufferSourceNode, crackle = 0;
+      if (recorded) {
+        src = this.looped(ctx, recorded);
+        src.connect(lp);
+        src.start(0, recorded.loopStart + Math.random() * (recorded.loopEnd - recorded.loopStart));
+      } else {
+        src = ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        src.loop = true;
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass'; hp.frequency.value = 2800;
+        src.connect(hp).connect(lp);
+        src.start();
+        // Random fat pops on top of the hiss.
+        crackle = window.setInterval(() => {
+          if (this.sizzle && Math.random() < this.sizzleLevel) this.noise(0.03, 0.05 + this.sizzleLevel * 0.08, 'bandpass', 2000 + Math.random() * 3000, { q: 4 });
+        }, 70);
+      }
+      this.sizzle = { gain, lp, src, crackle, recorded: !!recorded };
     }
-    this.sizzleLevel = Math.min(1, level);
-    const t = ctx.currentTime;
-    this.sizzle.gain.gain.setTargetAtTime(0.015 + this.sizzleLevel * 0.075, t, 0.15);
-    this.sizzle.lp.frequency.setTargetAtTime(muffled ? 1600 : 9000, t, 0.08);
+    const l = this.sizzleLevel = Math.min(1, level), t = ctx.currentTime, { gain, lp, src } = this.sizzle;
+    // A hotter grill is louder, and on the recording a little faster and brighter.
+    gain.gain.setTargetAtTime(recorded ? 0.08 + l * l * 0.8 : 0.015 + l * 0.075, t, 0.15);
+    lp.frequency.setTargetAtTime(muffled ? (recorded ? 1400 : 1600) : recorded ? 4000 + l * 12000 : 9000, t, 0.08);
+    if (recorded) src.playbackRate.setTargetAtTime(0.92 + l * 0.16, t, 0.2);
   }
   private sizzleLevel = 0;
 
@@ -271,7 +438,20 @@ class AudioManager {
     this.tone(1319, 0.28, 'square', 0.08, { delay: 0.07 });
   }
 
+  /** An award or an unlock: the music makes room for it. */
+  award(big: boolean): void {
+    this.director.duck();
+    if (big) this.perfect(); else this.coin();
+  }
+
+  unlock(): void {
+    this.director.duck();
+    this.chime();
+  }
+
   perfect(): void {
+    this.director.duck();
+    if (this.play('perfect', 0.85)) return;
     [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, 'square', 0.07, { delay: i * 0.07 }));
     this.tone(1568, 0.4, 'triangle', 0.06, { delay: 0.3 });
   }
@@ -300,6 +480,7 @@ class AudioManager {
       this.tone(2637, 0.2, 'sine', 0.025, { delay: 0.07 });
       return;
     }
+    this.director.duck();
     this.noise(0.42, 0.26, 'lowpass', 4200, { to: 400 });
     this.noise(0.14, 0.14, 'highpass', 5000, { delay: 0.02 });
     this.tone(110, 0.3, 'sine', 0.22, { to: 45 });
@@ -326,6 +507,7 @@ class AudioManager {
 
   /** Legendary on the hook: an ominous low swell under the bite. */
   legendHook(): void {
+    this.director.duck();
     this.tone(55, 1.1, 'sawtooth', 0.07, { to: 41, attack: 0.08 });
     this.tone(110, 0.9, 'triangle', 0.05, { to: 82, attack: 0.05 });
     this.noise(0.8, 0.12, 'lowpass', 400, { to: 120, attack: 0.05 });
@@ -353,6 +535,7 @@ class AudioManager {
 
   /** A legendary landed: big thump plus a triumphant chord. */
   legendLand(): void {
+    this.director.duck();
     this.tone(65, 0.5, 'sine', 0.16, { to: 40 });
     this.noise(0.6, 0.22, 'bandpass', 1800, { to: 500, q: 0.8 });
     [392, 494, 587, 784, 988].forEach((f, i) => this.tone(f, 0.9, i % 2 ? 'triangle' : 'sine', 0.06, { delay: 0.05 + i * 0.05 }));
@@ -514,12 +697,12 @@ class AudioManager {
   click(): void { this.tone(880, 0.03, 'square', 0.04, { to: 1200 }); }
 
   // ---------- harbor cats (v0.4) ----------
-  // Both cat sounds go through sfxBus (so the Sound Off toggle silences them) and are skipped
-  // entirely while SFX are muted, so a muted shop builds no audio nodes at all.
+  // Both cat sounds go through sfxBus and are skipped entirely
+  // while Sound is at 0, so a muted shop builds no audio nodes at all.
 
   /** A warm purr for petting: a low rumble amplitude-modulated at ~25 Hz, in two breaths. */
   purr(kind: CatVoice = 'tom'): void {
-    if (this.sfxMuted) return;
+    if (!this.levels.sound) return;
     const ctx = this.ready(); if (!ctx) return;
     const tom = kind === 'tom';
     const t = ctx.currentTime;
@@ -571,7 +754,7 @@ class AudioManager {
 
   /** A soft pixel meow: "mi-aa-ow" pitch and formant glide. The tom is warmer and lower, the queen sleek and higher. */
   meow(kind: CatVoice = 'tom', volume = 1): void {
-    if (this.sfxMuted) return;
+    if (!this.levels.sound) return;
     const ctx = this.ready(); if (!ctx) return;
     const tom = kind === 'tom';
     const p = tom
@@ -625,8 +808,8 @@ class AudioManager {
     o.stop(end); sq.stop(end); vib.stop(end);
   }
 
-  // ---------- ambience (the "music" bus) ----------
-  setAmbient(kind: Ambient): void {
+  // ---------- ambience ----------
+  setAmbient(kind: AmbienceKind | null): void {
     this.wantAmbient = kind;
     if (kind === this.ambientKind) return;
     this.stopAmbient();
@@ -643,14 +826,23 @@ class AudioManager {
     this.ambientKind = null;
   }
 
-  private startAmbient(kind: NonNullable<Ambient>) {
+  private startAmbient(kind: AmbienceKind) {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const gain = ctx.createGain();
     gain.gain.value = 0;
     gain.gain.setTargetAtTime(1, ctx.currentTime, 0.8);
-    gain.connect(this.musicBus);
-    const loop: Loop = { nodes: [], sources: [], gain, timers: [] };
+    gain.connect(this.ambienceBus);
+    const loop: Loop = this.ambient = { sources: [], gain, timers: [] };
+    this.ambientKind = kind;
+    const file = AMBIENCE_FILES[kind], recorded = file && this.samples.get(file);
+    if (recorded) {
+      const src = this.looped(ctx, recorded);
+      src.connect(gain);
+      src.start(0, recorded.loopStart + Math.random() * (recorded.loopEnd - recorded.loopStart));
+      loop.sources.push(src);
+      return;
+    }
 
     // Waves: looped noise through a lowpass whose cutoff and level swell slowly.
     const src = ctx.createBufferSource();
@@ -685,8 +877,6 @@ class AudioManager {
         if (Math.random() < 0.6) this.cricket(gain);
       }, 1400));
     }
-    this.ambient = loop;
-    this.ambientKind = kind;
   }
 
   private gull(bus: GainNode) {
@@ -721,6 +911,7 @@ class AudioManager {
 
   /** Silence the continuous SFX (used on pause and scene changes). */
   stopLoops(): void {
+    this.stopReel();
     this.setTension(0);
     this.setSizzle(0, false);
   }

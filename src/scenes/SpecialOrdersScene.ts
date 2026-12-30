@@ -65,7 +65,6 @@ export class SpecialOrdersScene extends Phaser.Scene {
   create(): void {
     this.input.enabled = true;
     this.cameras.main.fadeIn(250, 23, 20, 28);
-    audio.setAmbient('day');
     this.orders = ensureOrders();
     SaveSystem.save(); // a fresh board is today's board: reloading can't re-roll it
     this.shownMoney = state.money;

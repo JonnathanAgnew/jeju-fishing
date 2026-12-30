@@ -76,7 +76,6 @@ export class ReefDiveScene extends Phaser.Scene {
     if (playedToday('reefDiveDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
 
     this.cameras.main.fadeIn(300, 214, 246, 238);
-    audio.setAmbient('day');
     ensureCritters(this);
     this.sim = new ReefDive();
     this.sim.y = FLOAT_Y;
