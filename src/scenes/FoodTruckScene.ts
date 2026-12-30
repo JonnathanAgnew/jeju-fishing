@@ -133,7 +133,6 @@ export class FoodTruckScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(400, 23, 20, 28);
-    audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
     ensureBreadTextures(this);
     this.puffs = new Puffs(this);
@@ -629,6 +628,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (set3d) set3d.setLive(live);
     else this.art?.update(frozen ? 0 : dt, live);
     if (!this.lit) return;
+    audio.report('FoodTruck', { streak: this.night.streak });
     if (frozen) { if (this.heldBy) this.letGo(this.heldBy); return; }
     if (this.blender?.open) { this.blender.update(dt); return; }
     this.puffs.update(dt);

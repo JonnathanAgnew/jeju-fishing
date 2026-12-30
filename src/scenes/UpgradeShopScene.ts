@@ -56,7 +56,6 @@ export class UpgradeShopScene extends Phaser.Scene {
     checkBox(state);
     SaveSystem.save();
     this.cameras.main.fadeIn(250, 23, 20, 28);
-    audio.setAmbient('day');
 
     const art = captureArt(this, () => createHarborDock(this, {
       catMode: UpgradeShopScene.catMode(),
@@ -105,9 +104,13 @@ export class UpgradeShopScene extends Phaser.Scene {
     });
     this.pause = new PauseMenu(this, () => this.input.enabled && !this.closeBox, this.ui.pauseSlot);
     const { activities, pots } = this.ui.pier;
+    const hear = () => audio.report('UpgradeShop', { sheet: boards.isOpen || activities.isOpen || pots.isOpen });
     if (data?.pots) pots.open();
     else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
     showUnlockNews(this);
+    audio.report('UpgradeShop', { hush: false });
+    this.events.on(Phaser.Scenes.Events.UPDATE, hear);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.UPDATE, hear));
     onKey(this, (e) => {
       // Esc closes whatever is open first; with nothing open it pauses.
       if (e.code === 'Escape' && !this.pause.paused && (this.closeBox?.() || boards.close() || activities.close() || pots.close())) return;
@@ -163,7 +166,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, settle);
     openOldBox(this).finally(settle).then((box) => {
       if (moved || !this.sys.isActive()) return;
-      const close = box.open(this, { closed: () => { this.closeBox = null; audio.setAmbient('day'); } });
+      const close = box.open(this, { closed: () => { this.closeBox = null; audio.report('UpgradeShop', { hush: false }); } });
       this.closeBox = () => { close(); return true; };
     }).catch(() => { /* No connection: the next press tries again. */ });
   }

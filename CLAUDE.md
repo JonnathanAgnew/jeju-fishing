@@ -85,6 +85,8 @@ The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It load
   right in 2D Lite. `import type` only for Three.js outside `render3d/`.
 - **Pier side games:** add an entry to `pierActivities()` and a scene that returns with
   `goTo(this, 'UpgradeShop', { pier: true })`. Rules go in `systems/`, tuning in `config/`.
+- **Sound:** scenes say what is happening with `audio.report(sceneKey, facts)`; `MusicDirector` decides how it sounds. A new
+  scene needs a row in `SCENE_AUDIO`, a new file a row in `public/assets/audio/CREDITS.md`.
 - **Look:** 16-bit pixel art, integer scaling, dithered gradients. Use the `frontend-design` skill in `.claude/skills/` for
   visuals, UI and color. Copy is in sentence case.
 

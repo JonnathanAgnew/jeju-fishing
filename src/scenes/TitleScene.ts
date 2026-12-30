@@ -7,7 +7,8 @@ import { openOldBox } from '../ui/oldBox';
 import { goTo, money, onKey } from '../ui/widgets';
 import { createFloridaLake } from '../ui/lake/lakeArt';
 import { graphicsRow } from '../ui/dom/graphicsRow';
-import { glassButton, glassSwitch, h, mountSceneUi } from '../ui/dom/UiOverlay';
+import { volumeSliders } from '../ui/dom/volumeSliders';
+import { glassButton, h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from '../ui/uiScale';
 import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
 import type { HarborBackdrop3D, HarborState } from '../render3d/HarborBackdrop3D';
@@ -46,7 +47,6 @@ export class TitleScene extends Phaser.Scene {
     }
     this.cameras.main.fadeIn(500, 12, 42, 68);
     this.attach3d(captureArt(this, () => createFloridaLake(this)).objects);
-    audio.setAmbient(null);
     audio.stopLoops();
 
     this.buildUi();
@@ -134,7 +134,7 @@ export class TitleScene extends Phaser.Scene {
     });
   }
 
-  /** Sound / Music / UI Scale, right from the title. */
+  /** Volumes, UI Scale and graphics, right from the title. */
   private buildSettings(): HTMLElement {
     const scaleBtn = h('button', { type: 'button', class: 'g-cycle', 'aria-label': 'UI scale' }, uiScaleLabel());
     scaleBtn.addEventListener('click', (e) => {
@@ -144,11 +144,11 @@ export class TitleScene extends Phaser.Scene {
     });
     const panel = h('div', { class: 'glass settings', role: 'dialog', 'aria-label': 'Settings' },
       h('h2', {}, 'Settings'),
-      glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
-      glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
+      ...volumeSliders(),
       h('div', { class: 'g-divider' }),
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
-      graphicsRow());
+      graphicsRow(),
+      h('div', { class: 'settings__credit' }, 'Sound effects by elevenlabs.io'));
     panel.hidden = true;
     return panel;
   }

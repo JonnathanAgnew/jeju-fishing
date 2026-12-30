@@ -58,5 +58,11 @@ const game = new Phaser.Game({
 
 initUiOverlay(game);
 
+// Scenes further down the list are drawn on top, so the last running one is what the player sees.
+game.events.on(Phaser.Core.Events.STEP, (_time: number, delta: number) => {
+  const front = game.scene.getScenes(true).at(-1);
+  if (front) audio.update(delta / 1000, front.scene.key);
+});
+
 // Debug handles for the browser console (e.g. __state.money = 9999).
 Object.assign(window, { __game: game, __state: state, __audio: audio });

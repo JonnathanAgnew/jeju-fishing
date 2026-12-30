@@ -48,7 +48,6 @@ export class TruckStudioScene extends Phaser.Scene {
     this.brush = 'large'; this.decal = null; this.mode = 'sand'; this.opacity = 100;
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cameras.main.fadeIn(300, 23, 20, 28);
-    audio.setAmbient('day');
     this.truck = new TruckPaint(state.truckLook);
     if (!this.truck.layer.worn) this.mode = 'paint';
 

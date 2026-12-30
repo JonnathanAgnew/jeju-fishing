@@ -42,8 +42,7 @@ export class CutsceneScene extends Phaser.Scene {
     const cam = this.cameras.main, id = this.player.id;
     cam.setOrigin(0, 0).setZoom((GAME_WIDTH / STAGE.w) * RENDER_ZOOM).setBackgroundColor(0x05060f);
     if (this.over) this.hideBeneath();
-    const quiet = playSceneSound();
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { if (this.over) quiet(); });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, playSceneSound(id, this.over !== null));
 
     const skin = { avatar: state.avatar, cat: state.catCosmetics, truck: state.truckLook };
     this.stage = new StoryStage(this, id, skin);

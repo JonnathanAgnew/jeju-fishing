@@ -172,7 +172,6 @@ export class CookingScene extends Phaser.Scene {
 
   create(): void {
     this.cameras.main.fadeIn(400, 23, 20, 28);
-    audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
 
     if (!state.cooler.length) {
@@ -897,6 +896,7 @@ export class CookingScene extends Phaser.Scene {
     this.ending = true;
     this.ui?.setCloseEnabled(false);
     audio.stopLoops();
+    audio.report('Cooking', { heat: null });
     state.unserved = this.queue.length + this.seats.filter((s) => s).length;
     // v0.6: fish that never reached the grill stay raw in the cooler until you head out again, so the
     // Harbor's Special Orders board can take them. Everything else from today is gone.
@@ -932,7 +932,7 @@ export class CookingScene extends Phaser.Scene {
     }
     const onGrill = this.grill.slots.filter((sl) => sl.fish).length;
     const heat01 = (this.grill.temp - GRILL.tempMin) / (GRILL.tempMax - GRILL.tempMin);
-    audio.setSizzle(this.ending ? 0 : (0.15 + heat01 * 0.85) * (onGrill ? 0.4 + onGrill * 0.2 : 0.25), this.grill.lidClosed);
+    audio.report('Cooking', { heat: this.ending ? null : heat01, fish: onGrill, lidClosed: this.grill.lidClosed, streak: this.streak });
     this.drawGrill();
     this.updateSmoke(dt);
 

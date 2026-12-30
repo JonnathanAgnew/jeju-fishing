@@ -38,12 +38,12 @@ export class NightSummaryScene extends Phaser.Scene {
       state: () => ({ mode: 'night', boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
       on3d: (on) => showArt(this, art, !on),
     });
-    audio.setAmbient('night');
     audio.stopLoops();
 
     const night = state.day;
     const prev = state.rating;
     const res = scoreNight(state.served, prev);
+    audio.report('NightSummary', { stars: res.stars });
     const reviews = writeReviews(state.served, res.avgSatisfaction, state.batchTonight);
     // Bank the night and roll over to tomorrow, then save so Continue resumes at the next morning.
     state.money += res.earnings;

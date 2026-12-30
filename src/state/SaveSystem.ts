@@ -1,7 +1,7 @@
 // localStorage persistence. The run saves each morning, after night results and after every purchase
 // or cosmetic change. The avatar is also kept under its own key so a New Game starts from your last look.
 // This is the only file that touches localStorage (enforced by eslint.config.js): device settings such as
-// UI scale, mutes and graphics mode go through readPref() / writePref().
+// UI scale, volumes and graphics mode go through readPref() / writePref().
 import { SAVE_KEY } from '../config/gameConfig';
 import { SHRIMP } from '../config/truckData';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';

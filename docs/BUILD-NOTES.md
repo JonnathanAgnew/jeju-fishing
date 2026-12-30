@@ -258,6 +258,20 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Scenes** `VoyageScene` and `CoveScene` run on their own `clock`. Their 3D sets are in `render3d/screens/crossing.ts` and `cove.ts`, loaded
   together through `render3d/Extras3D.ts`.
 
+## Spec 05 (in progress): soundtrack and reactive sound
+- **Who does what:** scenes report facts (`depth`, `strain`, `heat`, `streak`, `stars`, `sheet`, `paused`, `hush`). `MusicDirector` turns them
+  into a mix with no Web Audio. `AudioManager` applies it every frame from the game's `step` event in `main.ts`, and `MusicPlayer` plays the tracks.
+- **Built-in music:** `musicScores.ts` holds a score per track. `scoreNotes.ts` lists its notes and `instruments.ts` draws each one as a
+  waveform (plucked strings for guitar and bass, sine partials for marimba, Rhodes and piano). It plays whenever a track has no `file` in
+  `TRACKS`, or the file won't load.
+- **Layers:** the fight drums and the streak melody are always built in, and play over a recording too. Give a recording its score's tempo and
+  chords, or drop its melody layer.
+- **Memory:** a recording is dropped once its track has faded out, because a decoded minute takes some 20 MB.
+- **Replays:** a scene that reports `over` runs on top of a paused one. `MusicDirector` keeps the paused scene's facts and gives its sound
+  back when the replay ends. The intro reports `noMusic`.
+- **Debug:** `__audio.status()` says what is playing. The smoke run checks it in every scene, and plays to the grill with every sound file blocked.
+- **ElevenLabs terms (read 2026-12-30):** the free plan can't download music. Starter can, and indie games are allowed.
+
 ## Spec 06 (built): story scenes and the truck paint studio
 - **Story scenes** play in `CutsceneScene` on one delta clock. `systems/Cutscene.ts` `stageAt(id, clock)` says what stands where, and both
   `ui/story/storyStage.ts` (2D) and `render3d/screens/story.ts` (3D) draw exactly that, so they can't drift apart. Beat lengths and every

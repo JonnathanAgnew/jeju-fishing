@@ -5,8 +5,7 @@
 Give Jeju a sound of its own. Warm, unhurried music in each place, and a soundscape that answers what you do: the water closes over
 as the hook sinks, the band leans in during a fight, the coals speak up as the grill heats.
 
-**Settle pull request #3 first.** It is still open from v0.2 and adds recorded sound effects, volume steps and a synth fallback to the
-same file. Its recordings and fallback are the right starting point. Bring them into this work on today's `AudioManager`, then close it.
+The recorded sound effects of pull request #3 (closed) come back here, on today's `AudioManager`.
 
 ## How it sounds
 
@@ -74,4 +73,5 @@ The owner listens to a full day and night before this merges. No test can hear w
 
 ## Choices to confirm
 
-The instruments, the slider defaults, and where the music comes from: generated with ElevenLabs, licensed, or composed.
+The instruments and the slider defaults. The owner chose ElevenLabs for the music on 2026-12-30. The built-in scores play until those
+recordings are in, and whenever one can't load.

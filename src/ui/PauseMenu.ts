@@ -1,5 +1,5 @@
 // Pause overlay for Day, Night and the Harbor: Esc / P / HUD button. Freezes the scene clock and tweens.
-// Holds the settings too: sound, music, UI scale, plus the Fish Journal, the cutscenes and Return to title.
+// Holds the settings too: volumes, UI scale, plus the Fish Journal, the cutscenes and Return to title.
 // Drawn in HTML Liquid Glass over the canvas (themed per scene); the DOM layer hides itself while the
 // Fish Journal or a replayed cutscene is on top and is removed when the scene shuts down. While open, the layer stacks
 // above every other DOM layer (.is-open in glass.css) and the rest of the UI is inert.
@@ -9,7 +9,8 @@ import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from './uiScale';
 import { goTo } from './widgets';
 import { replayList } from './dom/replayList';
 import { graphicsRow } from './dom/graphicsRow';
-import { glassButton, glassSwitch, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
+import { volumeSliders } from './dom/volumeSliders';
+import { glassButton, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
 
 const THEMES: Record<string, GlassTheme> = { Cooking: 'ember', UpgradeShop: 'boathouse' };
 
@@ -41,6 +42,7 @@ export class PauseMenu {
     this.layer = mountSceneUi(scene, THEMES[scene.scene.key] ?? 'nautical', 'pause-ui');
     const hud = glassButton(pauseIcon(), () => this.toggle(), { variant: 'icon', class: 'pause-hud', ariaLabel: 'Pause (Esc or P)' });
     (buttonHost ?? this.layer).append(hud);
+    audio.report(scene.scene.key, { paused: false });
   }
 
   toggle(): void {
@@ -55,6 +57,7 @@ export class PauseMenu {
     s.time.paused = true;
     s.tweens.pauseAll();
     audio.stopLoops();
+    audio.report(s.scene.key, { paused: true });
     this.build();
     this.cover(true);
   }
@@ -81,8 +84,7 @@ export class PauseMenu {
       glassButton('Fish Journal', () => this.openJournal()),
       glassButton('Replay cutscenes', () => this.openReplays()),
       h('div', { class: 'g-divider' }),
-      glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
-      glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
+      ...volumeSliders(),
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
       graphicsRow(),
       h('div', { class: 'g-divider' }),
@@ -111,6 +113,7 @@ export class PauseMenu {
   resume(): void {
     if (!this.paused) return;
     this.paused = this.listing = false;
+    audio.report(this.scene.scene.key, { paused: false });
     this.cover(false);
     this.scene.time.paused = false;
     this.scene.tweens.resumeAll();

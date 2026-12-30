@@ -79,7 +79,6 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.derby = derbyOpen();
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cameras.main.fadeIn(300, 240, 248, 240);
-    audio.setAmbient('day');
     this.port = new Port(this, this.derby, this.still);
     this.crew = new RivalCrew(this, this.still);
     this.set3d = attachBackdrop<DerbyState>(this, { module: DERBY_3D, state: () => ({ festive: this.port.festive, rivals: this.crew.out }), on3d: (on) => { this.port.in3d = on; showArt(this, this.port.scenery, !on); } });

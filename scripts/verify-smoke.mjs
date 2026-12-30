@@ -5,6 +5,7 @@
 // Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
+// It also visits every other scene to hear its music, and plays a day with every sound file blocked.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -57,6 +58,17 @@ async function nextUiScale(page) {
   await page.waitForTimeout(250);
 }
 
+const KEEP = 'keep';
+/** The track each scene must be playing. Null means none on purpose, KEEP the one from the scene before. */
+const HEARD = {
+  Title: /^title$/, UpgradeShop: /^harbor$/, SpecialOrders: /^harbor$/, CoolerSelect: /^harbor$/, TrapHaul: /^harbor$/, MetalDetector: /^harbor$/,
+  SurfboardShop: /^harbor$/, ReefDive: /^harbor$/, CastingDerby: /^harbor$/, Fishing: /^fishing$/, Cooking: /^grill$/, FoodTruck: /^grill$/, Sushi: /^grill$/,
+  NightSummary: /^night-(low|mid|high)$/, Voyage: null, Cove: /^piano$/,
+  TruckStudio: /^harbor$/, Cutscene: /^harbor$/,
+  Transition: KEEP, AvatarCustomize: KEEP, BoatCustomize: KEEP, CatCustomize: KEEP, FishJournal: KEEP,
+};
+const AUDIO_URL = '/assets/audio/';
+
 const RUNS = [
   { name: 'software-webgl', webgl: true, prefix: '' },
   { name: 'no-webgl', webgl: false, prefix: 'no-webgl-' },
@@ -84,28 +96,47 @@ function prepare({ save, webgl }) {
 }
 
 /** One browser tab on a fresh profile that starts from `save`. `journey` plays it; errors from anywhere fail it. */
-async function play(browser, url, run, save, label, journey) {
+async function play(browser, url, run, save, label, journey, { blockAudio = false } = {}) {
   const errors = [];
   const shots = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   await context.addInitScript(prepare, { save, webgl: run.webgl });
   // Web fonts are the only thing fetched from outside. Blank them so the run doesn't depend on the network.
   await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+  if (blockAudio) await context.route((u) => u.pathname.includes(AUDIO_URL), (r) => r.abort());
   const page = await context.newPage();
   page.setDefaultTimeout(STEP_TIMEOUT);
   let at = 'boot';
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`[${at}] console: ${m.text()}`); });
+  page.on('console', (m) => { if (m.type() === 'error' && !(blockAudio && m.location().url.includes(AUDIO_URL))) errors.push(`[${at}] console: ${m.text()}`); });
   page.on('pageerror', (e) => errors.push(`[${at}] page: ${e.stack ?? e.message}`));
-  page.on('requestfailed', (r) => errors.push(`[${at}] request failed: ${r.url()}`));
+  page.on('requestfailed', (r) => {
+    // Leaving the page cuts off sounds still on their way, which is not a failure.
+    const expected = r.url().includes(AUDIO_URL) && (blockAudio || r.failure()?.errorText === 'net::ERR_ABORTED');
+    if (!expected) errors.push(`[${at}] request failed: ${r.url()}`);
+  });
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`[${at}] ${r.status()}: ${r.url()}`); });
 
-  /** Wait until a scene is up and its fade-in is over. */
-  const scene = async (key) => {
+  /** One click on open water unlocks sound; after that every scene must be heard. */
+  let before = null;
+  const hear = async (key, expected = HEARD[key]) => {
+    check(key in HEARD, `Nobody has said what ${key} should sound like. FIX: add it to HEARD in scripts/verify-smoke.mjs.`);
+    if (key === 'Title') await page.mouse.click(640, 380);
+    const want = expected === KEEP ? before && new RegExp(`^${before}$`) : expected;
+    const ok = await page.waitForFunction(([k, track, silent]) => {
+      const a = globalThis.__audio.status();
+      return a.running && a.scene === k && (silent ? a.wanted === null && a.track === null : new RegExp(track).test(a.track ?? '') && a.volume > 0);
+    }, [key, want?.source ?? null, want === null], { timeout: 10_000 }).then(() => true, () => false);
+    check(ok, `${key} should play ${want ?? 'no music'}, but the sound is ${JSON.stringify(await page.evaluate(() => globalThis.__audio.status()))}. ROOT CAUSE: its row in SCENE_AUDIO is wrong, or a file neither loaded nor fell back to its score. FIX: check src/config/audioData.ts and MusicPlayer.load().`);
+    before = await page.evaluate(() => globalThis.__audio.status().track);
+  };
+  /** Wait until a scene is up, its fade-in is over and its music is playing. */
+  const scene = async (key, track) => {
     at = key;
     await page.waitForFunction((k) => {
       const s = globalThis.__game?.scene.getScene(k);
       return s?.scene.isActive() && !s.cameras.main.fadeEffect.isRunning && s.cameras.main.fadeEffect.alpha === 0;
     }, key);
+    await hear(key, track);
   };
   const shot = async (name) => {
     const file = `${OUT}/${run.prefix}${name}.png`;
@@ -116,7 +147,7 @@ async function play(browser, url, run, save, label, journey) {
 
   let failure = null;
   try {
-    await journey({ page, scene, shot, click, url });
+    await journey({ page, scene, hear, shot, click, url });
     const in3d = await page.evaluate(() => '__stage3d' in globalThis);
     check(!in3d, 'The 3D stage started. Without a graphics card the game must stay in 2D Lite.');
   } catch (e) {
@@ -319,7 +350,7 @@ async function paintTruck({ page, scene, click }) {
 }
 
 /** New Game with a save in place: the opening scene, skipped, then the new fisher and the first morning. */
-async function storyJourney({ page, scene, shot, click, url }) {
+async function storyJourney({ page, scene, hear, shot, click, url }) {
   // The handwriting arrives only once the letter is already up, as it does on a slow connection.
   const pen = readFileSync(`dist/assets/${readdirSync('dist/assets').find((f) => /\.woff2$/.test(f))}`).toString('base64');
   let arrive;
@@ -328,6 +359,7 @@ async function storyJourney({ page, scene, shot, click, url }) {
   await page.goto(url);
   await scene('Title');
   await click('New Game');
+  await hear('Cutscene', null);
   await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cutscene'); if (!s.scene.isActive() || s.player.clock < 3.6) return false; globalThis.__game.loop.sleep(); return true; }, null, { polling: 'raf' });
   const letter = () => page.evaluate(() => globalThis.__game.textures.get('story-intro-page').getSourceImage().toDataURL());
   const plain = await letter();
@@ -339,7 +371,7 @@ async function storyJourney({ page, scene, shot, click, url }) {
   await storyShot({ page, shot }, 'story-letter', 4.6);
   await storyShot({ page, shot }, 'story-stick', 10.6);
   await click('Skip');
-  await scene('AvatarCustomize');
+  await scene('AvatarCustomize', /^harbor$/);
   // Quitting here comes back to the new fisher, without the scene again.
   await page.reload();
   await scene('Title');
@@ -354,7 +386,7 @@ async function storyJourney({ page, scene, shot, click, url }) {
 }
 
 /** v8 save: buy the truck, watch it arrive, paint it, add the Smoothie Station and serve one perfect Po'Boy. */
-async function truckJourney({ page, scene, shot, click, url }) {
+async function truckJourney({ page, scene, hear, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
   await page.goto(url);
   await scene('Title');
@@ -363,6 +395,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.truckOwned, s.tonightLocation, s.shrimpStock]; });
   check(JSON.stringify(before) === '[14,1912,false,"grill",6]', `The v8 save came back as [day, money, truck, tonight, shrimp] = ${JSON.stringify(before)}, expected [14,1912,false,"grill",6].`);
   await click(/Buy Food Truck/);
+  await hear('Cutscene');
   await storyShot({ page, shot }, 'story-listing', 5.4);
   await scene('TruckStudio'); // nobody pressed Skip: it plays to its end
   await page.waitForTimeout(400);
@@ -730,6 +763,8 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await click('Skip');
   await page.waitForFunction(() => { const m = globalThis.__game.scene; return !m.isActive('Cutscene') && m.isActive('UpgradeShop'); });
   check(kept === await page.evaluate(() => localStorage.getItem('jeju-fishing-save-v1')), 'Replaying a cutscene changed the save.');
+  await page.waitForFunction(() => { const a = globalThis.__audio.status(); return a.scene === 'UpgradeShop' && a.track === 'harbor' && a.volume > 0.17 && a.volume < 0.19; })
+    .catch(() => { throw new Error("After a replay, the pause menu's music is not the turned-down Harbor track. ROOT CAUSE: the paused scene's facts were lost. FIX: MusicDirector.enter() must hand them back when a scene that ran `over` it ends."); });
   await exact('Back');
   await exact('Resume');
   for (let i = 0; i < UI_SCALES; i++) {
@@ -1042,6 +1077,94 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** From the Harbor, through a day at sea, to the Beach Grill with its guests seated. */
+async function toTheGrill({ page, scene, click, url }) {
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click });
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Cooking');
+}
+
+/** Spec 05: with no sound file reachable, the built-in music and effects carry the game. */
+async function blockedJourney(tools) {
+  await toTheGrill(tools);
+  const heard = await tools.page.evaluate(() => globalThis.__audio.status());
+  check(heard.source === 'built-in' && !heard.recorded.length, `With every sound file blocked the grill plays ${JSON.stringify(heard)}, expected the built-in score and no recordings.`);
+}
+
+/** Spec 05: every scene the other journeys skip, the depth and pause reactions, and the three sliders. */
+async function audioJourney({ page, scene, shot, click, url }) {
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await page.waitForFunction(() => ['serve-perfect.mp3', 'ambience-day.mp3'].every((f) => globalThis.__audio.status().recorded.includes(f)));
+  // Music starts at 60 on its slider, 0.45 once faded in, and a side game turns it down to 0.27.
+  const reaches = (low, high) => page.waitForFunction(([a, b]) => { const v = globalThis.__audio.status().volume; return v > a && v < b; }, [low, high]);
+  await reaches(0.44, 0.46);
+  for (const [key, data] of [['SpecialOrders', { from: 'harbor' }], ['TrapHaul', { from: 'harbor' }], ['MetalDetector', { from: 'harbor' }], ['SurfboardShop', { from: 'harbor' }], ['ReefDive', { from: 'harbor' }],
+    ['AvatarCustomize', { returnTo: 'UpgradeShop' }], ['BoatCustomize', { returnTo: 'UpgradeShop' }]]) {
+    await page.evaluate(([k, d]) => globalThis.__game.scene.getScenes(true).at(-1).scene.start(k, d), [key, data]);
+    await scene(key);
+  }
+  await reaches(0.26, 0.28);
+
+  await page.evaluate(() => globalThis.__game.scene.getScenes(true).at(-1).scene.start('UpgradeShop', {}));
+  await scene('UpgradeShop');
+  await page.getByRole('button', { name: 'Pause (Esc or P)' }).click();
+  const largest = page.getByRole('button', { name: 'UI scale' });
+  for (let i = 0; i < UI_SCALES && !/extra large/i.test(await largest.innerText()); i++) await largest.click();
+  check(/extra large/i.test(await largest.innerText()), 'UI Scale has no Extra large step.');
+  const slider = (name) => page.getByRole('slider', { name });
+  const start = await Promise.all(['Music', 'Sound', 'Ambience'].map((n) => slider(n).inputValue()));
+  check(start.join() === '60,80,70', `The sliders start at ${start}, expected 60,80,70.`);
+  const track = await slider('Music').boundingBox();
+  await page.mouse.click(track.x + track.width * 0.3, track.y + track.height / 2);
+  await slider('Sound').focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await slider('Ambience').focus();
+  await page.keyboard.press('Home');
+  const set = () => page.evaluate(() => JSON.parse(localStorage.getItem('jeju-fishing-audio-v1')));
+  const saved = await set();
+  check(saved.music > 20 && saved.music < 40 && saved.sound === 90 && saved.ambience === 0, `Dragging Music, stepping Sound twice and sending Ambience Home saved ${JSON.stringify(saved)}.`);
+  const outgrown = () => page.evaluate(() => {
+    const sheet = document.querySelector('.pause-ui .sheet');
+    const cut = [...sheet.querySelectorAll('.g-row__label, .g-slider__value, .g-cycle')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
+    return cut.concat(sheet.scrollHeight > sheet.clientHeight + 1 ? ['the sheet scrolls'] : [], sheet.scrollWidth > sheet.clientWidth + 1 ? ['the sheet is too narrow'] : []);
+  });
+  const fits = async (font) => {
+    const cut = await outgrown();
+    check(!cut.length, `The pause menu doesn't fit at Extra large in ${font}: ${JSON.stringify(cut)}. ROOT CAUSE: its text outgrew its row or the sheet. FIX: in glass.css, widen that label, value or .pause-ui .sheet, or lower the sheet's cqh cap.`);
+  };
+  await fits("this computer's font");
+  const wideFont = await page.addStyleTag({ content: '.pause-ui .sheet { letter-spacing: 0.08em; }' });
+  await fits('a wide font');
+  await wideFont.evaluate((el) => el.remove());
+  await page.waitForTimeout(700);
+  const paused = await page.evaluate(() => globalThis.__audio.status().volume);
+  await shot('audio-settings');
+  await click('Resume');
+  await page.waitForFunction((v) => globalThis.__audio.status().volume > v, paused);
+  await page.reload();
+  await scene('Title');
+  check(JSON.stringify(await set()) === JSON.stringify(saved) && await page.evaluate(() => globalThis.__audio.level('sound')) === 90, 'The sliders were not kept after a reload.');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1055,7 +1178,8 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney],
+    [SAVE_V11, 'audio', audioJourney], [SAVE, 'blocked-audio', blockedJourney, { blockAudio: true }]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;
