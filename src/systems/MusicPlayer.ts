@@ -28,6 +28,7 @@ export class MusicPlayer {
   private recordings = new Map<TrackId, AudioBuffer>();
   private loading = new Set<TrackId>();
   private loaded = new Set<TrackId>();
+  private failed = new Set<TrackId>();
   private notes = new Map<string, AudioBuffer>();
 
   constructor(private readonly ctx: AudioContext, private readonly out: AudioNode, private readonly director: MusicDirector, private readonly fetchAudio: (file: string) => Promise<AudioBuffer>) {}
@@ -40,13 +41,13 @@ export class MusicPlayer {
     if (!id || this.loaded.has(id) || this.loading.has(id)) return;
     const { file } = TRACKS[id];
     const ready = (seconds: number) => { this.loaded.add(id); this.director.ready(id, seconds); };
-    if (!file) { ready(scoreSeconds(id)); return; }
+    if (!file || this.failed.has(id)) { ready(scoreSeconds(id)); return; }
     this.loading.add(id);
     this.fetchAudio(file).then((buf) => {
       if (this.director.wanted !== id) return;
       this.recordings.set(id, buf);
       ready(buf.duration);
-    }).catch(() => ready(scoreSeconds(id))).finally(() => this.loading.delete(id));
+    }).catch(() => { this.failed.add(id); ready(scoreSeconds(id)); }).finally(() => this.loading.delete(id));
   }
 
   apply(mix: Mix): void {
@@ -57,8 +58,9 @@ export class MusicPlayer {
       track.out.gain.setTargetAtTime(m.volume, now, GLIDE);
       track.cut.frequency.setTargetAtTime(10 + m.thin * (THIN_CUT_HZ - 10), now, GLIDE);
       for (const layer of ['fight', 'melody'] as const) track.layers[layer].gain.setTargetAtTime(mix.layers[layer], now, GLIDE);
-      if (!m.resting) { this.schedule(track, 'base', now, 1); this.schedule(track, 'melody', now, mix.layers.melody); }
-      this.schedule(track, 'fight', now, mix.layers.fight); // a fight is heard even between two plays of the track
+      // Layers are scheduled even while silent: their notes go out early, so waiting for the volume would lose the first ones.
+      if (!m.resting) { this.schedule(track, 'base', now); this.schedule(track, 'melody', now); }
+      this.schedule(track, 'fight', now); // a fight is heard even between two plays of the track
     }
     for (const id of this.tracks.keys()) if (!mix.tracks.some((m) => m.id === id)) this.close(id);
   }
@@ -100,7 +102,7 @@ export class MusicPlayer {
     this.director.ready(id, null);
   }
 
-  private schedule(track: Track, name: 'base' | LayerId, now: number, level: number): void {
+  private schedule(track: Track, name: 'base' | LayerId, now: number): void {
     const reel = track.reels[name];
     while (reel.notes.length) {
       if (reel.next >= reel.notes.length) {
@@ -110,7 +112,7 @@ export class MusicPlayer {
       const note = reel.notes[reel.next], at = track.began + reel.lap * track.length + note.at;
       if (at > now + AHEAD) return;
       reel.next++;
-      if (level > 0 && at >= now - 0.05) this.play(note, Math.max(at, now), name === 'base' ? track.out : track.layers[name]);
+      if (at >= now - 0.05) this.play(note, Math.max(at, now), name === 'base' ? track.out : track.layers[name]);
     }
   }
 

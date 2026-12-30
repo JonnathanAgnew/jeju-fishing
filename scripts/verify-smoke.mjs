@@ -57,11 +57,13 @@ async function nextUiScale(page) {
   await page.waitForTimeout(250);
 }
 
-/** The track each scene must be playing. Null means none on purpose; scenes left out carry on with the one before. */
+const KEEP = 'keep';
+/** The track each scene must be playing. Null means none on purpose, KEEP the one from the scene before. */
 const HEARD = {
   Title: /^title$/, UpgradeShop: /^harbor$/, SpecialOrders: /^harbor$/, CoolerSelect: /^harbor$/, TrapHaul: /^harbor$/, MetalDetector: /^harbor$/,
   SurfboardShop: /^harbor$/, ReefDive: /^harbor$/, CastingDerby: /^harbor$/, Fishing: /^fishing$/, Cooking: /^grill$/, FoodTruck: /^grill$/, Sushi: /^grill$/,
   NightSummary: /^night-(low|mid|high)$/, Voyage: null, Cove: /^piano$/,
+  Transition: KEEP, AvatarCustomize: KEEP, BoatCustomize: KEEP, CatCustomize: KEEP, FishJournal: KEEP,
 };
 const AUDIO_URL = '/assets/audio/';
 
@@ -113,14 +115,17 @@ async function play(browser, url, run, save, label, journey, { blockAudio = fals
   page.on('response', (r) => { if (r.status() >= 400) errors.push(`[${at}] ${r.status()}: ${r.url()}`); });
 
   /** One click on open water unlocks sound; after that every scene must be heard. */
+  let before = null;
   const hear = async (key) => {
+    check(key in HEARD, `Nobody has said what ${key} should sound like. FIX: add it to HEARD in scripts/verify-smoke.mjs.`);
     if (key === 'Title') await page.mouse.click(640, 380);
-    const want = HEARD[key];
+    const want = HEARD[key] === KEEP ? before && new RegExp(`^${before}$`) : HEARD[key];
     const ok = await page.waitForFunction(([k, track, silent]) => {
       const a = globalThis.__audio.status();
-      return a.running && a.scene === k && (silent ? a.wanted === null && a.track === null : track === null || (new RegExp(track).test(a.track ?? '') && a.volume > 0));
+      return a.running && a.scene === k && (silent ? a.wanted === null && a.track === null : new RegExp(track).test(a.track ?? '') && a.volume > 0);
     }, [key, want?.source ?? null, want === null], { timeout: 10_000 }).then(() => true, () => false);
-    check(ok, `${key} should play ${want === null ? 'no music' : want ?? 'something'}, but the sound is ${JSON.stringify(await page.evaluate(() => globalThis.__audio.status()))}. ROOT CAUSE: its row in SCENE_AUDIO is wrong, or a file neither loaded nor fell back to its score. FIX: check src/config/audioData.ts and MusicPlayer.load().`);
+    check(ok, `${key} should play ${want ?? 'no music'}, but the sound is ${JSON.stringify(await page.evaluate(() => globalThis.__audio.status()))}. ROOT CAUSE: its row in SCENE_AUDIO is wrong, or a file neither loaded nor fell back to its score. FIX: check src/config/audioData.ts and MusicPlayer.load().`);
+    before = await page.evaluate(() => globalThis.__audio.status().track);
   };
   /** Wait until a scene is up, its fade-in is over and its music is playing. */
   const scene = async (key) => {

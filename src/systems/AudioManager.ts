@@ -144,7 +144,7 @@ class AudioManager {
     };
   }
 
-  /** Two sines a hair apart, so the deep water beats slowly. */
+  /** A low A held by two sines a hair apart, so it beats slowly, with the E above it. */
   private startDrone(ctx: AudioContext): GainNode {
     const g = ctx.createGain();
     g.gain.value = 0;
