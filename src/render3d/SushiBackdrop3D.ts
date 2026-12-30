@@ -7,7 +7,9 @@
 //    from the pixels it has to cover, so the cutting board is exactly the rectangle the scene cuts on.
 import * as THREE from 'three';
 import type { CatCosmetics } from '../config/catCosmeticsData';
+import type { WallItem } from '../config/regularsData';
 import { FINISH_COLORS } from '../config/sushiData';
+import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SHELF, SUN, TRAYS, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
 import { paintLane, SIDE_LANE, SIDE_WINDOW } from '../ui/sushi/sideWindowArt';
 import type { TruckLook } from '../systems/TruckLook';
@@ -325,6 +327,8 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
   private cat: NapCat | null = null;
   private bed!: THREE.Group;
   private catKey = '';
+  private wall: THREE.Group | null = null;
+  private wallShown = '';
   private readonly dayLight = new THREE.Color(0xffd2a4);
   private readonly duskLight = new THREE.Color(0xe88a9a);
   private readonly dayHaze = new THREE.Color(1, 1, 1);
@@ -347,10 +351,24 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     if (this.bar) this.bar.visible = s.fullBar;
     if (this.tea) this.tea.visible = !s.fullBar;
     this.setCat(s.cat);
+    this.setWall(s.wall);
     this.sun.shadow.needsUpdate = true;
   }
 
   setLive(live: SushiLive): void { this.live = live; }
+
+  /** Little frames standing along the foot of the shelf, behind the cutting board. */
+  private setWall(items: WallItem[]): void {
+    const key = wallKey('sushi', items);
+    if (key === this.wallShown) return;
+    this.wallShown = key;
+    if (this.wall) { this.scene.remove(this.wall); disposeTree(this.wall); }
+    const { x, y, w, h } = WALL_AT.sushi, z = counterTop.at(OX, WALL_AT.sushi.y + WALL_AT.sushi.h).z, map = pixTex(wallCanvas('sushi', items)); map.name = key;
+    const k = U * depthScale(z), face = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, transparent: true, alphaTest: 0.05 }));
+    face.position.copy(at(x + w / 2, y + h / 2, z));
+    this.wall = new THREE.Group().add(face);
+    this.scene.add(this.wall);
+  }
 
   private setCat(look: CatCosmetics): void {
     const key = JSON.stringify(look);

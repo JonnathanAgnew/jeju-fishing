@@ -3,6 +3,8 @@
 import Phaser from 'phaser';
 import { PERFECT_ACCURACY } from '../config/cookingData';
 import { RIVALS } from '../config/rivalData';
+import { speciesById } from '../config/fishData';
+import { regularById } from '../config/regularsData';
 import { SMALL_PLATE } from '../config/sushiData';
 import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
 import type { ShoreSet } from '../render3d/ScreenBackdrops3D';
@@ -12,6 +14,7 @@ import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { settleBake } from '../systems/BatchBake';
 import { checkRivalMilestones } from '../systems/JournalSystem';
+import { nightNews, noteNews } from '../systems/News';
 import { showAwards } from '../ui/milestonePopup';
 import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
@@ -53,18 +56,20 @@ export class NightSummaryScene extends Phaser.Scene {
     state.lastNight = { earnings: res.earnings, stars: res.stars, prevRating: prev };
     // Rival milestones: check against tonight's rivals before they drift for tomorrow.
     const rivalAwards = checkRivalMilestones();
+    noteNews(state, nightNews(res.stars, state.served.length));
     state.advanceDay();
     SaveSystem.save();
 
     const perfect = state.served.filter((p) => p.accuracy >= PERFECT_ACCURACY).length;
     const bestStreak = state.served.reduce((m, p) => Math.max(m, p.streak ?? 0), 0);
     const delta = res.newRating - prev, flat = Math.abs(delta) < 0.05;
+    const waved = state.regularTonight?.served === false ? state.regularTonight : null;
     const total = res.earnings + state.ledger.milestoneBounties.reduce((a, b) => a + b.cash, 0);
     const ui = new NightOverlay(this, {
       title: `Night ${night} receipt`, rows: this.receiptRows(), jar: money(state.money),
       tonight: res.stars, overall: res.newRating,
       delta: { tone: flat ? 'flat' : delta > 0 ? 'up' : 'down', text: flat ? `Holding at ${prev.toFixed(1)}` : `${delta > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(delta).toFixed(1)} from ${prev.toFixed(1)}` },
-      facts: [`${state.served.length} served, ${perfect} perfect`, `${Math.round(res.avgSatisfaction * 100)}% happy`, ...(bestStreak >= 2 ? [`Best streak ${bestStreak}`] : [])],
+      facts: [`${state.served.length} served, ${perfect} perfect`, `${Math.round(res.avgSatisfaction * 100)}% happy`, ...(bestStreak >= 2 ? [`Best streak ${bestStreak}`] : []), ...(waved ? [`${regularById(waved.id).name} waved and will be back`] : [])],
       hungry: state.unserved ? `${state.unserved} sent home hungry` : null,
       reviews: reviews.map((r) => ({ stars: r.stars, author: r.author, text: r.text })),
       stickers: state.rivalsPassed.map((r) => ({ src: this.textures.getBase64(stickerTexture(this, r)) as string, name: RIVALS[r]?.name ?? 'Rival' })),
@@ -117,7 +122,7 @@ export class NightSummaryScene extends Phaser.Scene {
     // line, then bounties down to two lines, then fish sold down to two ("+N more").
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
-    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips].filter((t) => t.count).length;
+    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips, L.trendingTips, L.regularTips].filter((t) => t.count).length;
     const tipLines = () => (L.cravingBonus ? 1 : 0) + perfectCap + flatTips;
     const count = () => {
       const tips = tipLines();
@@ -155,6 +160,8 @@ export class NightSummaryScene extends Phaser.Scene {
       if (L.breadTips.count) rows.push(line(`Fresh bread tips (×${L.breadTips.count})`, L.breadTips.tipEarned, 'bread'));
       if (L.drinkTips.count) rows.push(line(`Drink tips (×${L.drinkTips.count})`, L.drinkTips.tipEarned, 'drink'));
       if (L.fogTips.count) rows.push(line(`Sea fog catches (×${L.fogTips.count})`, L.fogTips.tipEarned, 'fog'));
+      if (L.trendingTips.count) rows.push(line(`Trending ${speciesById(state.gazette.trending!).shortName} (×${L.trendingTips.count})`, L.trendingTips.tipEarned, 'amber'));
+      if (L.regularTips.count) rows.push(line(`Tip from ${regularById(state.regularTonight!.id).name}`, L.regularTips.tipEarned, 'mint'));
     }
     if (L.tightPackBonus) { rows.push(head('Tight-Pack freshness')); rows.push(line('Fresh-Packed tips (+10%)', L.tightPackBonus, 'teal')); }
     if (L.milestoneBounties.length) {

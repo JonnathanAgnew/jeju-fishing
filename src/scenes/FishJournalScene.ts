@@ -5,25 +5,30 @@
 //                right: the picked species' field-guide entry (sprite, depth gauge, flavor and fight
 //                note, Total Caught / Heaviest / Fastest / Best Plate, Bronze-Silver-Gold wax seals)
 //   Legendaries  crimson-and-gold trophy plates for the 4 Day 10+ legendaries, sealed once landed
-//   Records      logbook totals, record holders, and the milestone medal shelf with captions
+//   Records      logbook totals and record holders (or the six regulars), and the milestone medal shelf with captions
 //   Rivals       the rival restaurants, their stickers and how far you are from passing each
 // As an overlay (overlay: true) it runs over a paused scene: close with stop() then resume(returnTo).
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/gameConfig';
-import { FISH, LEGENDARIES, LEGENDARY, SPECIES, fishTexture, type FishTier, type SpeciesDef } from '../config/fishData';
+import { FISH, LEGENDARIES, LEGENDARY, SPECIES, fishTexture, type FishTier, speciesById, type SpeciesDef } from '../config/fishData';
 import {
   DEPTH_HINT, EXTRA_BADGES, JOURNAL_BADGES, SPECIES_FLAVOR, SPECIES_RANKS, SPECIES_THRESHOLDS, legendId, speciesId, type BadgeDef,
 } from '../config/journalData';
+import { fruitById } from '../config/fruitStandData';
+import { REGULARS, type FavoriteKind } from '../config/regularsData';
 import { RIVALS } from '../config/rivalData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
 import type { DeskState } from '../render3d/screens/tops';
 import { state } from '../state/GameState';
 import { caughtOf, statsOf, totalCaught } from '../systems/JournalSystem';
+import { drinkName } from '../systems/Bar';
+import { rankName, rankOf } from '../systems/Regulars';
 import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
 import { replayList } from '../ui/dom/replayList';
 import { h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
+import { portraitCanvas } from '../ui/regulars/regularArt';
 import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
 import { TEXT_RESOLUTION, goTo, money, onKey } from '../ui/widgets';
@@ -63,6 +68,8 @@ export class FishJournalScene extends Phaser.Scene {
   private replays: HTMLElement | null = null;
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
+  /** The Records tab's left page shows the regulars instead of the tallies. */
+  private showRegulars = false;
   private page: Phaser.GameObjects.GameObject[] = [];
   private tabObjs: Phaser.GameObjects.GameObject[] = [];
   private caption: { title: Phaser.GameObjects.Text; detail: Phaser.GameObjects.Text; cash: Phaser.GameObjects.Text } | null = null;
@@ -76,6 +83,7 @@ export class FishJournalScene extends Phaser.Scene {
     this.page = [];
     this.tabObjs = [];
     this.tab = 'species';
+    this.showRegulars = false;
     // Open on the most recently relevant fish: the first caught one, else the first species.
     this.pick = SPECIES.find((s) => caughtOf(s.id) > 0)?.id ?? SPECIES[0].id;
   }
@@ -376,6 +384,48 @@ export class FishJournalScene extends Phaser.Scene {
   private recordsSpread(): void {
     const g = this.P(this.add.graphics().setDepth(2));
     const j = state.journal;
+    if (this.showRegulars) this.regularsPage(g); else this.tallyPage(g);
+    const other = this.ink(LP.x + LP.w - 8, LP.y + 7, this.showRegulars ? 'Your records ›' : 'Your regulars ›', 7.5, INK_RED, { origin: [1, 0], bold: true });
+    other.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.showRegulars = !this.showRegulars; audio.click(); this.render(); });
+    // A brass plate on the desk, beside Close.
+    const replay = this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6), b = replay.getBounds();
+    this.brassPlate(this.P(this.add.graphics().setDepth(5)), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
+    replay.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openReplays());
+
+    // Right page: the medal shelf.
+    const x0 = RP.x + 10, w = RP.w - 20;
+    const earned = JOURNAL_BADGES.filter((b) => j.badges.includes(b.id)).length;
+    this.ink(x0, RP.y + 5, 'Medals & bounties', 10, INK, { bold: true });
+    this.ink(x0 + w, RP.y + 8, `${earned}/${JOURNAL_BADGES.length} earned`, 6.5, INK_RED, { origin: [1, 0], italic: true });
+    this.inkRule(g, x0, RP.y + 20, w);
+    const per = 3, cw = w / per;
+    EXTRA_BADGES.forEach((b, i) => {
+      const have = j.badges.includes(b.id);
+      const cx = x0 + cw * (i % per) + cw / 2, cy = RP.y + 46 + Math.floor(i / per) * 46;
+      const { key, scale } = have ? badgeIconTexture(this, b.icon, 24) : { key: medalTexture(this, 'locked'), scale: 2 };
+      const img = this.P(this.add.image(cx, cy, key).setScale(scale).setDepth(3));
+      if (!have) img.setTint(0xb8a078);
+      this.ink(cx, cy + 15, b.short, 6, have ? INK : INK_FAINT, { origin: [0.5, 0], bold: have });
+      this.inspectable(img, b, have);
+    });
+    const capY = RP.y + 150;
+    this.inkRule(g, x0, capY - 4, w);
+    this.caption = {
+      title: this.ink(x0, capY, '', 7.5, INK, { bold: true }),
+      cash: this.ink(x0 + w, capY, '', 7.5, INK_RED, { origin: [1, 0], bold: true }),
+      detail: this.ink(x0, capY + 11, '', 6.5, INK_SOFT, { italic: true, wrap: w }),
+    };
+    this.setCaption(null, false);
+    // Legendary seals in a row at the foot.
+    this.ink(x0, RP.y + 186, 'Legendary seals', 7, INK_RED, { bold: true });
+    LEGENDARIES.forEach((l, i) => {
+      const have = j.badges.includes(legendId(l.id));
+      this.waxSeal(g, x0 + 22 + i * 46, RP.y + 213, 10, have ? 'legend' : null, l.price);
+    });
+  }
+
+  private tallyPage(g: Phaser.GameObjects.Graphics): void {
+    const j = state.journal;
     this.ink(LP.x + 8, LP.y + 5, 'Captain’s Records', 10, INK, { bold: true });
     this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
     const found = SPECIES.filter((s) => caughtOf(s.id) > 0).length;
@@ -416,41 +466,26 @@ export class FishJournalScene extends Phaser.Scene {
       this.ink(LP.x + 62, y + 13, sp ? sp.name : 'No record yet', 7.5, sp ? INK : INK_FAINT, { bold: !!sp });
       if (sp) this.ink(LP.x + LP.w - 14, y + 13, v, 7.5, INK_RED, { origin: [1, 0], bold: true });
     });
+  }
 
-    // A brass plate on the desk, beside Close.
-    const replay = this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6), b = replay.getBounds();
-    this.brassPlate(this.P(this.add.graphics().setDepth(5)), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
-    replay.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openReplays());
-
-    // Right page: the medal shelf.
-    const x0 = RP.x + 10, w = RP.w - 20;
-    const earned = JOURNAL_BADGES.filter((b) => j.badges.includes(b.id)).length;
-    this.ink(x0, RP.y + 5, 'Medals & bounties', 10, INK, { bold: true });
-    this.ink(x0 + w, RP.y + 8, `${earned}/${JOURNAL_BADGES.length} earned`, 6.5, INK_RED, { origin: [1, 0], italic: true });
-    this.inkRule(g, x0, RP.y + 20, w);
-    const per = 3, cw = w / per;
-    EXTRA_BADGES.forEach((b, i) => {
-      const have = j.badges.includes(b.id);
-      const cx = x0 + cw * (i % per) + cw / 2, cy = RP.y + 46 + Math.floor(i / per) * 46;
-      const { key, scale } = have ? badgeIconTexture(this, b.icon, 24) : { key: medalTexture(this, 'locked'), scale: 2 };
-      const img = this.P(this.add.image(cx, cy, key).setScale(scale).setDepth(3));
-      if (!have) img.setTint(0xb8a078);
-      this.ink(cx, cy + 15, b.short, 6, have ? INK : INK_FAINT, { origin: [0.5, 0], bold: have });
-      this.inspectable(img, b, have);
-    });
-    const capY = RP.y + 150;
-    this.inkRule(g, x0, capY - 4, w);
-    this.caption = {
-      title: this.ink(x0, capY, '', 7.5, INK, { bold: true }),
-      cash: this.ink(x0 + w, capY, '', 7.5, INK_RED, { origin: [1, 0], bold: true }),
-      detail: this.ink(x0, capY + 11, '', 6.5, INK_SOFT, { italic: true, wrap: w }),
-    };
-    this.setCaption(null, false);
-    // Legendary seals in a row at the foot.
-    this.ink(x0, RP.y + 186, 'Legendary seals', 7, INK_RED, { bold: true });
-    LEGENDARIES.forEach((l, i) => {
-      const have = j.badges.includes(legendId(l.id));
-      this.waxSeal(g, x0 + 22 + i * 46, RP.y + 213, 10, have ? 'legend' : null, l.price);
+  /** The six regulars, their ranks and the favorites found so far. */
+  private regularsPage(g: Phaser.GameObjects.Graphics): void {
+    this.ink(LP.x + 8, LP.y + 5, 'Your regulars', 10, INK, { bold: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
+    REGULARS.forEach((r, i) => {
+      const y = LP.y + 25 + i * 34, x = LP.x + 40, friend = state.regulars[r.id];
+      const { points, found } = friend ?? { points: 0, found: [] };
+      g.fillStyle(0xe2cc98, 0.5).fillRect(LP.x + 10, y, LP.w - 20, 31);
+      g.lineStyle(0.75, SEPIA, 0.9).strokeRect(LP.x + 10.5, y + 0.5, LP.w - 21, 30);
+      const key = `logbook-${r.id}`;
+      if (!this.textures.exists(key)) this.textures.addCanvas(key, portraitCanvas(r.id));
+      const face = this.P(this.add.image(LP.x + 25, y + 16, key).setDepth(3));
+      if (!friend) face.setTintFill(SEPIA).setAlpha(0.55);
+      this.ink(x, y + 2, friend ? r.name : '???', 7.5, friend ? INK : INK_SOFT, { bold: true });
+      this.ink(LP.x + LP.w - 14, y + 3, rankName(rankOf(points)) ?? (friend ? 'New face' : 'Not met yet'), 6.5, INK_RED, { origin: [1, 0], italic: true });
+      const known = (k: FavoriteKind, name: string) => (found.includes(k) ? name : '?');
+      this.ink(x, y + 12, `Fish: ${known('fish', speciesById(r.fish).shortName)}   Fruit: ${known('fruit', fruitById(r.fruit).name)}`, 6, INK);
+      this.ink(x, y + 20.5, `At the bar: ${known('drink', drinkName(r.drink))}`, 6, INK);
     });
   }
 

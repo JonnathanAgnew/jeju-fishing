@@ -5,11 +5,13 @@ import { fishFrame } from '../ui/art';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
+import { SaveSystem } from '../state/SaveSystem';
 import { ensureOrders, hasOrderMatch } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { CatchMinigame, type TugGrade } from '../systems/CatchMinigame';
 import { dayLength } from '../systems/DayClock';
 import { fadeInSpot, FishStock, offSide, swimAlong, type Arrival } from '../systems/FishStock';
+import { rumorFor, todaysPaper } from '../systems/Gazette';
 import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, currentBoatLook } from '../ui/boatArt';
@@ -415,7 +417,10 @@ export class FishingScene extends Phaser.Scene {
   }
 
   private showBriefing() {
-    this.hud.showBriefing(() => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
+    const paper = todaysPaper(state), rumor = rumorFor(state);
+    // Today's paper and tonight's regular are settled: reloading can't change them.
+    if (paper) SaveSystem.save();
+    this.hud.showBriefing(paper, rumor, () => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
   }
 
   // ---------- actions ----------
