@@ -3,7 +3,7 @@
 import Phaser from 'phaser';
 import { preloadBackdrops } from '../render3d/backdrop';
 import { getGraphicsMode } from '../render3d/graphicsMode';
-import { CLASSIC_SPECIES, FISH_TIERS, LEGENDARIES, OCEAN, SPECIES, fishTexture, speciesById } from '../config/fishData';
+import { ALL_FISH, CLASSIC_SPECIES, FISH_TIERS, OCEAN, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
@@ -41,7 +41,7 @@ export class BootScene extends Phaser.Scene {
   private ready = false;
 
   create(): void {
-    const fish = [...SPECIES, ...LEGENDARIES].map((sp) => () => makeFish(this, fishTexture(sp.id), sp.art));
+    const fish = ALL_FISH.map((sp) => () => makeFish(this, fishTexture(sp.id), sp.art));
     this.jobs = [() => registerPixelFont(this), () => this.makeBasics(), ...fish, () => this.makeTierFish(), () => this.makeCustomers(),
       () => this.makeOcean(), () => this.makeFarCliffs(), () => this.makeNight(), () => this.makeTitle()];
     this.total = this.jobs.length;

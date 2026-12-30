@@ -7,8 +7,8 @@ import type { FishView } from './RivalBoat';
 /** 'swim' comes in from the side; 'fade' appears in view, away from the hook (fadeInSpot). */
 export interface Arrival { tier: FishTier; how: 'swim' | 'fade'; }
 
-/** A fish the hook could catch right now. */
-export const hookable = (f: FishView): boolean => !f.hooked && !f.legendary && !f.away;
+/** One of the band's own fish that the hook could catch right now. */
+export const hookable = (f: FishView): boolean => !f.hooked && !f.legendary && !f.festival && !f.away;
 
 /** True while a fish is past the side of the screen, where the hook can't go. */
 export const offSide = (x: number): boolean => x < 0 || x > GAME_WIDTH;
@@ -52,7 +52,7 @@ export class FishStock {
     const ready = this.due.filter((d) => d.left <= 0);
     this.due = this.due.filter((d) => d.left > 0);
     for (const { tier } of ready) {
-      const here = fish.filter((f) => f.tier === tier && !f.legendary).length + out.filter((a) => a.tier === tier).length;
+      const here = fish.filter((f) => f.tier === tier && !f.legendary && !f.festival).length + out.filter((a) => a.tier === tier).length;
       if (here < this.full[tier]) out.push({ tier, how: 'swim' });
     }
     for (const tier of this.favorites) {

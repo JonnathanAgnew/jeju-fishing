@@ -382,7 +382,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   private makePiece(f: CaughtFish): Piece {
     const shape = SPECIES_SHAPE[f.species] ?? TIER_SHAPE[f.tier];
     const base = shapeCells(SHAPES[shape]);
-    const craving = state.isCraving(f.tier);
+    const craving = state.craves(f);
     const glow = this.add.graphics();
     const g = this.add.graphics();
     const img = this.add.image(0, 0, fishTexture(f.species));

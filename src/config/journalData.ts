@@ -140,5 +140,9 @@ export const SPECIES_FLAVOR: Record<string, string> = {
   'goliath-grouper': 'Old as the lighthouse, they say. Bulldozes the sea floor and roars when hooked.',
   'giant-bluefin': 'The tuna the old men talk about. Some days it tows boats past Udo.',
   'super-swordfish': 'A crimson flash in the black water. Its bill has split oars in two.',
+  'moonlit-filefish': 'Rises with the lanterns, pale as a paper moon. Peel it, then grill it slow.',
+  'lantern-squid': 'Carries its own light to the night market. Hold it up and nobody needs a lamp.',
+  'sunray-dorado': 'Gold in the water, green on the deck. Chases the surfers in and beats them to shore.',
+  'painted-sailfish': 'Raises its sail like festival bunting. Every one is painted differently.',
   'tiger-shark': 'Striped king of the trench. When it dives, let it run, or lose everything.',
 };

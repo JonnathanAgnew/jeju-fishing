@@ -18,7 +18,7 @@ export function raceOnDay(day: number): number | null {
 export const leaderboardIndex = (race: number): number => RIVALS.findIndex((r) => r.name === RIVAL_BOATS[race].name);
 
 /** What the rival needs to know about a fish in the water. */
-export interface FishView { id: number; tier: FishTier; species: string; hooked: boolean; legendary: boolean; /** Can't be hooked right now: it just broke free, or it's off to the side. */ away?: boolean; }
+export interface FishView { id: number; tier: FishTier; species: string; hooked: boolean; legendary: boolean; /** Here for a festival, on top of the band's own fish. */ festival?: boolean; /** Can't be hooked right now: it just broke free, or it's off to the side. */ away?: boolean; }
 
 export class RivalBoat {
   readonly def: RivalBoatDef;
@@ -36,7 +36,7 @@ export class RivalBoat {
   /** A fish it may take right now. `counts` holds only fish the player could still catch. */
   private canTake(f: FishView, counts: Record<FishTier, number>, favorites: readonly FishTier[]): boolean {
     const [lo, hi] = this.def.tiers;
-    return !f.hooked && !f.legendary && f.tier >= lo && f.tier <= hi && counts[f.tier] > (favorites.includes(f.tier) ? FAVORITES.min : RIVAL_RACE.minPerBand);
+    return !f.hooked && !f.legendary && !f.festival && f.tier >= lo && f.tier <= hi && counts[f.tier] > (favorites.includes(f.tier) ? FAVORITES.min : RIVAL_RACE.minPerBand);
   }
 
   /**
@@ -46,7 +46,7 @@ export class RivalBoat {
    */
   update(dt: number, fish: FishView[], favorites: readonly FishTier[] = []): number | null {
     const counts = Object.fromEntries(FISH_TIERS.map((t) => [t, 0])) as Record<FishTier, number>;
-    for (const f of fish) if (!f.hooked && !f.legendary && !f.away) counts[f.tier] += 1;
+    for (const f of fish) if (!f.hooked && !f.legendary && !f.festival && !f.away) counts[f.tier] += 1;
     const current = fish.find((f) => f.id === this.target);
     if (!current || !this.canTake(current, counts, favorites)) {
       const options = fish.filter((f) => this.canTake(f, counts, favorites));
