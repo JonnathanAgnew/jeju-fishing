@@ -111,7 +111,7 @@ export class UpgradeShopScene extends Phaser.Scene {
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
       play: (key) => { this.lastPlayed = key; this.leave(key, { from: 'harbor' }); },
       catPlay: this.catPlay,
-      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox,
+      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
       spent: () => { SaveSystem.save(); audio.click(); audio.coin(); this.ui.refresh(); this.ui.celebrate(); },
       headOut: () => {
         audio.click();

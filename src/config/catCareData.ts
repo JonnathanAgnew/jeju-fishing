@@ -3,7 +3,7 @@
 import type { FishTier } from './fishData';
 
 export const TREAT = { cost: 3, start: 3, max: 9 };
-export const YARN = { cost: 15, /** Hits before it tangles. */ tangleAt: 5, /** Rolls that count as today's play. */ rollsForPlay: 2, speed: 80, /** Seconds the tangle lasts. */ tangleSec: 1.6 };
+export const YARN = { cost: 15, /** Hits before it tangles. */ tangleAt: 5, /** Rolls that count as today's play. */ rollsForPlay: 2, speed: 80, /** Seconds the tangle lasts. */ tangleSec: 1.6, batSec: 0.3, /** How close the ball rolls before he bats it. */ reach: 8 };
 
 /** Bond points for each kind of care, once a day each. */
 export const CARE_POINTS = { treat: 2, fish: 3, play: 2, pet: 1 };
@@ -68,9 +68,12 @@ export const CHASE = {
   /** He starts to crouch once the dot has stayed this close, for this long. */
   crouchRange: 24,
   crouchAfter: 0.5,
+  /** He stops this far short of the dot, a comfortable leap away. */
+  stalk: 16,
   /** Seconds of wiggling before he leaps. */
   wiggle: 0.35,
   pounceSec: 0.35,
+  pounceHeight: 10,
   catchRange: 8,
   proudSec: 0.9,
   skidSec: 0.3,
@@ -85,7 +88,7 @@ export const CHASE = {
 };
 export const CUDDLE = { holdSec: 0.5, bellySec: 1.8, loafSec: 3, dashes: 2, petSec: 2.2 };
 /** Eating: Big Eyes, then a Happy face, then his own. */
-export const MEAL = { eyesSec: 0.9, crunchSec: 0.8, happySec: 4 };
+export const MEAL = { eyesSec: 0.9, crunchSec: 0.8, happySec: 4, /** A polite sniff when he's full. */ sniffSec: 1.2 };
 
 /** The stretch he plays on, in world px: a finger dock at the Harbor, a ledge between two guests at night. */
 export const HARBOR_STRIP = { x0: 200, x1: 286 };

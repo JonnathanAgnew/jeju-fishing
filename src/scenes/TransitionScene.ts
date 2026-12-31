@@ -188,9 +188,9 @@ export class TransitionScene extends Phaser.Scene {
 
   /** The gift is his to give as the scene opens and is saved at once, so skipping or closing can't lose it or double it. */
   private wakeCat(): void {
-    const gift = morningGift(state);
+    morningGift(state);
+    const gift = takeGift(state);
     this.dawn = { gift, lean: leansOnYou(state), look: state.catCosmetics, collar: collarOn(state) };
-    takeGift(state);
     SaveSystem.save();
   }
 

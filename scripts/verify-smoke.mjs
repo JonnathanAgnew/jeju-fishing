@@ -1102,6 +1102,12 @@ async function catJourney({ page, scene, shot, click, url }) {
 
   await doing('UpgradeShop', ['happy']);
   await page.keyboard.press('v');
+  await page.keyboard.press('v');
+  await click(/^Pier Activities/);
+  await page.keyboard.press('v');
+  check(!await page.evaluate(() => globalThis.__game.scene.getScene('UpgradeShop').catPlay.laser), 'V switched the laser on behind Pier Activities. ROOT CAUSE: catLive() in UpgradeShopScene.ts misses an open sheet. FIX: add the sheet\'s isOpen to it.');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('v');
   const strip = await page.evaluate(() => globalThis.__game.scene.getScene('UpgradeShop').catPlay.spot.strip);
   for (let n = 0; n < 3; n++) {
     await go(n % 2 ? strip.x1 - 14 : strip.x0 + 14, 170, 8);

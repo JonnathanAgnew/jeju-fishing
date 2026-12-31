@@ -19,17 +19,16 @@ export interface CatHooks {
   played?(): void;
   petted?(): void;
 }
+/** Pounces and rolls so far. Shared between screens, so leaving one doesn't lose them. */
+export interface PlayTally { pounces: number; rolls: number; }
 
 /** Fixed step, so the frame rate can't change a chase. */
 const STEP = 1 / 120;
-/** He stops this far short of the dot, a comfortable leap away. */
-const STALK = 16;
-const POUNCE_HEIGHT = 10;
 const ACCEL = CHASE.topSpeed / CHASE.ramp;
 /** How long each act runs on its own. The others end by what happens in them. */
 const LASTS: Partial<Record<CatAct, number>> = {
   skid: CHASE.skidSec, crouch: CHASE.wiggle, pounce: CHASE.pounceSec, proud: CHASE.proudSec, eat: MEAL.eyesSec + MEAL.crunchSec, happy: MEAL.happySec,
-  sniff: 1.2, pet: CUDDLE.petSec, loaf: CUDDLE.loafSec, bat: 0.3, tangle: YARN.tangleSec,
+  sniff: MEAL.sniffSec, pet: CUDDLE.petSec, loaf: CUDDLE.loafSec, bat: YARN.batSec, tangle: YARN.tangleSec,
 };
 const RUNNING: readonly CatAct[] = ['chase', 'skid', 'crouch', 'pounce', 'proud'];
 
@@ -67,10 +66,9 @@ export class CatChase {
   private from = 0;
   private to = 0;
   private lastDot: number | null = null;
-  private rolls = 0;
   private crunched = false;
 
-  constructor(readonly strip: Strip, private home: number, private readonly rng: Rng, private readonly hooks: CatHooks = {}) {
+  constructor(readonly strip: Strip, private home: number, private readonly rng: Rng, private readonly hooks: CatHooks = {}, private readonly tally: PlayTally = { pounces: 0, rolls: 0 }) {
     this.home = this.x = this.clamp(home);
   }
 
@@ -97,7 +95,7 @@ export class CatChase {
     const held = this.held;
     this.held = null;
     if (held === null || touchKind('cat', held) === 'belly') return;
-    this.enter('pet');
+    if (this.act !== 'eat') this.enter('pet');
     this.cuddle();
   }
 
@@ -107,20 +105,20 @@ export class CatChase {
     this.enter('eat');
   }
 
-  /** Full: he has a polite sniff. */
-  sniff(): void { this.enter('sniff'); }
+  /** Full: he has a polite sniff, once his mouth is empty. */
+  sniff(): void { if (this.act !== 'eat') this.enter('sniff'); }
 
   /** Trot over to `x` to say hello. */
   greet(x: number): void { this.to = this.clamp(x); this.enter('greet'); }
 
-  /** Roll the ball at him. False while it is still rolling or tangled. */
+  /** Roll the ball at him. False while it is still rolling or tangled, or he is eating. */
   rollYarn(): boolean {
-    if ((this.yarn && !this.yarn.rest) || this.act === 'tangle') return false;
+    if ((this.yarn && !this.yarn.rest) || this.act === 'tangle' || this.act === 'eat') return false;
     const { x0, x1 } = this.strip, start = this.yarn?.x ?? (this.x - x0 > x1 - this.x ? x0 : x1);
     this.yarn = { x: start, v: Math.sign(this.x - start || 1) * YARN.speed, hits: this.yarn?.hits ?? 0, rest: false };
     this.enter('wait');
-    this.rolls += 1;
-    if (this.rolls % YARN.rollsForPlay === 0) this.hooks.played?.();
+    this.tally.rolls += 1;
+    if (this.tally.rolls % YARN.rollsForPlay === 0) this.hooks.played?.();
     return true;
   }
 
@@ -186,7 +184,7 @@ export class CatChase {
       }
       case 'crouch':
         if (dot === null) this.enter('sit');
-        else if (Math.abs(dot - this.x) > CHASE.crouchRange + STALK) this.resume(dot);
+        else if (Math.abs(dot - this.x) > CHASE.crouchRange + CHASE.stalk) this.resume(dot);
         else {
           this.face(dot);
           if (over) { this.enter('pounce'); this.from = this.x; this.to = dot; this.face(dot); }
@@ -195,7 +193,7 @@ export class CatChase {
       case 'pounce': {
         const k = Math.min(1, this.t / CHASE.pounceSec);
         this.x = this.from + (this.to - this.from) * k;
-        this.air = Math.sin(Math.PI * k) * POUNCE_HEIGHT;
+        this.air = Math.sin(Math.PI * k) * CHASE.pounceHeight;
         if (over) this.land(dot);
         break;
       }
@@ -218,7 +216,7 @@ export class CatChase {
         if (this.yarn) this.face(this.yarn.x);
         if (over) {
           if (this.act === 'tangle') { this.yarn = null; this.resume(dot); } else this.act = 'wait';
-        } else if (this.act === 'wait' && this.yarn?.rest) this.settle();
+        } else if (this.act === 'wait' && this.yarn?.rest) { if (dot === null) this.settle(); else this.resume(dot); }
         break;
       case 'happy': if (over || (dot !== null && this.t > STEP)) { if (dot !== null) this.resume(dot); else this.settleFrom(CHASE.settleSec); } break;
       case 'sit': case 'trot': this.settle(); break;
@@ -231,9 +229,9 @@ export class CatChase {
     if (dot === null) { this.enter('sit'); return; }
     const d = dot - this.x, dir = Math.sign(d);
     if (this.near >= CHASE.crouchAfter - 1e-9 && Math.abs(this.speed) < CHASE.skidFrom) { this.face(dot); this.enter('crouch'); return; }
-    if (this.speed * dir < 0 && Math.abs(this.speed) >= CHASE.skidFrom && Math.abs(d) > STALK) { this.enter('skid'); return; }
+    if (this.speed * dir < 0 && Math.abs(this.speed) >= CHASE.skidFrom && Math.abs(d) > CHASE.stalk) { this.enter('skid'); return; }
     // The speed he can still stop from before the leap.
-    const room = Math.max(0, Math.abs(d) - STALK), want = dir * Math.min(CHASE.topSpeed, Math.sqrt(2 * ACCEL * 2 * room));
+    const room = Math.max(0, Math.abs(d) - CHASE.stalk), want = dir * Math.min(CHASE.topSpeed, Math.sqrt(2 * ACCEL * 2 * room));
     const change = (Math.abs(want) < Math.abs(this.speed) || want * this.speed < 0 ? ACCEL * 2 : ACCEL) * STEP;
     this.speed += Math.max(-change, Math.min(change, want - this.speed));
     if (room > 0) this.face(dot);
@@ -243,10 +241,11 @@ export class CatChase {
   private land(dot: number | null): void {
     this.x = this.clamp(this.to);
     this.pounces += 1;
+    this.tally.pounces += 1;
     this.near = 0;
     const caught = dot !== null && Math.abs(dot - this.x) <= CHASE.catchRange;
     if (caught) this.catches += 1;
-    if (this.pounces % CHASE.pouncesForPlay === 0) this.hooks.played?.();
+    if (this.tally.pounces % CHASE.pouncesForPlay === 0) this.hooks.played?.();
     if (caught) this.enter('proud'); else this.resume(dot);
   }
 
@@ -281,7 +280,7 @@ export class CatChase {
     if (!y || y.rest || this.act === 'tangle') return;
     const { x0, x1 } = this.strip, before = Math.sign(this.x - y.x);
     y.x += y.v * STEP;
-    if (this.act === 'wait' && before === Math.sign(y.v) && Math.abs(this.x - y.x) <= 8) {
+    if (this.act === 'wait' && before === Math.sign(y.v) && Math.abs(this.x - y.x) <= YARN.reach) {
       y.hits += 1;
       y.v = -y.v;
       this.enter(y.hits >= YARN.tangleAt ? 'tangle' : 'bat');

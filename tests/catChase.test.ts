@@ -182,6 +182,31 @@ describe('petting', () => {
 });
 
 describe('food and yarn', () => {
+  it('finishes his meal whatever is pressed meanwhile', () => {
+    const hooks = { crunch: vi.fn(), purr: vi.fn() }, k = cat(20, 1, hooks);
+    k.feed();
+    run(k, 0.4);
+    k.sniff();
+    expect(k.rollYarn()).toBe(false);
+    run(k, 3);
+    expect([hooks.crunch, hooks.purr].map((f) => f.mock.calls.length)).toEqual([1, 1]);
+  });
+
+  it('leaves a resting ball for the dot', () => {
+    const k = cat(40);
+    k.rollYarn();
+    run(k, 3, () => k.setDot(20));
+    expect(k.yarn?.rest).toBe(true);
+    run(k, 3, () => k.setDot(20));
+    expect(k.pounces).toBeGreaterThan(0);
+  });
+
+  it('counts play across screens', () => {
+    const played = vi.fn(), tally = { pounces: 0, rolls: 0 };
+    for (let i = 0; i < 2; i++) new CatChase(STRIP, 20, seeded(1), { played }, tally).rollYarn();
+    expect(played).toHaveBeenCalledTimes(1);
+  });
+
   it('eats, crunches once, then purrs with hearts', () => {
     const hooks = { crunch: vi.fn(), purr: vi.fn(), hearts: vi.fn() }, k = cat(20, 1, hooks);
     k.feed();

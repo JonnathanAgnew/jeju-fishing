@@ -5,7 +5,7 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../../config/gameConfig';
 import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { collarOn, feedFish, feedTreat, isFull, petCat, playedWithCat } from '../../systems/CatCare';
-import { aimDot, CatChase, type CatAct, type Strip } from '../../systems/CatChase';
+import { aimDot, CatChase, type CatAct, type PlayTally, type Strip } from '../../systems/CatChase';
 import { uiRoot } from '../dom/UiOverlay';
 import type { Pen } from '../shop/catStyle';
 import { type Heart, paintPlay } from './catActs';
@@ -31,6 +31,8 @@ export interface CatSpot {
 }
 
 const HEART_SEC = 1.4;
+/** Today's pounces and rolls, wherever he plays. */
+let tally: PlayTally & { day: number } = { day: 0, pounces: 0, rolls: 0 };
 /** Seconds between purrs, so quick petting doesn't stack them. */
 const PURR_GAP = 1.1;
 const CARDS = '.glass, .ui-interactive, button, [role="dialog"]';
@@ -52,13 +54,14 @@ export class CatPlay {
   private pointer: { x: number; y: number } | null = null;
 
   constructor(private readonly scene: Phaser.Scene, readonly spot: CatSpot) {
+    if (tally.day !== state.day) tally = { day: state.day, pounces: 0, rolls: 0 };
     this.chase = new CatChase(spot.strip, spot.home, Math.random, {
       hearts: () => this.puff(3),
       purr: () => { if (this.t - this.purrAt > PURR_GAP) { audio.purr('tom'); this.purrAt = this.t; } },
       crunch: () => audio.crunch(),
       played: () => { if (playedWithCat(state)) { this.puff(2); spot.changed?.(); } },
       petted: () => { if (petCat(state)) spot.changed?.(); },
-    });
+    }, tally);
     const move = (e: PointerEvent) => {
       const r = this.canvas();
       this.pointer = { x: ((e.clientX - r.left) / r.width) * GAME_WIDTH, y: ((e.clientY - r.top) / r.height) * GAME_HEIGHT };

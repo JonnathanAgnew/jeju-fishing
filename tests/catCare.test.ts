@@ -8,9 +8,10 @@ import { SAVE_KEY } from '../src/config/gameConfig';
 import { state } from '../src/state/GameState';
 import { SaveSystem } from '../src/state/SaveSystem';
 import {
-  admired, buyTreat, buyYarn, careToday, catTip, collarOn, feedFish, feedTreat, legendaryToday, luckyTier, mealFor, mood, moodPerks, morningGift, petCat,
-  playedWithCat, rank, setCollar, snackFish, takeGift,
+  admired, buyTreat, buyYarn, careToday, catTip, collarOn, feedFish, feedTreat, leansOnYou, legendaryToday, luckyTier, mealFor, mood, moodPerks, morningGift, petCat,
+  playedWithCat, rank, setCollar, snackFish, takeGift, trotsOver,
 } from '../src/systems/CatCare';
+import { FoodTruckNight } from '../src/systems/FoodTruck';
 import { FishStock } from '../src/systems/FishStock';
 import { platePay, receiptPieces } from '../src/systems/RatingSystem';
 import { seeded } from '../src/systems/Weather';
@@ -151,8 +152,15 @@ describe('bond', () => {
   });
 });
 
+describe('what a rank brings', () => {
+  it('trots over from Friendly and leans from Best friends', () => {
+    const at = (bond: number) => { state.catCare.bond = bond; return [trotsOver(state), leansOnYou(state)]; };
+    expect([at(7), at(8), at(49), at(50)]).toEqual([[false, false], [true, false], [true, false], [true, true]]);
+  });
+});
+
 describe('without any care', () => {
-  it('30 seeded days have the same fish, Legendaries and pay as a game without him', () => {
+  it('30 seeded days have the same fish, Legendaries, guests and pay as a game without him', () => {
     const plainRoll = (tier: (typeof FISH_TIERS)[number], rng: () => number) => {
       const pool = speciesOfTier(tier);
       let r = rng() * pool.reduce((a, s) => a + s.weight, 0);
@@ -166,7 +174,14 @@ describe('without any care', () => {
         const perks = moodPerks(state), stock = withCat ? new FishStock([1, 3], { tier: luckyTier(state.rodLevel), extra: perks.extraFish }) : new FishStock([1, 3]);
         for (const t of FISH_TIERS) for (let n = 0; n < stock.size(t); n++) log.push(withCat ? rollSpecies(t, perks.rareWeight, rng).id : plainRoll(t, rng));
         log.push(withCat ? legendaryToday(state.day, perks.legendary, rng) : state.day >= LEGENDARY.minDay && rng() < LEGENDARY.chance);
-        for (let g = 0; g < 8; g++) { const pay = Math.floor(rng() * 200); log.push(pay + (withCat ? catTip(state, pay, g) : 0)); }
+        state.cooler = FISH_TIERS.slice(0, 4).map((t) => state.addCatch(rollSpecies(t, 1, rng).id));
+        state.served = [];
+        const night = new FoodTruckNight(state, rng);
+        for (let g = night.seatNext(0); g; g = night.seatNext(0)) {
+          night.fill(0); night.sauce(0, g.order.sauce); night.garnish(0, rng() < 0.5 ? g.order.garnish : 'None');
+          const p = night.serve(0, { tightPack: false, smoothie: rng() < 0.5, rng })!;
+          log.push(g.name, g.order.sauce, withCat ? p.total : p.pay + p.smoothie + p.bread + p.fog);
+        }
         state.day += 1;
       }
       return log;
