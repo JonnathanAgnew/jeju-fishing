@@ -1697,7 +1697,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
     Object.assign(s.trophyCounts, { flips: 11, packedNights: 6, pours: 25, petDays: 4, weather: ['fog', 'squall'], trending: 7, photos: 9 });
     s.starStreak = s.bestStarStreak = 2;
   });
-  await page.keyboard.press('j');
+  await click('Journal');
   await scene('FishJournal');
   await page.keyboard.press('6');
   await page.waitForTimeout(300);
@@ -1720,9 +1720,10 @@ async function trophyJourney({ page, scene, shot, click, url }) {
     globalThis.__game.scene.getScene('UpgradeShop').scene.start('NightSummary');
   });
   await scene('NightSummary');
+  await page.locator('.award--teal').waitFor(); // tonight also passes a rival, and that note comes first
   await notes.waitFor();
   await page.waitForTimeout(350);
-  check(await notes.count() === 1, 'Two trophy notes are up at once.');
+  check(await page.locator('.award').count() === 1, 'Two notes are up at the Night Summary at once.');
   // At every UI Scale, and again in a font as wide as the ones on GitHub's runner. The scene stands still, so the note stays up.
   const over = await page.evaluate(() => {
     globalThis.__game.scene.getScene('NightSummary').time.paused = true;
@@ -1732,7 +1733,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
       if (wider) document.head.append(wideFont);
       for (const k of [0.425, 0.85, 1.02, 1.275]) {
         ui.style.setProperty('--ui-scale', String(k));
-        const el = document.querySelector('.award--trophy'), n = el.getBoundingClientRect();
+        const el = document.querySelector('.award-ui .award'), n = el.getBoundingClientRect();
         if (el.scrollWidth > el.clientWidth + 1) out.push(`words cut at ${k}${wider ? ' wide' : ''}`);
         for (const card of document.querySelectorAll('.nt-card')) { const c = card.getBoundingClientRect(); if (n.left < c.right && n.right > c.left && n.top < c.bottom && n.bottom > c.top) out.push(`${card.className} at ${k}${wider ? ' wide' : ''}`); }
       }

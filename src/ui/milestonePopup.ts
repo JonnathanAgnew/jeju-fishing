@@ -101,7 +101,8 @@ function runnerFor(scene: Phaser.Scene): Runner {
 
 /** Queue award toasts on `scene`. Non-blocking: returns immediately; slips play one after another. */
 export function showAwards(scene: Phaser.Scene, awards: Award[]): void {
-  if (!awards.length || (!scene.sys.isActive() && !scene.sys.isPaused())) return;
+  // A scene still inside create() isn't active yet, and may ask all the same.
+  if (!awards.length || scene.sys.settings.status >= Phaser.Scenes.SHUTDOWN) return;
   const r = runnerFor(scene);
   r.queue.push(...awards);
   if (!r.busy) next(scene, r);

@@ -36,12 +36,12 @@
 
 .award-ui .award--trophy .award-ico { width: 2.1em; height: 2.1em; }
 .award-ui .award--trophy::after { background: #f0c45c; }
-/* At the Night Summary a trophy's note hangs in the clear strip between the receipt and the stars, like a plaque. */
-.award-ui[data-scene="NightSummary"] .award--trophy {
+/* At the Night Summary every note hangs in the clear strip between the receipt and the stars, like a plaque. */
+.award-ui[data-scene="NightSummary"] .award {
   top: calc(16px * var(--k, 1)); box-sizing: border-box; min-width: 0; max-width: none; width: calc(222px * var(--k, 1));
   flex-direction: column; gap: 0.35em; padding: 0.8em 0.8em 0.9em; text-align: center; font-size: min(1em, calc(15px * var(--k, 1)));
 }
-.award-ui[data-scene="NightSummary"] .award--trophy .award-title { font-size: 1.3em; line-height: 1.15; color: #ffdf94; }
-.award-ui[data-scene="NightSummary"] .award--trophy .award-well { width: 3.4em; height: 3.4em; }
-.award-ui[data-scene="NightSummary"] .award--trophy .award-ico { width: 2.8em; height: 2.8em; }
-.award-ui[data-scene="NightSummary"] .award--trophy::after { inset: auto 30% 0.3em; width: auto; height: 3px; }
+.award-ui[data-scene="NightSummary"] .award .award-title { font-size: 1.3em; line-height: 1.15; color: #ffdf94; }
+.award-ui[data-scene="NightSummary"] .award .award-well { width: 3.4em; height: 3.4em; }
+.award-ui[data-scene="NightSummary"] .award .award-ico { width: 2.8em; height: 2.8em; }
+.award-ui[data-scene="NightSummary"] .award::after { inset: auto 30% 0.3em; width: auto; height: 3px; }
