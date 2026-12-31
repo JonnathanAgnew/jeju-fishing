@@ -100,6 +100,8 @@ export class SushiOverlay {
   private setClose: (s: string) => void;
   private streak: HTMLElement;
   private rail: HTMLElement;
+  /** The cat's treat and laser buttons go here. */
+  readonly catHost = h('div', { class: 'sushi-cat' });
   private closeBtn: HTMLButtonElement;
   private tags: { root: HTMLElement; changed: (k: string) => boolean }[] = [];
   private tray: HTMLElement;
@@ -140,7 +142,7 @@ export class SushiOverlay {
         h('span', { class: 'sushi-stat' }, earned, h('span', { class: 'sushi-soft' }, 'earned')),
         h('span', { class: 'sushi-stat' }, left, h('span', { class: 'sushi-soft' }, 'guests left')),
         this.streak),
-      h('div', { class: 'sushi-rail__end' }, this.closeBtn, this.pauseHost));
+      h('div', { class: 'sushi-rail__end' }, this.catHost, this.closeBtn, this.pauseHost));
 
     // ---------- order tags ----------
     const line = h('div', { class: 'sushi-line' });

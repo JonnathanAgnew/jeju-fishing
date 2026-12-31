@@ -29,7 +29,7 @@ const PLACES: Record<string, () => { trucks: string[]; grill: boolean }> = {
   'the evening drive in Lite': () => { const f = fakeScene(); parkTribute(f.scene, state.truckLook); return flat(f.textures); },
   'the evening drive in 3D': () => { const s = new ShoreSet(); s.mount({ mode: 'evening', location: 'sushi', boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics, truck: state.truckLook }); return deep(s); },
   'the counter in Lite': () => { const f = fakeScene(); new SushiCounterArt(f.scene, { fullBar: false, truck: state.truckLook }); return flat(f.textures); },
-  'the counter in 3D': () => { const s = new SushiBackdrop3D(); s.mount({ live: { dusk: 0 }, cat: state.catCosmetics, fullBar: false, truck: state.truckLook, festival: null, wall: [] }); return deep(s); },
+  'the counter in 3D': () => { const s = new SushiBackdrop3D(); s.mount({ live: { dusk: 0 }, cat: { area: { x: 240, y: 60, w: 120, h: 60 }, paint: () => {} }, fullBar: false, truck: state.truckLook, festival: null, wall: [] }); return deep(s); },
   'the ribbon scene in Lite': () => { const f = fakeScene(); new StoryStage(f.scene, 'ribbon', skin()).show(stageAt('ribbon', 11)); return { ...flat(f.textures), grill: f.textures.some((t) => t.startsWith('story-ribbon-grill')) }; },
   'the ribbon scene in 3D': () => { const s = new StorySet(); s.mount({ id: 'ribbon', ...skin() }); s.show(stageAt('ribbon', 11)); return deep(s); },
 };

@@ -117,6 +117,8 @@ export class CookingOverlay {
   private juiceIcon: HTMLImageElement;
   private juiceName: HTMLElement;
   private standBtn: HTMLButtonElement | null = null;
+  /** The cat's treat and laser buttons go here. */
+  readonly catHost = h('div', { class: 'cook-cat' });
   private closeBtn: HTMLButtonElement;
   private setClose: (s: string) => void;
   private tickets: TicketEls[] = [];
@@ -166,7 +168,7 @@ export class CookingOverlay {
         h('div', { class: 'glass glass-pill cook-stat cook-stat--earned' }, earned, h('span', { class: 'cook-unit' }, 'earned')),
         h('div', { class: 'glass glass-pill cook-stat' }, left, h('span', { class: 'cook-unit cook-unit--left' }, 'fish left')),
         this.juicePill, streak),
-      h('div', { class: 'cook-top__group cook-top__group--end' }, this.closeBtn, pauseBtn));
+      h('div', { class: 'cook-top__group cook-top__group--end' }, this.catHost, this.closeBtn, pauseBtn));
 
     // ---------- ticket rail ----------
     const rail = h('div', { class: 'cook-rail' });

@@ -228,11 +228,12 @@ export function fightStats(speciesId: string): FightStats {
   };
 }
 
-/** Pick a species for a depth band by spawn weight. */
-export function rollSpecies(tier: FishTier): SpeciesDef {
-  const pool = speciesOfTier(tier);
-  let r = Math.random() * pool.reduce((a, s) => a + s.weight, 0);
-  for (const s of pool) { r -= s.weight; if (r <= 0) return s; }
+/** Pick a species for a depth band by spawn weight. A lucky charm (1 is none) multiplies the weight of the tier's rarest. */
+export function rollSpecies(tier: FishTier, charm = 1, rng: () => number = Math.random): SpeciesDef {
+  const pool = speciesOfTier(tier), rarest = Math.min(...pool.map((s) => s.weight));
+  const weight = (s: SpeciesDef) => (s.weight === rarest ? s.weight * charm : s.weight);
+  let r = rng() * pool.reduce((a, s) => a + weight(s), 0);
+  for (const s of pool) { r -= weight(s); if (r <= 0) return s; }
   return pool[pool.length - 1];
 }
 

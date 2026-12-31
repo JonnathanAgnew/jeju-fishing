@@ -28,8 +28,10 @@ export class FishStock {
   private readonly full: Record<FishTier, number>;
   private due: { tier: FishTier; left: number }[] = [];
 
-  constructor(readonly favorites: readonly FishTier[]) {
+  /** `lucky`: extra fish that belong to one tier's band all day. */
+  constructor(readonly favorites: readonly FishTier[], lucky?: { tier: FishTier; extra: number }) {
     this.full = Object.fromEntries(FISH_TIERS.map((t) => [t, FISH[t].perBand + (this.isFavorite(t) ? FAVORITES.extra : 0)])) as Record<FishTier, number>;
+    if (lucky) this.full[lucky.tier] += lucky.extra;
   }
 
   isFavorite(tier: FishTier): boolean { return this.favorites.includes(tier); }

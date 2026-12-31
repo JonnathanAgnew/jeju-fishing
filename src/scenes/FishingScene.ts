@@ -12,6 +12,7 @@ import { audio } from '../systems/AudioManager';
 import { CatchMinigame, type TugGrade } from '../systems/CatchMinigame';
 import { dayLength } from '../systems/DayClock';
 import { fadeInSpot, FishStock, offSide, swimAlong, type Arrival } from '../systems/FishStock';
+import { legendaryToday, luckyTier, moodPerks } from '../systems/CatCare';
 import { rumorFor, todaysPaper } from '../systems/Gazette';
 import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
@@ -112,6 +113,8 @@ export class FishingScene extends Phaser.Scene {
   private rival: RivalBoat | null = null;
   private rivalView: RivalBoatView | null = null;
   private still = false;
+  /** The cat's lucky charm on each tier's rarest species, as the day began. */
+  private rareWeight = 1;
 
   constructor() { super('Fishing'); }
 
@@ -141,7 +144,9 @@ export class FishingScene extends Phaser.Scene {
     this.day1HintLeft = 0;
     state.startDay();
     this.timeLeft = dayLength(state.day);
-    this.stock = new FishStock(state.cravings);
+    const charm = moodPerks(state);
+    this.rareWeight = charm.rareWeight;
+    this.stock = new FishStock(state.cravings, { tier: luckyTier(state.rodLevel), extra: charm.extraFish });
     ensureOrders();
     this.nextFishId = 1;
     this.weather = new WeatherDay(weatherForDay(state.day));
@@ -284,7 +289,7 @@ export class FishingScene extends Phaser.Scene {
 
   private spawnFish(tier: FishTier, how: 'anywhere' | Arrival['how'], speciesId?: string) {
     const fixed = speciesId ? speciesById(speciesId) : null;
-    const sp = fixed && fixed.tier === tier ? fixed : rollSpecies(tier);
+    const sp = fixed && fixed.tier === tier ? fixed : rollSpecies(tier, this.rareWeight);
     const band = spawnBand(tier);
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
     let x = how === 'anywhere' ? Phaser.Math.Between(20, GAME_WIDTH - 20) : dir === 1 ? -30 : GAME_WIDTH + 30;
@@ -315,7 +320,7 @@ export class FishingScene extends Phaser.Scene {
    */
   private maybeSpawnLegendary() {
     const force = (window as unknown as { __legendary?: string }).__legendary;
-    if (!force && (state.day < LEGENDARY.minDay || Math.random() >= LEGENDARY.chance)) return;
+    if (!force && !legendaryToday(state.day, moodPerks(state).legendary)) return;
     const pick = LEGENDARIES.find((l) => l.id === force) ?? Phaser.Utils.Array.GetRandom(LEGENDARIES);
     const floor = bandTop(5) + OCEAN.bandHeight - LEGENDARY.floorPad;
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;

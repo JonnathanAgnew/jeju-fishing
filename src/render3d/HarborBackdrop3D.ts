@@ -39,7 +39,7 @@ const FRAMES = {
 
 // The cats are painted by the Harbor's own 2D painter into one small canvas that stands on the pier's
 // front edge, so every pose, heart, note and the fishing line match the 2D dock exactly.
-const CATS = { x: 226, y: 116, w: 116, h: 92, deck: 176, mid: 281, scale: 1.3 };
+const CATS = { x: 216, y: 116, w: 130, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
 /** The old box, on a crate at the back of the pier between the fisher and the surfboard rack. */
 const OLD_BOX = { x: -0.55, z: -0.8, crate: 0.86 };
@@ -301,15 +301,28 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.catTex!.needsUpdate = true;
   }
 
+  /** Where a point of the 2D dock's cat strip shows up on screen, in Phaser world pixels. */
+  fromStrip(x: number, y: number): { x: number; y: number } {
+    const k = U * CATS.scale;
+    return this.view ? toPhaser(this.catG.localToWorld(new THREE.Vector3((x - CATS.mid) * k, (CATS.deck - y) * k, 0)), this.camera, this.view) : { x, y };
+  }
+  /** The other way: what a Phaser world point points at, on the cats' plane. */
+  toStrip(px: number, py: number): { x: number; y: number } {
+    if (!this.view) return { x: px, y: py };
+    const v = this.view, k = U * CATS.scale, eye = this.catG.worldToLocal(this.camera.position.clone());
+    const far = this.catG.worldToLocal(new THREE.Vector3(((px - v.x) / v.w) * 2 - 1, 1 - ((py - v.y) / v.h) * 2, 0.5).unproject(this.camera));
+    const p = eye.lerp(far, eye.z / (eye.z - far.z));
+    return { x: CATS.mid + p.x / k, y: CATS.deck - p.y / k };
+  }
+
   /** The cat under a Phaser world point, if any (with a little slack for small paws). */
   catAt(px: number, py: number): CatKind | null {
     if (!this.cats || !this.view) return null;
-    const boxes = this.cats.info().hitboxes, k = U * CATS.scale;
+    const boxes = this.cats.info().hitboxes;
     for (const kind of ['queen', 'tom'] as const) {
       const r = boxes[kind];
       if (!r) continue;
-      const corner = (x: number, y: number) => toPhaser(this.catG.localToWorld(new THREE.Vector3((x - CATS.mid) * k, (CATS.deck - y) * k, 0)), this.camera, this.view!);
-      const a = corner(r.x, r.y), b = corner(r.x + r.w, r.y + r.h);
+      const a = this.fromStrip(r.x, r.y), b = this.fromStrip(r.x + r.w, r.y + r.h);
       if (px >= Math.min(a.x, b.x) - 1 && px <= Math.max(a.x, b.x) + 1 && py >= a.y - 1 && py <= b.y + 1) return kind;
     }
     return null;
@@ -368,7 +381,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
       this.oldBox.position.x = OLD_BOX.x + (this.shake > 0 ? Math.sin(this.shake * 60) * 0.03 : 0);
     }
     this.titleCat?.frame(t % 4.9 < 0.14 ? 'blink' : `s${Math.floor(t * 5) % 8}`);
-    const step = Math.floor(t * 12);
+    const step = Math.floor(t * (this.cats?.lively() ? 30 : 12));
     if (this.cats && step !== this.catStep) { this.catStep = step; this.paintCats(); }
     for (const g of this.gulls) g.b.scale.x = Math.sin(t * 0.31 + g.phase * 2) > 0.2 ? -1 : 1;
 

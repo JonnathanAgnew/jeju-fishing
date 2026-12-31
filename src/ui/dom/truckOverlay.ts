@@ -77,6 +77,8 @@ export class TruckOverlay {
   private smoothieIcon: HTMLImageElement;
   private smoothieName: HTMLElement;
   private standBtn: HTMLButtonElement | null = null;
+  /** The cat's treat and laser buttons go here. */
+  readonly catHost = h('div', { class: 'truck-cat' });
   private closeBtn: HTMLButtonElement;
   private setClose: (s: string) => void;
   private tickets: { root: HTMLElement; changed: (k: string) => boolean }[] = [];
@@ -118,7 +120,7 @@ export class TruckOverlay {
         h('div', { class: 'glass glass-pill truck-stat truck-stat--earned' }, earned, h('span', { class: 'truck-unit' }, 'earned')),
         h('div', { class: 'glass glass-pill truck-stat' }, left, h('span', { class: 'truck-unit' }, 'guests left')),
         this.smoothiePill, this.streak),
-      h('div', { class: 'truck-top__group truck-top__group--end' }, this.closeBtn, this.pauseHost));
+      h('div', { class: 'truck-top__group truck-top__group--end' }, this.catHost, this.closeBtn, this.pauseHost));
 
     // ---------- ticket rail ----------
     const rail = h('div', { class: 'truck-rail' });

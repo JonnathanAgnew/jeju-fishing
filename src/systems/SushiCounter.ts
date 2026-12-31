@@ -18,6 +18,7 @@ import { guestNames } from './GuestLine';
 import { noteNews } from './News';
 import { planTables, plateDish, seatTable, tableOrders, turnTo, unfed, type TableGuest } from './Platters';
 import { platePay, receiptPieces } from './RatingSystem';
+import { catTip } from './CatCare';
 import { countPlate, seatRegular, type SpokenVisit } from './Regulars';
 import { fogTip } from './Weather';
 
@@ -181,6 +182,8 @@ export interface ServedSushi {
   drink: number;
   /** Flat tip for sea fog catches. */
   fog: number;
+  /** An admirer's tip for the cat. */
+  cat: number;
   /** Flat bonus for the platter this plate finished. */
   platter: number;
   /** The guest waits for the rest of their platter. */
@@ -329,22 +332,23 @@ export class SushiNight {
     const drink = pay > 0 && this.lastPlate(seat) ? this.drinks[seat]?.tip ?? 0 : 0;
     const listOf = (f: CaughtFish) => speciesById(f.species).price * (order.kind === 'sushi' ? SUSHI.priceFactor : 1);
     const fog = fish.filter((f) => f.bonus === 'fog').reduce((sum, f) => sum + fogTip(listOf(f), pay), 0);
+    const cat = catTip(this.s, pay, this.s.served.length);
     const trending = trendingPay(this.s, pay, fish.map((f) => ({ species: f.species, list: listOf(f) })), acc);
     const facts = { species: fish.map((f) => f.species), fruits: [], drink: guest.drink, perfect, burnt: false, pay };
     const { bonus: platter, more } = plateDish(at, acc, SUSHI.priceFactor);
     const visit = countPlate(this.s, at, facts, more), regular = visit?.tip ?? 0;
-    const total = pay + drink + fog + platter + trending + regular;
+    const total = pay + drink + fog + cat + platter + trending + regular;
 
     this.s.served.push({ tier, species, accuracy: acc, payout: total, craving, doneness: 'Fresh', targetDoneness: 'Fresh', streak });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
     this.s.ledgerPlate({
-      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, platter, trending, regular, perfect, missed: acc < 1,
+      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, cat, platter, trending, regular, perfect, missed: acc < 1,
     });
 
     this.earnings += total;
     this.plates[seat] = more ? at.platter!.now.work : plateFor(null);
     if (!more) { this.seats[seat] = null; this.drinks[seat] = null; }
-    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, platter, more, trending, regular, visit, total };
+    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, cat, platter, more, trending, regular, visit, total };
   }
 
   /** Fish nobody has put a knife to, for the Harbor's Special Orders board after closing. */

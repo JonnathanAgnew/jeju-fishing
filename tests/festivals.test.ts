@@ -1,6 +1,6 @@
 // Festivals: their dates, seasons and news, the fish they bring, and the save (docs/specs/08).
 import { beforeEach, describe, expect, it } from 'vitest';
-import v15Save from './fixtures/save-v15.json';
+import v16Save from './fixtures/save-v16.json';
 import { FESTIVAL, FESTIVAL_FISH, SEASONS } from '../src/config/festivalData';
 import { SPECIES, isFestivalFish, rollSpecies, speciesById, type FishTier } from '../src/config/fishData';
 import { SAVE_KEY } from '../src/config/gameConfig';
@@ -115,11 +115,12 @@ describe('saves', () => {
   const load = (save: unknown) => { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); expect(SaveSystem.load()).toBe(true); };
 
   it('one from the version before loads with its progress and no festivals played', () => {
-    expect(v15Save.version).toBe(15);
-    load(v15Save);
+    expect(v16Save.version).toBe(16);
+    load(v16Save);
     expect([state.money, state.day, state.boatLevel, state.rodLevel, state.grillLevel, state.sushiOwned, state.oldBox]).toEqual([18240, 41, 5, 6, 3, true, 'open']);
     expect(state.festivals).toEqual({ market: 0, surf: 0 });
-    expect([state.regulars.sora, state.regularRound]).toEqual([{ points: 7, found: ['fish'] }, ['moon', 'elder']]);
+    expect(state.catCare).toMatchObject({ bond: 23, treats: 2 });
+    expect([state.regulars.sora, state.regularRound]).toEqual([{ points: 16, found: ['fish', 'fruit'] }, ['moon', 'elder']]);
   });
 
   it('festivals played survive a round trip, and junk counts as none', () => {

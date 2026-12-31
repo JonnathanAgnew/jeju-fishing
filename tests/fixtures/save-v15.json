@@ -135,9 +135,10 @@
   "truckLook": null,
   "regulars": {
     "sora": {
-      "points": 7,
+      "points": 16,
       "found": [
-        "fish"
+        "fish",
+        "fruit"
       ]
     }
   },
@@ -147,12 +148,10 @@
   ],
   "gazette": {
     "day": 41,
-    "headline": "Harbor wakes to clear skies",
-    "buzz": "Boats were out before the gulls.",
-    "trending": "grouper",
-    "recent": [
-      "any-1"
-    ],
+    "headline": "",
+    "buzz": "",
+    "trending": null,
+    "recent": [],
     "news": []
   }
 }

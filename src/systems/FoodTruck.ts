@@ -15,6 +15,7 @@ import { BatchBake } from './BatchBake';
 import { festivalOn } from './Festivals';
 import { trendingPay } from './Gazette';
 import { guestNames } from './GuestLine';
+import { catTip } from './CatCare';
 import { noteNews } from './News';
 import { planTables, plateDish, seatTable, tableOrders, turnTo, unfed, type TableGuest } from './Platters';
 import { platePay, receiptPieces } from './RatingSystem';
@@ -135,6 +136,8 @@ export interface TruckPlate {
   bread: number;
   /** Flat tip for a sea fog catch's filling (systems/Weather.ts). */
   fog: number;
+  /** An admirer's tip for the cat. */
+  cat: number;
   /** Flat bonus for the platter this plate finished. */
   platter: number;
   /** The guest waits for the rest of their platter. */
@@ -248,24 +251,25 @@ export class FoodTruckNight {
     const smoothie = opts.smoothie && pay > 0 ? smoothieTip(opts.rng ?? Math.random) : 0;
     const bread = pay > 0 ? opts.bread ?? 0 : 0;
     const fog = filling.kind === 'fish' && filling.fish.bonus === 'fog' ? fogTip(list, pay) : 0;
+    const cat = catTip(this.s, pay, this.s.served.length);
     const trending = trendingPay(this.s, pay, [{ species, list }], acc);
     const facts = { species: [species], fruits: opts.smoothie ? opts.fruits ?? [] : [], drink: null, perfect, burnt: false, pay };
     if (filling.kind === 'shrimp') this.s.shrimpStock -= SHRIMP.perPlate;
     const { bonus: platter, more } = plateDish(at, acc, TRUCK.fishPriceFactor);
     const visit = countPlate(this.s, at, facts, more, opts.rng), regular = visit?.tip ?? 0;
-    const total = pay + smoothie + bread + fog + platter + trending + regular;
+    const total = pay + smoothie + bread + fog + cat + platter + trending + regular;
 
     this.s.served.push({
       tier: filling.kind === 'fish' ? filling.fish.tier : 1, species, accuracy: acc, payout: total, craving,
       doneness: 'Golden', targetDoneness: 'Golden', streak: this.streak,
     });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
-    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, platter, trending, regular, perfect, missed: !perfect });
+    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, cat, platter, trending, regular, perfect, missed: !perfect });
 
     this.earnings += total;
     if (!more) this.seats[seat] = null;
     this.boards[seat] = more ? at.platter!.now.work : emptyBoard();
-    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, platter, more, trending, regular, visit, total };
+    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, cat, platter, more, trending, regular, visit, total };
   }
 
   /** Guests at the window and in line, for the top bar. */

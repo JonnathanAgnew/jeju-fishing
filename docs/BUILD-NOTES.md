@@ -308,6 +308,19 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   show, and the closing one plays over the Night Summary.
 - **Decorations:** `ui/festival/decor.ts` in 2D and `render3d/festival3d.ts` in 3D, both placed by `ui/festival/place.ts`.
 
+## Spec 09c (built): the interactive cat companion
+- **Rules:** `systems/CatCare.ts` (meals, bond, mood, perks, gifts) and `systems/CatChase.ts` (dot, chase, pounce, yarn, belly rub), both without
+  Phaser. The chase runs in fixed 1/120 s steps inside the frame's delta, so the frame rate can't change it. Numbers are in `config/catCareData.ts`.
+- **One controller:** `ui/cat/catPlay.ts` (`CatPlay`) joins the pointer, the rules, sounds and paint. The Harbor and `ui/cat/nightCat.ts` (`NightCat`, all
+  three night scenes) each own one with their strip and floor. `ui/dom/catOverlay.ts` holds the treat and laser buttons, and the **V** key.
+- **Lucky charm** goes into `FishStock`, `rollSpecies()` and `legendaryToday()` as plain numbers that do nothing at 0 or 1. Admirers and gifts are seeded by day.
+- **Which fish he may have:** `snackFish()`. While packing, the day's catch; at the Harbor, what's left in the cooler after closing; at night, none.
+  The cooler isn't saved, so leftovers last until the game is closed.
+- **Morning gift:** rolled, handed over and saved in `TransitionScene.create()`, then shown. Skipping the scene can't lose it.
+- **2D and 3D:** the same painter draws both. At night the 3D sets paint him on `render3d/catLedge.ts`, over the same pixels. The Harbor's 3D set has its own strip
+  (`HARBOR_STRIP_3D`), so `CatSpot.toSpot` and `toScreen` map the pointer there.
+- **Save format v16:** `catCare`. Older saves start at 0 points with 3 treats.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

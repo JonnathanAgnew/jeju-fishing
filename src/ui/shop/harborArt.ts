@@ -8,19 +8,23 @@
 // The boathouse and more pier lanterns glow softly through the glass cards.
 //
 // Static scenery is painted once into a cached canvas texture; the water shimmer, lanterns, gulls,
-// rope and cats are small Graphics layers redrawn at a stepped rate from delta time. The only input
+// rope and cats are small Graphics layers redrawn at a stepped rate from delta time (the cats faster while one plays). The only input
 // objects are the small hit zones that follow the pettable cats (v0.4); the DOM cards never cover them.
 import Phaser from 'phaser';
 import { DEFAULT_CAT, type CatCosmetics } from '../../config/catCosmeticsData';
+import type { CatPlay } from '../cat/catPlay';
 import { buildCat, QUEEN, reachPaw, type CatBuild, type CatEyes, type CatView } from '../cat/paintCat';
 import { paintFish } from '../fish/paintFish';
 import { dot, mix, raster } from '../fish/raster';
-import { catRuns, drawCat, drawRuns, idle, runsOf } from './catStyle';
+import { catRuns, drawCat, drawRuns, idle, type Pen, runsOf } from './catStyle';
 import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
 import { FestivalDecor } from '../festival/decor';
 import type { FestivalDress } from '../festival/state';
 import { drawRodPreview } from '../gearPreview';
+import { HARBOR_HOMES } from '../../config/catCareData';
 import { OLD_BOX } from '../../config/oldBoxData';
+import { collarOn } from '../../systems/CatCare';
+import type { CatAct } from '../../systems/CatChase';
 import { state } from '../../state/GameState';
 import { boardLen, drawBoard } from '../surf/boardArt';
 import { paintRack } from '../surf/rackArt';
@@ -384,10 +388,14 @@ export interface HarborCats {
   draw(g: Phaser.GameObjects.Graphics, t: number): void;
   perk(): void;
   pet(kind: CatKind): void;
+  /** A press on a cat, in either renderer. */
+  press(kind: CatKind): void;
   /** v0.5: restyle the tom (breed, size, coat, pattern). */
   setLook(look: CatCosmetics): void;
-  /** Debug/test info: mode, pet count, and each cat's world-space hit box. */
-  info(): { mode: CatMode; name: string; activity: string; pets: number; meows: number; hitboxes: Partial<Record<CatKind, Rect>> };
+  /** Whether he is at play, or the laser is out: worth drawing at a smoother rate. */
+  lively(): boolean;
+  /** Debug/test info: mode, what he's doing, counts, and each cat's world-space hit box. */
+  info(): { mode: CatMode; name: string; activity: string; act: CatAct; pets: number; meows: number; pounces: number; hitboxes: Partial<Record<CatKind, Rect>> };
 }
 
 // Everything the cats do stays in the clear column between the cards (x ~196-290): at Normal UI Scale
@@ -404,15 +412,23 @@ const FISH_X = COOLER_X + 2; // fishing tom sits on the cooler (sit sprite left 
 const BOBBER = { x: 265, y: 198 }; // in the water just in front of the pier, between two pilings
 const HANG_QUEEN_X = 257, HANG_TOM_X = 274, HANG_STRETCH_X = 254, HANG_COOLER_X = 296;
 
-function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, look0: CatCosmetics = DEFAULT_CAT): HarborCats {
+/** Things he does without leaving the spot where his routine has him. */
+const STAYS: readonly CatAct[] = ['routine', 'sit', 'pet', 'eat', 'happy', 'sniff', 'belly', 'loaf'];
+/** The cooler's lid, where two of the routines have him. */
+const PERCH = 10, PERCH_SEC = 0.22;
+
+function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, play: CatPlay, look0: CatCosmetics = DEFAULT_CAT): HarborCats {
   let t = 0;
-  let build = buildCat(look0);
+  let look = look0, collar = collarOn(state), build = buildCat(look, collar);
   let pets = 0, meows = 0;
   const particles: Particle[] = [];
+  const { chase } = play, onCooler = mode === 0 || mode === 2;
+  /** How far he still stands above the planks after being on the cooler. */
+  let perch = onCooler ? PERCH : 0, lastAct: CatAct = chase.act;
 
   const makeActor = (kind: CatKind): CatActor => {
     const zone = scene.add.zone(0, 0, 10, 10).setOrigin(0).setDepth(4).setInteractive({ useHandCursor: true });
-    zone.on(Phaser.Input.Events.POINTER_DOWN, () => api.pet(kind));
+    zone.on(Phaser.Input.Events.POINTER_DOWN, () => api.press(kind));
     return { kind, zone, happyT: 0, mouthT: 0, glanceT: 0, hopT: 0, blinkT: 2 + Math.random() * 3, purrAt: -9 };
   };
   const tom = makeActor('tom');
@@ -440,6 +456,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
 
   /** Where each cat's head is right now (for particles), and its hit box. */
   const tomBox = (): Rect => {
+    if (chase.busy) { const b = play.box(); return { ...b, y: b.y - perch }; }
     if (mode === 0) return { x: 268, y: 148, w: 24, h: 28 };
     if (mode === 2) return { x: FISH_X - 3, y: 148, w: 18, h: 28 };
     if (mode === 3) return { x: HANG_TOM_X, y: 158, w: 15, h: 19 };
@@ -463,6 +480,8 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
 
   const api: HarborCats = {
     mode,
+    press(kind) { if (kind === 'tom') play.press(); else api.pet(kind); },
+    lively: () => chase.busy || play.laser,
     pet(kind) {
       const a = actor(kind);
       if (!a) return;
@@ -470,14 +489,12 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       a.happyT = 2.2;
       a.blinkT = 3;
       if (t - a.purrAt > 1.1) { hooks.purr(kind); a.purrAt = t; }
-      if (kind === 'tom' && mode === 0 && perkT <= 0) { perkT = perkDur = 2.4; }
-      else if (kind === 'tom' && mode === 0) perkT = Math.max(perkT, 2.2);
-      if (kind === 'tom' && mode === 1) pauseT = 2.4; // sits down to enjoy it
       const b = kind === 'tom' ? tomBox() : queenBox();
       puff('heart', b.x + b.w / 2, b.y + 1, 2 + (pets % 2));
     },
-    setLook(l) { build = buildCat(l); },
+    setLook(l) { look = l; build = buildCat(look, collar); },
     perk() {
+      if (chase.busy) return;
       if (mode === 0) { perkT = perkDur = 1.9; tom.happyT = 0; return; } // hop + "!" on the cooler
       tom.hopT = 0.5;
       tom.happyT = Math.max(tom.happyT, 1.4);
@@ -486,11 +503,11 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
     info() {
       const hitboxes: Partial<Record<CatKind, Rect>> = { tom: tomBox() };
       if (queen) hitboxes.queen = queenBox();
-      const activity = mode === 0 ? (perkT > 0 ? 'perked' : 'napping')
+      const activity = chase.busy ? chase.act : mode === 0 ? (perkT > 0 ? 'perked' : 'napping')
         : mode === 1 ? (pauseT > 0 ? 'petted' : waitT > 0 ? STROLL_STOPS[stop].act : 'walking')
         : mode === 2 ? fishPhase
         : stretchAge >= 0 ? stretchFrame(stretchAge) : 'sitting';
-      return { mode, name: CAT_MODE_NAMES[mode], activity, pets, meows, hitboxes };
+      return { mode, name: CAT_MODE_NAMES[mode], activity, act: chase.act, pets, meows, pounces: chase.pounces, hitboxes };
     },
     update(dt) {
       t += dt;
@@ -504,7 +521,19 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         a.blinkT -= dt;
         if (a.blinkT < -0.14) a.blinkT = 2.5 + Math.random() * 3.5;
       }
-      if (perkT > 0) perkT = Math.max(0, perkT - dt);
+      chase.rest(mode === 1 ? walkX : HARBOR_HOMES[mode], mode === 1 ? face : -1);
+      play.update(dt);
+      if (collar !== collarOn(state)) { collar = !collar; build = buildCat(look, collar); }
+      const act = chase.act;
+      if (act !== lastAct) {
+        // Play starts at his strip's end if the stroll had taken him past it, and the stroll picks up from there.
+        if (lastAct === 'routine' && mode === 1) walkX = Math.min(walkX, play.spot.strip.x1);
+        if (act === 'pet' || act === 'belly') pets++;
+        if (act === 'routine' && onCooler && perch === 0) { perch = PERCH; tom.hopT = 0.5; }
+        lastAct = act;
+      }
+      if (!STAYS.includes(act)) perch = Math.max(0, perch - (PERCH / PERCH_SEC) * dt);
+      if (perkT > 0 && !chase.busy) perkT = Math.max(0, perkT - dt);
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.age += dt;
@@ -518,7 +547,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       // Ambient meows. A napping tom only gives a sleepy little mrrp.
       if ((meowT -= dt) <= 0) {
         meowT = 14 + Math.random() * 8;
-        if (mode === 2 && fishPhase !== 'idle') meowT = 2; // mouth full / busy: a moment later
+        if (chase.busy || (mode === 2 && fishPhase !== 'idle')) meowT = 2; // mouth full / busy: a moment later
         if (mode === 3) {
           meow(nextSpeaker);
           answerT = 0.95;
@@ -527,7 +556,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       }
       if (answerT > 0 && (answerT -= dt) <= 0) meow(nextSpeaker === 'tom' ? 'queen' : 'tom');
 
-      if (mode === 1) {
+      if (mode === 1 && !chase.busy) {
         // Walk between stops; pause at each one (sniff the rope, sit and watch the water, look back).
         if (pauseT > 0) pauseT = Math.max(0, pauseT - dt);
         else if (waitT > 0) {
@@ -543,7 +572,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         }
       }
 
-      if (mode === 2) {
+      if (mode === 2 && !chase.busy) {
         fishT -= dt;
         fishAge += dt;
         const next = (p: typeof fishPhase, dur: number) => { fishPhase = p; fishT = dur; fishAge = 0; };
@@ -563,6 +592,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       }
 
       if (mode === 3) {
+        if (stretchAge < 0 && chase.dot !== null) stretchT = Math.max(stretchT, 2); // she'd rather watch
         if (stretchAge >= 0) {
           stretchAge += dt;
           if (stretchAge > STRETCH_TOTAL) { stretchAge = -1; stretchT = 8 + Math.random() * 5; }
@@ -587,7 +617,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
 
       drawCooler(g, mode === 1 || mode === 3 ? HANG_COOLER_X : COOLER_X);
 
-      if (mode === 0) {
+      if (mode === 0 && !chase.busy) {
         // Dock cat on the cooler: asleep (breathing, drifting z's) or perked up (after a pet or a purchase).
         if (perkT > 0) {
           const age = perkDur - perkT;
@@ -610,7 +640,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         }
       }
 
-      if (mode === 1) {
+      if (mode === 1 && !chase.busy) {
         const s = STROLL_STOPS[stop];
         const x = Math.round(walkX);
         if (strollSitting()) {
@@ -623,7 +653,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
         }
       }
 
-      if (mode === 2) {
+      if (mode === 2 && !chase.busy) {
         // Perched on the cooler with a stick rod; the line drops off the front of the pier to a bobber.
         const tug = fishPhase === 'tug' || (fishPhase === 'fly' && fishAge < 0.25);
         const tipX = tug ? BOBBER.x + 3 : BOBBER.x + 1, tipY = tug ? 150 : 154;
@@ -666,14 +696,18 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, l
       if (mode === 3) {
         // Side by side at the end of the pier, watching the sun go down.
         const q = queen!;
-        if (stretchAge < 0) cat(QUEEN, q, { eyes: eyes(q), look: q.glanceT > 0 ? 1 : -1 }, HANG_QUEEN_X + 5, DECK);
+        if (stretchAge < 0) cat(QUEEN, q, { eyes: eyes(q), look: chase.dot !== null ? (chase.dot > HANG_QUEEN_X + 5 ? 1 : -1) : q.glanceT > 0 ? 1 : -1 }, HANG_QUEEN_X + 5, DECK);
         else {
           // In profile facing the sunset, with a little yawn at the top of the arch.
           const body = stretchFrame(stretchAge);
           cat(QUEEN, q, { body, eyes: body === 'bow' ? 'shut' : eyes(q), mouth: body === 'arch' || q.mouthT > 0, look: 1 }, HANG_STRETCH_X + 11, DECK, true);
         }
-        tomSit(HANG_TOM_X + 7, DECK, 'left');
+        if (!chase.busy) tomSit(HANG_TOM_X + 7, DECK, 'left');
       }
+
+      // At play, or with the laser out, he is painted from the chase. A lifted pen keeps him on the cooler until he hops down.
+      const lifted: Pen = perch > 0 && chase.busy ? { fillStyle(c, a) { g.fillStyle(c, a); return lifted as Phaser.GameObjects.Graphics; }, fillRect(x, y, w, h) { g.fillRect(x, y - perch, w, h); return lifted as Phaser.GameObjects.Graphics; } } : g;
+      play.draw(lifted);
 
       // Floating hearts, notes and splash drops.
       for (const p of particles) {
@@ -699,6 +733,15 @@ function stretchFrame(age: number): 'stand' | 'bow' | 'arch' {
   let acc = 0;
   for (const [frame, d] of STRETCH_STEPS) { acc += d; if (age < acc) return frame; }
   return 'stand';
+}
+
+/** The finger dock from the chalkboard's piling to the pier: the plank the cat plays on, in front of the moored boat. */
+function paintFingerDock(g: Phaser.GameObjects.Graphics): void {
+  const x0 = 189, w = PIER_X - x0;
+  g.fillStyle(0xe8b474).fillRect(x0, DECK, w, 1).fillStyle(0xc08a54).fillRect(x0, DECK + 1, w, 2).fillStyle(0x6e4630).fillRect(x0, DECK + 3, w, 2).fillStyle(0x3a2418).fillRect(x0, DECK + 5, w, 1);
+  for (let x = x0 + 9; x < PIER_X; x += 11) g.fillStyle(0x8a5c38).fillRect(x, DECK + 1, 1, 2).fillStyle(0x4e301d).fillRect(x, DECK + 3, 1, 2);
+  // Knee braces down to the piling and the pier.
+  for (let i = 0; i < 7; i++) g.fillStyle(0x55362a).fillRect(197 + i, DECK + 12 - i, 2, 1).fillRect(PIER_X - 2 - i, DECK + 12 - i, 2, 1);
 }
 
 export interface HarborDock {
@@ -727,10 +770,12 @@ export interface HarborDockOptions {
   boxOpen?: boolean;
   /** The festival coming tonight, or null. The dock hangs its decorations in the morning. */
   festival?: FestivalDress | null;
+  /** The player's side of the cat: laser, treats, petting. */
+  play: CatPlay;
 }
 
 /** Build the golden-hour dock. Everything is cleaned up with the scene. */
-export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = {}): HarborDock {
+export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): HarborDock {
   if (!scene.textures.exists(BG_KEY)) {
     const tex = scene.textures.createCanvas(BG_KEY, W, H)!;
     paintBackdrop(tex.getContext());
@@ -755,9 +800,11 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   boat.setRodVisible(false).setDepth(2);
   for (const open of [false, true]) if (!scene.textures.exists(`${OLD_BOX_KEY}-${open}`)) addHiResTexture(scene, `${OLD_BOX_KEY}-${open}`, paintOldBox(open));
   const boxImg = scene.add.image(OLD_BOX_AT.x, OLD_BOX_AT.y, `${OLD_BOX_KEY}-${opts.boxOpen === true}`).setOrigin(0, 1).setDepth(2.5);
-  const topG = scene.add.graphics().setDepth(3);
+  paintFingerDock(scene.add.graphics().setDepth(2.6));
+  const topG = scene.add.graphics().setDepth(3), catsG = scene.add.graphics().setDepth(3.1);
+  const drawCats = () => { catsG.clear(); cats.draw(catsG, t); };
   const catMode = ((Math.floor(opts.catMode ?? 0) % 4) + 4) % 4 as CatMode;
-  const cats = createHarborCats(scene, catMode, opts.catHooks ?? { purr: () => {}, meow: () => {} }, opts.catLook);
+  const cats = createHarborCats(scene, catMode, opts.catHooks ?? { purr: () => {}, meow: () => {} }, opts.play, opts.catLook);
 
   const placeBoat = () => {
     const w = boatDims(boat.look.level).w;
@@ -765,7 +812,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
   };
   placeBoat();
 
-  let t = 0, step = -1, shake = 0;
+  let t = 0, step = -1, catStep = -1, shake = 0;
   let gullFly = -1, gullNext = 4 + Math.random() * 6, gullY = 50;
   let gullLook = [0, 0]; // per perched gull: seconds left facing the other way
 
@@ -827,7 +874,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
       const fx = Math.round(-10 + gullFly * 26), fy = Math.round(gullY + Math.sin(gullFly * 1.7) * 4);
       sprite(topG, GULL_FLY[Math.floor(gullFly * 5) % 2], fx, fy, PAL);
     }
-    cats.draw(topG, t);
+    drawCats();
   };
 
   const tick = (_time: number, deltaMs: number) => {
@@ -848,7 +895,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
       if (gullFly * 26 > W + 20) { gullFly = -1; gullNext = 8 + Math.random() * 10; }
     } else if ((gullNext -= dt) <= 0) { gullFly = 0; gullY = 34 + Math.random() * 36; }
     const ns = Math.floor(t * 12);
-    if (ns !== step) { step = ns; draw(); }
+    if (ns !== step) { step = ns; draw(); } else if (cats.lively() && Math.floor(t * 30) !== catStep) { catStep = Math.floor(t * 30); drawCats(); }
   };
   draw();
   scene.events.on(Phaser.Scenes.Events.UPDATE, tick);

@@ -4,7 +4,7 @@
 //
 // The view is the chef's: guests sit across the counter with the sunset sea behind them, their plates stand on the
 // raised shelf in front of them, and the cutting board, the trays and the bar are on the near side.
-import type { CatCosmetics } from '../../config/catCosmeticsData';
+import type { CatStage } from '../cat/nightCat';
 import type { WallItem } from '../../config/regularsData';
 import type { TruckLook } from '../../systems/TruckLook';
 import type { FestivalDress } from '../festival/state';
@@ -35,4 +35,4 @@ export const HUD_Y = 226;
 export interface SushiLive { /** Tonight's service so far, 0-1: the sun sinks with it. */ dusk: number; }
 
 /** What the 3D set builds from. Changes come through the backdrop handle's sync(). */
-export interface SushiSetState { live: SushiLive; cat: CatCosmetics; fullBar: boolean; /** The paint on the truck parked outside the side window. */ truck: TruckLook | null; /** Tonight's festival out on the pier, or null on an ordinary night. */ festival: FestivalDress | null; /** What the regulars gave you, in the order it stands. */ wall: WallItem[]; }
+export interface SushiSetState { live: SushiLive; cat: CatStage; fullBar: boolean; /** The paint on the truck parked outside the side window. */ truck: TruckLook | null; /** Tonight's festival out on the pier, or null on an ordinary night. */ festival: FestivalDress | null; /** What the regulars gave you, in the order it stands. */ wall: WallItem[]; }

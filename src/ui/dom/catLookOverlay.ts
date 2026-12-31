@@ -12,7 +12,7 @@ import type Phaser from 'phaser';
 import { BREEDS, EXPRESSIONS, type CatCosmetics } from '../../config/catCosmeticsData';
 import { buildCat, paintCat, REST } from '../cat/paintCat';
 import type { CatPose } from '../shop/harborArt';
-import { glassButton, h, mountSceneUi } from './UiOverlay';
+import { glassButton, glassSwitch, h, mountSceneUi } from './UiOverlay';
 import './catLook.css';
 
 export type CatLookSection = 'breed' | 'size' | 'coat' | 'pattern' | 'patternColor';
@@ -34,6 +34,7 @@ export interface CatLookView {
   patternColors: CatLookOption[];
   patternColorMuted: boolean; // Solid pattern: the pattern color has nothing to tint
   look: CatCosmetics; // the faces are painted on his own coat
+  collar: boolean | null; // null until he has earned it
 }
 
 export interface CatLookSetup {
@@ -42,6 +43,7 @@ export interface CatLookSetup {
   onPose(p: CatPose): void;
   onRandom(): void;
   onReset(): void;
+  onCollar(on: boolean): void;
   onBack(): void;
 }
 
@@ -66,6 +68,9 @@ export class CatLookOverlay {
   private faces: { button: HTMLButtonElement; canvas: HTMLCanvasElement }[];
   private body: HTMLElement;
   private note: HTMLElement;
+  private collar: HTMLButtonElement;
+  private collarBox: HTMLElement;
+  private collarOn = false;
   private toastEl: HTMLElement;
   private toastTimer = 0;
 
@@ -101,18 +106,23 @@ export class CatLookOverlay {
       this.poses.set(p, b);
     }
     const poseBar = h('div', { class: 'glass glass-pill cl-poses ui-interactive', role: 'group', 'aria-label': 'Preview pose' }, ...this.poses.values());
+    this.collar = glassSwitch('Red collar', () => this.collarOn, setup.onCollar);
+    this.collarBox = h('div', { class: 'glass glass-pill cl-collar ui-interactive' }, this.collar);
     const tip = h('span', { class: 'cl-tip' }, 'Click him for a pet');
     this.toastEl = h('div', { class: 'cl-toast', role: 'status', 'aria-live': 'polite' });
     const foot = h('footer', { class: 'cl-foot' },
       glassButton('Back to harbor', setup.onBack),
       glassButton('Randomize', setup.onRandom),
       glassButton('Classic tom', setup.onReset));
-    this.layer.append(head, panel, h('div', { class: 'cl-stage' }, poseBar, tip), this.toastEl, foot);
+    this.layer.append(head, panel, h('div', { class: 'cl-stage' }, poseBar, this.collarBox, tip), this.toastEl, foot);
   }
 
   render(v: CatLookView): void {
     this.title.textContent = v.title;
     this.sub.textContent = v.sub;
+    this.collarBox.hidden = v.collar === null;
+    this.collarOn = !!v.collar;
+    this.collar.setAttribute('aria-checked', String(this.collarOn));
     for (const [s, b] of this.tabs) { b.classList.toggle('is-on', s === v.section); b.setAttribute('aria-selected', String(s === v.section)); }
     for (const [p, b] of this.poses) b.classList.toggle('is-on', p === v.pose);
     this.faces.forEach(({ button, canvas }, expression) => {

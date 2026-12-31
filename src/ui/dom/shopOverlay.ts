@@ -3,7 +3,7 @@
 // Layout (flex column, always inside the viewport from Mini 50% to Extra large 150%):
 //   header bar (Harbor Shop + brass wallet + pause) / glass gear cards (Boat over Beach Grill on the
 //   left, Rod over the Fruit Juicer Stand on the right) with a canvas-anchored clear column between them
-//   for the dock art / boardwalk strip (Locations, then the pier buttons) / bottom nav row.
+//   for the dock art, under a small cat card (catCard.ts) / boardwalk strip (Locations, then the pier buttons) / bottom nav row.
 // Locations: the Beach Grill, the Food Truck (buy it, then its Smoothie Station) and the Pier Sunset Restaurant
 // (buy it, then its Full Bar). Every owned location is a toggle that picks where tonight is served.
 // Both card columns follow UI Scale in width too, so Mini opens the view up. Each one is measured and
@@ -26,7 +26,9 @@ import { onUiScale } from '../uiScale';
 import { money } from '../widgets';
 import { checkIcon, coinIcon, lockIcon } from './icons';
 import { festivalBadge } from '../festival/badge';
+import { mountCatCard } from './catCard';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
+import type { CatPlay } from '../cat/catPlay';
 import { truckThumb } from '../truck/truckPicture';
 import { createPierHub, type PierHub } from './pierHub';
 import './shopOverlay.css';
@@ -50,6 +52,11 @@ export interface ShopActions {
   surfboards(): void;
   journal(): void;
   headOut(): void;
+  catPlay: CatPlay;
+  /** Whether the Harbor takes input now. */
+  catLive(): boolean;
+  /** After a small buy on the cat card. */
+  spent(): void;
   /** Open a pier scene (side game, Special Orders, pot haul). */
   play(scene: string): void;
 }
@@ -57,6 +64,8 @@ export interface ShopActions {
 export interface ShopOverlay {
   /** Re-read state (wallet, cards, day) after a purchase. */
   refresh(): void;
+  /** Re-read the cat card alone. */
+  refreshCat(): void;
   /** Wallet shimmer after a purchase. */
   celebrate(): void;
   /** The pier sheets. */
@@ -194,6 +203,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     headOut);
 
   layer.append(head, cards, strip, nav);
+  const catCard = mountCatCard(scene, cards, { play: act.catPlay, live: act.catLive, spent: act.spent });
 
   const locText = (name: string, status: HTMLElement | string) => h('span', { class: 'loc__text' },
     h('span', { class: 'loc__name' }, name), h('span', { class: 'loc__status' }, status));
@@ -398,6 +408,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     paintLocations();
     row.replaceChildren(h('div', { class: 'cards-col' }, boatCard(), grillCard()), h('div', { class: 'cards-col' }, rodCard(), juicerCard()));
     fit();
+    catCard.refresh();
     pier.refresh();
   };
   const celebrate = () => {
@@ -407,5 +418,5 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   };
   refresh();
 
-  return { refresh, celebrate, pier, pauseSlot };
+  return { refresh, refreshCat: catCard.refresh, celebrate, pier, pauseSlot };
 }
