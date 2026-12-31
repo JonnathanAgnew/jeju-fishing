@@ -1392,22 +1392,27 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   const phase = (p) => page.waitForFunction((want) => globalThis.__game.scene.getScene('Volleyball').phase === want, p);
   // Plays on with Perfect hits, faster than real time, to the match card.
   const finish = async (leaveEarly = false) => {
-    await page.evaluate(() => {
+    const atOnce = await page.evaluate(() => {
       const s = globalThis.__game.scene.getScene('Volleyball'), m = s.match;
       for (let i = 0; i < 60_000 && s.phase === 'play'; i++) {
         if (m.phase === 'serve' || (m.yours && m.closing <= 0.02)) s.press();
         m.walkTo(m.yours ? m.ball.to.x : null);
         s.tell(m.update(1 / 60));
       }
+      const { volleyball: { paidDay, titles, cup }, money } = JSON.parse(localStorage.getItem('jeju-fishing-save-v1'));
+      return JSON.stringify([money, paidDay, titles, cup]);
     });
     // Escape between the last point and the card must not undo the match.
     if (leaveEarly) await page.keyboard.press('Escape');
     await phase('result');
     await page.waitForTimeout(600);
-    return page.evaluate(() => {
+    const after = await page.evaluate(() => {
       const { match, mode } = globalThis.__game.scene.getScene('Volleyball'), { volleyball, money } = globalThis.__state;
       return { mode, score: match.score, stars: match.stars, winner: match.winner, volleyball, money };
     });
+    const shown = JSON.stringify([after.money, after.volleyball.paidDay, after.volleyball.titles, after.volleyball.cup]);
+    check(atOnce === shown, `The save held ${atOnce} as the last point landed, but the card showed ${shown}. ROOT CAUSE: the result was saved when its card opened, so closing the game before that lost it. FIX: save it in VolleyballScene.finish().`);
+    return after;
   };
   const fits = async (what) => {
     const out = await page.evaluate(() => {
@@ -1466,6 +1471,12 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   check(quarter.winner === 'us' && quarter.volleyball.cup.won === 1, `Perfect hits in the quarter-final gave ${JSON.stringify(quarter)}, expected a win.`);
   await fits('tournament board');
   await shot('volleyball-bracket');
+  await click('Take a break');
+  await scene('UpgradeShop');
+  await page.locator('.pier-row', { hasText: 'Beach volleyball' }).getByRole('button').click();
+  await scene('Volleyball');
+  const resume = await page.locator('.vb-main').innerText();
+  check(/semi-final/i.test(resume), `After a break the main button says "${resume}", expected the semi-final.`);
   for (const round of [2, 3]) {
     await page.locator('.vb-main').click();
     await phase('play');

@@ -151,10 +151,9 @@ export class VolleyballScene extends Phaser.Scene {
     return { board: boardFor(state.day, bracket), round, next, result, newBall: ballsOwned(v.titles) > owned ? Math.min(BALLS.length, owned + 1) - 1 : null, titles: v.titles };
   }
 
-  /** The match card's main button: on to the next round, or home. */
+  /** Home from the match card. An open bracket waits until you sleep. */
   private main(): void {
     if (this.leaving || this.phase !== 'result') return;
-    if (this.mode === 'cup' && cupOpen(state)) { this.play('cup'); return; }
     this.exit();
   }
 
