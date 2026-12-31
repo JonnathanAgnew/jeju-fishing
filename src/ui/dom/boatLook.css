@@ -54,7 +54,7 @@
 /* ---------- Options panel ---------- */
 .boatlook-ui .bl-panel {
   position: absolute;
-  top: calc(var(--tabs) + 3em); bottom: calc(20px * var(--k, 1) + var(--tap));
+  top: calc(var(--tabs) + 3em); bottom: calc((12px + 34px + 7px) * var(--k, 1));
   left: var(--panel-left); right: var(--edge);
   display: flex; flex-direction: column; gap: 0.55em;
   padding: 0.75em 0.85em 0.85em;
@@ -158,7 +158,7 @@
 
 /* ---------- Footer ---------- */
 .boatlook-ui .bl-foot { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(12px * var(--k, 1)); }
-.boatlook-ui .bl-foot .g-btn { padding-block: 0.3em; font-size: min(1em, calc(18px * var(--k, 1))); }
+.boatlook-ui .bl-foot .g-btn { max-height: calc(34px * var(--k, 1)); padding-block: 0.3em; font-size: min(1em, calc(18px * var(--k, 1))); }
 .boatlook-ui .bl-foot .g-foot__mid { justify-content: flex-start; }
 .boatlook-ui .bl-shelf { display: inline-flex; align-items: center; gap: 0.4em; font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); min-width: 0; }
 .boatlook-ui .bl-sticker { width: 1.5em; height: 1.5em; image-rendering: pixelated; }

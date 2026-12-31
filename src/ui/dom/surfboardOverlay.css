@@ -59,7 +59,8 @@
 .surf-ui .sf-box {
   /* The type is capped so both trays fit between the board and the bottom edge. */
   font-size: min(1em, calc(14.2 * var(--p)));
-  position: absolute; left: 0; right: 0; bottom: calc(14 * var(--p) + var(--tap)); margin: 0 auto; width: max-content;
+  /* Clears the footer: its gap from the edge, a button in the largest type, and air. */
+  position: absolute; left: 0; right: 0; bottom: calc((8 + 33 + 6) * var(--p)); margin: 0 auto; width: max-content;
   display: flex; gap: 1em; padding: 0.55em 1em 0.6em 0.6em; border-radius: 1.1em;
 }
 .surf-ui .sf-tabs { display: flex; flex-direction: column; gap: 0.35em; }
@@ -120,13 +121,16 @@
 .surf-ui .sf-foot .g-btn { min-height: var(--tap); padding-block: 0.3em; white-space: nowrap; }
 .surf-ui .sf-foot .g-btn:disabled { opacity: 0.5; cursor: default; transform: none; filter: none; }
 .surf-ui .sf-foot .g-foot__mid .g-btn { font-size: max(0.9em, var(--tiny)); padding-inline: 1em; }
+.surf-ui .sf-foot .g-btn { max-height: calc(33 * var(--p)); }
 
 /* ---------- With a gamepad ---------- */
 /* What the D-pad is on. The left stick has the brush, so this is not the browser's focus. */
 .pad-mode .surf-ui .is-lit, .pad-mode .bl-tabs .is-lit { outline: 3px solid #ffd45e; outline-offset: 2px; box-shadow: 0 0 0 2px rgba(20, 12, 24, 0.75); }
-/* Glyphs hang on the corner of their button and take no room of their own. */
+/* Glyphs hang on the corner of their button and take no room of their own. In the footer the tray is too near above, so they stand beside it. */
 .g-btn:has(> .sf-badge), .bl-tab:has(> .sf-badge) { position: relative; }
 .sf-badge { position: absolute; right: calc(-9px * var(--k, 1)); top: calc(-5px * var(--k, 1)); z-index: 1; pointer-events: none; }
+.surf-ui .sf-foot .sf-badge { right: auto; left: calc(100% + 2 * var(--p)); top: 50%; translate: 0 -50%; }
+.pad-mode .surf-ui .sf-foot .g-foot__mid { gap: calc(var(--glyph) + 6 * var(--p)); margin-right: var(--glyph); }
 .sf-badge .swap__hold { display: none; }
 .surf-ui .sf-legend {
   --glyph: var(--glyph-full);

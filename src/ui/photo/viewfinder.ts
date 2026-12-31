@@ -47,7 +47,7 @@ export class Viewfinder {
         h('div', { class: 'ph-zoom', role: 'group', 'aria-label': 'Zoom' }, this.less, this.zoomText, this.more),
         still.in3d && h('label', { class: 'ph-swing' }, h('span', {}, 'Swing'), this.dial, padBadge('photo.frame/swing')),
         shutter),
-      sheetFoot(glassButton(['Leave', padBadge('photo.frame/back')], on.leave, { ariaLabel: 'Leave' }), null, h('p', { class: 'ph-foot' }, swap(
+      sheetFoot(glassButton(['Leave', padBadge('photo.frame/back', 'pad-badge--right')], on.leave, { ariaLabel: 'Leave' }), null, h('p', { class: 'ph-foot' }, swap(
         [`Drag to move the frame and scroll to zoom. ${still.in3d ? 'Q and E swing the camera. ' : ''}Space takes the photo.`],
         [prompt('photo.frame/stick', { key: '' }), 'moves the frame.', prompt('photo.frame/take', { key: '' }), 'takes the photo.']))));
     this.show();

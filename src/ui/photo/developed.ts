@@ -22,7 +22,7 @@ export class Developed {
       h('div', { class: 'ph-desk' },
         h('div', { class: 'ph-out' }, h('div', { class: 'ph-lip', 'aria-hidden': 'true' }), h('div', { class: 'ph-slide' }, this.card(picture)))),
       this.note,
-      sheetFoot(glassButton(['Done', padBadge('photo.print/back')], on.leave, { ariaLabel: 'Done' }),
+      sheetFoot(glassButton(['Done', padBadge('photo.print/back', 'pad-badge--right')], on.leave, { ariaLabel: 'Done' }),
         glassButton(['Save as PNG', padBadge('photo.print/savePng')], on.save, { variant: 'primary', ariaLabel: 'Save as PNG' }),
         glassButton('Take another', on.again)));
     this.paint();

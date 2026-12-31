@@ -54,6 +54,9 @@
   display: grid; gap: 0.7em; padding: 1.1em 1.4em 1.2em; border-radius: 1.5em; --glass-bg: rgba(38, 22, 66, 0.88);
   animation: vb-card 320ms cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
+/* The leave button's glyph has its room in the footer with keys too, so the card holds still when the device changes. */
+.volley-ui .vb-menu:not(.has-board) { --wide: 43; width: 42em; }
+.volley-ui .vb-menu .pier-leave.g-btn { margin-right: calc(var(--glyph) + 6px * var(--k, 1)); }
 .volley-ui .vb-card.has-board { --wide: 47; --tall: 35; width: 46em; gap: 0.6em; }
 .volley-ui .vb-card.is-title { --glass-rim: rgba(255, 210, 62, 0.75); }
 @keyframes vb-card { from { opacity: 0; translate: 0 1em; } }

@@ -35,6 +35,7 @@ function faults() {
     if (kind === 'back' ? at.x > frame.x : at.x < frame.x) out.push(`"${name}" (${kind}) is on the wrong side`);
     if (at.y < low) out.push(`"${name}" (${kind}) is not at the bottom`);
     if (at.left < canvas.left - 1 || at.right > canvas.right + 1 || at.top < canvas.top - 1 || at.bottom > canvas.bottom + 1) out.push(`"${name}" runs off the screen`);
+    if (own && (at.left < frame.left - 1 || at.right > frame.right + 1)) out.push(`"${name}" runs off its card`);
     if (cut) out.push(`the words on "${name}" are cut off`);
     if (at.high < touch) out.push(`"${name}" is ${at.high.toFixed(1)} px high, under the ${touch.toFixed(1)} px a finger needs`);
   }
@@ -44,7 +45,7 @@ function faults() {
   return out;
 }
 
-/** Checks the open screen or card at all four UI Scales, then puts the player's own scale back. `where` names it in the message. */
+/** Checks the open screen or card at all four UI Scales, with keys and with a gamepad, then puts the player's own scale back. `where` names it in the message. */
 export async function footersInPlace(page, where) {
   const was = await page.evaluate(() => document.getElementById('ui-root').style.getPropertyValue('--ui-scale'));
   let own = 1;
@@ -53,6 +54,11 @@ export async function footersInPlace(page, where) {
     if (await page.evaluate(() => document.getElementById('ui-root').style.getPropertyValue('--ui-scale')) === was) own = i;
     await page.waitForTimeout(150);
     const wrong = await page.evaluate(faults);
+    // Gamepad glyphs take room in the row, so it is measured with them too.
+    const pad = await page.evaluate(() => { const r = document.documentElement.classList, on = r.contains('pad-mode'); r.toggle('pad-mode'); return on; });
+    await page.waitForTimeout(50);
+    wrong.push(...(await page.evaluate(faults)).map((w) => `${w} with ${pad ? 'keys' : 'a gamepad'}`));
+    await page.evaluate((on) => document.documentElement.classList.toggle('pad-mode', on), pad);
     if (wrong.length) throw new Error(`The footer of ${where} is out of place at UI Scale step ${i}: ${wrong.join('; ')}. ROOT CAUSE: the screen places its buttons itself, or its row outgrew the space. FIX: build the row with sheetFoot() from src/ui/dom/sheetFoot.ts and cap its size in the screen's own CSS.`);
   }
   await page.evaluate((n) => globalThis.__ui.setScale(n), own);

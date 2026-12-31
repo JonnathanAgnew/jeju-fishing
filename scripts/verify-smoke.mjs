@@ -1563,6 +1563,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   await click(/Continue/);
   await scene('UpgradeShop');
   await toBeach();
+  await footersInPlace(page, 'the volleyball card');
   await page.locator('.vb-main').click();
   await phase('play');
 
