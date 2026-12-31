@@ -5,11 +5,13 @@
 // Only scenery lives here, so the 3D set can replace all of it. Guests, plates, the fillet and the knife are the scene's.
 import Phaser from 'phaser';
 import type { TruckLook } from '../../systems/TruckLook';
+import type { LegendMount } from '../../systems/LegendWall';
 import { bayer, css, ditherGradient, rgb, silhouette } from '../art';
 import { Px, clamp01, hash } from '../hallabong/px';
 import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SEAT_X, SHELF, SUN, TRAYS, type SushiLive } from './layout';
 import { sideWindow } from './sideWindowArt';
 import { iceAt, mix, paintStoneware } from './plateArt';
+import { trophyWall } from './trophyWallArt';
 
 const W = 480, H = 270;
 const KEY = { sky: 'sushi-sky', skyDusk: 'sushi-sky-dusk', sun: 'sushi-sun', sea: 'sushi-sea', seaDusk: 'sushi-sea-dusk', front: 'sushi-front', bar: 'sushi-front-bar', lantern: 'sushi-lantern', glow: 'sushi-lantern-glow' };
@@ -329,7 +331,7 @@ export class SushiCounterArt {
   private readonly lanterns: { glow: Phaser.GameObjects.Image; body: Phaser.GameObjects.Image }[];
   private t = 0;
 
-  constructor(scene: Phaser.Scene, opts: { fullBar: boolean; truck: TruckLook | null }) {
+  constructor(scene: Phaser.Scene, opts: { fullBar: boolean; truck: TruckLook | null; trophies: (LegendMount | null)[] }) {
     const add = (key: string, paint: () => HTMLCanvasElement, x: number, y: number, depth: number) => {
       if (!scene.textures.exists(key)) scene.textures.addCanvas(key, paint());
       return scene.add.image(x, y, key).setOrigin(0).setDepth(depth);
@@ -346,6 +348,7 @@ export class SushiCounterArt {
       glow: add(KEY.glow, paintGlow, x - GLOW_R, y + 11 - GLOW_R, -14), body: add(KEY.lantern, paintLantern, x - 8, y, -13),
     }));
     sideWindow(scene, opts.truck);
+    trophyWall(scene, opts.trophies);
     add(opts.fullBar ? KEY.bar : KEY.front, () => paintFront(opts.fullBar), 0, 0, 4);
     this.update(0, { dusk: 0 });
   }

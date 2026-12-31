@@ -28,6 +28,7 @@ import { litSeat, slotForSeat, ticketLight } from '../systems/TicketLink';
 import { fogTip } from '../systems/Weather';
 import { catTip } from '../systems/CatCare';
 import { PauseMenu } from '../ui/PauseMenu';
+import { asHud } from '../ui/hud';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
 import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
 import { GRATE_Y, GRILL_LAYOUTS, makeGrillTierArt, type GrillLayout, type GrillTierArt } from '../ui/cooking/grillTierArt';
@@ -139,7 +140,7 @@ export class CookingScene extends Phaser.Scene {
   private dressing: Dressing[] = [];
   private paint: { slot: number; stroke: { x: number; y: number }[] } | null = null; // drag-to-drizzle
   private fan!: Phaser.GameObjects.Container;
-  private fanBusyUntil = 0;
+  private fanBusyFor = 0; // ms until the fan's swing is over
   private emberFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private prep: Prep | null = null;
   private prepFrame = -1; // frame the board opened on (the click that opened it never cuts)
@@ -177,7 +178,7 @@ export class CookingScene extends Phaser.Scene {
     this.lastTap = { key: '', at: -1e9 };
     this.dressing = Array.from({ length: slots }, emptyDressing);
     this.paint = null;
-    this.fanBusyUntil = 0;
+    this.fanBusyFor = 0;
     this.prep = null;
     state.resetNightLedger();
     state.served = [];
@@ -306,7 +307,7 @@ export class CookingScene extends Phaser.Scene {
     this.grillArt = this.scenery(() => makeGrillTierArt(this, state.grillLevel));
     this.grillG = this.add.graphics();
     this.marksG = this.add.graphics().setDepth(2);
-    this.ringG = this.add.graphics().setDepth(7);
+    this.ringG = asHud(this.add.graphics().setDepth(7));
     for (let i = 0; i < this.grill.slots.length; i++) {
       const zone = this.add.zone(this.layout.slotX[i], GRATE_Y, 78, 52).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', (ptr: Phaser.Input.Pointer) => {
@@ -577,7 +578,7 @@ export class CookingScene extends Phaser.Scene {
     const moodColor = burnt ? GLASS.rose : acc >= 0.6 ? GLASS.mint : acc >= 0.35 ? GLASS.amber : GLASS.rose;
     const line2 = burnt ? '\nno pay, rating down' : streakBonus > 0 ? `\nstreak +${Math.round(streakBonus * 100)}%` : '';
     // Mood + payout on a small navy glass card that floats up and fades (the guest's ticket is gone by now).
-    const pop = this.add.container(v.sprite.x, 72).setDepth(30);
+    const pop = asHud(this.add.container(v.sprite.x, 72).setDepth(30));
     const pt = text(this, 0, 0, `${mood} +${money(pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, align: 1, bold: true });
     const pw = pt.width + 12, ph = pt.height + 5;
     const pbg = this.add.graphics();
@@ -637,7 +638,7 @@ export class CookingScene extends Phaser.Scene {
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;
-    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47); // on the counter, in front of the guest
+    const pop = asHud(this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47)); // on the counter, in front of the guest
     const bg = this.add.graphics();
     glassPanel(bg, -6, -9, w + 13, 18, { tone: 'night', radius: 9, alpha: 1.2 });
     pop.add([bg, icon, label]);
@@ -653,7 +654,7 @@ export class CookingScene extends Phaser.Scene {
     audio.perfect();
     this.coinFx.explode(16, x, y);
     // Gold glass pill stamp. `scale: 3` is the font size, so the slam tweens object scale 2 -> 1.
-    const stamp = this.add.container(248, 86).setDepth(45);
+    const stamp = asHud(this.add.container(248, 86).setDepth(45));
     const st = text(this, 0, 0, 'Perfect!', { scale: 3, color: GLASS.navy, origin: [0.5, 0.5], shadow: false, bold: true });
     const sw = st.width + 22, sh = 30;
     const sg = this.add.graphics();
@@ -832,9 +833,8 @@ export class CookingScene extends Phaser.Scene {
   /** Bamboo fan: a quick wave, embers fly and the grill gets a +25°C burst. */
   private fanCoals() {
     if (!this.grillReady || this.finished || this.pause?.paused || this.prep) return;
-    const now = this.time.now;
-    if (now < this.fanBusyUntil) return; // the fan is still mid-swing
-    this.fanBusyUntil = now + FAN.cooldownMs;
+    if (this.fanBusyFor > 0) return; // the fan is still mid-swing
+    this.fanBusyFor = FAN.cooldownMs;
     this.grill.fan();
     audio.fan();
     this.set3d?.current?.fanned();
@@ -851,7 +851,7 @@ export class CookingScene extends Phaser.Scene {
     if (!guest) return;
     const cx = 248, cy = 118, bw = 210, bh = 92;
     const root = this.add.container(0, 0).setDepth(60);
-    const dim = this.add.graphics().fillStyle(0x05070c, 0.6).fillRect(0, 0, 480, 270);
+    const dim = asHud(this.add.graphics().fillStyle(0x05070c, 0.6).fillRect(0, 0, 480, 270));
     const board = this.add.graphics().setPosition(cx, cy);
     drawCuttingBoard(board, bw, bh);
     const fish = this.add.image(cx, cy + 2, fishTexture(guest.fish.species));
@@ -886,7 +886,7 @@ export class CookingScene extends Phaser.Scene {
     if (!pr) return;
     const t = this.elapsed;
     for (const l of pr.lines) {
-      l.g.clear();
+      asHud(l.g, !l.cut).clear();
       if (l.cut) {
         l.g.fillStyle(0x2a1208, 0.9).fillRect(l.x - 1, l.y0 + 6, 2, l.y1 - l.y0 - 12);
         l.g.fillStyle(0xffe6c0, 0.9).fillRect(l.x + 1, l.y0 + 6, 0.5, l.y1 - l.y0 - 12);
@@ -976,6 +976,7 @@ export class CookingScene extends Phaser.Scene {
     if (!frozen) this.cat.update(deltaMs / 1000);
     if (!this.grillReady || frozen) return;
     this.elapsed += dt;
+    this.fanBusyFor -= deltaMs;
     if (this.prep) { this.drawPrepLines(); this.updateSmoke(dt); return; } // the grill waits while you fillet
     if (this.juicer?.open) { this.juicer.update(dt); return; } // and while you squeeze juice
     if (this.regulars?.reading) return; // and while you read the wall

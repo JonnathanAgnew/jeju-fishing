@@ -1,15 +1,21 @@
-// Detailed boats with paint, decals, rival stickers, wave bob and
-// animated foam waterline. Pixel painting lives in ./boat/ (models, decals, shading).
+// Detailed boats with paint, decals, hand-painted hulls, a flag, rival stickers, wave bob and an animated foam waterline.
+// Pixel painting lives in ./boat/ (models, decals, shading, the flag).
 import Phaser from 'phaser';
-import { DECAL_COLORS, FIRST_DECAL_LEVEL, PAINTS } from '../config/boatCosmeticsData';
-import { state, type BoatCosmetics } from '../state/GameState';
+import { DECAL_COLORS, FIRST_DECAL_LEVEL, HULL_PIC, PAINTS } from '../config/boatCosmeticsData';
+import { state, type BoatCosmetics, type GameState } from '../state/GameState';
+import { pictureKey, unpackPixels, type PaintPixels } from '../systems/BoatPaint';
+import { addHiResTexture } from './hires';
 import { stickerColors } from './stickers';
-import { type BoatLayers, BOAT_MODELS, paintBoat, waterlineSpan } from './boat/boatModels';
+import { type BoatLayers, BOAT_MODELS, hullTones, hullUnder, paintBoat, waterlineSpan } from './boat/boatModels';
+import { flagCanvases, FLAG_DENSITY, FLAG_FPS, FLAG_FRAMES, flagKey, flagOf, FLAG_SHEET, FLAG_STILL } from './boat/flagArt';
 
 export interface BoatLook {
   level: number; // 1-6 (BOATS index + 1)
   cosmetics: BoatCosmetics;
   stickers: number[]; // RIVALS indices to show on the cooler
+  /** Hand-painted pictures as the save keeps them (systems/BoatPaint.ts), or null for bare. */
+  hullArt: string | null;
+  flag: string | null;
 }
 
 export interface Point { x: number; y: number; }
@@ -25,10 +31,12 @@ export interface BoatAnchors {
 
 const clampLevel = (level: number) => Phaser.Math.Clamp(Math.round(level) || 1, 1, BOAT_MODELS.length);
 
-/** The look of the player's current boat, from state. */
-export function currentBoatLook(): BoatLook {
-  return { level: state.boatLevel, cosmetics: state.boatCosmetics, stickers: [...state.rivalsPassed] };
+/** A save's boat at a level, wearing everything its owner gave it. */
+export function boatLookOf(s: Pick<GameState, 'boatLevel' | 'boatCosmetics' | 'rivalsPassed' | 'boatArt' | 'flag'>, level = s.boatLevel): BoatLook {
+  return { level, cosmetics: s.boatCosmetics, stickers: [...s.rivalsPassed], hullArt: s.boatArt[level] ?? null, flag: s.flag };
 }
+/** The look of the player's current boat, from state. */
+export const currentBoatLook = (): BoatLook => boatLookOf(state);
 
 /** Hull size in px for a boat level: 50x20 (raft) growing to 96x36 (level 6). */
 export function boatDims(level: number): { w: number; h: number } {
@@ -42,7 +50,7 @@ export function boatAnchors(level: number): BoatAnchors {
   return { seat: cp(m.seat), rodBase: cp(m.rodBase), rodTip: cp(m.rodTip), cooler: cp(m.cooler), landing: cp(m.landing) };
 }
 
-/** Hull color for a look: that boat's paint if one is set, else its factory finish (v0.4: every boat). */
+/** The coat on a hull: that boat's paint if one is set, else its factory finish. Rails wear it whatever is painted below. */
 export function hullColorOf(look: BoatLook): number {
   const level = clampLevel(look.level);
   const p = look.cosmetics.paints?.[level] ?? -1;
@@ -61,9 +69,28 @@ function decalOf(look: BoatLook): [number, number] | null {
 
 const stickersOf = (look: BoatLook): number[] => [...new Set(look.stickers)].filter((r) => r >= 0).sort((a, b) => a - b).slice(0, 4);
 
-/** The painted pixel layers of a look (paint, decal, stickers), without any texture. */
-export function boatLayers(look: BoatLook): BoatLayers {
-  return paintBoat(clampLevel(look.level), hullColorOf(look), decalOf(look), stickersOf(look).map(stickerColors));
+/** The color that covers most of the hull's side: the coat, unless paint has taken it over. */
+export function hullSideOf(look: BoatLook): number {
+  const coat = hullColorOf(look), px = unpackPixels(look.hullArt, HULL_PIC), many = new Map<number, number>();
+  hullTones(clampLevel(look.level)).forEach((tone, i) => { if (tone) { const c = px && px[i] >= 0 ? px[i] : coat; many.set(c, (many.get(c) ?? 0) + 1); } });
+  return [...many].reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+
+/** What shows on the hull's side where nobody has painted it. */
+export const underPaint = (look: BoatLook): PaintPixels => hullUnder(clampLevel(look.level), hullColorOf(look), decalOf(look));
+
+/** The painted pixel layers of a look (coat, decal, hull art, stickers), without any texture. */
+export function boatLayers(look: BoatLook, art: PaintPixels | null = unpackPixels(look.hullArt, HULL_PIC)): BoatLayers {
+  return paintBoat(clampLevel(look.level), hullColorOf(look), decalOf(look), stickersOf(look).map(stickerColors), art);
+}
+
+/** The texture for each frame of a waving flag, painted once for each flag. */
+function ensureFlagTextures(scene: Phaser.Scene, flag: string | null): string[] {
+  const key = flagKey(flag), art = flagOf(flag);
+  if (!key || !art) return [];
+  const keys = Array.from({ length: FLAG_FRAMES }, (_, i) => `${key}-${i}`);
+  if (!scene.textures.exists(keys[0])) flagCanvases(art).forEach((c, i) => addHiResTexture(scene, keys[i], c, FLAG_DENSITY));
+  return keys;
 }
 
 /** Build (or reuse) the back/front textures for a look. */
@@ -72,7 +99,7 @@ function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string
   const hull = hullColorOf(look);
   const decal = decalOf(look);
   const stickers = stickersOf(look);
-  const id = `boat2-${level}-${hull.toString(16)}-${decal ? decal.join('.') : 'x'}-${stickers.join('') || 'x'}`;
+  const id = `boat2-${level}-${hull.toString(16)}-${decal ? decal.join('.') : 'x'}-${stickers.join('') || 'x'}-${pictureKey(look.hullArt)}`;
   const keys = { back: `${id}-back`, front: `${id}-front` };
   if (scene.textures.exists(keys.front)) return keys;
   const layers = boatLayers(look);
@@ -106,12 +133,15 @@ export function paintStick(g: Phaser.GameObjects.Graphics, b: Point, tip: Point)
  * setBobbing(false) to freeze it), draws an animated foam line, and can carry the avatar.
  *
  * Layers inside the bobbing rig: back (cabin, coolers, motor) -> rider -> front (hull side, decal)
- * -> deck lights -> rod. The foam line sits outside the rig so it stays on the water.
+ * -> deck lights -> rod. The flag goes behind the back layer on a cabin, and in front of it at a stern. The foam line sits outside the rig so it stays on the water.
  */
 export class BoatView extends Phaser.GameObjects.Container {
   look: BoatLook;
   /** Bobbing sub-container; children of the boat that should ride the waves go in here. */
   readonly rig: Phaser.GameObjects.Container;
+  private flagImg: Phaser.GameObjects.Image;
+  private flagKeys: string[] = [];
+  private still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private backImg: Phaser.GameObjects.Image;
   private frontImg: Phaser.GameObjects.Image;
   private lightsGfx: Phaser.GameObjects.Graphics;
@@ -128,12 +158,13 @@ export class BoatView extends Phaser.GameObjects.Container {
     super(scene, x, y);
     this.look = look;
     this.rig = scene.add.container(0, 0);
+    this.flagImg = scene.add.image(0, 0, '__DEFAULT').setOrigin(FLAG_SHEET.pole / FLAG_SHEET.w, 1);
     this.backImg = scene.add.image(0, 0, '__DEFAULT').setOrigin(0);
     this.frontImg = scene.add.image(0, 0, '__DEFAULT').setOrigin(0);
     this.lightsGfx = scene.add.graphics();
     this.rodGfx = scene.add.graphics();
     this.foam = scene.add.graphics();
-    this.rig.add([this.backImg, this.frontImg, this.lightsGfx, this.rodGfx]);
+    this.rig.add([this.flagImg, this.backImg, this.frontImg, this.lightsGfx, this.rodGfx]);
     this.add([this.rig, this.foam]);
     scene.add.existing(this);
     this.redraw();
@@ -160,8 +191,7 @@ export class BoatView extends Phaser.GameObjects.Container {
     const a = this.anchors.seat;
     sprite.setPosition(a.x, a.y);
     if (sprite.parentContainer && sprite.parentContainer !== this.rig) sprite.parentContainer.remove(sprite);
-    if (sprite.parentContainer !== this.rig) this.rig.addAt(sprite, 1);
-    else this.rig.moveTo(sprite, 1);
+    if (sprite.parentContainer !== this.rig) this.rig.addAt(sprite, this.rig.getIndex(this.frontImg));
     this.rider = sprite;
     return this;
   }
@@ -171,6 +201,7 @@ export class BoatView extends Phaser.GameObjects.Container {
     if (this.bobbing) this.rig.y = Math.round(Math.sin(this.t * 1.9) * 1.1 + Math.sin(this.t * 0.7) * 0.4);
     const step = Math.floor(this.t * 10);
     if (step !== this.foamStep) { this.foamStep = step; this.drawFoam(); this.drawLights(); }
+    if (this.flagKeys.length && !this.still) this.flagImg.setTexture(this.flagKeys[Math.floor(this.t * FLAG_FPS) % FLAG_FRAMES]);
   }
 
   private drawFoam(): void {
@@ -231,6 +262,10 @@ export class BoatView extends Phaser.GameObjects.Container {
     const ox = -m.w / 2, oy = -(m.h - m.below);
     this.backImg.setTexture(keys.back).setPosition(ox, oy);
     this.frontImg.setTexture(keys.front).setPosition(ox, oy);
+    this.flagKeys = ensureFlagTextures(this.scene, this.look.flag);
+    if (this.flagKeys.length) this.flagImg.setTexture(this.flagKeys[FLAG_STILL]).setPosition(m.flagPost.x, m.flagPost.y);
+    this.flagImg.setVisible(this.flagKeys.length > 0);
+    if (m.flagPost.roof) this.rig.sendToBack(this.flagImg); else this.rig.moveAbove(this.flagImg, this.backImg);
     this.span = waterlineSpan(level);
     if (this.rider) this.rider.setPosition(m.seat.x, m.seat.y);
     this.drawRod();

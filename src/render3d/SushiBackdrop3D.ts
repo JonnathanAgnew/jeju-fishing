@@ -9,8 +9,10 @@ import * as THREE from 'three';
 import type { WallItem } from '../config/regularsData';
 import { FINISH_COLORS } from '../config/sushiData';
 import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
-import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SHELF, SUN, TRAYS, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
-import { paintLane, SIDE_LANE, SIDE_WINDOW } from '../ui/sushi/sideWindowArt';
+import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SHELF, SIDE_WINDOW, SUN, TRAYS, TROPHY_WALL, mountAt, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
+import { paintLane, SIDE_LANE } from '../ui/sushi/sideWindowArt';
+import { mountLayers, paintWall } from '../ui/sushi/trophyWallArt';
+import type { LegendMount } from '../systems/LegendWall';
 import type { TruckLook } from '../systems/TruckLook';
 import { campingGrill3D } from './screens/campingGrill';
 import { foodTruck3D } from './screens/foodTruck';
@@ -323,6 +325,7 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     this.buildOutside();
     this.buildFront();
     this.buildSideWindow(s.truck);
+    this.buildTrophyWall(s.trophies);
     this.buildCounter();
     this.buildTrays();
     this.cat = new CatLedge(s.cat, this.camera, 0.35);
@@ -427,6 +430,21 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     const g = campingGrill3D(); g.scale.setScalar((17 * U * depthScale(stand)) / 1.1); g.position.copy(at(grill.x, grill.y, stand + 0.3)); s.add(g);
     const wood = painted(hinoki(60, 12, 12, ['#f0d09a', '#c99a62', '#b48450', '#553620'], 24));
     for (const [x0, y0, x1, y1] of [[x, y, x + w, y + f], [x, y + h - f, x + w, y + h + 2], [x, y, x + f, y + h], [x + w - f, y, x + w, y + h]]) { const b = front(x0, y0, x1, y1, FRONT, 0.4, wood); b.castShadow = false; s.add(b); }
+  }
+
+  /** The low wall by the left post. Its boards, fish and plates stand out from it one behind the other. */
+  private buildTrophyWall(mounts: (LegendMount | null)[]): void {
+    const s = this.scene, { x, y, w, h } = TROPHY_WALL;
+    const seen = (c: Canvas, name = '') => { const map = pixTex(c); map.name = name; return new THREE.MeshLambertMaterial({ map, emissiveMap: map, emissive: 0xffffff, emissiveIntensity: 0.42, alphaTest: 0.5 }); };
+    const back = front(x, y, x + w, y + h + 2, FRONT, 0.15, seen(paintWall())); back.castShadow = false; s.add(back);
+    mounts.forEach((m, i) => {
+      const at0 = mountAt(i);
+      mountLayers(m).forEach(({ name, art, x: lx, y: ly }, k) => {
+        const z = FRONT + 0.1 + k * 0.14, a = at(at0.x + lx, at0.y + ly, z), b = at(at0.x + lx + art.width / 2, at0.y + ly + art.height / 2, z);
+        const layer = new THREE.Mesh(new THREE.PlaneGeometry(b.x - a.x, a.y - b.y), seen(art, name));
+        layer.position.set((a.x + b.x) / 2, (a.y + b.y) / 2, z); s.add(layer);
+      });
+    });
   }
 
   private buildCounter(): void {

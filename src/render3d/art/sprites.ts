@@ -62,7 +62,7 @@ export function person(look: AvatarSettings, pose: Pose): Canvas {
 }
 
 // ---------- boats ----------
-export interface BoatArt { canvas: Canvas; w: number; h: number; waterRow: number; seat: { x: number; y: number }; rodBase: { x: number; y: number }; rodTip: { x: number; y: number } }
+export interface BoatArt { canvas: Canvas; w: number; h: number; waterRow: number; seat: { x: number; y: number }; rodBase: { x: number; y: number }; rodTip: { x: number; y: number }; /** Names the paint job. */ look?: string; flag?: { name: string; frames: Canvas[]; x: number; y: number; roof?: boolean } }
 
 /** A factory-fresh boat. The player's own look is playerBoat() in gameArt.ts. */
 export const boat = (level: number): BoatArt => boatFrom(level, paintBoat(level, BOAT_MODELS[level - 1].factoryHull, null, []));

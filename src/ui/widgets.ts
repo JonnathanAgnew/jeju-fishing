@@ -8,6 +8,7 @@
 import Phaser from 'phaser';
 import { COLORS, GLASS, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
 import { audio } from '../systems/AudioManager';
+import { asHud } from './hud';
 
 /** Text object type used across the UI. */
 export type UIText = Phaser.GameObjects.Text;
@@ -39,14 +40,14 @@ const luminance = (c: number) => (0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) 
  */
 export function text(scene: Phaser.Scene, x: number, y: number, str: string, o: TextOpts = {}): UIText {
   const size = TEXT_SIZE * (o.scale ?? 1);
-  const t = scene.add.text(Math.round(x), Math.round(y), str, {
+  const t = asHud(scene.add.text(Math.round(x), Math.round(y), str, {
     fontFamily: FONT_FAMILY,
     fontSize: `${size}px`,
     fontStyle: o.bold || (o.scale ?? 1) >= 2 ? 'bold' : '600',
     color: '#ffffff',
     resolution: TEXT_RESOLUTION,
     lineSpacing: -1,
-  });
+  }));
   const color = o.color ?? COLORS.text;
   t.setTint(color);
   if (o.maxWidth) t.setWordWrapWidth(o.maxWidth, true);
@@ -88,6 +89,7 @@ export interface GlassOpts {
  * px, which is exactly one canvas pixel at 2x.
  */
 export function glassPanel(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number, o: GlassOpts = {}): void {
+  asHud(g);
   const t = TONE[o.tone ?? 'ice'];
   const k = o.alpha ?? 1;
   const r = Math.max(0, Math.min(o.radius ?? 6, h / 2, w / 2));
@@ -154,7 +156,7 @@ export function button(scene: Phaser.Scene, x: number, y: number, w: number, h: 
   onClick: () => void, opts: ButtonOpts = {}): Button {
   const variant: ButtonVariant = opts.variant ?? (opts.color === undefined ? 'primary' : opts.color === COLORS.red ? 'danger' : 'secondary');
   const st = BTN[variant];
-  const c = scene.add.container(Math.round(x), Math.round(y));
+  const c = asHud(scene.add.container(Math.round(x), Math.round(y)));
   const g = scene.add.graphics();
   const labelX = opts.swatch !== undefined ? 10 + (w - 10) / 2 : w / 2;
   const t = text(scene, labelX, h / 2, label, { origin: [0.5, 0.5], shadow: false, color: st.text });
@@ -214,7 +216,7 @@ export function money(n: number): string {
 export function stars(scene: Phaser.Scene, x: number, y: number, r: number,
   o: { scale?: number; number?: boolean; color?: number; depth?: number } = {}): Phaser.GameObjects.Container {
   const scale = o.scale ?? 1;
-  const c = scene.add.container(Math.round(x), Math.round(y));
+  const c = asHud(scene.add.container(Math.round(x), Math.round(y)));
   const halves = Math.round(Math.max(0, Math.min(5, r)) * 2);
   for (let i = 0; i < 5; i++) {
     const key = halves >= (i + 1) * 2 ? 'star-full' : halves === i * 2 + 1 ? 'star-half' : 'star-empty';
@@ -249,6 +251,11 @@ export function pinToCamera(scene: Phaser.Scene, obj: Phaser.GameObjects.Contain
 }
 
 const leaving = new WeakSet<Phaser.Scene>();
+/** Is this scene on its way out, or still fading in? */
+export function isChanging(scene: Phaser.Scene): boolean {
+  const fade = scene.cameras.main.fadeEffect as Phaser.Cameras.Scene2D.Effects.Fade & { alpha: number };
+  return leaving.has(scene) || fade.isRunning || fade.alpha > 0;
+}
 
 /**
  * Fade to another scene. Only the first call per scene counts, so two quick clicks (say Journal,

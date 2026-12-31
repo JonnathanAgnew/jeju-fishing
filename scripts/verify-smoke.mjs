@@ -2,11 +2,13 @@
 // sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
 // and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale. On a v11 save it buys the
-// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
+// Pier Sunset Restaurant and its Full Bar, then looks over the trophy wall, slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
 // Sora, one visit from Family, gets their favorite at the truck beside a Trending Fish, and the wall is read there and at the grill.
 // On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
+// Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
+// A v14 save paints its boat's hull and flag to match its truck.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -25,6 +27,7 @@ const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 const SAVE_V14 = JSON.parse(readFileSync('tests/fixtures/save-v14.json', 'utf8'));
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
+const SAVE_DAY12 = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 12 });
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
@@ -728,6 +731,148 @@ const FILLET = { x: 150, y: 166, w: 180, h: 46 };
 const THIN_LINES = [1, 2, 3, 4, 5, 6].map((i) => FILLET.x + (FILLET.w * i) / 7);
 const thinX = (at, y) => at - (y - FILLET.y - FILLET.h / 2) * Math.tan((24 * Math.PI) / 180);
 
+/** Spec 09, part 1: photos of the Harbor and the grill, one of them downloaded, and the Logbook's album. */
+async function photoJourney({ page, scene, shot, click, url }) {
+  const camera = async () => { await page.keyboard.press('c'); await page.waitForSelector('.photo-ui .polaroid canvas'); };
+  const take = async () => { await page.keyboard.press('Space'); await page.getByRole('button', { name: 'Save as PNG' }).waitFor(); };
+  const words = page.getByLabel('Caption');
+  const saved = async () => { const coming = page.waitForEvent('download'); await click('Save as PNG'); return coming; };
+  const named = async (name) => { const got = (await saved()).suggestedFilename(); check(got === name, `The photo was saved as ${got}, expected ${name}.`); };
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const before = await page.evaluate(() => JSON.stringify(globalThis.__state.toSave()));
+
+  await camera();
+  await page.keyboard.press('=');
+  await page.waitForTimeout(300);
+  await shot('photo-viewfinder');
+  await take();
+  await named('jeju-day-12.png');
+  await click('Take another');
+  await page.keyboard.press('2');
+  await take();
+  await named('jeju-day-12-2.png');
+  await click('Done');
+  check(await page.evaluate(() => JSON.stringify(globalThis.__state.toSave())) === before, 'Taking photos changed the game.');
+
+  await click(/Serve tonight at Beach Grill/);
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click });
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
+  await page.locator('.cook-ticket').nth(1).click();
+  await page.waitForTimeout(500);
+
+  // The ring under the picked guest is part of the HUD: on screen it is orange, and in the picture it must be gone.
+  const ringY = await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').spotlight.parts[2].y - 1);
+  const orange = ([r, , b]) => r > 180 && r - b > 100;
+  check(orange(await colorAt(page, 240, ringY)), 'The ring under the picked guest is not on screen, so the photo proves nothing about the HUD.');
+  await camera();
+  await take();
+  await words.fill('Three regulars and a full cooler tonight');
+  const png = readFileSync(await (await saved()).path()).toString('base64');
+  const print = await page.evaluate(async ([data, y]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const px = g.getImageData(40, 40, 960, 540).data, colors = new Set();
+    for (let i = 0; i < px.length; i += 4 * 97) colors.add(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+    return { size: [img.width, img.height], colors: colors.size, ring: [...g.getImageData(40 + 480, 40 + y * 2, 1, 1).data] };
+  }, [png, ringY]);
+  check(print.size.join('x') === '1040x700', `The downloaded photo is ${print.size.join('x')}, expected 1040x700.`);
+  check(print.colors > 40, `The downloaded photo has only ${print.colors} colors in it. ROOT CAUSE: the canvas was read after the frame was over, when it is blank. FIX: read it inside POST_RENDER, as catchFrame() in src/ui/photo/picture.ts does.`);
+  check(!orange(print.ring), 'The ring under the picked guest is in the photo. ROOT CAUSE: it is drawn on the canvas without being marked as HUD. FIX: wrap it in asHud() from src/ui/hud.ts.');
+  await click('Take another');
+  await page.keyboard.press('4');
+  await take();
+  await click('Done');
+
+  await click('Pause (Esc or P)');
+  await click('Fish Journal');
+  await scene('FishJournal');
+  await page.keyboard.press('5');
+  await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
+  const captions = await page.locator('.album-photo').allInnerTexts();
+  check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
+  await page.waitForTimeout(400);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
+  check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
+  const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
+  check(tabs.length === 5 && tabs.every((w) => w <= 38), `A Logbook tab's label fills its 42 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
+  await shot('photo-album');
+  await page.locator('.album-photo').first().focus();
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.album-large', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+  check(await page.evaluate(() => document.activeElement?.classList.contains('at-0')), 'Closing a large photo lost the keyboard focus. FIX: shut() in albumPage.ts puts it back on that photo.');
+}
+
+/** Spec 09: two Legendaries and two bare boards on the restaurant's wall, each up close, by mouse and by keyboard. */
+async function trophyWall({ page, shot }) {
+  const spots = page.locator('.trophy-spot'), card = page.locator('.trophy-card');
+  const night = () => page.evaluate(() => { const s = globalThis.__game.scene.getScene('Sushi'); return JSON.stringify([s.selected, s.night.plates, s.pause.paused, globalThis.__state.served.length]); });
+  const before = await night();
+  await page.mouse.move(640, 640);
+  await shot('trophy-wall-room');
+  const WANT = [['Goliath Grouper', '210 kg', 'Before the wall'], ['Bare board'], ['Bare board'], ['Tiger Shark', '412.7 kg', 'Day 23']];
+  for (const [i, words] of WANT.entries()) {
+    await spots.nth(i).click();
+    const said = `${await card.locator('.trophy-plate').innerText()} ${await card.getAttribute('aria-label')} ${await spots.nth(i).getAttribute('aria-label')}`;
+    check(words.every((w) => said.includes(w)), `Mount ${i + 1} says ${JSON.stringify(said)}, expected ${JSON.stringify(words)}.`);
+    check(words.length > 1 || !/bluefin|tuna|swordfish|legend|kg|day/i.test(said), `A bare board gives a hint: ${JSON.stringify(said)}. ROOT CAUSE: something besides null reached the wall for a Legendary that wasn't landed. FIX: legendMounts() must return null for it.`);
+    const cut = await card.evaluate((el) => [...el.querySelectorAll('h2, p, b, span')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+    check(!cut.length, `A trophy plate's words are cut off: ${JSON.stringify(cut)}.`);
+    await page.waitForTimeout(250);
+    if (i < 2) await shot(i ? 'trophy-wall-bare' : 'trophy-wall-before');
+    // The UI Scale steps in the settings, short of the smallest.
+    const tall = await card.evaluate((el) => {
+      const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale');
+      const steps = () => [0.85, 1.02, 1.275].map((k) => { ui.style.setProperty('--ui-scale', String(k)); return el.scrollHeight - el.clientHeight; });
+      const over = steps(), wide = document.head.appendChild(document.createElement('style'));
+      wide.textContent = '.trophy-card * { letter-spacing: 0.08em; }'; // about as wide as the fonts on GitHub's runner
+      over.push(...steps());
+      wide.remove();
+      ui.style.setProperty('--ui-scale', was);
+      return over;
+    });
+    check(tall.every((px) => px <= 1), `The card of mount ${i + 1} is too tall for the screen: ${JSON.stringify(tall)}. ROOT CAUSE: words wrap in a wide font or at a large UI Scale. FIX: let .trophy-art shrink further in trophyWallOverlay.css.`);
+    if (i === 3) {
+      const row = await card.locator('.trophy-mini').allInnerTexts();
+      check(row.length === 4 && row.every((t, k) => (k % 3 ? t.trim() === 'Bare board' : WANT[k].every((w) => t.includes(w)))), `The row under the open mount says ${JSON.stringify(row)}.`);
+      await shot('trophy-wall');
+    }
+    if (i % 2) await page.mouse.click(640, 460); // the cutting board, under the veil
+    else await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'hidden' });
+  }
+  await spots.nth(3).focus();
+  for (const key of ['Enter', 'Space']) {
+    await page.keyboard.press(key);
+    await card.waitFor({ state: 'visible' });
+    for (const k of ['Digit2', 'ArrowLeft', 'KeyD']) await page.keyboard.press(k);
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'hidden' });
+  }
+  await page.evaluate(() => document.activeElement.blur());
+  const after = await night();
+  check(before === after, `Looking at the trophy wall changed the counter. Before: ${before} After: ${after}. ROOT CAUSE: input went through the card. FIX: SushiScene.busy() must count the open wall, and its onKey() must ask the wall first.`);
+}
+
 /** v11 save: buy the restaurant and the bar, then slice, build and serve one perfect Nigiri with a zero-proof drink. */
 async function sushiJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
@@ -771,6 +916,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
     await nextUiScale(page);
   }
 
+  await page.evaluate(() => { globalThis.__state.legendRecords = { 'goliath-grouper': { weight: 210, day: null }, 'tiger-shark': { weight: 412.7, day: 23 } }; });
   await page.locator('.head-out').click();
   await scene('Transition');
   await page.keyboard.press('Space');
@@ -823,13 +969,16 @@ async function sushiJourney({ page, scene, shot, click, url }) {
     const fit = await page.evaluate((f) => {
       const r = globalThis.__game.canvas.getBoundingClientRect(), k = r.width / 480;
       const cut = [...document.querySelectorAll('.sushi-tag:not([hidden]) .sushi-fit, .sushi-rail, .sushi-tray')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
-      return { cut, trayTop: (document.querySelector('.sushi-tray').getBoundingClientRect().top - r.top) / k, bottom: f.y + f.h };
+      const wallTop = document.querySelector('.trophy-spot').getBoundingClientRect().top, onWall = [...document.querySelectorAll('.sushi-tag:not([hidden])')].some((t) => t.getBoundingClientRect().bottom > wallTop);
+      return { cut, onWall, trayTop: (document.querySelector('.sushi-tray').getBoundingClientRect().top - r.top) / k, bottom: f.y + f.h };
     }, FILLET);
     const at = `UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}`;
     check(!fit.cut.length, `Restaurant text is cut off at ${at}: ${JSON.stringify(fit.cut)}. ROOT CAUSE: the row runs wider than its box. FIX: check that fitRow() in sushiOverlay.ts ran after the last change of font, scale or size.`);
+    check(!fit.onWall, `An order tag reaches down over the trophy wall at ${at}. ROOT CAUSE: the tag grew. FIX: cap its type in sushiOverlay.css.`);
     check(fit.trayTop >= fit.bottom, `The tray covers the fillet at ${at}: its top is at ${fit.trayTop}, the fillet ends at ${fit.bottom}. ROOT CAUSE: the tray outgrew the counter. FIX: cap its size in sushiOverlay.css.`);
   }
   await page.addStyleTag({ content: '.sushi-tag, .sushi-tray { letter-spacing: normal !important; }' });
+  await trophyWall({ page, shot });
 
   await page.locator('.sushi-tag.seat-0').click();
   const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
@@ -1203,6 +1352,57 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** A truck the player painted: coral over canola, tea green and navy, with its rust sanded off. Only rows 11 to 55 are truck, so navy covers five of them. */
+const PAINTED_TRUCK = (() => {
+  const to565 = (c) => (((c >> 19) & 31) << 11) | (((c >> 10) & 63) << 5) | ((c >> 3) & 31), art = Buffer.alloc(128 * 64 * 2);
+  for (let i = 0; i < 128 * 64; i++) { const y = i >> 7; art.writeUInt16LE(to565(y < 42 ? 0xe25a4c : y < 48 ? 0xf2cc3c : y < 51 ? 0x4f9a55 : 0x2f4f92), i * 2); }
+  return { art: art.toString('base64'), wear: Buffer.alloc(128 * 8).toString('base64') };
+})();
+
+/** v14 save: match the boat to the painted truck, add a stroke by hand, and fly the flag in the Harbor. */
+async function boatJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  const tab = (name) => page.getByRole('tab', { name }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/^Continue/);
+  await scene('UpgradeShop');
+  await exact('Boat Look');
+  await scene('BoatCustomize');
+  const money = await page.evaluate(() => globalThis.__state.money);
+  await tab('Hull');
+  await exact('Match your truck');
+  const shelf = await page.getByRole('group', { name: 'Color' }).getByRole('button').evaluateAll((b) => b.slice(0, 4).map((e) => e.getAttribute('aria-label')));
+  check(shelf.join() === 'Coral,Canola,Navy,Tea green', `Matching the truck put ${shelf} first on the shelf, expected Coral, Canola, Navy, Tea green. ROOT CAUSE: mainPaints() counts something other than the paint. FIX: src/systems/BoatMatch.ts.`);
+  await exact('Paint to match');
+  // One stroke by hand along the hull, and the same drag over the cabin's windows, which must miss.
+  const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+  const drag = async (y) => { await page.mouse.move(at.x + 110 * at.k, at.y + y * at.k); await page.mouse.down(); await page.mouse.move(at.x + 260 * at.k, at.y + y * at.k, { steps: 8 }); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(150); };
+  const art = () => page.evaluate(() => JSON.stringify(globalThis.__game.scene.getScene('BoatCustomize').studio.art));
+  await click('Medium (key 2)');
+  const matched = await art();
+  await drag(96);
+  check(await art() === matched, 'A stroke over the cabin windows painted the hull. ROOT CAUSE: hullTones() lets paint land off the hull. FIX: src/ui/boat/boatModels.ts.');
+  await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Shell white', exact: true }).click();
+  await drag(136);
+  check(await art() !== matched, "A stroke along the hull left no paint. ROOT CAUSE: BoatStudio's hand and the drawn hull disagree about where it is. FIX: local() and berth in src/ui/paint/boatStudio.ts.");
+  await exact('Leave');
+  await page.getByRole('dialog', { name: 'Leave without saving?' }).waitFor();
+  await exact('Keep painting');
+  await exact('Undo');
+  check(await art() === matched, 'Undo did not take back the stroke.');
+  await exact('Save look');
+  const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('jeju-fishing-save-v1')); return { art: JSON.stringify({ hullArt: s.boatArt[s.boatLevel], flag: s.flag }), money: s.money }; });
+  check(kept.art === matched && kept.money === money, 'Save look did not put the hull and flag in the save, or it charged for them.');
+  await page.mouse.move(at.x + 20 * at.k, at.y + 20 * at.k);
+  await page.waitForTimeout(300);
+  await shot('boat-hull-flag');
+  await exact('Leave');
+  await scene('UpgradeShop');
+  const moored = await page.evaluate(() => { const { hullArt, flag } = globalThis.__game.scene.getScene('UpgradeShop').dock.boat.look; return JSON.stringify({ hullArt, flag }); });
+  check(moored === matched, 'The boat at the dock does not wear the hull and flag that were saved.');
+}
+
 /** v14 save: a treat, the laser, a belly rub, a shell in the morning, a fish at the bowl and a chase at the grill. */
 async function catJourney({ page, scene, shot, click, url }) {
   const go = async (x, y, steps = 1) => {
@@ -1326,7 +1526,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY12, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

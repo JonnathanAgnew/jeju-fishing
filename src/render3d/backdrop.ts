@@ -27,6 +27,8 @@ export interface Backdrop3D<S = void> {
   syncState(state: S): void;
   /** Every rendered frame. dt is seconds, 0 while the game is paused. */
   update(dt: number, view: PhaserView): void;
+  /** Distance from the camera to the plane that keeps its place when a photo is taken from the side. Left out: where the camera looks at z = 0. */
+  readonly pivot?: number;
   /** Size of one world unit at distance 1, in device pixels: for Embers.tick(t, px). */
   tickPoints?(px: number): void;
   /** Free anything the stage cannot find by walking `scene` (which it disposes by itself). */
@@ -45,6 +47,13 @@ export function backdropModule<S>(load: () => Promise<new () => Backdrop3D<S>>):
   const m: BackdropModule<S> = { get: () => ctor, load: async () => (ctor ??= await load()) };
   modules.push(m as unknown as BackdropModule<never>);
   return m;
+}
+/**
+ * The 3D set on screen as it stands, seen from up to 12 degrees to the side. Null in 2D Lite. The canvas is only good
+ * until the current task ends, so copy it at once.
+ */
+export function stageStill(degrees: number): HTMLCanvasElement | null {
+  return getGraphicsMode() === '3d' ? stageMod?.liveStage()?.still(degrees) ?? null : null;
 }
 /** Fetch the 3D code ahead of time, so later scenes open straight into 3D. */
 export function preloadBackdrops(): void {

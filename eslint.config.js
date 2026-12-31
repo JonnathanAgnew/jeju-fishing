@@ -6,6 +6,10 @@ const storage = {
   selector: "Identifier[name=/^(localStorage|sessionStorage)$/], Literal[value=/^(localStorage|sessionStorage)$/]",
   message: 'Direct browser storage. ROOT CAUSE: storage throws when blocked, and progress written here skips migrate() and the clamps in GameState. FIX: put progress in GameState (toSave / fromSave) and call SaveSystem.save(); for a device setting use readPref() / writePref() from src/state/SaveSystem.ts.',
 };
+const photos = {
+  selector: "Identifier[name='indexedDB'], Literal[value='indexedDB']",
+  message: 'IndexedDB opened outside the photo album. ROOT CAUSE: a browser can refuse it at any step, and only PhotoStore turns that into a message instead of an error and keeps every photo when the album is full. FIX: go through photoStore from src/state/PhotoStore.ts.',
+};
 const three = {
   selector: "ImportDeclaration[importKind!='type'][source.value=/^three(\\u002F|$)/]",
   message: "Three.js imported at runtime. ROOT CAUSE: it lands in the main bundle, so 2D Lite players download the 3D engine. FIX: use `import type`, and keep runtime 3D code in a src/render3d/ set loaded through backdropModule(() => import(...)).",
@@ -63,12 +67,13 @@ const everywhere = [camera, patience, flatTint];
 export default [
   { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },
   // Later entries replace earlier ones for the same file, so each lists everything that applies to it.
-  only(['src/**/*.ts'], storage, three, set3d, secretSets, sceneStart, deadClick, everywhere),
-  only(['src/scenes/{Voyage,Cove}Scene.ts'], storage, three, set3d, sceneStart, deadClick, everywhere),
-  only(['src/render3d/**/*.ts', 'src/demo/**/*.ts'], storage, everywhere),
-  only(['src/render3d/{backdrop,graphicsMode}.ts'], storage, three, everywhere),
-  only(['src/state/SaveSystem.ts'], three, set3d, sceneStart, everywhere),
-  only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], storage, three, set3d, everywhere),
-  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/sushi/**/*.ts', 'src/scenes/SushiScene.ts', 'src/ui/cooking/guestSpotlight.ts'], storage, three, set3d, sceneStart, deadClick, deadTint, everywhere),
+  only(['src/**/*.ts'], photos, storage, three, set3d, secretSets, sceneStart, deadClick, everywhere),
+  only(['src/scenes/{Voyage,Cove}Scene.ts'], photos, storage, three, set3d, sceneStart, deadClick, everywhere),
+  only(['src/render3d/**/*.ts', 'src/demo/**/*.ts'], photos, storage, everywhere),
+  only(['src/render3d/{backdrop,graphicsMode}.ts'], photos, storage, three, everywhere),
+  only(['src/state/PhotoStore.ts'], storage, three, set3d, sceneStart, everywhere),
+  only(['src/state/SaveSystem.ts'], photos, three, set3d, sceneStart, everywhere),
+  only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], photos, storage, three, set3d, everywhere),
+  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/sushi/**/*.ts', 'src/scenes/SushiScene.ts', 'src/ui/cooking/guestSpotlight.ts'], photos, storage, three, set3d, sceneStart, deadClick, deadTint, everywhere),
   only(['tests/**/*.ts'], skipped),
 ];

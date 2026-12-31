@@ -20,6 +20,7 @@ import { Port } from '../ui/derby/portArt';
 import { RivalCrew } from '../ui/derby/rivalArt';
 import { DECK, project, screenDir } from '../ui/derby/view';
 import { DerbyOverlay } from '../ui/dom/derbyOverlay';
+import { asHud } from '../ui/hud';
 import { goTo, onKey, onKeyUp } from '../ui/widgets';
 
 const DERBY_3D = backdropModule<DerbyState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.DerbyBackdrop3D));
@@ -43,7 +44,9 @@ export class CastingDerbyScene extends Phaser.Scene {
   private rivals: DerbyRivals | null = null; // null in practice
   private crew!: RivalCrew;
   private me!: Phaser.GameObjects.Sprite;
-  private bay!: Phaser.GameObjects.Graphics; // rings, ripples, markers
+  private bay!: Phaser.GameObjects.Graphics; // rings, ripples
+  private aimG!: Phaser.GameObjects.Graphics;
+  private markG!: Phaser.GameObjects.Graphics;
   private rod!: Phaser.GameObjects.Graphics;
   private air!: Phaser.GameObjects.Graphics; // line, bobber, spray
   private phase: Phase = 'ready';
@@ -84,6 +87,8 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.crew = new RivalCrew(this, this.still);
     this.set3d = attachBackdrop<DerbyState>(this, { module: DERBY_3D, state: () => ({ festive: this.port.festive, rivals: this.crew.out }), on3d: (on) => { this.port.in3d = on; showArt(this, this.port.scenery, !on); } });
     this.bay = this.add.graphics().setDepth(4);
+    this.aimG = asHud(this.add.graphics().setDepth(3.9));
+    this.markG = asHud(this.add.graphics().setDepth(4.1));
     const at = project(0, 0, DECK);
     this.me = makeAvatar(this, at.x, at.y).setDepth(15);
     this.rod = this.add.graphics().setDepth(16);
@@ -450,10 +455,11 @@ export class CastingDerbyScene extends Phaser.Scene {
     const g = this.bay.clear(), r = this.round, clock = r.clock, t = this.still ? 1 : this.t;
     const picking = this.phase === 'ready' || this.phase === 'power' || this.phase === 'arc' || this.phase === 'whip';
     const blow = Math.sign(screenDir(r.wind.angle).x) * r.wind.knots / 14;
-    if (picking) drawAimLine(g, r.rings[r.aim].at(clock), t);
+    this.aimG.clear(); this.markG.clear();
+    if (picking) drawAimLine(this.aimG, r.rings[r.aim].at(clock), t);
     const only = r.mode === 'best3' && this.phase !== 'menu' && this.phase !== 'summary';
     for (let i = r.rings.length - 1; i >= 0; i--) this.ringBoxes[i] = drawRing(g, r.rings[i].def, r.rings[i].at(clock), t, { aimed: picking && i === r.aim, flash: this.flash[i], blow, dim: only && i !== r.aim });
-    if (this.marker && picking) drawMarker(g, this.marker.x, this.marker.z, t, 1);
+    if (this.marker && picking) drawMarker(this.markG, this.marker.x, this.marker.z, t, 1);
     for (const p of this.ripples) {
       p.u += dt * 0.85;
       if (p.u <= 0) continue;

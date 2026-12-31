@@ -3,6 +3,14 @@
 // v0.4: paints work on all 6 boats (a paint you own is yours on every boat); decals moved up one
 // level with the boat ladder (Fishing Dinghy is now level 3).
 
+/** What you paint on a hull, in picture pixels. One picture pixel is one hull pixel, and every hull fits inside. */
+export const HULL_PIC = { w: 96, h: 24 };
+export const FLAG_PIC = { w: 24, h: 16 };
+/** What a flag is sewn from: pixels nobody painted show it. */
+export const FLAG_CLOTH = 0xf4ead2;
+/** The most six hulls and a flag may add to the save, in bytes. */
+export const BOAT_ART_SAVE_MAX = 40 * 1024;
+
 export const PAINT_COST = 100;
 export const DECAL_COST = 150;
 

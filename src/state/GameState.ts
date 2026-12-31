@@ -15,6 +15,7 @@ import { daySeed, seeded } from '../systems/Weather';
 import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
 import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCare';
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
+import { sanitizeBoatArt, sanitizeFlag } from '../systems/BoatPaint';
 import { emptyGazette, GAZETTE, NEWS_KINDS, type GazetteState, type News } from '../config/gazetteData';
 import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } from '../config/regularsData';
 
@@ -30,8 +31,9 @@ import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } 
  *  v13 added `oldBox`, and 'shore' to `resumeAt`;
  *  v14 added the story scenes seen, the Food Truck's paint, and 'newFisher' to `resumeAt`;
  *  v15 added the regulars' friendships, who is left in this round of visits, and the Gazette;
- *  v16 added `catCare`. */
-export const SAVE_VERSION = 16;
+ *  v16 added `catCare`;
+ *  v17 added the heaviest Legendaries, painted hulls and the cabin flag. */
+export const SAVE_VERSION = 17;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -205,6 +207,9 @@ export const emptyLedger = (): NightLedger => ({
   tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, catTips: { count: 0, tipEarned: 0 }, regularTips: { count: 0, tipEarned: 0 }, trendingTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
+/** The heaviest catch of one Legendary. `day` is null when it was landed before days were kept. */
+export interface LegendRecord { weight: number; day: number | null }
+
 /** Where the old box by the dock stands. Players can read their save, so these names stay plain. */
 export type OldBox = 'shut' | 'open' | 'sailed';
 /** Where Continue picks up. */
@@ -263,6 +268,10 @@ export interface SaveData {
   gazette?: GazetteState;
   // v16
   catCare?: CatCareState;
+  // v17
+  legendRecords?: Record<string, LegendRecord>;
+  boatArt?: Record<number, string>;
+  flag?: string | null;
 }
 
 let nextFishId = 1;
@@ -338,6 +347,12 @@ export class GameState {
   /** Who is still to visit in this round, in order. */
   regularRound: RegularId[] = [];
   gazette: GazetteState = emptyGazette();
+
+  /** The restaurant's trophy wall, by species id. Rules live in systems/LegendWall.ts (saved). */
+  legendRecords: Record<string, LegendRecord> = {};
+  /** Hand-painted hulls by boat level, and the flag every boat flies. Pictures from systems/BoatPaint.ts (saved). */
+  boatArt: Record<number, string> = {};
+  flag: string | null = null;
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -515,6 +530,7 @@ export class GameState {
       sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar, oldBox: this.oldBox, scenesSeen: this.scenesSeen, truckLook: this.truckLook,
       regulars: this.regulars, regularRound: this.regularRound, gazette: this.gazette,
       catCare: this.catCare,
+      legendRecords: this.legendRecords, boatArt: this.boatArt, flag: this.flag,
     };
   }
 
@@ -545,6 +561,9 @@ export class GameState {
     this.regularRound = Array.isArray(d.regularRound) ? [...new Set(d.regularRound.filter(isRegular))] : [];
     this.gazette = sanitizeGazette(d.gazette, this.day, this.cravings);
     this.catCare = sanitizeCatCare(d.catCare);
+    this.legendRecords = sanitizeLegends(d.legendRecords, this.day);
+    this.boatArt = sanitizeBoatArt(d.boatArt, BOATS.length);
+    this.flag = sanitizeFlag(d.flag);
     this.resumeAt = d.resumeAt === 'harbor' || d.resumeAt === 'newFisher' || (d.resumeAt === 'shore' && this.oldBox === 'sailed') ? d.resumeAt : 'morning';
     this.autoPackOnArrival = d.autoPackOnArrival === true;
     this.catCosmetics = sanitizeCat(d.catCosmetics);
@@ -678,6 +697,15 @@ function sanitizeCosmetics(c: Partial<BoatCosmetics> | undefined): BoatCosmetics
     const n = DECALS[lvl].length;
     const owned = Array.isArray(ds.owned) ? ds.owned.filter((i) => idx(i, n, -1) >= 0) : [];
     out.decals[lvl] = { owned, active: owned.includes(ds.active) ? ds.active : -1, color: idx(ds.color, DECAL_COLORS.length, 0) };
+  }
+  return out;
+}
+
+function sanitizeLegends(raw: SaveData['legendRecords'], today: number): Record<string, LegendRecord> {
+  const out: Record<string, LegendRecord> = {};
+  for (const { id } of LEGENDARIES) {
+    const weight = Number(raw?.[id]?.weight), day = whole(raw?.[id]?.day, today);
+    if (weight > 0 && Number.isFinite(weight)) out[id] = { weight, day: day || null };
   }
   return out;
 }

@@ -8,6 +8,7 @@ import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { FLOOR, TILT, gradeOf, makeSeafloor, tooClose, yieldAt, type Point, type Seafloor } from '../../systems/PotSpots';
 import { PotSpotOverlay } from '../dom/potSpotOverlay';
+import { asHud } from '../hud';
 import { onKey, onKeyUp } from '../widgets';
 import { SKIFF_H, SKIFF_W, SeafloorView, ensureSpotSprites } from './seafloorArt';
 
@@ -60,7 +61,7 @@ export class PotPlacement {
     this.map = makeSeafloor(state.day);
     this.pos = { ...this.map.start };
     this.view = new SeafloorView(scene, this.map, still);
-    this.sonarG = scene.add.graphics().setDepth(10);
+    this.sonarG = asHud(scene.add.graphics().setDepth(10));
     this.lineG = scene.add.graphics().setDepth(11);
     this.skiff = scene.add.image(0, 0, 'spot-skiff').setDepth(16);
     this.topG = scene.add.graphics().setDepth(18);

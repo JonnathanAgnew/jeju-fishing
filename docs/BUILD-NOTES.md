@@ -307,6 +307,23 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   (`HARBOR_STRIP_3D`), so `CatSpot.toSpot` and `toScreen` map the pointer there.
 - **Save format v16:** `catCare`. Older saves start at 0 points with 3 treats.
 
+## Spec 09 (built): Photo Mode, the trophy wall and the boat's hull and flag
+- **Photo Mode** is one object, not a scene (`ui/photo/photoMode.ts`, started in `main.ts`). It listens for C ahead of every scene, really pauses
+  whatever is running (`freeze.ts`), and keeps keys and pointer to itself (`inputGate.ts`). A held key let go meanwhile is let go again afterwards.
+  `NO_PHOTOS` scenes in `config/photoData.ts` are the only ones without it.
+- **The picture** (`picture.ts`) is the Phaser canvas copied inside POST_RENDER over the 3D canvas. `Stage3D.still(degrees)` redraws the frozen set
+  from the side. HUD drawn in Phaser must be marked with `asHud()` (`ui/hud.ts`) or it shows up in photos; `text()`, `button()` and `glassPanel()`
+  mark their own.
+- **The album** lives in IndexedDB through `state/PhotoStore.ts`, per device, and never in the save. `systems/PhotoFrame.ts` decides which photos a save
+  shows (`group`), what counts toward 60, and the file names.
+- **Trophy wall:** `systems/LegendWall.ts` keeps `state.legendRecords`; `ui/sushi/trophyWallArt.ts` draws the boards for both 2D and 3D. The plates on
+  the wall have room for the weight only. Name, weight and day are on the large view (`ui/dom/trophyWallOverlay.ts`), which shows one catch big and all four in a row
+  below it. It is not the regulars' wall, which hangs lower.
+- **Hull and flag:** pictures are packed by `systems/BoatPaint.ts` with one "painted" bit a pixel, so the coat and decal underneath survive.
+  `currentBoatLook()` carries them to every scene. `ui/boat/boatModels.ts` says which pixels take paint and where each boat flies its flag.
+  `ui/paint/boatStudio.ts` is the studio, on the truck studio's layer, hand and tray. `systems/BoatMatch.ts` picks the four matching colors.
+- **Save format v17:** `legendRecords`, `boatArt`, `flag`. Older saves hang their logbook records with no day.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

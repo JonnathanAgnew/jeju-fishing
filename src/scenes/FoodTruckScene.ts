@@ -21,6 +21,7 @@ import { recordPlate } from '../systems/JournalSystem';
 import { wallOf } from '../systems/Regulars';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
+import { asHud } from '../ui/hud';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { glassPanel, goTo, money, onKey, onKeyUp, text } from '../ui/widgets';
 import { fillJug, jugFull, jugLevel, newJug, type Jug } from '../ui/cooking/juicerStand';
@@ -225,7 +226,7 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   private makeBoards(): void {
-    this.boardG = this.add.graphics().setDepth(9);
+    this.boardG = asHud(this.add.graphics().setDepth(9));
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       this.boardImgs.push(this.add.image(SEAT_X[i], BOARD_CY, BOARD_KEY).setDepth(9));
       const view = new PoBoyView(this, SEAT_X[i], BOARD_CY - 1);
@@ -561,7 +562,7 @@ export class FoodTruckScene extends Phaser.Scene {
     const mood = p.perfect ? 'Perfect!' : p.acc >= 0.85 ? 'Great' : p.acc >= 0.6 ? 'Nice' : p.acc >= 0.35 ? 'Hmm...' : 'Yikes';
     const moodColor = p.acc >= 0.6 ? GLASS.mint : p.acc >= 0.35 ? GLASS.amber : GLASS.rose;
     const line2 = p.streakBonus > 0 ? `\nstreak +${Math.round(p.streakBonus * 100)}%` : '';
-    const pop = this.add.container(v.x, 62).setDepth(30);
+    const pop = asHud(this.add.container(v.x, 62).setDepth(30));
     const pt = text(this, 0, 0, `${mood} +${money(p.pay)}${line2}`, { origin: [0.5, 0.5], color: moodColor, align: 1, bold: true });
     const pw = pt.width + 12, ph = pt.height + 5;
     const pbg = this.add.graphics();
@@ -582,7 +583,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;
-    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47);
+    const pop = asHud(this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47));
     const bg = this.add.graphics();
     glassPanel(bg, -6, -9, w + 13, 18, { tone: 'night', radius: 9, alpha: 1.2 });
     pop.add([bg, icon, label]);
@@ -597,7 +598,7 @@ export class FoodTruckScene extends Phaser.Scene {
     audio.perfect();
     this.coinFx.explode(16, x, y);
     // `scale: 3` is the font size, so the slam tweens object scale 2 -> 1.
-    const stamp = this.add.container(240, 86).setDepth(45);
+    const stamp = asHud(this.add.container(240, 86).setDepth(45));
     const st = text(this, 0, 0, 'Perfect!', { scale: 3, color: GLASS.navy, origin: [0.5, 0.5], shadow: false, bold: true });
     const sw = st.width + 22, sh = 30;
     const sg = this.add.graphics();

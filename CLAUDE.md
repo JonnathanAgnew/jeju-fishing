@@ -81,6 +81,7 @@ The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It load
   `RENDER_ZOOM` or use `worldX / worldY`. No camera `setBounds`, and never hide a camera with `setVisible(false)`.
 - **Keys:** `onKey()` from `ui/widgets.ts`. Phaser's own key events misfire when two keys land in one frame.
 - **UI:** HTML glass through `mountSceneUi()`, sized in `em` so it follows UI Scale. Scope CSS under the scene's layer class.
+- **Photos:** Photo Mode works in every scene by itself. Mark HUD that Phaser draws with `asHud()` from `ui/hud.ts`, or it shows up in them.
 - **3D:** Phaser keeps every rule, hitbox and gameplay sprite; a 3D set only draws scenery. Every scene must also look
   right in 2D Lite. `import type` only for Three.js outside `render3d/`.
 - **Pier side games:** add an entry to `pierActivities()` and a scene that returns with

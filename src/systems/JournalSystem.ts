@@ -1,5 +1,5 @@
 // Fish Journal bookkeeping: lifetime catch/plate stats, one-time milestone badges, rival milestones.
-// Side effects are limited to `state` (journal, rivalsPassed, money). Saving is left to the caller.
+// Side effects are limited to `state` (journal, legendRecords, rivalsPassed, money). Saving is left to the caller.
 import { FISH_TIERS, SPECIES, speciesById } from '../config/fishData';
 import {
   ALL_SPECIES_ID, BEST_PLATE_GOALS, PERFECT_GOALS, RIVAL_BADGES, SPECIES_THRESHOLDS, TOTAL_CATCH_GOAL,
@@ -8,6 +8,7 @@ import {
 import type { RegularId } from '../config/regularsData';
 import { RIVALS } from '../config/rivalData';
 import { emptyStats, state, type SpeciesStats } from '../state/GameState';
+import { recordLegend } from './LegendWall';
 import { noteNews } from './News';
 
 export interface Award {
@@ -67,6 +68,7 @@ export function recordCatch(species: string, info: CatchInfo = {}): Award[] {
   if (info.weightKg && info.weightKg > st.maxWeightKg) st.maxWeightKg = info.weightKg;
   if (info.catchSec && info.catchSec > 0 && (!st.fastestCatchSec || info.catchSec < st.fastestCatchSec)) st.fastestCatchSec = Math.round(info.catchSec * 10) / 10;
   if (sp.isLegendary) {
+    recordLegend(state.legendRecords, sp.id, info.weightKg, state.day);
     noteNews(state, { kind: 'legendary', name: sp.name });
     grant(legendId(sp.id), out);
     if (totalCaught() >= TOTAL_CATCH_GOAL) grant(`total-${TOTAL_CATCH_GOAL}`, out);

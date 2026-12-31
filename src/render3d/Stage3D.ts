@@ -4,8 +4,9 @@
 import Phaser from 'phaser';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { dropToLite, isForced } from './graphicsMode';
-import { loadRim } from './kit3d';
+import { loadRim, WIND } from './kit3d';
 import { disposeTree, RenderCore } from './RenderCore';
+import { pivotOf, swingCamera } from './swing';
 
 /** Still slower than this at the lowest resolution: the game drops to Lite. */
 const MIN_FPS = 18;
@@ -91,8 +92,15 @@ export class Stage3D {
     if ((lowest && this.avg > 1000 / MIN_FPS) || this.avg > 250) dropToLite();
   }
 
+  /** The set as it stands, drawn from `degrees` to the side. The game's own camera is back in place afterwards. */
+  still(degrees: number): HTMLCanvasElement | null {
+    if (!this.cur || !this.owner) return null;
+    this.step(0, degrees);
+    return this.core.canvas;
+  }
+
   /** Advance and draw the current set once. */
-  step(dt: number): void {
+  step(dt: number, degrees = 0): void {
     const b = this.cur, s = this.owner;
     if (!b || !s) return;
     const cam = s.cameras.main, shake = cam.shakeEffect as unknown as Shake, v = this.view;
@@ -101,14 +109,19 @@ export class Stage3D {
     const p = s.input.activePointer, k = Math.min(1, dt * 3.5);
     v.look.x += (Phaser.Math.Clamp((p.x / cam.width) * 2 - 1, -1, 1) * (p.moveTime ? 1 : 0) - v.look.x) * k;
     v.look.y += (Phaser.Math.Clamp(1 - (p.y / cam.height) * 2, -1, 1) * (p.moveTime ? 1 : 0) - v.look.y) * k;
+    if (!v.reducedMotion) WIND.t += dt;
     b.update(dt, v);
+    const back = degrees ? swingCamera(b.camera, degrees, b.pivot ?? pivotOf(b.camera)) : null;
     b.tickPoints?.(this.core.pointScale(b.camera));
     b.camera.updateMatrixWorld();
     this.core.render(dt, b.grade);
+    back?.();
   }
 }
 
 let stage: Stage3D | null = null;
+/** The stage if anything has needed it yet. */
+export const liveStage = (): Stage3D | null => stage;
 /** The one shared stage, created on first use. Throws if Three.js cannot get a WebGL context. */
 export function getStage(game: Phaser.Game): Stage3D {
   if (!stage) { stage = new Stage3D(game); Object.assign(window, { __stage3d: stage }); }

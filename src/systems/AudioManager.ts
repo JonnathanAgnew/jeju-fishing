@@ -28,6 +28,7 @@ class AudioManager {
   private tension: { gain: GainNode; osc: OscillatorNode; lfo: OscillatorNode; filter: BiquadFilterNode } | null = null;
   private sizzle: { gain: GainNode; lp: BiquadFilterNode; src: AudioBufferSourceNode; crackle: number } | null = null;
   private lastRatchet = 0;
+  private held = false;
 
   constructor() {
     try {
@@ -57,7 +58,7 @@ class AudioManager {
     this.master.gain.value = 0.7;
     this.master.connect(ctx.destination);
     this.sfxBus = ctx.createGain();
-    this.sfxBus.gain.value = this.sfxMuted ? 0 : 1;
+    this.sfxBus.gain.value = this.sfxMuted || this.held ? 0 : 1;
     this.sfxBus.connect(this.master);
     this.musicBus = ctx.createGain();
     this.musicBus.gain.value = this.musicMuted ? 0 : 1;
@@ -80,8 +81,22 @@ class AudioManager {
 
   setSfxMuted(v: boolean): void {
     this.sfxMuted = v;
-    if (this.ctx) this.sfxBus.gain.setTargetAtTime(v ? 0 : 1, this.ctx.currentTime, 0.02);
+    if (this.ctx) this.sfxBus.gain.setTargetAtTime(v || this.held ? 0 : 1, this.ctx.currentTime, 0.02);
     this.savePrefs();
+  }
+
+  /** Hush the game's sounds while it is frozen for a photo. Loops keep running underneath, so they carry on as they were. */
+  hold(on: boolean): void {
+    this.held = on;
+    if (this.ctx) this.sfxBus.gain.setTargetAtTime(on || this.sfxMuted ? 0 : 1, this.ctx.currentTime, 0.02);
+  }
+
+  /** The camera: two clicks of the shutter, then the motor pushing the photo out. Heard even while the game is held. */
+  shutter(): void {
+    if (!this.ready() || this.sfxMuted) return;
+    this.noise(0.03, 0.5, 'highpass', 2600, { bus: this.master });
+    this.noise(0.05, 0.36, 'bandpass', 1500, { delay: 0.07, bus: this.master });
+    this.noise(0.7, 0.09, 'bandpass', 420, { delay: 0.2, attack: 0.08, q: 3, to: 300, bus: this.master });
   }
 
   setMusicMuted(v: boolean): void {
