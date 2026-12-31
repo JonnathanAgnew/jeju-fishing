@@ -10,6 +10,7 @@ import { FINISHES, FINISH_COLORS, PARTS, STYLES, type Finish, type SushiPart, ty
 import { onUiScale } from '../uiScale';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { platterChips } from './platterChips';
+import { prompt, swap, type Prompt } from './prompts';
 import type { PlatterChip } from '../festival/festivalNight';
 import './sushiOverlay.css';
 
@@ -50,6 +51,10 @@ export interface SushiTopView { night: number; rating: number; earned: string; l
 export interface SushiTrayView {
   mode: 'none' | 'small' | 'slice' | 'build' | 'finish';
   say: string;
+  /** The gamepad's words in place of `say`, or null when they are the same. */
+  pad: PadSay | null;
+  /** With a gamepad guests and dishes are picked first, then their plate. What A does then, or null once at the plate. */
+  counter: { start: string | null } | null;
   /** Slices in line order: null until cut, true for a clean one. */
   cuts: (boolean | null)[];
   /** The guide lines' lean, for the slice marks. */
@@ -66,8 +71,17 @@ export interface SushiTrayView {
   ready: boolean;
 }
 
+/** A gamepad button and what it does. Neighbors without words share the next one's. */
+type PadHint = readonly [Prompt, string?];
+const PAD_SAY = {
+  slice: [['sushi.slice/stick', 'Move'], ['sushi.slice/tilt', 'Turn'], ['sushi.slice/cut', 'Cut'], ['sushi.slice/done', 'Done']],
+  build: [['sushi.build/partPrev'], ['sushi.build/partNext', 'Pick'], ['sushi.build/part', 'Add'], ['sushi.build/back', 'Back']],
+  finish: [['sushi.build/finishPrev'], ['sushi.build/finishNext', 'Finish'], ['sushi.build/back', 'Back']],
+} satisfies Record<string, readonly PadHint[]>;
+export type PadSay = keyof typeof PAD_SAY;
+const padHints = (hints: readonly PadHint[]): Node[] => hints.map(([p, words]) => h('span', { class: `sushi-hint${words ? '' : ' is-paired'}` }, prompt(p, { key: '', read: true }), words ?? null));
+
 const hexCss = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-const kbd = (k: string) => h('kbd', { 'aria-hidden': 'true' }, k);
 const swatch = (color: string) => h('span', { class: 'sushi-swatch', style: `--sw:${color}` });
 
 /** True the first time and whenever the key differs from the last one: only touch the DOM on a change. */
@@ -105,7 +119,10 @@ export class SushiOverlay {
   private closeBtn: HTMLButtonElement;
   private tags: { root: HTMLElement; changed: (k: string) => boolean }[] = [];
   private tray: HTMLElement;
-  private setSay: (s: string) => void;
+  private say = h('div', { class: 'sushi-say' });
+  private acts: HTMLElement;
+  /** What the gamepad does while picking a guest, over the work it can't reach yet. */
+  private counter = h('div', { class: 'sushi-counter' });
   private marks: HTMLElement;
   private groups: Record<'slice' | 'build' | 'finish' | 'parts', HTMLElement>;
   private styleBtns: HTMLButtonElement[];
@@ -158,8 +175,6 @@ export class SushiOverlay {
     }
 
     // ---------- tray ----------
-    const say = h('div', { class: 'sushi-say' });
-    this.setSay = textSlot(say);
     const chip = (name: string, content: Node[], fn: () => void, cls: string) => {
       const b = glassButton([...content, h('span', {}, name)], fn, { class: cls, ariaLabel: name });
       b.setAttribute('aria-pressed', 'false');
@@ -180,14 +195,14 @@ export class SushiOverlay {
       finish: h('div', { class: 'sushi-row', role: 'group', 'aria-label': 'Finish' }, ...this.finishBtns),
       parts: h('div', { class: 'sushi-parts', role: 'group', 'aria-label': 'Parts' }, ...this.partBtns),
     };
-    this.wipeBtn = glassButton([h('span', {}, 'Fresh fillet'), kbd('F')], () => this.on.wipe(), { class: 'sushi-act', ariaLabel: 'Fresh fillet' });
-    this.drinkBtn = glassButton([h('span', {}, 'Make drink'), kbd('D')], () => this.on.drink(), { class: 'sushi-act', ariaLabel: 'Make drink' });
+    this.wipeBtn = glassButton([h('span', {}, 'Fresh fillet'), prompt('sushi.slice/wipe')], () => this.on.wipe(), { class: 'sushi-act', ariaLabel: 'Fresh fillet' });
+    this.drinkBtn = glassButton([h('span', {}, 'Make drink'), prompt('sushi.counter/bar')], () => this.on.drink(), { class: 'sushi-act', ariaLabel: 'Make drink' });
     this.drinkDone = h('span', { class: 'sushi-poured' }, 'Drink ready');
-    this.serveBtn = glassButton([h('span', {}, 'Serve'), kbd('Enter')], () => this.on.serve(), { variant: 'primary', class: 'sushi-serve', ariaLabel: 'Serve' });
+    this.serveBtn = glassButton([h('span', {}, 'Serve'), prompt('sushi.counter/serve')], () => this.on.serve(), { variant: 'primary', class: 'sushi-serve', ariaLabel: 'Serve' });
+    this.acts = h('div', { class: 'sushi-acts' }, h('div', { class: 'sushi-acts__side' }, this.wipeBtn, this.drinkBtn, this.drinkDone), this.serveBtn);
     this.tray = h('div', { class: 'sushi-tray' },
-      h('div', { class: 'sushi-work' }, say, this.groups.slice, this.groups.build, this.groups.finish),
-      this.groups.parts,
-      h('div', { class: 'sushi-acts' }, h('div', { class: 'sushi-acts__side' }, this.wipeBtn, this.drinkBtn, this.drinkDone), this.serveBtn));
+      h('div', { class: 'sushi-work' }, this.say, this.groups.slice, this.groups.build, this.groups.finish),
+      this.groups.parts, this.acts, this.counter);
 
     this.toast = h('div', { class: 'sushi-toast', role: 'status', 'aria-live': 'polite' });
     this.layer.append(this.rail, line, this.tray, this.toast);
@@ -203,7 +218,13 @@ export class SushiOverlay {
   private refit(): void {
     for (const row of this.layer.querySelectorAll<HTMLElement>('.sushi-fit')) fitRow(row);
     fitRow(this.rail);
+    this.fitTray();
+  }
+
+  private fitTray(): void {
     fitRow(this.tray);
+    this.tray.style.setProperty('--acts', `${this.acts.offsetWidth}px`);
+    for (const row of this.counter.children) fitRow(row as HTMLElement);
   }
 
   setTop(v: SushiTopView): void {
@@ -254,7 +275,13 @@ export class SushiOverlay {
   setTray(v: SushiTrayView): void {
     if (!this.trayChanged(JSON.stringify(v))) return;
     const { groups } = this;
-    this.setSay(v.say);
+    this.say.replaceChildren(v.pad ? swap([v.say], padHints(PAD_SAY[v.pad])) : v.say);
+    this.tray.classList.toggle('is-counter', !!v.counter);
+    this.tray.classList.toggle('is-slicing', v.mode === 'slice' && !v.counter);
+    const start: PadHint[] = v.counter?.start ? [['sushi.counter/start', v.counter.start]] : [];
+    this.counter.replaceChildren(
+      h('div', {}, ...padHints(v.mode === 'none' ? [] : [['sushi.counter/guestPrev'], ['sushi.counter/guestNext', 'Pick a guest'], ...start]), v.counter && !start.length ? h('span', {}, v.say) : null),
+      h('div', {}, ...padHints([['sushi.counter/wall', 'Your wall'], ['sushi.counter/trophies', 'Trophy Wall'], ['sushi.counter/closeUp', 'Close up']])));
     groups.slice.hidden = v.mode !== 'slice';
     groups.build.hidden = groups.parts.hidden = v.mode !== 'build';
     groups.finish.hidden = v.mode !== 'finish';
@@ -274,7 +301,7 @@ export class SushiOverlay {
     this.drinkDone.hidden = v.drink !== 'done';
     this.serveBtn.disabled = v.mode === 'none';
     this.serveBtn.classList.toggle('is-ready', v.ready);
-    fitRow(this.tray);
+    this.fitTray();
   }
 
   /** The wrong part hops out and drops back in its tray. */
@@ -306,6 +333,26 @@ export class SushiOverlay {
     const at = this.focused ? all.indexOf(this.focused) : -1;
     if (at < 0) this.focusNext();
     else all[(at + dir + all.length) % all.length].focus({ preventScroll: true });
+  }
+
+  /** The styles and parts, or the finishes: what the gamepad's ring walks over. Its other buttons do the rest of the tray. */
+  private get choices(): HTMLButtonElement[] {
+    const { build, finish, parts } = this.groups;
+    return !finish.hidden ? this.finishBtns : build.hidden || parts.hidden ? [] : [...this.styleBtns, ...this.partBtns];
+  }
+
+  /** Put the gamepad's ring on the plate's next choice, unless it is already on one. With `fresh`, wherever it is. */
+  focusChoice(fresh = false): void {
+    const all = this.choices, { focused } = this;
+    if (!all.length || (!fresh && focused && all.includes(focused))) return;
+    const styled = !this.groups.build.hidden && this.styleBtns.some((b) => b.getAttribute('aria-pressed') === 'true');
+    (styled ? this.partBtns[0] : all.find((b) => b.getAttribute('aria-pressed') === 'true') ?? all[0]).focus({ preventScroll: true });
+  }
+
+  moveChoice(dir: number): void {
+    this.focusChoice();
+    const all = this.choices, at = this.focused ? all.indexOf(this.focused) : -1;
+    if (at >= 0) all[(at + dir + all.length) % all.length].focus({ preventScroll: true });
   }
 
   /** Short message under the guests; 'warn' for mistakes, 'info' for guidance. */

@@ -7,6 +7,8 @@ import { state } from '../../state/GameState';
 import { countToward } from '../../systems/Trophies';
 import { audio } from '../../systems/AudioManager';
 import { BAR_ART, GLASS_AT, garnishIcon, paintGlass } from '../sushi/barArt';
+import { device, type ActionEvent } from '../actions';
+import { prompt, swap } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './barOverlay.css';
 
@@ -67,7 +69,7 @@ export class BarOverlay {
     this.canvas = h('canvas', { class: 'bar-art', width: String(BAR_ART.w), height: String(BAR_ART.h), 'aria-hidden': 'true' });
     this.ctx = this.canvas.getContext('2d')!;
 
-    this.pourBtn = glassButton([this.pourSwatch, h('span', { class: 'bar-pour__text' }, this.pourName, h('span', {}, 'Hold to pour')), h('kbd', { 'aria-hidden': 'true' }, 'Space')],
+    this.pourBtn = glassButton([this.pourSwatch, h('span', { class: 'bar-pour__text' }, this.pourName, h('span', {}, 'Hold to pour')), prompt('sushi.bar/pour')],
       () => undefined, { variant: 'primary', class: 'bar-pour', ariaLabel: 'Pour' });
     this.pourBtn.addEventListener('pointerdown', (e) => {
       if (e.button !== 0 || this.pointer !== null) return;
@@ -84,7 +86,7 @@ export class BarOverlay {
     // A long press on a touch screen would open the browser's menu and end the hold.
     this.pourBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    this.mixBtns = MIX_METHODS.map((m) => glassButton(m, () => this.tryMix(m), { variant: 'primary', class: 'bar-mix' }));
+    this.mixBtns = MIX_METHODS.map((m) => glassButton([m, prompt(m === 'Shake' ? 'sushi.bar/shake' : 'sushi.bar/stir')], () => this.tryMix(m), { variant: 'primary', class: 'bar-mix' }));
     this.mixRow = h('div', { class: 'bar-mixes' }, ...this.mixBtns);
     this.garnishBtns = BAR_GARNISHES.map((g) => {
       const b = h('button', { type: 'button', class: 'bar-garnish', 'aria-label': g }, h('img', { src: garnishIcon(g).toDataURL(), alt: '', draggable: 'false' }), h('span', {}, g));
@@ -92,8 +94,8 @@ export class BarOverlay {
       return b;
     });
     this.tray = h('div', { class: 'bar-tray', role: 'group', 'aria-label': 'Garnishes' }, ...this.garnishBtns);
-    this.doneRow = h('div', { class: 'bar-done' }, h('p', {}, this.tip, h('span', {}, 'tip')), glassButton('Done', () => this.close(), { variant: 'primary', class: 'bar-done__btn' }));
-    this.backBtn = glassButton(['Back to the counter', h('kbd', { 'aria-hidden': 'true' }, 'Esc')], () => this.close(), { class: 'bar-back', ariaLabel: 'Back to the counter' });
+    this.doneRow = h('div', { class: 'bar-done' }, h('p', {}, this.tip, h('span', {}, 'tip')), glassButton(['Done', prompt('sushi.bar/hand')], () => this.close(), { variant: 'primary', class: 'bar-done__btn' }));
+    this.backBtn = glassButton(['Back to the counter', prompt('sushi.bar/back')], () => this.close(), { class: 'bar-back', ariaLabel: 'Back to the counter' });
 
     this.sheet = h('div', { class: 'bar-sheet', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, this.canvas,
       h('div', { class: 'bar-head' }, h('div', { class: 'bar-order' }, this.title, this.zero), this.backBtn),
@@ -127,7 +129,7 @@ export class BarOverlay {
     this.zero.hidden = !mix.order.zeroProof;
     this.sheet.setAttribute('aria-label', `${guest}'s ${drinkName(mix.order)}`);
     this.refresh();
-    this.say(this.prompt());
+    this.say(...this.hints());
     this.fitArt();
     this.draw();
     this.layer.classList.add('is-open');
@@ -144,18 +146,38 @@ export class BarOverlay {
     this.on.closed();
   }
 
-  /** Keyboard, from the scene's onKey / onKeyUp. */
-  key(code: string, down: boolean): void {
+  /** The garnish under the ring, or -1. */
+  private get picked(): number { return this.garnishBtns.findIndex((b) => b === document.activeElement); }
+
+  /** The scene's actions while the bar is open. */
+  act(e: ActionEvent): void {
     if (!this.open) return;
-    const press = code === 'Space' || code === 'Enter';
-    if (!down) { if (press && this.pointer === null) this.stopPour(); return; }
-    if (code === 'Escape') { this.close(); return; }
-    if (!press) return;
-    const focused = document.activeElement;
-    // onKey cancels Space, so a focused button never gets its own click from it. Enter still does.
-    if (isMine(focused, this.layer) && focused !== this.pourBtn) { if (code === 'Space') focused.click(); return; }
-    if (this.step === 'pour') this.startPour();
-    else if (this.step === 'done') this.close();
+    if (!e.down) { if (e.id === 'pour' && this.pointer === null) this.stopPour(); return; }
+    switch (e.id) {
+      case 'back': this.close(); break;
+      case 'pour': {
+        const focused = document.activeElement;
+        // The browser presses a focused button for Enter, but Space never gets to it.
+        if (e.device === 'keys' && isMine(focused, this.layer) && focused !== this.pourBtn) { if (e.index === 0) focused.click(); break; }
+        if (this.step === 'pour') this.startPour();
+        else if (this.step === 'done' && e.device === 'keys') this.close();
+        break;
+      }
+      case 'shake': this.tryMix('Shake'); break;
+      case 'stir': this.tryMix('Stir'); break;
+      case 'garnishPrev': this.walk(-1); break;
+      case 'garnishNext': this.walk(1); break;
+      case 'hand':
+        if (this.step === 'garnish') this.tryGarnish(BAR_GARNISHES[Math.max(0, this.picked)]);
+        else if (this.step === 'done') this.close();
+        break;
+    }
+  }
+
+  private walk(dir: number): void {
+    if (this.step !== 'garnish') return;
+    const n = this.garnishBtns.length;
+    this.garnishBtns[(Math.max(0, this.picked) + dir + n) % n].focus({ preventScroll: true });
   }
 
   private startPour(): void {
@@ -171,7 +193,7 @@ export class BarOverlay {
     const { mix } = this;
     if (!mix?.pouring) return;
     this.level = mix.level;
-    if (mix.stop() === null) this.say(mix.level > 0 ? 'Not there yet. Keep pouring up to the line.' : this.prompt());
+    if (mix.stop() === null) this.say(...(mix.level > 0 ? ['Not there yet. Keep pouring up to the line.'] as [string] : this.hints()));
     else this.notice();
   }
 
@@ -210,6 +232,7 @@ export class BarOverlay {
         else audio.clink();
       }
     }
+    if (device.now === 'pad' && this.step === 'garnish' && this.picked < 0) this.garnishBtns[0].focus({ preventScroll: true });
     this.fitArt();
     this.draw();
   }
@@ -231,17 +254,27 @@ export class BarOverlay {
     if (mix.garnished && this.step !== 'done') { audio.clink(); audio.coin(); }
     this.wasMixing = mix.mixing;
     this.refresh();
-    this.say(this.prompt());
+    this.say(...this.hints());
   }
 
-  private prompt(): string {
+  /** What to do now, in the keyboard and mouse's words and, where they differ, the gamepad's. */
+  private hints(): [string, (string | Node)[]?] {
     const mix = this.mix!;
-    if (mix.step === 'pour') return this.scored ? 'Hold Pour again for the next part' : 'Hold Pour and let go on the line';
-    if (mix.step === 'mix') return mix.mixing ? DOING[mix.def.method] : 'Shake it or stir it?';
-    return mix.step === 'garnish' ? 'Pick the garnish from the tray' : 'Ready to serve';
+    if (mix.step === 'pour') {
+      const rt = prompt('sushi.bar/pour', { key: '', read: true });
+      return this.scored ? ['Hold Pour again for the next part', ['Hold ', rt, ' again for the next part']] : ['Hold Pour and let go on the line', ['Hold ', rt, ' and let go on the line']];
+    }
+    if (mix.step === 'mix') return [mix.mixing ? DOING[mix.def.method] : 'Shake it or stir it?'];
+    if (mix.step === 'done') return ['Ready to serve'];
+    const pad = (id: 'garnishPrev' | 'garnishNext' | 'hand') => prompt(`sushi.bar/${id}`, { key: '', read: true });
+    return ['Pick the garnish from the tray', [pad('garnishPrev'), pad('garnishNext'), ' Pick the garnish ', pad('hand'), ' Add']];
   }
 
-  private say(text: string): void { if (this.hint.textContent !== text) this.hint.textContent = text; }
+  private say(text: string, pad?: (string | Node)[]): void {
+    if (this.hint.dataset.says === text) return;
+    this.hint.dataset.says = text;
+    this.hint.replaceChildren(pad ? swap([text], pad) : text);
+  }
 
   private wobble(b: HTMLElement): void {
     b.classList.remove('is-wrong');

@@ -121,6 +121,21 @@
 .sushi-ui .sushi-tray > * { flex: none; }
 .sushi-ui .sushi-work { display: flex; flex-direction: column; gap: 0.4em; }
 .sushi-ui .sushi-say { font-size: 0.9em; font-weight: 600; white-space: nowrap; }
+.sushi-ui .sushi-say .swap__pad { gap: 0.8em; white-space: nowrap; }
+.sushi-ui .sushi-say .swap__keys { white-space: nowrap; }
+.sushi-ui .sushi-hint { display: inline-flex; align-items: center; gap: 0.3em; }
+.sushi-ui .sushi-hint.is-paired { margin-right: -0.6em; }
+/* The gamepad's buttons while it picks a guest lie over the work, which keeps its place and size. */
+.sushi-ui .sushi-counter {
+  position: absolute; left: 1em; right: calc(var(--acts, 0px) + 2em); top: 0; bottom: 0; visibility: hidden;
+  display: flex; flex-direction: column; justify-content: center; gap: 0.55em; font-size: 0.95em; font-weight: 600;
+}
+.sushi-ui .sushi-counter > div { display: flex; align-items: center; gap: 1.2em; min-height: 1.5em; white-space: nowrap; overflow: hidden; }
+.sushi-ui .sushi-counter > div > * { flex: none; }
+.pad-mode .sushi-ui .is-counter .sushi-counter { visibility: inherit; }
+/* These buttons do something else, or nothing, for now. */
+.pad-mode .sushi-ui .is-slicing .sushi-serve .swap__pad, .pad-mode .sushi-ui .is-counter .sushi-act:first-child .swap__pad { visibility: hidden; }
+.pad-mode .sushi-ui .is-counter .sushi-work, .pad-mode .sushi-ui .is-counter .sushi-parts { visibility: hidden; }
 .sushi-ui .sushi-row { display: flex; align-items: center; gap: 0.35em; }
 .sushi-ui .sushi-chip { font-size: 0.86em; padding: 0.4em 0.85em; border-radius: 0.5em; box-shadow: none; gap: 0.4em; }
 .sushi-ui .sushi-chip[aria-pressed='true'] { color: var(--basalt); border-color: var(--hinoki-light); background: linear-gradient(180deg, var(--hinoki-light), var(--hinoki)); }

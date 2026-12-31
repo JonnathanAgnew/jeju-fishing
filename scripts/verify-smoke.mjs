@@ -909,7 +909,7 @@ async function trophyWall({ page, shot }) {
   }
   await page.evaluate(() => document.activeElement.blur());
   const after = await night();
-  check(before === after, `Looking at the trophy wall changed the counter. Before: ${before} After: ${after}. ROOT CAUSE: input went through the card. FIX: SushiScene.busy() must count the open wall, and its onKey() must ask the wall first.`);
+  check(before === after, `Looking at the trophy wall changed the counter. Before: ${before} After: ${after}. ROOT CAUSE: input went through the card. FIX: SushiScene.busy() must count the open wall, and its sheet must take the controls (openSheet in trophyWallOverlay.ts).`);
 }
 
 /** v11 save: buy the restaurant and the bar, then slice, build and serve one perfect Nigiri with a zero-proof drink. */
