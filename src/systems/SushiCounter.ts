@@ -7,7 +7,7 @@ import { speciesById } from '../config/fishData';
 import { GUEST_NAMES } from '../config/guestNames';
 import { regularById, type RegularId } from '../config/regularsData';
 import {
-  CUTS, CUT_DEFS, FILLET, FINISHES, SLICE, SMALL_PLATE, STYLES, STYLE_PARTS, SUSHI, SUSHI_ACCURACY,
+  CUTS, CUT_DEFS, FILLET, FINISHES, SLICE, SMALL_PLATE, SMALL_PLATE_ID, STYLES, STYLE_PARTS, SUSHI, SUSHI_ACCURACY,
   type Cut, type Finish, type SushiPart, type SushiStyle,
 } from '../config/sushiData';
 import type { CaughtFish, GameState } from '../state/GameState';
@@ -327,7 +327,7 @@ export class SushiNight {
     const streak = order.kind === 'sushi' ? this.streak : 0;
     const fish = fishOn(order);
     const tier = fish[0].tier, craving = this.s.craves(fish[0]), list = sushiListPrice(order);
-    const species = order.kind === 'sushi' ? order.fish.species : 'small-plate';
+    const species = order.kind === 'sushi' ? order.fish.species : SMALL_PLATE_ID;
     const { base, pay, streakBonus } = platePay({ species, listPrice: list, acc, craving, streak, tightPack: opts.tightPack, crispy: false });
     const drink = pay > 0 && this.lastPlate(seat) ? this.drinks[seat]?.tip ?? 0 : 0;
     const listOf = (f: CaughtFish) => speciesById(f.species).price * (order.kind === 'sushi' ? SUSHI.priceFactor : 1);

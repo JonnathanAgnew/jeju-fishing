@@ -4,7 +4,7 @@ import type { FishTier } from './fishData';
 
 export const SUSHI = {
   name: 'Pier Sunset Restaurant',
-  cost: 6000,
+  cost: 7000,
   /** Star rating needed on the day you buy it. A rating that falls later changes nothing. */
   minRating: 4,
   /** A sushi plate sells for the fish's list price times this, before craving and accuracy. */
@@ -59,3 +59,6 @@ export const FINISH_COLORS: Record<Finish, number> = { Soy: 0x5a2c18, Yuzu: 0xf4
 
 /** Accuracy = weighted sum, slices counted by their average. */
 export const SUSHI_ACCURACY = { slices: 0.5, style: 0.3, finish: 0.2 };
+
+/** What a small plate is served as, in place of one species. It always counts as 100% accurate. */
+export const SMALL_PLATE_ID = 'small-plate';

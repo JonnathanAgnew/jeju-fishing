@@ -7,6 +7,7 @@ import type { Award } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { fromRows } from './art';
 import { stickerTexture } from './stickers';
+import { badgeTexture } from './trophies/plaqueArt';
 import { portraitCanvas } from './regulars/regularArt';
 import { money } from './widgets';
 import { h, mountSceneUi } from './dom/UiOverlay';
@@ -100,7 +101,8 @@ function runnerFor(scene: Phaser.Scene): Runner {
 
 /** Queue award toasts on `scene`. Non-blocking: returns immediately; slips play one after another. */
 export function showAwards(scene: Phaser.Scene, awards: Award[]): void {
-  if (!awards.length || (!scene.sys.isActive() && !scene.sys.isPaused())) return;
+  // A scene still inside create() isn't active yet, and may ask all the same.
+  if (!awards.length || scene.sys.settings.status >= Phaser.Scenes.SHUTDOWN) return;
   const r = runnerFor(scene);
   r.queue.push(...awards);
   if (!r.busy) next(scene, r);
@@ -113,7 +115,8 @@ function next(scene: Phaser.Scene, r: Runner): void {
   const icon = iconFor(a);
   const el = build(scene, a, icon);
   r.current = el;
-  if (isBig(icon)) audio.perfect(); else audio.coin();
+  if (!a.trophy?.quiet) { if (isBig(icon)) audio.perfect(); else audio.coin(); }
+  a.shown?.();
   // Timed on the scene clock, so a toast waits while the game is paused.
   r.timer = scene.time.delayedCall(HOLD_MS, () => {
     r.timer = null;
@@ -134,10 +137,10 @@ function build(scene: Phaser.Scene, a: Award, icon: BadgeIcon): HTMLElement {
     const key = scene.scene.key;
     r.layer = mountSceneUi(scene, key === 'Cooking' || key === 'NightSummary' ? 'ember' : 'nautical', 'award-ui');
   }
-  const { key } = badgeIconTexture(scene, icon, 26);
-  const label = a.regular ? 'Closer friends' : icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
+  const key = a.trophy ? badgeTexture(scene, a.trophy.group) : badgeIconTexture(scene, icon, 26).key;
+  const label = a.trophy ? a.trophy.label : a.regular ? 'Closer friends' : icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
   const img = h('img', { class: 'award-ico', alt: '', src: a.regular ? portraitCanvas(a.regular).toDataURL() : scene.textures.getBase64(key) });
-  const el = h('div', { class: `glass award ${icon.kind === 'sticker' ? 'award--teal' : ''}`.trim(), role: 'status' },
+  const el = h('div', { class: `glass award ${a.trophy ? 'award--trophy' : icon.kind === 'sticker' ? 'award--teal' : ''}`.trim(), role: 'status' },
     h('div', { class: 'award-well' }, img),
     h('div', { class: 'award-text' },
       h('div', { class: 'award-label' }, label),

@@ -9,10 +9,10 @@ import type { PhaserView } from '../backdrop';
 import { box, columns, contactShadow, darkWood, deck, flat, hexGrid, lightRig, lit, piling, rigWater, setRim, U, wire } from '../kit3d';
 import { Boat, type Cat, type Fisher, ScreenSet } from './base';
 
-export type PierState =
+export type PierState = { /** Paper lanterns along the pier. */ lanterns?: boolean } & (
   | { mode: 'avatar'; avatar: AvatarSettings }
   | { mode: 'cat'; cat: CatCosmetics }
-  | { mode: 'boat'; boat: BoatLook; avatar: AvatarSettings; /** Phaser px per art pixel, as in the 2D preview. */ zoom: number };
+  | { mode: 'boat'; boat: BoatLook; avatar: AvatarSettings; /** Phaser px per art pixel, as in the 2D preview. */ zoom: number });
 
 const DY = 1.25; // deck height above the water
 
@@ -68,6 +68,10 @@ export class PierSet extends ScreenSet<PierState> {
     const p = (x: number) => new THREE.Vector3(x, DY + 0.5, back - 0.1);
     for (const [a, b] of [[-3.4, 1.75], [1.75, 6.9]]) { const w = wire(p(a), p(b), 0.3); (w.mesh.material as THREE.MeshBasicMaterial).color.set(0xb08a5c); w.mesh.castShadow = true; w.mesh.scale.setScalar(1); this.scene.add(w.mesh); }
 
+    if (s.lanterns) {
+      for (const x of [-3.4, 6.9]) this.pole(x, back - 0.1, 3, DY);
+      this.paper([-3.4, DY + 3, back - 0.1], [6.9, DY + 3, back - 0.1], 11, 0.7, 0.62);
+    }
     if (s.mode === 'avatar') {
       this.lampPost(1.35, DY, -0.85, 3.05, 7, -0.55);
       this.crate(-1.05, DY, -0.75, 0.62, 0.2); this.float(-1.02, DY + 0.53, -0.74, 0xf39a2b, 0.17); this.float(-0.7, DY, -0.4, 0xe0402a, 0.17);
@@ -95,6 +99,7 @@ export class PierSet extends ScreenSet<PierState> {
     this.lampPost(-2.5, DY, -3.4, 3.3, 12, 0.6);
     const mast = box(0.18, 3.3, 0.18, darkWood([0.2, 1]), -8.4, DY + 1.65, -3.4), w = wire(new THREE.Vector3(-8.4, DY + 3.3, -3.4), new THREE.Vector3(-2.5, DY + 3.25, -3.4), 0.6);
     this.scene.add(mast, w.mesh);
+    if (s.lanterns) { this.pole(-13.6, -3.4, 3.3, DY); this.paper([-13.6, DY + 3.3, -5.6], [-2.4, DY + 3, -5.6], 9, 0.7); this.paper([-13.6, DY + 3.3, -3.4], [-8.4, DY + 3.3, -3.4], 4, 0.4); this.pole(-13.6, -5.6, 3.3, DY); this.pole(-2.4, -5.6, 3, DY); }
     for (const [i, k] of [0.2, 0.42, 0.64, 0.86].entries()) { const at = w.at(k); this.lamp(at.x, at.y, at.z, i === 1 ? 8 : 0); }
     this.crate(-4.6, DY, -5, 1, 0.1); this.crate(-3.7, DY, -5.2, 0.8, 0.3); this.float(-6.4, DY, -4, 0xf39a2b); this.float(-6.9, DY, -4.4, 0xe0402a); this.ropeCoil(-3.4, DY, -3.7);
     this.gull(-5.4, DY + 0.7, -3.1, 1.1);

@@ -8,9 +8,11 @@
 // Sora, one visit from Family, gets their favorite at the truck beside a Trending Fish, and the wall is read there and at the grill.
 // On the first festival day it lands a festival fish and serves a platter dish by dish, then checks platter tickets everywhere.
 // On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
+// A save that has sailed plays a golden day: the Harbor's late light and its three keepsakes, a day with no clock, and a wish granted at night.
 // On the first tournament day it wins a volleyball rally by real keys, then the title, and a paid match the day after.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
+// On a v17 save it gets the trophies that save proves in one note, reads the shelf, and wins more on a five-star night.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -28,6 +30,7 @@ const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
 const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 const SAVE_V14 = JSON.parse(readFileSync('tests/fixtures/save-v14.json', 'utf8'));
+const SAVE_V17 = JSON.parse(readFileSync('tests/fixtures/save-v17.json', 'utf8'));
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
 /** Day 13 has no festival, so four fish are four single guests. */
 const SAVE_QUIET_DAY = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 13 });
@@ -40,6 +43,11 @@ const SAVE_VOLLEY = JSON.stringify({ ...JSON.parse(readFileSync('tests/fixtures/
 /** The first Summer Surf Festival. */
 const SURF_DAY = 20;
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
+/** Home from the voyage with money for the keepsakes, and Ha-neul's card asking for tonight at the Beach Grill. */
+const SAVE_SAILED = JSON.stringify({
+  ...SAVE_V12, version: 20, day: 64, money: 12400, boatLevel: 6, rodLevel: 6, rivalsPassed: [0, 1, 2, 3], truckOwned: true, sushiOwned: true, tonightLocation: 'grill', oldBox: 'sailed', resumeAt: 'harbor',
+  postcards: { day: 64, wish: 'haneul-grill', granted: false, album: [{ id: 'bora-cat', day: 58 }] },
+});
 /** Sora is one visit from Family and next in line, everything Sora loves is known, and the Food Truck is freshly painted Coral Red (0xe0503a). */
 const TRUCK_PIXELS = 128 * 64;
 const SAVE_REGULARS = JSON.stringify({
@@ -419,6 +427,8 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await scene('UpgradeShop');
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.truckOwned, s.tonightLocation, s.shrimpStock]; });
   check(JSON.stringify(before) === '[14,1912,false,"grill",6]', `The v8 save came back as [day, money, truck, tonight, shrimp] = ${JSON.stringify(before)}, expected [14,1912,false,"grill",6].`);
+  // The old save can't afford both the truck and the station.
+  await page.evaluate(() => { globalThis.__state.money = 2212; });
   await click(/Buy Food Truck/);
   await storyShot({ page, shot }, 'story-listing', 5.4);
   await scene('TruckStudio'); // nobody pressed Skip: it plays to its end
@@ -767,7 +777,9 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await scene('Title');
   await click(/Continue/);
   await scene('UpgradeShop');
-  const before = await page.evaluate(() => JSON.stringify(globalThis.__state.toSave()));
+  // Everything but the count behind the "Say cheese" trophy.
+  const run = () => page.evaluate(() => { const s = globalThis.__state.toSave(), { photos, ...counts } = s.trophyCounts; return [photos, JSON.stringify({ ...s, trophyCounts: counts })]; });
+  const [, before] = await run();
 
   await camera();
   await page.keyboard.press('=');
@@ -780,7 +792,9 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await take();
   await named('jeju-day-13-2.png');
   await click('Done');
-  check(await page.evaluate(() => JSON.stringify(globalThis.__state.toSave())) === before, 'Taking photos changed the game.');
+  const [taken, after] = await run();
+  check(after === before, 'Taking photos changed the game.');
+  check(taken === 2, `Two photos were counted as ${taken}.`);
 
   await click(/Serve tonight at Beach Grill/);
   await page.locator('.head-out').click();
@@ -830,7 +844,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await click('Pause (Esc or P)');
   await click('Fish Journal');
   await scene('FishJournal');
-  await page.keyboard.press('6');
+  await page.keyboard.press('7');
   await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
   const captions = await page.locator('.album-photo').allInnerTexts();
   check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
@@ -838,7 +852,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
   check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
   const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
-  check(tabs.length === 6 && tabs.every((w) => w <= 34), `A Logbook tab's label fills its 38 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
+  check(tabs.length === 7 && tabs.every((w) => w <= 30), `A Logbook tab's label fills its 32 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
   await shot('photo-album');
   await page.locator('.album-photo').first().focus();
   await page.keyboard.press('Space');
@@ -911,6 +925,8 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await paintTruck({ page, scene, click });
   await exact('Leave');
   await scene('UpgradeShop');
+  // The old save can't afford both the restaurant and the bar.
+  await page.evaluate(() => { globalThis.__state.money = 8450; });
   await click(/Buy Pier Sunset Restaurant/);
   await storyShot({ page, shot }, 'story-ribbon', 5.7);
   await click('Skip');
@@ -1215,7 +1231,7 @@ async function regularsJourney({ page, scene, shot, click, url }) {
 
 /** Spec 04: the shut box on Day 1, then on a finished save the open box, the crossing (quit partway and skipped), the cove and home. */
 async function boxJourney({ page, scene, shot, click, url }) {
-  const SECRET = /palawan|\bretire\b|retirement|20 feb 2020/i; // whole word: Captain Moon is a "Retired ferry captain"
+  const SECRET = /palawan|\bretire\b|retirement|20 feb 2020|golden years|without a clock/i; // whole word: Captain Moon is a "Retired ferry captain"
   const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2?)$/.test(f)), holds = files.filter((f) => /\.(js|css)$/.test(f) && SECRET.test(readFileSync(`dist/assets/${f}`, 'utf8')));
   const named = files.filter((f) => /palawan|retire|cove|voyage|crossing|ending|tackle|polaroid/i.test(f));
   check(holds.length > 0, 'No built file holds the ending, so this check proves nothing. FIX: update SECRET to match the text in src/config/endingData.ts.');
@@ -1375,6 +1391,102 @@ async function boxJourney({ page, scene, shot, click, url }) {
   check(progress(home) === progress(before), 'Coming home changed something besides the box and where Continue picks up.');
   await click(/^Head out/);
   await scene('Fishing');
+}
+
+/** Spec 10: the Harbor after the voyage, its keepsakes, a day with no clock and a night that grants a postcard's wish. */
+async function goldenJourney({ page, scene, shot, click, url }) {
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jeju-fishing-save-v1')));
+  await page.goto(url);
+  await scene('Title');
+  await page.locator('.menu .tiny-sun').waitFor();
+  await page.waitForTimeout(400);
+  await shot('golden-title');
+  await click(/^Continue/);
+  await scene('UpgradeShop');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('UpgradeShop').children.list.some((o) => o.texture?.key === 'harbor-dock-bg-late'));
+  await click('Keepsakes');
+  for (const price of ['$5,000', '$2,000', '$3,000']) await page.locator('.ks-buy', { hasText: price }).click();
+  const after = await saved();
+  check(after.money === 2400 && Object.values(after.keepsakes).every(Boolean), `Buying the keepsakes left $${after.money} and ${JSON.stringify(after.keepsakes)}, expected $2400 and all three.`);
+  await page.waitForTimeout(300);
+  await shot('golden-keepsakes');
+  await page.keyboard.press('Escape');
+  check(await page.locator('.ks-scrim').isHidden(), 'Escape left the keepsakes sheet open.');
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const over = await page.evaluate(() => document.querySelector('.ks-open').getBoundingClientRect().right > document.querySelector('.head-out').getBoundingClientRect().left);
+    check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap in keepShop.css.`);
+  }
+  await page.waitForTimeout(600);
+  // Nothing in front of the window: the dock is drawn at 480 units across the canvas, and the cards are HTML over it.
+  const hidden = await page.evaluate(() => {
+    const c = globalThis.__game.canvas.getBoundingClientRect(), at = (x, y) => document.elementFromPoint(c.left + (x / 480) * c.width, c.top + (y / 270) * c.height);
+    return [[204, 111], [222, 111], [204, 124], [222, 124]].filter(([x, y]) => at(x, y)?.closest('.glass'));
+  });
+  check(!hidden.length, `A Harbor card covers the boathouse window at ${JSON.stringify(hidden)}. ROOT CAUSE: a card grew. FIX: keep the cat card above PANE in src/ui/ending/evening.ts.`);
+  await shot('golden-harbor');
+
+  await click(/^Head out/);
+  await scene('Transition');
+  await page.waitForTimeout(500);
+  await shot('golden-morning');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.locator('.pc-today').waitFor();
+  await page.waitForTimeout(500);
+  const paper = await page.evaluate(() => { const r = document.querySelector('.gazette').getBoundingClientRect(); return [Math.round(r.top), Math.round(innerHeight - r.bottom)]; });
+  check(Math.min(...paper) >= 0, `The Gazette runs off the screen: ${paper} px left above and below. ROOT CAUSE: the postcard made it taller. FIX: fit() in src/ui/ending/paper.ts.`);
+  await click('Album');
+  check(await page.locator('.pc-card').count() === 1, 'The album does not show the one card kept.');
+  await shot('golden-album');
+  await page.keyboard.press('Escape');
+  check(await page.locator('.pc-album').count() === 0, 'Escape left the album open.');
+  await page.keyboard.press('KeyT');
+  await page.waitForTimeout(300);
+  await shot('golden-gazette');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await page.waitForTimeout(400);
+  await shot('golden-slow-tide');
+  // Four minutes of play, well past the longest day.
+  const sea = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing');
+    let now = s.time.now;
+    for (let i = 0; i < 240 * 20; i++) s.sys.step(now += 50, 50);
+    return { mode: s.mode, atSea: Math.round(s.sea.atSea), clock: document.querySelector('.fh-clock').getClientRects().length, end: document.querySelector('.fh-end').textContent, wish: document.querySelector('.fh-wish').textContent };
+  });
+  check(sea.mode === 'ready' && sea.atSea >= 239 && sea.clock === 0 && sea.end === 'End day' && sea.wish.startsWith('Ha-neul'), `Slow tide after four minutes: ${JSON.stringify(sea)}, expected a day still going, with no clock, an End day button and the wish.`);
+  await page.evaluate(() => { const s = globalThis.__state; s.specialOrders.orders = []; s.caught = []; for (const id of ['sardine', 'anchovy', 'croaker']) s.addCatch(id); });
+  await click('End day');
+
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.some(Boolean));
+  await page.locator('.cook-ticket:not([hidden])').first().click({ position: { x: 20, y: 40 } });
+  await page.waitForFunction(() => {
+    const s = globalThis.__game.scene.getScene('Cooking'), slot = s.grill.slots[0], order = s.seats[slot.seat]?.order;
+    if (!order || !slot.fish) return false;
+    order.doneness = 'Well-Blackened';
+    Object.assign(slot, { cook: 72, seasoning: order.seasoning, topping: order.topping });
+    s.grill.temp = 35;
+    return true;
+  });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => globalThis.__state.served.length === 1);
+  await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').finish());
+  await scene('NightSummary');
+  await page.locator('.nt-fact').waitFor();
+  const { postcards, day } = await saved();
+  check(day === 65 && postcards.granted && postcards.album.length === 2, `After a night at the grill the save has day ${day} and ${JSON.stringify(postcards)}, expected day 65 and Ha-neul's card in the album.`);
+  await page.waitForTimeout(1000);
+  await shot('golden-night');
+  await click('Visit the shop');
+  await scene('UpgradeShop');
 }
 
 /** True once a plate has landed at the truck and its rating, tips and any award are off the screen. */
@@ -1642,6 +1754,9 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   // Closing up after at least one plate ends the festival with a last show over the Night Summary.
   await page.evaluate((truck) => { const m = globalThis.__game.scene; Object.assign(globalThis.__state, truck); m.stop('Sushi'); m.start('NightSummary'); }, night);
   await scene('NightSummary');
+  // Tonight's trophy notes come first and can outlast the show, so the picture is of one more round.
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('NightSummary').fireworks.sky.t > 0.3 && !document.querySelector('.award'), null, { timeout: 60000 });
+  await page.evaluate(() => globalThis.__game.scene.getScene('NightSummary').fireworks.launch());
   // The panels are in and the total has counted up (0.9 s) before the picture.
   await page.waitForFunction(() => {
     const { sky } = globalThis.__game.scene.getScene('NightSummary').fireworks;
@@ -1655,17 +1770,33 @@ async function festivalJourney({ page, scene, shot, click, url }) {
 
 /** Every platter ticket keeps its text and dishes inside, at every UI Scale, in this computer's font and in a wider one. */
 async function platterFits(page, ticket, file) {
+  // The longest name, the most dishes and the ×2 tag for a craved fish, whoever came tonight and whatever they ordered.
+  await page.evaluate(() => {
+    globalThis.__state.craves = () => true;
+    const s = globalThis.__game.scene.getScenes(true).find((o) => o.night?.seats ?? o.seats);
+    for (const g of s.night?.seats ?? s.seats) if (g?.platter) g.name = 'Captain Moon';
+  });
+  await page.waitForFunction((sel) => [...document.querySelectorAll(`${sel}:not([hidden])`)].some((t) => t.textContent.includes('Captain Moon') && t.textContent.includes('×2')), ticket);
+  await page.evaluate((sel) => {
+    for (const p of document.querySelectorAll(`${sel}:not([hidden]) .platter`)) while (p.children.length < 3) p.append(Object.assign(p.children[0].cloneNode(true), { title: 'extra' }));
+  }, ticket);
+  let wideFont = null;
   for (let i = 0; i < UI_SCALES * 2; i++) {
     const wide = i >= UI_SCALES;
-    if (i === UI_SCALES) await page.addStyleTag({ content: `${ticket} { letter-spacing: 0.08em; }` });
+    if (i === UI_SCALES) wideFont = await page.addStyleTag({ content: `${ticket}, ${ticket} * { font-family: 'DejaVu Sans', sans-serif !important; letter-spacing: 0.08em; }` });
     await nextUiScale(page);
     const bad = [...await cutOff(page, `${ticket}:not([hidden]) *`), ...await page.evaluate((sel) => [...document.querySelectorAll(`${sel}:not([hidden])`)].flatMap((t) => {
       const box = t.getBoundingClientRect(), chips = [...t.querySelectorAll('.platter__dish')].map((c) => c.getBoundingClientRect());
-      return chips.some((c) => c.left < box.left || c.right > box.right || c.top < box.top || c.bottom > box.bottom) ? [`dishes outside "${t.innerText.replace(/\s+/g, ' ')}"`] : [];
+      const platter = t.querySelector('.platter');
+      return platter?.scrollWidth > platter?.clientWidth || chips.some((c) => c.left < box.left || c.right > box.right || c.top < box.top || c.bottom > box.bottom) ? [`dishes outside "${t.innerText.replace(/\s+/g, ' ')}"`] : [];
     }), ticket)];
-    check(!bad.length, `A platter ticket doesn't fit at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(bad)}. ROOT CAUSE: the dishes leave too little room on the ticket's top line. FIX: shorten that line for platters in ${file}.ts.`);
+    check(!bad.length, `A platter ticket doesn't fit at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(bad)}. ROOT CAUSE: the dishes leave too little room on the ticket's top line. FIX: let the dishes narrow in platterChips.css, or shorten that line in ${file}.ts.`);
   }
-  await page.addStyleTag({ content: `${ticket} { letter-spacing: normal !important; }` });
+  await wideFont.evaluate((tag) => tag.remove());
+  await page.evaluate(() => {
+    delete globalThis.__state.craves;
+    document.querySelectorAll('.platter__dish[title="extra"]').forEach((d) => d.remove());
+  });
 }
 
 /** A truck the player painted: coral over canola, tea green and navy, with its rust sanded off. Only rows 11 to 55 are truck, so navy covers five of them. */
@@ -1829,6 +1960,76 @@ async function catJourney({ page, scene, shot, click, url }) {
   await doing('Cooking', ['chase'], 0.35, 'cat-laser-grill');
 }
 
+/** Spec 10, part 2: an older save's one note, the Trophies tab, and a trophy's note at the Night Summary. */
+async function trophyJourney({ page, scene, shot, click, url }) {
+  const notes = page.locator('.award--trophy');
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await notes.waitFor();
+  check(/\d+ trophies already earned/.test(await notes.innerText()) && await notes.count() === 1, `The older save's note says ${JSON.stringify(await notes.allInnerTexts())}.`);
+  await notes.waitFor({ state: 'detached' });
+  check(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('jeju-fishing-save-v1')); return s.version === 20 && Object.keys(s.trophies).length > 0; }), 'The trophies an older save was given are not in the save, so the note would come again. FIX: save in continueGame() in TitleScene.ts.');
+
+  await page.evaluate(() => {
+    const s = globalThis.__state;
+    Object.assign(s.trophyCounts, { flips: 11, packedNights: 6, pours: 25, petDays: 4, weather: ['fog', 'squall'], trending: 7, photos: 9 });
+    s.starStreak = s.bestStarStreak = 2;
+  });
+  await click('Journal');
+  await scene('FishJournal');
+  await page.keyboard.press('6');
+  await page.waitForTimeout(300);
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown']) await page.keyboard.press(key);
+  // Every line keeps to its plaque however wide the device's serif font is.
+  const wide = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('FishJournal');
+    return s.plaques.flatMap(({ x, y }) => s.page.filter((o) => o.type === 'Text' && o.x > x && o.x < x + 93 && o.y > y && o.y < y + 20 && o.x + o.displayWidth > x + 91).map((o) => o.text));
+  });
+  check(!wide.length, `Words run off their plaques: ${JSON.stringify(wide)}. FIX: fit() in FishJournalScene.ts.`);
+  await page.mouse.move(640, 715);
+  await shot('logbook-trophies');
+  await page.keyboard.press('Escape');
+  await scene('UpgradeShop');
+
+  await page.evaluate(() => {
+    const s = globalThis.__state, plate = (species, tier, payout) => ({ species, tier, payout, accuracy: 1, craving: false, doneness: 'Medium', targetDoneness: 'Medium', streak: 1 });
+    s.startDay();
+    s.served = [plate('sardine', 1, 9), plate('red-tilefish', 2, 24), plate('sea-bream', 3, 60)];
+    s.ledger.fishSold = s.served.map((p) => ({ speciesId: p.species, name: { sardine: 'Sardine', 'red-tilefish': 'Red Tilefish', 'sea-bream': 'Red Sea Bream' }[p.species], count: 1, baseEarned: p.payout }));
+    globalThis.__game.scene.getScene('UpgradeShop').scene.start('NightSummary');
+  });
+  await scene('NightSummary');
+  await page.locator('.award--teal').waitFor(); // tonight also passes a rival, and that note comes first
+  await notes.waitFor();
+  await page.waitForTimeout(350);
+  check(await page.locator('.award').count() === 1, 'Two notes are up at the Night Summary at once.');
+  // At every UI Scale, and again in a font as wide as the ones on GitHub's runner. The scene stands still, so the note stays up.
+  const over = await page.evaluate(() => {
+    globalThis.__game.scene.getScene('NightSummary').time.paused = true;
+    const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale'), out = [], wideFont = document.createElement('style');
+    wideFont.textContent = '.award-ui *, .night-ui * { letter-spacing: 0.08em; }';
+    for (const wider of [false, true]) {
+      if (wider) document.head.append(wideFont);
+      for (const k of [0.425, 0.85, 1.02, 1.275]) {
+        ui.style.setProperty('--ui-scale', String(k));
+        const el = document.querySelector('.award-ui .award'), n = el.getBoundingClientRect();
+        if (el.scrollWidth > el.clientWidth + 1) out.push(`words cut at ${k}${wider ? ' wide' : ''}`);
+        for (const card of document.querySelectorAll('.nt-card')) { const c = card.getBoundingClientRect(); if (n.left < c.right && n.right > c.left && n.top < c.bottom && n.bottom > c.top) out.push(`${card.className} at ${k}${wider ? ' wide' : ''}`); }
+      }
+    }
+    wideFont.remove();
+    ui.style.setProperty('--ui-scale', was);
+    return out;
+  });
+  check(!over.length, `The trophy note covers a card at the Night Summary: ${JSON.stringify(over)}. FIX: its width in awards.css.`);
+  await shot('trophy-toast');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('NightSummary').time.paused = false; });
+  const first = await notes.innerText();
+  await page.waitForFunction((was) => { const all = document.querySelectorAll('.award--trophy'); return all.length === 1 && all[0].innerText !== was; }, first);
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1842,7 +2043,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

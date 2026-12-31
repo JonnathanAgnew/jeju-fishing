@@ -1,0 +1,27 @@
+.keepshop-ui .ks-scrim { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(var(--shadow-tint), 0.45); }
+.keepshop-ui .ks-scrim[hidden] { display: none; }
+/* The type is capped so the sheet fits the frame at every UI Scale. */
+.keepshop-ui .ks-sheet {
+  font-size: min(1em, 3.3cqh, 2cqw); width: 46em; padding: 1.1em 1.3em 1.2em; border-radius: 1.3em; outline: none;
+  display: flex; flex-direction: column; gap: 0.9em;
+  background: linear-gradient(180deg, rgba(255, 214, 130, 0.2), rgba(255, 255, 255, 0.02) 45%), rgba(44, 30, 34, 0.9);
+  animation: pop-in 180ms ease-out both;
+}
+.keepshop-ui header { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; }
+.keepshop-ui h2 { margin: 0; font-weight: 700; font-size: 1.45em; line-height: 1.15; }
+.keepshop-ui .ks-jar { font-weight: 700; color: #ffd98a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.keepshop-ui .ks-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9em; }
+.keepshop-ui .ks-item { display: flex; flex-direction: column; gap: 0.35em; padding: 0.7em; border-radius: 0.9em; background: rgba(255, 236, 200, 0.08); border: 1px solid rgba(255, 220, 160, 0.22); }
+.keepshop-ui .ks-art { height: 7.4em; border-radius: 0.5em; display: grid; place-items: center; overflow: hidden; background: linear-gradient(180deg, #a07690, #efb05e 58%, #ffe79a 72%, #c7825f 73%, #755470); }
+.keepshop-ui .ks-art canvas { image-rendering: pixelated; max-width: 94%; height: auto; }
+.keepshop-ui .ks-item--trim canvas { width: 94%; }
+.keepshop-ui .ks-item--hat canvas { height: 92%; width: auto; }
+.keepshop-ui .ks-item--lanterns canvas { width: 100%; max-width: none; }
+.keepshop-ui h3 { margin: 0.2em 0 0; font-size: 1.12em; line-height: 1.15; }
+.keepshop-ui .ks-item p { margin: 0; font-size: 0.92em; line-height: 1.3; color: var(--glass-text-soft); text-wrap: pretty; }
+.keepshop-ui .ks-buy { margin-top: auto; width: 100%; }
+.keepshop-ui .ks-item .ks-short { text-align: center; color: #ffc6a0; }
+.keepshop-ui .ks-done { align-self: center; }
+@media (prefers-reduced-motion: reduce) { .keepshop-ui .ks-sheet { animation: none; } }
+/* One more button than the row was set for. */
+.shop-ui .shop-nav:has(.ks-open) { font-size: min(1em, 1.48cqw); }

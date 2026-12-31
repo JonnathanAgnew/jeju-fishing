@@ -137,7 +137,7 @@ Where sections disagree, the newest one wins, and the code wins over all of them
 
 ## v0.7 Alpha, Pass 1 (built): Beach Grill tiers
 - **Save format v7:** `state.grillLevel` (1-3, getter `state.grill`). Older saves start on Lv.1.
-- **`GRILL_UPGRADES`** (`upgradeData.ts`): Portable Camping Grill (free, 1 slot), Backyard Kettle Grill ($100, 2 slots), Beachfront Charcoal Station ($300, 3 slots). A tier only changes the slot count and the art: heat, lid, fan, flip, seasoning, prep and payout rules are identical, and up to 3 guests are still seated.
+- **`GRILL_UPGRADES`** (`upgradeData.ts`): Portable Camping Grill (free, 1 slot), Backyard Kettle Grill ($70, 2 slots), Beachfront Charcoal Station ($300, 3 slots). A tier only changes the slot count and the art: heat, lid, fan, flip, seasoning, prep and payout rules are identical, and up to 3 guests are still seated.
 - **Grill scene:** `GrillMinigame(slotCount)`; slot positions, props and art per tier live in `src/ui/cooking/grillTierArt.ts` (`GRILL_LAYOUTS`, `makeGrillTierArt`). Never hard-code 3 slots.
 - **Harbor:** the Beach Grill card sits under the Boat card; `fitColumn()` in `shopOverlay.ts` sizes that column. Preview art in `src/ui/shop/grillPreview.ts`.
 
@@ -188,7 +188,7 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Save format v9:** `truckOwned`, `tonightLocation`, `shrimpStock`, `hasSmoothieStation`. v8 saves stock the pantry from
   `crabTraps.shrimpLogged` (up to 30); `fromSave` opens at the Beach Grill unless the truck is owned. Hauls keep selling shrimp and
   also stock the pantry (`sellHaul`).
-- **Harbor:** the Locations strip buys the truck ($1,500) and the Smoothie Station ($250) and picks tonight's location
+- **Harbor:** the Locations strip buys the truck ($1,800) and the Smoothie Station ($250) and picks tonight's location
   (`fitStrip()` in `shopOverlay.ts` keeps it inside the view at every UI Scale). Evening Transition drives to the parked truck when
   `next` is `FoodTruck`.
 - **Scene** `FoodTruckScene` (key `FoodTruck`): the view from inside the kitchen through the serving window. Layout shared by the 2D
@@ -353,6 +353,32 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **One beach:** `render3d/screens/volley.ts` reuses spec 06's set. Phaser draws the players, ball, shadow and ring in 2D and 3D. The trophy and the
   banner at the Harbor come from `ui/volleyball/harborCup.ts` for both.
 - **Save format v19:** `volleyball` (last paid day, best stars, titles, chosen ball, bracket). The balls you own follow from the titles.
+
+## Spec 10: trophies
+- **Rules:** `systems/Trophies.ts`, names and goals in `config/trophyData.ts`. `HAVE` reads each trophy's progress from the save, so `trophyCounts` holds only
+  what nothing else keeps. `checkTrophies()` is the one way to win: the Night Summary calls it through `settleTrophyNight()`, and the Logbook as it opens.
+- **Counting:** flips in `CookingScene.doFlip()`, pours in `barOverlay.ts`, the cat in `catPlay.ts`, photos in `photoMode.ts`, weather in `FishingScene.endFight()`.
+  Everything about a whole night (stars, streak, Fresh-Packed, Golden Batch, Trending Fish, platters) is read from the night's receipt in one place.
+- **Five-star nights** go by the stars as shown, to one decimal: 4.8 with 3 plates or more.
+- **Notes:** `ui/trophies/trophyNotes.ts`, in the award toasts' queue. A won trophy sits in `trophyCounts.waiting` until its note comes up at the Night Summary, so
+  leaving early loses none. An older save is told once, at the Harbor or on the morning's briefing.
+- **"Odd jobs"** counts `sideActivityDays`, and a test keeps that list equal to `pierActivities()`. A new side game needs both, and then counts by itself.
+- **The shelf** is Phaser, like the Logbook's other pages: `trophySpread()` with plaques from `ui/trophies/plaqueArt.ts`. The Album is on key 7.
+- **Save format v20:** day 0 means won before the shelf was there.
+
+## Spec 10 (built): life after the voyage
+- **Rules** in `systems/GoldenRetirement.ts` (tests in `tests/goldenRetirement.test.ts`), numbers in `config/quietData.ts`. There is no field for the
+  mode: `sailedHome()` is true when `oldBox` is `sailed`. Both files are in the main game, so they keep to plain words.
+- **Keeping it secret:** every word and price is in `config/afterData.ts` and everything a player sees is in `ui/ending/`, in the same lazy chunk as the
+  ending. Screens ask for it with `withOldBox(scene, use)` from `ui/oldBox.ts`, which fetches nothing before sailing. A screen that gets it late dresses up
+  then, and one that never gets it looks as it does for everyone else.
+- **Slow tide:** `SeaDay` in `systems/DayClock.ts` is the day's clock. On an open day weather runs on `weatherLeft`, a mirrored countdown, so
+  the same plan starts 30 to 60 seconds in, and the rival `packUp()`s after the usual length with the race frozen as it stood.
+- **Postcards:** `todaysCard()` picks one wish a day from `CARDS`, only among those today can grant. `wishedFish()` keeps a wished-for species in the water.
+  Fish wishes are granted as the fish lands, evening ones when Night Summary opens, before the day turns.
+- **Golden evening:** `HarborDock.wear()` and `HarborState.evening` take another sky, light and window picture from `ui/ending/evening.ts`.
+- **Keepsakes** are looks only. The trim is part of `BoatLook`, the hat comes with `catLookOf(state)` (use it, not `state.catCosmetics`, to draw the cat), and
+  the lanterns are `ui/pierLights.ts` in 2D and `PaperString` in 3D. The painted title, night and evening scenes have no pier, so no lanterns.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).

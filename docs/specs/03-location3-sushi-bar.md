@@ -23,7 +23,7 @@ Needs spec 01, which adds the nightly choice of location.
 
 | Thing | Value |
 | --- | --- |
-| Restaurant price | $6,000, needs the Food Truck and a 4.0 rating. The rating only matters when buying |
+| Restaurant price | $7,000, needs the Food Truck and a 4.0 rating. The rating only matters when buying |
 | Cuts | Thin (6 slices), Classic (4), Thick (3) |
 | Slice score | Starts at 1. Loses 0.02 per degree past 5° off the line, and 0.05 per pixel past 2 px off its spacing. Never below 0 |
 | Accuracy | Slicing 50% (average of all slices), style 30%, finish 20% |
@@ -77,4 +77,4 @@ Screenshots, from a smoke run that owns the restaurant and the bar:
 
 ## Choices to confirm
 
-The $6,000 and $1,200 prices, the 1.6 price factor, the drink names, and the 4.0 rating to buy it.
+The $7,000 and $1,200 prices, the 1.6 price factor, the drink names, and the 4.0 rating to buy it.

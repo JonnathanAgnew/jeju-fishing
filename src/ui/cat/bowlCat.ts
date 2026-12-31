@@ -3,7 +3,7 @@
 import type Phaser from 'phaser';
 import { MEAL_TIER } from '../../config/catCareData';
 import { type CaughtFish, type GameState, state } from '../../state/GameState';
-import { collarOn, isFull, snackFish } from '../../systems/CatCare';
+import { catLookOf, collarOn, isFull, snackFish } from '../../systems/CatCare';
 import { idle, drawCat } from '../shop/catStyle';
 import { CatPlay } from './catPlay';
 import { paintBowl } from './catProps';
@@ -62,7 +62,7 @@ export class BowlCat {
     if (!chase.busy) {
       g.fillStyle(0x140a04, 0.32).fillEllipse(CAT_X, FLOOR, 24, 5);
       const big = will === 'eat';
-      drawCat(g, buildCat(state.catCosmetics, collarOn(state)), { ...idle(this.t), body: 'sit', eyes: big ? 'wide' : 'open', look: held ? (held.x / ZOOM < CAT_X - 6 ? -1 : 1) : this.t % 9 > 6 ? -1 : 1 }, CAT_X, FLOOR);
+      drawCat(g, buildCat(catLookOf(state), collarOn(state)), { ...idle(this.t), body: 'sit', eyes: big ? 'wide' : 'open', look: held ? (held.x / ZOOM < CAT_X - 6 ? -1 : 1) : this.t % 9 > 6 ? -1 : 1 }, CAT_X, FLOOR);
     }
     this.play.draw(g);
     paintBowl(g, BOWL_X, FLOOR);

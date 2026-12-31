@@ -33,4 +33,6 @@ export const RIVAL_RACE = {
   minPerBand: 2,
   /** Where its boat anchors (world x). */
   boatX: 412,
+  /** How fast it sails off once it has packed up (px/s). */
+  homeSpeed: 26,
 };

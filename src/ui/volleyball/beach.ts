@@ -3,6 +3,7 @@
 import Phaser from 'phaser';
 import { COURT } from '../../config/volleyballData';
 import { state } from '../../state/GameState';
+import { catLookOf } from '../../systems/CatCare';
 import { restCat, drawCatPose } from '../shop/harborArt';
 import { beachgoerSheet, type Look } from '../detector/people';
 import { StoryStage } from '../story/storyStage';
@@ -111,7 +112,7 @@ export class VolleyBeach {
   private catHappy = 0;
 
   constructor(private scene: Phaser.Scene, private still: boolean) {
-    this.stage = new StoryStage(scene, 'intro', { avatar: state.avatar, cat: state.catCosmetics, truck: null });
+    this.stage = new StoryStage(scene, 'intro', { avatar: state.avatar, cat: catLookOf(state), truck: null });
     this.stage.root.setScale(2).setDepth(0);
     this.stage.show(beachStage(0));
     this.scenery = [this.stage.root];
@@ -174,7 +175,7 @@ export class VolleyBeach {
       if (up !== was || (up && !f.s.anims.getName().endsWith('reach'))) f.s.play(`${f.key}-${f.back ? 'back' : 'front'}-${up ? 'reach' : 'idle'}`, true);
       f.s.y = f.foot - (up && !this.still ? Math.round(Math.abs(Math.sin(t * 9 + i * 1.3)) * 5) : 0);
     });
-    const look = state.catCosmetics, r = restCat(look, 'sit');
+    const look = catLookOf(state), r = restCat(look, 'sit');
     drawCatPose(this.cat.clear(), look, ROOF.x - 14 - r.w / 2, ROOF.y + 1, { pose: 'sit', blink: t % 3.9 < 0.13, happy: this.catHappy > 0, mouth: false, step: false, t: this.still ? 0 : t });
   }
 }

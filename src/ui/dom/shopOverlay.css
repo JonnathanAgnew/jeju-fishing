@@ -113,17 +113,6 @@
    --pv-h (gear) and --stand-w / --stand-h (juicer), exact integer multiples of the preview pixels. */
 .shop-ui .cards-col { min-width: 0; display: flex; flex-direction: column; gap: 0.55em; }
 
-/* Grill card: slot ladder in the title row */
-.shop-ui .g-steps { display: flex; align-items: center; gap: 0.3em; margin-left: auto; font-size: 0.8em; font-weight: 700; white-space: nowrap; }
-.shop-ui .g-step { padding: 0.12em 0.6em; border-radius: 999px; border: 1px solid transparent; }
-.shop-ui .g-step--rest { padding-inline: 0.2em; color: var(--glass-text-soft); }
-.shop-ui .g-step--next { padding-inline: 0.2em; color: var(--ink-next); }
-.shop-ui .g-step--now {
-  font-weight: 800; color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-  border-color: rgba(255, 246, 220, 0.7);
-}
-
 .shop-ui .card__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
 .shop-ui .card__title {
   margin: 0;
@@ -203,9 +192,9 @@
 
 /* Boat card: cooler slot bar */
 .shop-ui .slot-info { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6em; font-size: 0.86em; }
-.shop-ui .slot-info__vals b { font-size: 1.12em; font-weight: 800; }
+.shop-ui .slot-info .card__sub, .shop-ui .card__head .card__sub { margin: 0; }
+.shop-ui .card__head .card__sub { margin-left: auto; }
 .shop-ui .slot-info__to { color: var(--glass-text-soft); }
-.shop-ui .slot-info__max { color: var(--glass-text-soft); font-weight: 600; }
 .shop-ui .slots {
   position: relative;
   height: 0.85em;
@@ -231,7 +220,6 @@
   min-width: 0; font-size: 0.94em; font-weight: 700;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.shop-ui .slot-info__vals { flex: none; }
 
 /* Rod card: 5-stat comparison */
 .shop-ui .stats {
@@ -347,6 +335,7 @@
 .shop-ui .loc__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
 .shop-ui .loc__name { max-width: 100%; font-size: max(0.8em, 9.5px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop-ui .loc__status { font-size: max(0.7em, 8.5px); font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; }
+.shop-ui .loc__perk { font-size: max(0.7em, 8.5px); color: var(--glass-text-soft); white-space: nowrap; }
 .shop-ui .loc--tonight .loc__status { color: #ffd78a; }
 .shop-ui .loc__dot {
   flex: none; width: 0.6em; height: 0.6em; border-radius: 50%;

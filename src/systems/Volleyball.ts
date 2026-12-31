@@ -250,11 +250,13 @@ export interface VolleyballState {
 export const newVolleyball = (): VolleyballState => ({ paidDay: 0, bestStars: 0, titles: 0, ball: 0, cup: null });
 
 type Holder = Pick<GameState, 'volleyball' | 'day'>;
+/** Today's go is spent, which the trophies count as a side game played. */
+export function spendGo(s: Holder & Pick<GameState, 'sideActivityDays'>): void { s.volleyball.paidDay = s.sideActivityDays.volleyballDay = s.day; }
 export const paidMatchLeft = (s: Holder): boolean => s.volleyball.paidDay !== s.day;
 /** The day's match counts from its first serve, so quitting can't play it again. */
-export function beginPaidMatch(s: Holder): boolean {
+export function beginPaidMatch(s: Parameters<typeof spendGo>[0]): boolean {
   if (!paidMatchLeft(s)) return false;
-  s.volleyball.paidDay = s.day;
+  spendGo(s);
   return true;
 }
 

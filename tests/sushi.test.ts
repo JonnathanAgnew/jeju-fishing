@@ -206,14 +206,14 @@ describe('building the plate', () => {
 });
 
 describe('buying the restaurant', () => {
-  it('needs the truck, a 4.0 rating and $6,000, and stays owned when the rating falls', () => {
+  it('needs the truck, a 4.0 rating and $7,000, and stays owned when the rating falls', () => {
     Object.assign(state, { money: SUSHI.cost, rating: 4, truckOwned: false });
     expect([sushiNeeds(state), buySushi(state)]).toEqual(['truck', false]);
     Object.assign(state, { truckOwned: true, rating: 3.9 });
     expect([sushiNeeds(state), buySushi(state)]).toEqual(['rating', false]);
-    Object.assign(state, { rating: 4, money: 5999 });
+    Object.assign(state, { rating: 4, money: 6999 });
     expect([sushiNeeds(state), buySushi(state)]).toEqual(['money', false]);
-    state.money = 6000;
+    state.money = 7000;
     expect([sushiNeeds(state), buySushi(state)]).toEqual([null, true]);
     expect([state.money, state.sushiOwned, state.nightScene]).toEqual([0, true, 'Sushi']);
     expect(buySushi(state)).toBe(false);

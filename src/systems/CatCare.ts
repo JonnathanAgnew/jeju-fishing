@@ -135,6 +135,9 @@ export function setCollar(s: Carer, on: boolean): void { if (collarEarned(s)) s.
 
 export const luckyTier = (rodLevel: number): FishTier => LUCKY_TIER[Math.max(0, Math.min(LUCKY_TIER.length, rodLevel) - 1)];
 
+/** The cat as every screen shows him: his own looks, and the hat if he has one. */
+export const catLookOf = (s: Pick<GameState, 'catCosmetics' | 'keepsakes'>): CatCosmetics & { hat?: boolean } => (s.keepsakes.hat ? { ...s.catCosmetics, hat: true } : s.catCosmetics);
+
 /** Whether a Legendary swims today. `charm` is added to the day's own chance. */
 export function legendaryToday(day: number, charm: number, rng: Rng = Math.random, chance: number = LEGENDARY.chance): boolean {
   return day >= LEGENDARY.minDay && rng() < chance + charm;

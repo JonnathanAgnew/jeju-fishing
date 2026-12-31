@@ -17,18 +17,18 @@ export const BOATS: BoatDef[] = [
   { level: 1, name: 'Plywood Raft', cooler: 'Lunchbox', capacity: 5, cost: 0 },
   { level: 2, name: 'Old Kayak', cooler: 'Yeti-style Cooler', capacity: 10, cost: 180 },
   { level: 3, name: 'Fishing Dinghy', cooler: 'Twin Coolers', capacity: 15, cost: 450 },
-  { level: 4, name: 'Jeju Skiff', cooler: 'Ice Chest', capacity: 22, cost: 1000 },
-  { level: 5, name: 'Haenyeo Trawler', cooler: 'Deck Freezer', capacity: 30, cost: 2000 },
-  { level: 6, name: 'Island Cruiser', cooler: 'Cold Hold', capacity: 40, cost: 3800 },
+  { level: 4, name: 'Jeju Skiff', cooler: 'Ice Chest', capacity: 22, cost: 1600 },
+  { level: 5, name: 'Haenyeo Trawler', cooler: 'Deck Freezer', capacity: 30, cost: 4500 },
+  { level: 6, name: 'Island Cruiser', cooler: 'Cold Hold', capacity: 40, cost: 8000 },
 ];
 
 export const RODS: RodDef[] = [
   { level: 1, name: 'Stick & String', cost: 0, dropSpeed: 50, reelSpeed: 76, reelMult: 0.78, chaosMult: 1.12, tensionMult: 0.78, zoneBonus: -0.03, steerSpeed: 70, fightSpeed: 1 },
   { level: 2, name: 'Bamboo Rod', cost: 120, dropSpeed: 70, reelSpeed: 100, reelMult: 1.0, chaosMult: 1.0, tensionMult: 1.0, zoneBonus: 0, steerSpeed: 78, fightSpeed: 1.1 },
   { level: 3, name: 'Fiberglass Rod', cost: 320, dropSpeed: 85, reelSpeed: 118, reelMult: 1.12, chaosMult: 0.96, tensionMult: 1.15, zoneBonus: 0.01, steerSpeed: 86, fightSpeed: 1.2 },
-  { level: 4, name: 'Graphite Rod', cost: 750, dropSpeed: 100, reelSpeed: 135, reelMult: 1.25, chaosMult: 0.92, tensionMult: 1.3, zoneBonus: 0.02, steerSpeed: 94, fightSpeed: 1.3 },
-  { level: 5, name: 'Carbon Rod', cost: 1500, dropSpeed: 115, reelSpeed: 152, reelMult: 1.38, chaosMult: 0.88, tensionMult: 1.45, zoneBonus: 0.03, steerSpeed: 102, fightSpeed: 1.4 },
-  { level: 6, name: 'Halla Master Rod', cost: 2800, dropSpeed: 130, reelSpeed: 170, reelMult: 1.5, chaosMult: 0.85, tensionMult: 1.6, zoneBonus: 0.04, steerSpeed: 110, fightSpeed: 1.5 },
+  { level: 4, name: 'Graphite Rod', cost: 1200, dropSpeed: 100, reelSpeed: 135, reelMult: 1.25, chaosMult: 0.92, tensionMult: 1.3, zoneBonus: 0.02, steerSpeed: 94, fightSpeed: 1.3 },
+  { level: 5, name: 'Carbon Rod', cost: 3500, dropSpeed: 115, reelSpeed: 152, reelMult: 1.38, chaosMult: 0.88, tensionMult: 1.45, zoneBonus: 0.03, steerSpeed: 102, fightSpeed: 1.4 },
+  { level: 6, name: 'Halla Master Rod', cost: 7000, dropSpeed: 130, reelSpeed: 170, reelMult: 1.5, chaosMult: 0.85, tensionMult: 1.6, zoneBonus: 0.04, steerSpeed: 110, fightSpeed: 1.5 },
 ];
 
 /** The Harbor card's line about steering. */
@@ -42,7 +42,7 @@ export interface GrillDef { level: GrillLevel; name: string; blurb: string; slot
 /** v0.7: Location 1 grill ladder. Tiers only add slots: heat, lid, cooking and payout rules never change. */
 export const GRILL_UPGRADES: GrillDef[] = [
   { level: 1, name: 'Portable Camping Grill', blurb: 'Tabletop charcoal grill', slots: 1, cost: 0 },
-  { level: 2, name: 'Backyard Kettle Grill', blurb: 'Round charcoal kettle on wheels', slots: 2, cost: 100 },
+  { level: 2, name: 'Backyard Kettle Grill', blurb: 'Round charcoal kettle on wheels', slots: 2, cost: 70 },
   { level: 3, name: 'Beachfront Charcoal Station', blurb: 'The full-size beach grill', slots: 3, cost: 300 },
 ];
 

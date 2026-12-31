@@ -6,7 +6,7 @@ import { BALLS, CUP, CUP_PRIZES, TEAMS, teamById, type SkillId, type TeamDef, ty
 import type { GameState } from '../state/GameState';
 import { festivalOn } from './Festivals';
 import { raceOnDay } from './RivalBoat';
-import { winnerOf } from './Volleyball';
+import { spendGo, winnerOf } from './Volleyball';
 import { daySeed, seeded, type Rng } from './Weather';
 
 const SALT = { draw: 23, scores: 24 };
@@ -110,7 +110,7 @@ export function opponentsFor(day: number): TeamDef[] {
 
 // ---------- playing it ----------
 
-type Player = Pick<GameState, 'volleyball' | 'day' | 'money' | 'totalEarned'>;
+type Player = Pick<GameState, 'volleyball' | 'sideActivityDays' | 'day' | 'money' | 'totalEarned'>;
 
 /** Today's bracket, or null before you enter. */
 export const bracketToday = (s: Player): Bracket | null => (s.volleyball.cup?.day === s.day ? s.volleyball.cup : null);
@@ -124,9 +124,8 @@ export function cupOpen(s: Player): boolean {
 /** Sign up. It takes the place of the day's paid match. */
 export function enterCup(s: Player): Bracket | null {
   if (!cupOpen(s)) return null;
-  const v = s.volleyball;
-  v.paidDay = s.day;
-  return (v.cup = bracketToday(s) ?? { day: s.day, won: 0, out: false, scores: [] });
+  spendGo(s);
+  return (s.volleyball.cup = bracketToday(s) ?? { day: s.day, won: 0, out: false, scores: [] });
 }
 
 /** What the last match brought: its finish and prize once the tournament is over for you. */

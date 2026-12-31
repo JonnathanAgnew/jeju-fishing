@@ -6,6 +6,7 @@ import { GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import type { CutsceneId } from '../config/storyData';
 import { attachBackdrop, backdropModule, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { StorySet, StoryState } from '../render3d/screens/story';
+import { catLookOf } from '../systems/CatCare';
 import { state } from '../state/GameState';
 import { AFTER, CutscenePlayer, NEW_FISHER, STAGE } from '../systems/Cutscene';
 import { loadPenFont, onPenFont } from '../ui/dom/penFont';
@@ -45,7 +46,7 @@ export class CutsceneScene extends Phaser.Scene {
     const quiet = playSceneSound();
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { if (this.over) quiet(); });
 
-    const skin = { avatar: state.avatar, cat: state.catCosmetics, truck: state.truckLook };
+    const skin = { avatar: state.avatar, cat: catLookOf(state), truck: state.truckLook };
     this.stage = new StoryStage(this, id, skin);
     this.veil = this.add.rectangle(0, 0, STAGE.w, STAGE.h, 0x05060f).setOrigin(0);
     this.set3d = attachBackdrop<StoryState, StorySet>(this, {

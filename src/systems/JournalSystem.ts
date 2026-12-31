@@ -6,6 +6,7 @@ import {
   badgeById, discoverId, legendId, speciesId,
 } from '../config/journalData';
 import type { RegularId } from '../config/regularsData';
+import type { TrophyGroup } from '../config/trophyData';
 import { RIVALS } from '../config/rivalData';
 import { emptyStats, state, type SpeciesStats } from '../state/GameState';
 import { recordLegend } from './LegendWall';
@@ -18,6 +19,10 @@ export interface Award {
   cash: number;
   sticker?: number; // RIVALS index for rival milestones
   regular?: RegularId; // whose new friendship rank this is
+  /** A trophy's note: the emblem on it, the line over its name, and whether it comes up without a sound. */
+  trophy?: { group: TrophyGroup; label: string; quiet?: boolean };
+  /** Called as the toast comes up. */
+  shown?: () => void;
 }
 
 /** Award a journal badge once: records the id, pays its cash, returns the Award (or null if already held). */

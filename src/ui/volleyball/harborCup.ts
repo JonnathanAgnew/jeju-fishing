@@ -7,15 +7,15 @@ import { canvasOf, D } from '../paint/pixels';
 import { ballIcon, trophyCanvas, TROPHY } from './ballArt';
 
 /** What the Harbor shows today. `titles` 0 leaves the counter out. */
-export interface HarborCup { titles: number; banner: boolean }
-export const harborCup = (s: { day: number; volleyball: { titles: number } }): HarborCup => ({ titles: s.volleyball.titles, banner: isCupDay(s.day) });
+export interface HarborCup { titles: number; banner: boolean; /** Hung lower, clear of the boathouse window. */ low?: boolean }
+export const harborCup = (s: { day: number; volleyball: { titles: number }; oldBox?: string }): HarborCup => ({ titles: s.volleyball.titles, banner: isCupDay(s.day), low: s.oldBox === 'sailed' });
 
 /** World units. The counter's bottom middle stands on the 2D dock at `x`, `y`. */
 export const COUNTER_AT = { x: 222, y: 176, w: 22, h: 22 };
 /** How tall the 3D set's counter is with its cup: there it stands behind the cats. */
 export const COUNTER_TALL = 31;
-/** Top middle of the banner on the 2D dock. */
-export const BANNER_AT = { x: 239, y: 106, w: 92, h: 26 };
+/** Top middle of the banner on the 2D dock, and where its top hangs when low. */
+export const BANNER_AT = { x: 239, y: 106, low: 133, w: 92, h: 26 };
 
 /** The cup on its counter. */
 export function counterCanvas(titles: number, tall = COUNTER_AT.h): HTMLCanvasElement {
@@ -61,13 +61,13 @@ const CUP_KEY = 'harbor-dock-cup';
 const BANNER_KEY = 'harbor-dock-banner';
 
 /** Stands the cup on the 2D dock, and hangs the banner in front of the lanterns and gulls (depth 3) but behind the cats (3.1). */
-export function placeHarborCup(scene: Phaser.Scene, { titles, banner }: HarborCup): void {
+export function placeHarborCup(scene: Phaser.Scene, { titles, banner, low }: HarborCup): void {
   if (titles) {
     addHiResTexture(scene, CUP_KEY, counterCanvas(titles));
     scene.add.image(COUNTER_AT.x, COUNTER_AT.y, CUP_KEY).setOrigin(0.5, 1).setDepth(2.7);
   }
   if (banner) {
     if (!scene.textures.exists(BANNER_KEY)) addHiResTexture(scene, BANNER_KEY, bannerCanvas());
-    scene.add.image(BANNER_AT.x, BANNER_AT.y, BANNER_KEY).setOrigin(0.5, 0).setDepth(3.05);
+    scene.add.image(BANNER_AT.x, low ? BANNER_AT.low : BANNER_AT.y, BANNER_KEY).setOrigin(0.5, 0).setDepth(3.05);
   }
 }

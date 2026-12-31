@@ -9,15 +9,20 @@ import { SMALL_PLATE } from '../config/sushiData';
 import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
 import type { ShoreSet } from '../render3d/ScreenBackdrops3D';
 import type { ShoreState } from '../render3d/screens/shore';
+import { catLookOf } from '../systems/CatCare';
 import { audio } from '../systems/AudioManager';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { settleBake } from '../systems/BatchBake';
 import { checkRivalMilestones } from '../systems/JournalSystem';
+import { wishAtNight } from '../systems/GoldenRetirement';
 import { nightNews, noteNews } from '../systems/News';
 import { showAwards } from '../ui/milestonePopup';
+import { withOldBox } from '../ui/oldBox';
 import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
+import { settleTrophyNight } from '../systems/Trophies';
+import { showTrophies } from '../ui/trophies/trophyNotes';
 import { makeAvatar } from '../ui/avatarArt';
 import { currentBoatLook } from '../ui/boatArt';
 import { FestivalDecor } from '../ui/festival/decor';
@@ -44,7 +49,7 @@ export class NightSummaryScene extends Phaser.Scene {
     const art = captureArt(this, () => this.buildBeach(festival)).objects;
     attachBackdrop<ShoreState, ShoreSet>(this, {
       module: NIGHT_3D,
-      state: () => ({ mode: 'night', festival, boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
+      state: () => ({ mode: 'night', festival, lanterns: state.keepsakes.lanterns, boat: currentBoatLook(), avatar: state.avatar, cat: catLookOf(state) }),
       on3d: (on) => showArt(this, art, !on),
     });
     audio.setAmbient('night');
@@ -66,6 +71,8 @@ export class NightSummaryScene extends Phaser.Scene {
     // Rival milestones: check against tonight's rivals before they drift for tomorrow.
     const rivalAwards = checkRivalMilestones();
     noteNews(state, nightNews(res.stars, state.served.length));
+    settleTrophyNight(state, res.stars);
+    const wished = wishAtNight(state);
     state.advanceDay();
     SaveSystem.save();
 
@@ -84,8 +91,10 @@ export class NightSummaryScene extends Phaser.Scene {
       stickers: state.rivalsPassed.map((r) => ({ src: this.textures.getBase64(stickerTexture(this, r)) as string, name: RIVALS[r]?.name ?? 'Rival' })),
       ranks: leaderboard(state).map((r) => ({ name: r.name, rating: r.rating, you: !!r.you })),
     }, () => goTo(this, 'UpgradeShop'));
+    if (wished) withOldBox(this, (box) => ui.addFact(box.grantedLine(state)));
     this.tweens.addCounter({ from: 0, to: total, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => ui.setTotal(`+${money(tw.getValue() ?? 0)}`) });
     showAwards(this, rivalAwards);
+    showTrophies(this);
   }
 
   update(_t: number, dms: number): void {
@@ -113,7 +122,7 @@ export class NightSummaryScene extends Phaser.Scene {
       const s = Math.floor(t * 6);
       if (s === step) return;
       step = s; cat.clear();
-      const size = drawCatPose(cat, state.catCosmetics, 0, 118, { pose: 'nap', blink: false, happy: false, mouth: false, step: false, t });
+      const size = drawCatPose(cat, catLookOf(state), 0, 118, { pose: 'nap', blink: false, happy: false, mouth: false, step: false, t });
       cat.setX(268 - size.w);
     });
     vignette(this, 0.6);

@@ -10,9 +10,10 @@ import { SaveSystem } from '../state/SaveSystem';
 import { ensureOrders, hasOrderMatch } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { CatchMinigame, type TugGrade } from '../systems/CatchMinigame';
-import { dayLength } from '../systems/DayClock';
+import { SeaDay } from '../systems/DayClock';
 import { fadeInSpot, FishStock, offSide, swimAlong, type Arrival } from '../systems/FishStock';
 import { legendaryToday, luckyTier, moodPerks } from '../systems/CatCare';
+import { boatFull, legendaryChance, slowTideOn, todaysCard, wishAtSea, wishedFish } from '../systems/GoldenRetirement';
 import { rumorFor, todaysPaper } from '../systems/Gazette';
 import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
@@ -22,6 +23,8 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { onUiScale, uiScale } from '../ui/uiScale';
 import { goTo, money, onKey, onKeyUp } from '../ui/widgets';
 import { FishingHud } from '../ui/dom/fishingHud';
+import { withOldBox } from '../ui/oldBox';
+import type { PaperExtras } from '../ui/ending';
 import { createJejuCoast, type JejuCoast } from '../ui/fishing/coastArt';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import { WEATHER, weatherById, type WeatherId } from '../config/weatherData';
@@ -29,6 +32,8 @@ import { RIVAL_BOATS } from '../config/rivalBoatData';
 import { WeatherDay, weatherForDay } from '../systems/Weather';
 import { festivalFishFor } from '../systems/Festivals';
 import { catchValue, raceOnDay, RivalBoat, settleRace, type FishView } from '../systems/RivalBoat';
+import { countWeather } from '../systems/Trophies';
+import { showTrophyNote } from '../ui/trophies/trophyNotes';
 import { FavoriteShimmer } from '../ui/fishing/favoriteShimmer';
 import { WeatherFx } from '../ui/fishing/weatherArt';
 import { RivalBoatView } from '../ui/fishing/rivalBoatArt';
@@ -51,6 +56,7 @@ interface SwimFish {
   hooked: boolean;
   immuneUntil: number; // scene seconds; a fish that just escaped can't bite again until then
   lift: number; // px a Whale Swell has raised it
+  eventBite?: string; // the weather event it was hooked in
   fogBite?: boolean; // hooked in Sea Fog: it lands as a fog catch
   fade: number; // 0-1, how far a fish that appeared in view has faded in
   shimmer?: FavoriteShimmer; // worn by today's favorites
@@ -68,7 +74,9 @@ const tierAt = (y: number): FishTier => Phaser.Math.Clamp(Math.floor((y - OCEAN.
 
 export class FishingScene extends Phaser.Scene {
   private mode: HookState = 'briefing';
-  private timeLeft = 0;
+  private sea!: SeaDay;
+  private paper: PaperExtras | null = null;
+  private wishDone: (() => void) | null = null;
   private hook!: Phaser.GameObjects.Image;
   private hookX = GAME_WIDTH / 2;
   private hookY = OCEAN.surfaceY;
@@ -143,7 +151,10 @@ export class FishingScene extends Phaser.Scene {
     this.day1Hint = false;
     this.day1HintLeft = 0;
     state.startDay();
-    this.timeLeft = dayLength(state.day);
+    this.sea = new SeaDay(state.day, slowTideOn(state));
+    this.paper = this.wishDone = null;
+    // Before the first fish swim: a card may ask for one of them.
+    todaysCard(state);
     const charm = moodPerks(state);
     this.rareWeight = charm.rareWeight;
     this.stock = new FishStock(state.cravings, { tier: luckyTier(state.rodLevel), extra: charm.extraFish });
@@ -194,6 +205,7 @@ export class FishingScene extends Phaser.Scene {
     // Plain DOM listeners: Phaser's keyboard events re-fired Space when another key landed in the same frame.
     // Hold Space (or the left mouse button) to drop the hook; release to reel it back up.
     onKey(this, (e) => {
+      if (this.mode === 'briefing' && this.paper?.key(e.code)) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause.toggle(); return; }
       if (this.pause.paused) return;
       if (e.code === 'Space') {
@@ -288,7 +300,7 @@ export class FishingScene extends Phaser.Scene {
   }
 
   private spawnFish(tier: FishTier, how: 'anywhere' | Arrival['how'], speciesId?: string) {
-    const fixed = speciesId ? speciesById(speciesId) : null;
+    const wanted = speciesId ?? wishedFish(state, tier, this.fish.map((f) => f.species)), fixed = wanted ? speciesById(wanted) : null;
     const sp = fixed && fixed.tier === tier ? fixed : rollSpecies(tier, this.rareWeight);
     const band = spawnBand(tier);
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
@@ -320,7 +332,7 @@ export class FishingScene extends Phaser.Scene {
    */
   private maybeSpawnLegendary() {
     const force = (window as unknown as { __legendary?: string }).__legendary;
-    if (!force && !legendaryToday(state.day, moodPerks(state).legendary)) return;
+    if (!force && !legendaryToday(state.day, moodPerks(state).legendary, Math.random, legendaryChance(state))) return;
     const pick = LEGENDARIES.find((l) => l.id === force) ?? Phaser.Utils.Array.GetRandom(LEGENDARIES);
     const floor = bandTop(5) + OCEAN.bandHeight - LEGENDARY.floorPad;
     const dir: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
@@ -397,12 +409,12 @@ export class FishingScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const tier = underwater ? tierAt(this.hookY) : tierAt(cam.scrollY + GAME_HEIGHT / 2);
     const hints: Partial<Record<HookState, string>> = {
-      ready: 'Hold Space or the mouse to drop the hook',
+      ready: boatFull(state) ? 'The boat is full. Head in whenever you like.' : 'Hold Space or the mouse to drop the hook',
       sinking: 'Steer with A/D or the mouse. Let go to reel up.',
       reeling: 'Reeling up. Steer into a fish to snag it, or hold to drop again.',
     };
     this.hud.update({
-      timeLeft: this.timeLeft,
+      timeLeft: this.sea.open ? null : this.sea.left,
       caught: state.caught.length,
       slots: GameState.slotsOf(state.caught),
       capacity: state.capacity,
@@ -417,10 +429,13 @@ export class FishingScene extends Phaser.Scene {
     });
   }
 
+  /** The weather event under way, if any. */
+  private get weatherNow(): string | undefined { return this.weather.phase === 'active' ? this.weather.def?.id : undefined; }
+
   /** The weather pill: counting down to an event, then its time left. */
   private weatherPill(): { name: string; color: number; label: string } | null {
     const def = this.weather.def;
-    const soon = this.weather.countdown(this.timeLeft), left = this.weather.timeLeft;
+    const soon = this.weather.countdown(this.sea.weatherLeft), left = this.weather.timeLeft;
     if (!def || (soon === null && left === null)) return null;
     // Due mid-fight it waits for the fish, so the count stops at "rolling in".
     const label = soon !== null ? (soon > 0 ? `in ${Math.ceil(soon)}s` : 'rolling in') : `${Math.ceil(left!)}s left`;
@@ -429,9 +444,15 @@ export class FishingScene extends Phaser.Scene {
 
   private showBriefing() {
     const paper = todaysPaper(state), rumor = rumorFor(state);
+    showTrophyNote(this);
     // Today's paper and tonight's regular are settled: reloading can't change them.
     if (paper) SaveSystem.save();
     this.hud.showBriefing(paper, rumor, () => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
+    withOldBox(this, (box) => {
+      const pill = box.wishPill(state), sheet = this.hud.paper;
+      if (pill) { this.hud.addPill(pill.el); this.wishDone = () => { pill.granted(); this.popup(box.grantedLine(state), 'craving'); }; }
+      if (sheet) this.paper = box.dressPaper(sheet, state, () => { this.sea = new SeaDay(state.day, slowTideOn(state)); SaveSystem.save(); this.updateHud(); });
+    });
   }
 
   // ---------- actions ----------
@@ -458,6 +479,11 @@ export class FishingScene extends Phaser.Scene {
   }
 
   private startDrop() {
+    if (boatFull(state)) {
+      this.holdSpace = this.holdMouse = false;
+      this.popup('No room for one more. Let the rest swim.', 'catch');
+      return;
+    }
     this.mode = 'sinking';
     this.hookX = this.tipX;
     this.hookY = OCEAN.surfaceY + 4;
@@ -500,6 +526,7 @@ export class FishingScene extends Phaser.Scene {
     }
     this.hideDay1Hint();
     f.fogBite = this.weather.effects.fogCatch;
+    f.eventBite = this.weatherNow;
     this.minigame = new CatchMinigame(this, f.species, state.rod, state.sea.chaosMult);
     this.minigame.layout(uiScale());
     this.restock(0);
@@ -563,8 +590,10 @@ export class FishingScene extends Phaser.Scene {
       // Fog never starts mid-fight, so a fog catch is one hooked in the fog.
       const fog = f.fogBite === true;
       state.addCatch(f.species, fog ? 'fog' : undefined);
+      for (const id of [f.eventBite, this.weatherNow]) if (id) countWeather(state, id);
       const weightKg = rollWeightKg(f.species);
       showAwards(this, recordCatch(f.species, { weightKg, catchSec: catchSec ?? undefined }));
+      if (wishAtSea(state, f, weightKg)) this.wishDone?.();
       this.mode = 'landing';
       const craving = state.craves(f);
       const kg = weightKg < 10 ? weightKg.toFixed(2) : weightKg.toFixed(1);
@@ -640,10 +669,9 @@ export class FishingScene extends Phaser.Scene {
     }
 
     if (this.mode !== 'briefing' && this.mode !== 'over') {
-      this.timeLeft -= dt;
+      this.sea.step(dt);
       const hookedNow = this.mode === 'fighting' || this.mode === 'landing';
-      if (this.timeLeft <= 0) {
-        this.timeLeft = 0;
+      if (this.sea.over) {
         if (hookedNow && MINIGAME.eventTimeAfterDayEnds) {
           // "Last Cast" grace: hold nightfall until the hooked fish is landed or lost, never drop it silently.
           if (!this.lastCast && this.mode === 'fighting') { this.lastCast = true; this.popup('Last cast! Sunset waits for this one', 'craving'); }
@@ -674,7 +702,7 @@ export class FishingScene extends Phaser.Scene {
       case 'ready':
         this.hookX = this.tipX;
         this.hookY = OCEAN.surfaceY;
-        if (this.holding && this.timeLeft > 0) this.startDrop();
+        if (this.holding && !this.sea.over) this.startDrop();
         break;
       case 'sinking': {
         if (!this.holding) { this.mode = 'reeling'; break; }
@@ -760,9 +788,9 @@ export class FishingScene extends Phaser.Scene {
     const want = (window as unknown as { __weather?: string }).__weather;
     if (want && want !== this.forcedWeather && weatherById(want)) {
       this.forcedWeather = want;
-      this.weather.force(want as WeatherId, this.timeLeft);
+      this.weather.force(want as WeatherId, this.sea.weatherLeft);
     }
-    const change = this.weather.update(dt, this.timeLeft, this.mode === 'fighting');
+    const change = this.weather.update(dt, this.sea.weatherLeft, this.mode === 'fighting');
     const def = this.weather.def;
     if (change === 'started' && def) {
       for (const tier of this.weather.extraFish) this.addExtra(tier);
@@ -770,6 +798,10 @@ export class FishingScene extends Phaser.Scene {
     } else if (change === 'ended' && def) this.popup(`The ${def.name.toLowerCase()} passes`, 'catch');
 
     if (!this.rival) return;
+    if (this.sea.rivalsGone && !this.rival.gone) {
+      this.rival.packUp(catchValue(state.caught));
+      this.popup(`${this.rival.def.name} heads home for the day`, 'catch');
+    }
     const landed = this.rival.update(dt, this.fishViews(), state.cravings);
     if (landed !== null) this.rivalLands(landed);
   }
@@ -793,12 +825,13 @@ export class FishingScene extends Phaser.Scene {
 
   /** Sky, rain and fog, and the rival's boat, line and marker. */
   private drawSea(dt: number) {
-    const target = this.weather.sky(this.timeLeft);
+    const target = this.weather.sky(this.sea.weatherLeft);
     this.skyK += (target - this.skyK) * Math.min(1, dt * (target > this.skyK ? 2.5 : 3 / WEATHER.clearTime));
     this.weatherFx.update(dt, this.weather.def?.id ?? null, this.skyK, this.still);
     if (!this.rival || !this.rivalView) return;
+    if (this.rival.gone) { this.rivalView.leave(dt); return; }
     const t = this.fish.find((f) => f.id === this.rival!.target);
-    this.rivalView.update(dt, t ? { x: t.sprite.x, y: t.sprite.y } : null, this.rival.value, catchValue(state.caught));
+    this.rivalView.update(dt, t ? { x: t.sprite.x, y: t.sprite.y } : null, this.rival.value, this.rival.raceValue(catchValue(state.caught)));
   }
 
   /** Legendary fight visuals: amber / crimson flashing while it dives, red sparks when you strain. */
@@ -840,10 +873,10 @@ export class FishingScene extends Phaser.Scene {
     let race = '';
     if (this.rival) {
       const { name } = this.rival.def;
-      const r = settleRace(state, this.rival.race, catchValue(state.caught), this.rival.value);
+      const r = settleRace(state, this.rival.race, this.rival.raceValue(catchValue(state.caught)), this.rival.value);
       race = r.won ? `. You out-fished ${name}${r.prize ? `: +${money(r.prize)}` : ''}` : `. ${name} out-fished you today`;
     }
-    this.hud.showEndCard(this.timeLeft > 0 ? 'Heading in early' : 'Sun is setting', `${state.caught.length} fish, ${slots} slot${slots === 1 ? '' : 's'} caught${race}`);
+    this.hud.showEndCard(this.sea.open ? 'Heading in' : this.sea.over ? 'Sun is setting' : 'Heading in early', `${state.caught.length} fish, ${slots} slot${slots === 1 ? '' : 's'} caught${race}`);
     this.time.delayedCall(1600, () => {
       // v0.4: every catch gets packed into the cooler's ice grid (shapes may not fit even when slots do).
       // v0.6: with a fish somebody ordered, stop at the pier's Special Orders board on the way in.

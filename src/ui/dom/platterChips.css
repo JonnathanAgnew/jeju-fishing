@@ -1,8 +1,9 @@
 /* A festival platter's dishes, at the end of a ticket's top line. Sized by the ticket's own type. */
-.platter { display: inline-flex; flex: none; gap: 0.25em; margin-left: auto; }
+/* The dishes narrow before the guest's name is cut. */
+.platter { display: inline-flex; flex: 0 1000 auto; min-width: min-content; gap: 0.15em; margin-left: auto; }
 .platter__dish {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
-  width: 2.9em; height: 1.65em; padding: 0.1em 0.2em; font: inherit; cursor: pointer;
+  flex: 0 1 2.9em; min-width: 1.2em; height: 1.65em; padding: 0.1em; font: inherit; cursor: pointer;
   border: 1px solid rgba(244, 180, 90, 0.6); border-radius: 0.4em; background: rgba(28, 22, 48, 0.82);
 }
 .platter__dish img { max-width: 100%; max-height: 100%; object-fit: contain; image-rendering: pixelated; }

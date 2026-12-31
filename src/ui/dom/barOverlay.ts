@@ -3,6 +3,8 @@
 import Phaser from 'phaser';
 import { BAR_GARNISHES, MIX_METHODS, type BarGarnish, type MixMethod } from '../../config/barData';
 import { drinkName, type DrinkMix, type DrinkStep } from '../../systems/Bar';
+import { state } from '../../state/GameState';
+import { countToward } from '../../systems/Trophies';
 import { audio } from '../../systems/AudioManager';
 import { BAR_ART, GLASS_AT, garnishIcon, paintGlass } from '../sushi/barArt';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
@@ -221,6 +223,7 @@ export class BarOverlay {
       // A pour that brimmed over was drawn just short of the top.
       const from = this.pourBtn.classList.contains('is-held') ? 1 : this.level;
       this.scored = scores.length;
+      if (score >= 1) countToward(state, 'pours');
       this.settle = { from: Math.max(before, from), left: SETTLE };
       this.pourBtn.classList.remove('is-held');
       if (score >= 1) audio.chime(); else if (score >= 0.5) audio.clink(); else audio.click();

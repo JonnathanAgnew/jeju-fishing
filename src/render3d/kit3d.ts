@@ -1,5 +1,6 @@
 // Shared 3D building blocks for the HD-2D dioramas (the game's backdrops and demo.html). Scale: 16 art pixels = 1 world unit. Water sits at y = 0.
 import * as THREE from 'three';
+import { PAPERS } from '../config/quietData';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { DARKWOOD, signboard, WOOD } from './art/backdrops';
 import { NOISE } from './art/glsl';
@@ -229,6 +230,27 @@ export class Lantern extends THREE.Group {
     this.body.rotation.z = Math.sin(t * 1.3 + i) * 0.1;
     if (this.light) this.light.intensity = this.power * (0.94 + Math.sin(t * 9 + i * 4) * 0.03 + Math.sin(t * 23 + i) * 0.03);
   }
+}
+
+const PAPER_GEO = new THREE.SphereGeometry(0.34, 12, 8).scale(1, 0.92, 1);
+/** Round paper lanterns on a line of their own, for looks: they glow and light nothing. */
+export class PaperString extends THREE.Group {
+  private hung: THREE.Group[] = [];
+  constructor(a: THREE.Vector3, b: THREE.Vector3, count: number, sag: number, scale = 1) {
+    super();
+    const w = wire(a, b, sag);
+    this.add(w.mesh);
+    for (let i = 0; i < count; i++) {
+      const g = new THREE.Group(), color = PAPERS[i % PAPERS.length], glow = halo(color, 1.7, 0.3);
+      const paper = new THREE.Mesh(PAPER_GEO, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(1.25) })), cap = box(0.2, 0.07, 0.2, flat(0x3a2424), 0, -0.06, 0), foot = box(0.2, 0.07, 0.2, flat(0x3a2424), 0, -0.72, 0);
+      const ribs = [-0.27, -0.39, -0.51].map((y) => { const r = new THREE.Mesh(new THREE.TorusGeometry(y === -0.39 ? 0.345 : 0.325, 0.012, 4, 18).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(0.72) })); r.position.y = y; return r; });
+      paper.position.y = glow.position.y = -0.39;
+      g.add(paper, cap, foot, ...ribs, glow);
+      g.position.copy(w.at((i + 0.5) / count)); g.scale.setScalar(scale);
+      this.hung.push(g); this.add(g);
+    }
+  }
+  tick(t: number): void { this.hung.forEach((g, i) => { g.rotation.z = Math.sin(t * 1.4 + i * 1.7) * 0.09; }); }
 }
 
 export function wire(a: THREE.Vector3, b: THREE.Vector3, sag: number): { mesh: THREE.Mesh; at(u: number): THREE.Vector3 } {

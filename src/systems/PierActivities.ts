@@ -9,6 +9,7 @@ import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type 
 import { SaveSystem } from '../state/SaveSystem';
 import { medalFor, type DerbyRound } from './DerbyCast';
 import { stockShrimp } from './FoodTruck';
+import { benefitOf } from './HarborShop';
 import { paidMatchLeft, teamForDay } from './Volleyball';
 import { bracketToday, cupOpen, isCupDay, nextCupDay } from './VolleyballCup';
 
@@ -44,10 +45,10 @@ export function takeUnlockNews(): (typeof PIER_UNLOCKS)[number] | null {
 export type OrdersFrom = 'harbor' | 'day';
 
 /** Today's orders, rolled once per day (none before the board unlocks). Safe to call anytime. */
-export function ensureOrders(): SpecialOrder[] {
+export function ensureOrders(rng: () => number = Math.random): SpecialOrder[] {
   if (!isUnlocked('orders')) return [];
   if (state.specialOrders.day !== state.day) {
-    state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel) };
+    state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel, rng) };
   }
   return state.specialOrders.orders;
 }
@@ -63,6 +64,12 @@ export function matchCount(o: SpecialOrder, from: OrdersFrom): number {
 
 export const hasOrderMatch = (from: OrdersFrom): boolean => ensureOrders().some((o) => matchCount(o, from) > 0);
 
+/** What `count` more fish pay on this order. */
+export function orderPay(o: SpecialOrder, count: number): number {
+  const paid = (n: number) => Math.round((o.reward * n) / o.needed);
+  return paid(o.delivered + count) - paid(o.delivered);
+}
+
 /**
  * Hand in every matching fish you hold (up to what's still needed). Each fish pays its share of the
  * reward on the spot, so a part-filled order is never wasted. Saves. Returns what happened.
@@ -72,8 +79,7 @@ export function deliverOrder(o: SpecialOrder, from: OrdersFrom): { count: number
   if (!count) return { count: 0, cash: 0, completed: o.completed };
   const stock = orderStock(from);
   for (let i = 0; i < count; i++) stock.splice(stock.findIndex((f) => f.species === o.speciesId), 1);
-  const paid = (n: number) => Math.round((o.reward * n) / o.needed);
-  const cash = paid(o.delivered + count) - paid(o.delivered);
+  const cash = orderPay(o, count);
   o.delivered += count;
   o.completed = o.delivered >= o.needed;
   state.money += cash;
@@ -192,16 +198,18 @@ export interface PierActivity {
   action: string; // button label
   note?: string; // a second line under the blurb
 }
+/** A side game on the Pier Activities sheet. `game` keeps its last day played, which the "Odd jobs" trophy counts. */
+export interface PierGame extends PierActivity { game: DailyGame; }
 
 /** Before its day, an activity shows as a locked card that names the day it opens. */
-function gate(a: PierActivity): PierActivity {
+function gate<A extends PierActivity>(a: A): A {
   if (isUnlocked(a.id)) return a;
   return { ...a, blurb: `Opens on Day ${unlockDay(a.id)}.`, status: `DAY ${unlockDay(a.id)}`, tone: 'locked', canOpen: false };
 }
 
-function daily(id: PierUnlockId, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierActivity {
+function daily(id: PierUnlockId, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierGame {
   const played = playedToday(game);
-  return { id, scene, name, blurb: played ? done : todo, status: played ? 'DONE TODAY' : 'PLAY', tone: played ? 'done' : 'play', canOpen: !played, action };
+  return { id, game, scene, name, blurb: played ? done : todo, status: played ? 'DONE TODAY' : 'PLAY', tone: played ? 'done' : 'play', canOpen: !played, action };
 }
 
 /** Special Orders: its own button on the Harbor (v0.8). */
@@ -227,12 +235,12 @@ export function potsActivity(): PierActivity {
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
           : { status: 'POTS ON DECK', tone: 'play', blurb: 'Find good ground, drop them, haul tomorrow morning.' };
-  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : POT_PITCH, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
+  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : `${benefitOf(state, 'pot')} ${POT_PITCH}`, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
 /** Beach volleyball: a tournament on its days, otherwise the day's match, and friendlies whenever you like. */
-function volleyballActivity(): PierActivity {
-  const card = { id: 'volleyball', scene: 'Volleyball', name: 'Beach Volleyball', canOpen: true } as const;
+function volleyballActivity(): PierGame {
+  const card = { id: 'volleyball', game: 'volleyballDay', scene: 'Volleyball', name: 'Beach Volleyball', canOpen: true } as const;
   if (cupOpen(state)) return { ...card, blurb: bracketToday(state) ? 'Your next round is waiting on the sand.' : 'Eight teams, three rounds. The champions take $200.', status: 'TOURNAMENT!', tone: 'derby', action: 'Enter' };
   const next = nextCupDay(state.day), cup = isCupDay(state.day) ? '' : next === state.day + 1 ? ' Tournament tomorrow.' : ` Next tournament on Day ${next}.`;
   return paidMatchLeft(state)
@@ -241,12 +249,12 @@ function volleyballActivity(): PierActivity {
 }
 
 /** The Pier Activities sheet: the five side games, in unlock order. */
-export function pierActivities(): PierActivity[] {
+export function pierActivities(): PierGame[] {
   const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
-  const derby: PierActivity = derbyOpen()
-    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Three rings, three casts each. Win up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
-    : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
+  const derby: PierGame = derbyOpen()
+    ? { id: 'derby', game: 'derbyDay', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Three rings, three casts each. Win up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
+    : { id: 'derby', game: 'derbyDay', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
   return [
     daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Roam the beach and dig up coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
     derby,

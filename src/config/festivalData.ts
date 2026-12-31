@@ -49,7 +49,7 @@ export const PLATTER = {
   /** Chance that a table wants three dishes when the cooler has them. */
   threeChance: 0.5,
   /** Flat bonus for a finished platter, as a share of its dishes' list prices, by number of dishes. */
-  bonus: { 2: 0.6, 3: 0.8 } as Record<number, number>,
+  bonus: { 2: 0.8, 3: 1.2 } as Record<number, number>,
 };
 
 /** Bursts are at least `gap[0]` seconds apart, so there are never more than three flashes in any second. */

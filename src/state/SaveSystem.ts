@@ -6,7 +6,7 @@ import { SAVE_KEY } from '../config/gameConfig';
 import { LEGENDARIES } from '../config/fishData';
 import { SHRIMP } from '../config/truckData';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
-import { GameState, SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
+import { emptyActivityDays, GameState, SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
 
 const AVATAR_KEY = 'jeju-fishing-avatar-v1';
 
@@ -76,6 +76,8 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v19 -> v20: adds the trophies, the star streak, `slowTide`, `postcards` and `keepsakes`, which start empty. The last day volleyball was played joins the
+ * other side games' days.
  * v18 -> v19: adds `volleyball`. Nothing moves: fromSave() starts with no match played and no titles.
  * v17 -> v18: adds `festivals`. Nothing moves: fromSave() starts with none played, and their dates come from the day.
  * v16 -> v17: adds the trophy wall, painted hulls and the flag. Legendaries already landed go up with their record weight.
@@ -152,6 +154,8 @@ export function migrate(raw: unknown): SaveData {
     }
   }
   // v18 -> v19: beach volleyball is new. Nothing moves: a missing `volleyball` starts empty.
+  // v19 -> v20: "Odd jobs" reads every side game's last day from one place.
+  if (version < 20) d.sideActivityDays = { ...emptyActivityDays(), ...d.sideActivityDays, volleyballDay: Number(d.volleyball?.paidDay) || 0 };
   d.version = SAVE_VERSION;
   return d;
 }

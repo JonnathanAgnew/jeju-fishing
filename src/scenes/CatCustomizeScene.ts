@@ -10,9 +10,10 @@ import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandl
 import type { PierSet } from '../render3d/ScreenBackdrops3D';
 import type { PierState } from '../render3d/screens/pier';
 import { state } from '../state/GameState';
+import { hangPierLights } from '../ui/pierLights';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
-import { collarEarned, collarOn, setCollar } from '../systems/CatCare';
+import { catLookOf, collarEarned, collarOn, setCollar } from '../systems/CatCare';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { CatLookOverlay, type CatLookPart, type CatLookSection } from '../ui/dom/catLookOverlay';
 import type { CollaredLook } from '../ui/cat/paintCat';
@@ -70,7 +71,7 @@ export class CatCustomizeScene extends Phaser.Scene {
 
   private get look(): CatCosmetics { return state.catCosmetics; }
   /** The cat on show: his look, and the collar if he wears it. */
-  private get dressed(): CollaredLook { return { ...this.look, collar: collarOn(state) }; }
+  private get dressed(): CollaredLook { return { ...catLookOf(state), collar: collarOn(state) }; }
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
@@ -81,6 +82,7 @@ export class CatCustomizeScene extends Phaser.Scene {
       light(this, 228, WATER_Y - 12, 130, 0xffb060, 0.5);
       this.shimmer = new Shimmer(this, { x: 228, top: WATER_Y, bottom: DECK_Y, color: 0xffe2a0, swell: 0xffd0b0 });
       vignette(this, 0.45);
+      hangPierLights(this, [{ from: [17, 70], to: [262, 70], count: 10, sag: 20 }], [[17, 68, DECK_Y + 4], [262, 68, DECK_Y + 4]]);
       this.shadow = this.add.graphics();
       this.g = this.add.graphics().setScale(SCALE);
     }).objects;
@@ -104,7 +106,7 @@ export class CatCustomizeScene extends Phaser.Scene {
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
-      module: PIER_3D, state: () => ({ mode: 'cat', cat: this.dressed }), on3d: (on) => showArt(this, art, !on),
+      module: PIER_3D, state: () => ({ mode: 'cat', lanterns: state.keepsakes.lanterns, cat: this.dressed }), on3d: (on) => showArt(this, art, !on),
     });
   }
 

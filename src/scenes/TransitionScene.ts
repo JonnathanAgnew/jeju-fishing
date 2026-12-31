@@ -15,9 +15,10 @@ import type { DawnState } from '../render3d/screens/dawn';
 import type { ShoreState } from '../render3d/screens/shore';
 import type { NightLocation } from '../config/truckData';
 import { state } from '../state/GameState';
+import { hangPierLights } from '../ui/pierLights';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
-import { collarOn, leansOnYou, morningGift, takeGift } from '../systems/CatCare';
+import { catLookOf, collarOn, leansOnYou, morningGift, takeGift } from '../systems/CatCare';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
 import { fisherClock, giftLine, giftOpen, type Morning, morningLength, paintMorning, WALK } from '../ui/cat/morningCat';
@@ -139,10 +140,10 @@ export class TransitionScene extends Phaser.Scene {
       this.frost?.show(on);
     };
     const mount = () => {
-      const look = { boat: currentBoatLook(), avatar: state.avatar };
+      const look = { boat: currentBoatLook(), avatar: state.avatar, lanterns: state.keepsakes.lanterns };
       this.set3d = (morning
         ? attachBackdrop<DawnState, DawnSet>(this, { module: DAWN_3D, state: () => ({ ...look, morning: this.dawn }), on3d })
-        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', location: this.location, cat: state.catCosmetics, truck: state.truckLook }), on3d })) as unknown as typeof this.set3d;
+        : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', location: this.location, cat: catLookOf(state), truck: state.truckLook }), on3d })) as unknown as typeof this.set3d;
     };
     if (set.get()) { mount(); return; } // fetched while the title was up
     let late = false;
@@ -191,7 +192,7 @@ export class TransitionScene extends Phaser.Scene {
   private wakeCat(): void {
     morningGift(state);
     const gift = takeGift(state);
-    this.dawn = { gift, lean: leansOnYou(state), look: state.catCosmetics, collar: collarOn(state) };
+    this.dawn = { gift, lean: leansOnYou(state), look: catLookOf(state), collar: collarOn(state) };
     SaveSystem.save();
   }
 
@@ -326,6 +327,7 @@ export class TransitionScene extends Phaser.Scene {
       const img = this.add.image(-10 - i * 22, 22 + i * 9, 'vig-gull-0').setDepth(6).setScrollFactor(0.5, 1);
       this.gulls.push({ img, vx: 22 + i * 5, flap: i * 0.1 });
     }
+    hangPierLights(this, [{ from: [DOCK_X - 6, DECK_Y - 40], to: [DOCK_END - 12, DECK_Y - 38], count: 6, sag: 7 }], [[DOCK_END - 12, DECK_Y - 40, DECK_Y + 2]], 9);
     this.add.image(DOCK_X, DECK_Y - 16, 'vig-dock').setOrigin(0).setDepth(10);
 
     const look = undefined; // BoatView defaults to the player's current boat look

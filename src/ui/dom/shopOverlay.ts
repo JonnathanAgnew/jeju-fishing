@@ -19,6 +19,7 @@ import { state } from '../../state/GameState';
 import { cupNews, isCupDay } from '../../systems/VolleyballCup';
 import { ballIcon } from '../volleyball/ballArt';
 import { festivalNews } from '../../systems/Festivals';
+import { benefitOf, type PurchaseId } from '../../systems/HarborShop';
 import { sushiNeeds } from '../../systems/SushiCounter';
 import { boatLookOf, currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
@@ -74,6 +75,8 @@ export interface ShopOverlay {
   pier: Pick<PierHub, 'activities' | 'pots'>;
   /** Where the header keeps its pause button. */
   pauseSlot: HTMLElement;
+  /** The row of buttons along the bottom, left of the way out. */
+  nav: HTMLElement;
 }
 
 /** Smallest text a card column may use for bigger previews, as a share of its area's width: just under Normal,
@@ -208,8 +211,8 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   layer.append(head, cards, strip, nav);
   const catCard = mountCatCard(scene, cards, { play: act.catPlay, live: act.catLive, spent: act.spent });
 
-  const locText = (name: string, status: HTMLElement | string) => h('span', { class: 'loc__text' },
-    h('span', { class: 'loc__name' }, name), h('span', { class: 'loc__status' }, status));
+  const locText = (name: string, status: HTMLElement | string, perk: string | null = null) => h('span', { class: 'loc__text' },
+    h('span', { class: 'loc__name' }, name), perk ? h('span', { class: 'loc__perk' }, perk) : null, h('span', { class: 'loc__status' }, status));
 
   /** An owned location: a toggle, pressed on tonight's pick. */
   const pickTile = (loc: NightLocation, name: string): HTMLElement => {
@@ -222,10 +225,12 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   };
 
   /** Something for sale on the strip: its price, or the one thing still missing, which also disables it. */
-  const buyTile = (name: string, cost: number, buy: () => void, cls: string, key: string, needs?: string | null): HTMLElement => {
+  const buyTile = (name: string, cost: number, buy: () => void, cls: string, key: PurchaseId, needs?: string | null): HTMLElement => {
     const short = cost - state.money, missing = needs ?? (short > 0 ? `need ${money(short)} more` : null);
     const status = missing ? h('span', { class: 'loc__need' }, missing) : h('span', { class: 'loc__price' }, money(cost));
-    const b = glassButton(locText(name, status), buy, { class: `${cls} ${missing ? 'is-locked' : ''}`.trim(), ariaLabel: `Buy ${name} ${money(cost)}` });
+    const perk = benefitOf(state, key);
+    const b = glassButton(locText(name, status, perk), buy, { class: `${cls} ${missing ? 'is-locked' : ''}`.trim(), ariaLabel: `Buy ${name} ${money(cost)}` });
+    if (perk) b.title = perk;
     b.disabled = !!missing;
     b.dataset.loc = key;
     return b;
@@ -267,6 +272,12 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     fitBoardwalk();
   };
 
+  /** The line under a card's title: what the next one brings, or `owned` when there is no next one. */
+  const gain = (id: PurchaseId, owned: string | null = null): HTMLElement | null => {
+    const line = benefitOf(state, id) ?? owned;
+    return line === null ? null : h('p', { class: 'card__sub' }, line);
+  };
+
   const boatCard = (): HTMLElement => {
     const lvl = state.boatLevel;
     const cur = state.boat;
@@ -297,11 +308,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       next ? h('span', { class: 'ink-next' }, next.cooler) : null);
     const slotInfo = h('div', { class: 'slot-info' },
       cooler,
-      h('span', { class: 'slot-info__vals' },
-        h('b', { class: 'ink-now' }, `${cur.capacity}`),
-        next ? h('span', { class: 'slot-info__to' }, ' → ') : null,
-        next ? h('b', { class: 'ink-next' }, `${next.capacity}`) : null,
-        h('span', { class: 'slot-info__max' }, ` of ${max} slots`)));
+      gain('boat', `Holds ${cur.capacity} slots, the most there is.`));
 
     return h('article', { class: 'glass card card--boat', 'aria-label': 'Boat and Cooler' },
       h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Boat & Cooler'), pips(lvl, BOATS.length)),
@@ -321,18 +328,8 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
         pixelPreview((cb) => snapshotGrill(scene, next.level, cb), 'next', next.name))
       : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview((cb) => snapshotGrill(scene, lvl, cb), 'yours', cur.name));
 
-    // 1 slot → 2 slots → 3 slots, today's highlighted.
-    const steps = h('div', { class: 'g-steps', role: 'list', 'aria-label': 'Grill slots' });
-    GRILL_UPGRADES.forEach((t, i) => {
-      if (i) steps.append(h('span', { class: 'slot-info__to', 'aria-hidden': 'true' }, '→'));
-      const at = t.level === lvl ? 'now' : t.level === next?.level ? 'next' : 'rest';
-      const step = h('span', { class: `g-step g-step--${at}`, role: 'listitem' }, `${t.slots} ${t.slots === 1 ? 'slot' : 'slots'}`);
-      if (at === 'now') step.setAttribute('aria-current', 'step');
-      steps.append(step);
-    });
-
     return h('article', { class: 'glass card card--grill', 'aria-label': 'Beach Grill' },
-      h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Beach Grill'), steps, pips(lvl, GRILL_UPGRADES.length)),
+      h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Beach Grill'), gain('grill', `Cooks ${cur.slots} fish at once.`), pips(lvl, GRILL_UPGRADES.length)),
       previews,
       cta(next, act.buyGrill));
   };
@@ -371,7 +368,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
 
     return h('article', { class: 'glass card card--rod', 'aria-label': 'Fishing Rod' },
       h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Fishing Rod'), pips(lvl, RODS.length)),
-      h('p', { class: 'card__sub' }, rodPerk(rod)),
+      gain('rod', rodPerk(rod)),
       previews,
       h('div', { class: 'card__body' }, grid),
       cta(next, act.buyRod));
@@ -388,7 +385,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       art(false, JUICER.name),
       h('div', { class: 'card__body' },
         h('h2', { class: 'card__title' }, JUICER.name),
-        h('p', { class: 'card__blurb' }, state.hasJuicer ? 'Open beside the Beach Grill at night.' : 'Served guests tip for a glass of juice.'),
+        h('p', { class: 'card__blurb' }, state.hasJuicer ? 'Open beside the Beach Grill at night.' : benefitOf(state, 'juicer')!),
         state.hasJuicer
           ? h('div', { class: 'cta-max' }, h('span', { class: 'cta-max__icon' }, checkIcon()), 'Owned')
           : cta({ name: 'Stand', cost: JUICER.cost }, act.buyJuicer)));
@@ -421,5 +418,5 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   };
   refresh();
 
-  return { refresh, refreshCat: catCard.refresh, celebrate, pier, pauseSlot };
+  return { refresh, refreshCat: catCard.refresh, celebrate, pier, pauseSlot, nav: nav.querySelector<HTMLElement>('.shop-nav__left')! };
 }

@@ -10,8 +10,17 @@ Needs specs 01 to 09c, since it balances everything they add.
 
 ## Part 1: Economy and unlock pacing
 
-Every upgrade, location and drink station together costs about $22,400, leaving out crab pots, boat paint and decals. Spec 06's truck studio is free, so it doesn't count. A rough estimate puts today's prices at 32 to 42 days to own it
-all, with the longest waits at the very end. The targets below shorten that tail.
+Every upgrade, location and drink station together costs about $37,600, leaving out crab pots, boat paint and decals. Spec 06's truck studio is free, so it doesn't count. At the earlier $22,400 the
+simulator had a typical player owning it all by Day 23, a week too soon, so the dearer half of each ladder went up. The first grill upgrade came down, so there is something to buy on Day 2.
+
+| Price | Was | Is |
+| --- | --- | --- |
+| Backyard Kettle Grill | $100 | $70 |
+| Jeju Skiff · Haenyeo Trawler · Island Cruiser | $1,000 · $2,000 · $3,800 | $1,600 · $4,500 · $8,000 |
+| Graphite · Carbon · Halla Master Rod | $750 · $1,500 · $2,800 | $1,200 · $3,500 · $7,000 |
+| Coastal Food Truck | $1,500 | $1,800 |
+| Pier Sunset Restaurant | $6,000 | $7,000 |
+| Platter bonus for 2 dishes, for 3 | 60%, 80% | 80%, 120% |
 
 **The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, regulars, Trending Fish, festivals, volleyball, cat care, shop. It reads
 the real config tables and calls the real pay functions, so a changed price changes its answer. Three players, 200 seeded runs each:
@@ -22,7 +31,7 @@ the real config tables and calls the real pay functions, so a changed price chan
 | Typical | 7 | 87%, rising to 95% by Day 20 | Two days in three | Hits a favorite or Trending Fish one night in three |
 | Skilled | 10 | 97% | Every day | Hits one most nights, finishes every platter |
 
-At the truck the roll's 40% is always earned, so only the sauce and garnish can miss. Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
+At the truck the roll's 40% is always earned, so only the sauce and garnish can miss. Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. What the table leaves open, such as which depths they fish, is in `src/config/economySimData.ts`. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
 
 **Targets (median run):**
 
@@ -105,46 +114,46 @@ Online leaderboards, Steam or Xbox achievements, New Game Plus, new fish, new lo
 
 Unit, in `tests/economy.test.ts` (seeded, under 5 seconds in all):
 
-- [ ] Every cell of the targets table holds for the median of 200 runs.
-- [ ] In at least 90% of runs, every player's longest wait is no more than 2 days over its target.
-- [ ] Side games stay at or under 40% of a typical player's income in every ten-day window, and drink tips at or under 25%.
-- [ ] At each location, a festival night with a festival fish earns 1.4 to 2 times the same player's median normal night.
-- [ ] A typical player who skips festivals and regulars still has everything for the ending by Day 42.
-- [ ] Every purchase has a one-line benefit for its Harbor card.
-- [ ] The simulator's pay for a given plate equals `platePay()`, and doubling a price in config delays that purchase.
-- [ ] After 1,000 days no rival is over 4.7 or more than 0.2 from its starting rating.
-- [ ] From a 4.0 rating, three 5.0-star nights in a row beat a rival at the 4.7 limit.
+- [x] Every cell of the targets table holds for the median of 200 runs.
+- [x] In at least 90% of runs, every player's longest wait is no more than 2 days over its target.
+- [x] Side games stay at or under 40% of a typical player's income in every ten-day window, and drink tips at or under 25%.
+- [x] At each location, a festival night with a festival fish earns 1.4 to 2 times the same player's median normal night.
+- [x] A typical player who skips festivals and regulars still has everything for the ending by Day 42.
+- [x] Every purchase has a one-line benefit for its Harbor card.
+- [x] The simulator's pay for a given plate equals `platePay()`, and doubling a price in config delays that purchase.
+- [x] After 1,000 days no rival is over 4.7 or more than 0.2 from its starting rating.
+- [x] From a 4.0 rating, three 5.0-star nights in a row beat a rival at the 4.7 limit.
 
 Unit, in `tests/trophies.test.ts`:
 
-- [ ] There are exactly 28, with unique ids, and each has a test that earns it and one that just misses.
-- [ ] Star streak: 4.8 with 3 plates counts, 4.7 resets, and 5.0 with 2 plates leaves it unchanged.
-- [ ] Each trophy is awarded once, keeps its first day, and changes no money.
-- [ ] A save that owns both locations and has passed all rivals gets those trophies on its first load, in one note, and none on its second.
-- [ ] A trophy won during a fight or a flip is held back, and shown at the Night Summary with any others, one at a time.
-- [ ] No trophy name, hint or count contains "golden years" or a word on the secret list in `tests/secretWords.ts`.
+- [x] There are exactly 28, with unique ids, and each has a test that earns it and one that just misses.
+- [x] Star streak: 4.8 with 3 plates counts, 4.7 resets, and 5.0 with 2 plates leaves it unchanged.
+- [x] Each trophy is awarded once, keeps its first day, and changes no money.
+- [x] A save that owns both locations and has passed all rivals gets those trophies on its first load, in one note, and none on its second.
+- [x] A trophy won during a fight or a flip is held back, and shown at the Night Summary with any others, one at a time.
+- [x] No trophy name, hint or count contains "golden years" or a word on the secret list in `tests/secretWords.ts`.
 
 Unit, in `tests/goldenRetirement.test.ts`:
 
-- [ ] It is off until the player has sailed home, and then stays on through save and load.
-- [ ] A Slow tide day has at most one weather event, starting 30 to 60 seconds in, and a rival catches nothing after the day's usual length.
-- [ ] Over 2,000 days Legendaries appear on 30% of them (within 3 points), and on 15% before sailing, with a Content cat.
-- [ ] The typical player still meets every target with cat care turned off in the simulator.
-- [ ] The title's gold sun shows for a save that has sailed, and for no other.
-- [ ] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
-- [ ] Turning it on changes no money, day, gear, rating or trophy.
-- [ ] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day has its usual length.
-- [ ] A granted postcard joins the album once, and the Gazette has a button for the album on a sailed save only. An ignored one changes nothing.
-- [ ] Three hundred days in a row each offer a postcard the player can grant with the gear they own.
-- [ ] A save from the version before loads with its progress intact.
+- [x] It is off until the player has sailed home, and then stays on through save and load.
+- [x] A Slow tide day has at most one weather event, starting 30 to 60 seconds in, and a rival catches nothing after the day's usual length.
+- [x] Over 2,000 days Legendaries appear on 30% of them (within 3 points), and on 15% before sailing, with a Content cat.
+- [x] The typical player still meets every target with cat care turned off in the simulator.
+- [x] The title's gold sun shows for a save that has sailed, and for no other.
+- [x] The JSON of a save that hasn't sailed contains none of the words the trophies avoid.
+- [x] Turning it on changes no money, day, gear, rating or trophy.
+- [x] With Slow tide on, ten minutes of game time doesn't end the day. The 41st fish is refused kindly. With it off, the day has its usual length.
+- [x] A granted postcard joins the album once, and the Gazette has a button for the album on a sailed save only. An ignored one changes nothing.
+- [x] Three hundred days in a row each offer a postcard the player can grant with the gear they own.
+- [x] A save from the version before loads with its progress intact.
 
 Screenshots:
 
-- [ ] `logbook-trophies.png`: the Trophies tab partly filled, with brass and bare plaques and readable progress.
-- [ ] `trophy-toast.png`: a trophy note at the Night Summary, clear of the receipt and the stars.
-- [ ] `golden-harbor.png`: the golden Harbor with the framed Polaroid, gold trim and the cat's hat.
-- [ ] `golden-slow-tide.png`: a day at sea with no clock, the postcard pill and the End day button.
-- [ ] The smoke run opens the Logbook, plays one golden day and night with 0 errors.
+- [x] `logbook-trophies.png`: the Trophies tab partly filled, with brass and bare plaques and readable progress.
+- [x] `trophy-toast.png`: a trophy note at the Night Summary, clear of the receipt and the stars.
+- [x] `golden-harbor.png`: the golden Harbor with the framed Polaroid, gold trim and the cat's hat.
+- [x] `golden-slow-tide.png`: a day at sea with no clock, the postcard pill and the End day button.
+- [x] The smoke run opens the Logbook, plays one golden day and night with 0 errors.
 
 ## Choices to confirm
 

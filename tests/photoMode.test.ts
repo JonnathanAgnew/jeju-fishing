@@ -187,7 +187,7 @@ describe('framing', () => {
 });
 
 describe('the frozen moment', () => {
-  it('opening, taking a photo and leaving during a fight, a flip and a derby changes no timer, position, money or save field', async () => {
+  it('opening, taking a photo and leaving during a fight, a flip and a derby changes no timer, position, money or save field but the photo count', async () => {
     const before = busy().snapshot(), again = JSON.parse(before) as { fuse: number };
     await openCamera();
     run(200);
@@ -197,6 +197,9 @@ describe('the frozen moment', () => {
     run(200); await settle();
     press('Escape', 'Escape'); await settle();
     expect(isOpen()).toBe(false);
+    // The one thing a photo adds to a run is the count behind the "Say cheese" trophy.
+    expect(state.trophyCounts.photos).toBe(1);
+    state.trophyCounts.photos = 0;
     expect(busy().snapshot()).toBe(before);
     expect(busy().heard).toEqual([]);
     // One frame later exactly one frame has passed, tweens included.
@@ -453,7 +456,10 @@ describe('a new game, and photos that wait', () => {
     press('Escape', 'Escape'); game.scene.remove('NightSummary');
   });
   it('photos never touch the save, and nothing written for them gives the ending away', () => {
-    expect(JSON.stringify(state.toSave())).not.toMatch(/photo/i);
+    // How many were taken is a trophy's count. The pictures and their words stay out.
+    const { photos, ...counts } = state.trophyCounts;
+    expect(photos).toBeTypeOf('number');
+    expect(JSON.stringify({ ...state.toSave(), trophyCounts: counts })).not.toMatch(/photo/i);
     expect([groupFor('shut'), groupFor('open'), groupFor('sailed')]).toEqual([1, 2, 2]);
     expect(stringsIn([PLACE_NAMES, ELSEWHERE, LOOKS]).flatMap(secretsIn)).toEqual([]);
     expect(Object.keys(PLACE_NAMES).join()).not.toMatch(/voyage|cove/i);
