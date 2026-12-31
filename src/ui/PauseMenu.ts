@@ -6,13 +6,18 @@
 import Phaser from 'phaser';
 import { audio } from '../systems/AudioManager';
 import { setUiScaleIndex, uiScaleIndex, uiScaleLabel } from './uiScale';
+import { COPY } from '../config/copy';
+import { titleQuestion } from '../systems/LeavingDay';
+import { state } from '../state/GameState';
 import { goTo } from './widgets';
 import { replayList } from './dom/replayList';
 import { graphicsRow } from './dom/graphicsRow';
 import { openPhotoMode } from './photo/photoMode';
 import { openControlsGuide } from './dom/controlsGuide';
 import { padRows } from './dom/padRows';
-import { swap, prompt } from './dom/prompts';
+import { prompt } from './dom/prompts';
+import { askFirst } from './dom/askFirst';
+import { sheetFoot } from './dom/sheetFoot';
 import { device, openSheet, stepOf } from './actions';
 import { glassButton, glassSwitch, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
 
@@ -39,13 +44,15 @@ export class PauseMenu {
   private scrim: HTMLElement | null = null;
   private giveBack: (() => void) | null = null;
   private replaysBtn: HTMLButtonElement | null = null;
+  private readonly theme: GlassTheme;
 
   /**
    * canPause: return false to ignore the toggle (e.g. during the briefing or a scene transition).
    * buttonHost: put the pause button in this element (e.g. a header) instead of the bottom-left corner.
    */
   constructor(private scene: Phaser.Scene, private canPause: () => boolean = () => true, buttonHost?: HTMLElement) {
-    this.layer = mountSceneUi(scene, THEMES[scene.scene.key] ?? 'nautical', 'pause-ui');
+    this.theme = THEMES[scene.scene.key] ?? 'nautical';
+    this.layer = mountSceneUi(scene, this.theme, 'pause-ui');
     const hud = glassButton(pauseIcon(), () => this.toggle(), { variant: 'icon', class: 'pause-hud', ariaLabel: 'Pause (Esc or P)' });
     (buttonHost ?? this.layer).append(hud);
   }
@@ -87,11 +94,11 @@ export class PauseMenu {
       scaleBtn.textContent = uiScaleLabel();
     });
     this.replaysBtn = glassButton('Replay cutscenes', () => this.openReplays());
-    const resumeBtn = glassButton('Resume', () => this.resume(), { variant: 'primary' });
+    const resumeBtn = glassButton(['Resume', prompt('pause.menu/back')], () => this.resume(), { variant: 'primary', ariaLabel: 'Resume' });
+    const titleBtn = glassButton('Return to Title', () => this.leave(titleBtn));
     const sheet = h('div', { class: 'glass sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused' },
       h('h2', {}, 'Paused'),
-      resumeBtn,
-      h('div', { class: 'pair' }, glassButton('Fish Journal', () => this.openJournal()), glassButton('Photo Mode', () => openPhotoMode())),
+      h('div', { class: 'pair' }, glassButton(COPY.journal, () => this.openJournal()), glassButton('Photo Mode', () => openPhotoMode())),
       h('div', { class: 'pair' }, glassButton('Controls', () => openControlsGuide(this.layer, stepOf(this.scene))), this.replaysBtn),
       h('div', { class: 'g-divider' }),
       glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
@@ -99,13 +106,20 @@ export class PauseMenu {
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
       graphicsRow(),
       ...padRows(),
+      // The save buttons belong here, side by side in one `pair`: the sheet has room for that one row at every UI Scale.
       h('div', { class: 'g-divider' }),
-      glassButton('Return to Title', () => { this.resume(); audio.stopLoops(); goTo(this.scene, 'Title'); }, { variant: 'danger' }),
-      h('div', { class: 'foot' }, swap([prompt('pause.menu/back', { read: true }), ' or ', prompt('pause.menu/back', { key: 'P', read: true })], [prompt('pause.menu/back', { read: true })]), ' to resume'));
+      sheetFoot(titleBtn, resumeBtn));
     // The scrim swallows clicks so nothing in the paused scene underneath can be pressed.
     this.scrim = h('div', { class: 'scrim' }, sheet);
     this.layer.append(this.scrim);
     resumeBtn.focus({ preventScroll: true });
+  }
+
+  /** To the title, asking first where a day or a night would be lost. */
+  private leave(from: HTMLButtonElement): void {
+    const go = () => { this.resume(); audio.stopLoops(); goTo(this.scene, 'Title'); };
+    const q = titleQuestion(this.scene.scene.key, state);
+    if (q) askFirst(this.scene, this.theme, q, go, () => from.focus({ preventScroll: true })); else go();
   }
 
   /** Open the Fish Journal on top; this scene is paused for real until it closes (the layer hides meanwhile). */

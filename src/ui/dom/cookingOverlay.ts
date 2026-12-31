@@ -16,6 +16,7 @@ import type { TicketLight } from '../../systems/TicketLink';
 import { platterChips } from './platterChips';
 import type { PlatterChip } from '../festival/festivalNight';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -374,7 +375,7 @@ export function mountEmptyNight(scene: Phaser.Scene, onContinue: () => void): HT
   layer.append(h('div', { class: 'glass cook-empty', role: 'dialog', 'aria-label': 'The cooler is empty' },
     h('h2', {}, 'The cooler is empty'),
     h('p', {}, 'No fish, no grill tonight. Catch more tomorrow and the regulars will be back.'),
-    btn));
+    sheetFoot(null, btn)));
   requestAnimationFrame(() => btn.focus({ preventScroll: true }));
   return layer;
 }

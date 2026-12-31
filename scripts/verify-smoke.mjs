@@ -24,6 +24,7 @@ import { preview } from 'vite';
 import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
 import { harborChecks } from './smoke/harbor.mjs';
 import { fisherFooter, footersInPlace } from './smoke/footers.mjs';
+import { endDayAsks, endDayEarly, guideReadable, guideScrolls, pauseBigEnough, titleAsks } from './smoke/controls.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -194,7 +195,7 @@ async function endDayWithFish({ page, click }, species = EVERYDAY_FISH, count = 
     s.caught = [];
     ids.filter((id) => !ordered.includes(id)).slice(0, n).forEach((id) => s.addCatch(id));
   }, [species, count]);
-  await click('End day early');
+  await endDayEarly({ page, click });
 }
 
 /**
@@ -285,6 +286,9 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await shot('03-fishing');
   await page.keyboard.up('Space');
   await weatherAndRival({ page, shot });
+  await pauseBigEnough(page);
+  await titleAsks({ page, click, shot }, 'ask-title');
+  await endDayAsks({ page, click, shot });
   await endDayWithFish({ page, click }, [...EVERYDAY_FISH, 'spanish-mackerel', 'black-rockfish'], 7); // Day 12 is a festival: seven fish always fill all three seats
 
   await scene('CoolerSelect');
@@ -296,6 +300,8 @@ async function grillJourney({ page, scene, shot, click, url }) {
 
   await scene('Cooking');
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
+  await pauseBigEnough(page);
+  await titleAsks({ page, click, shot });
   // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
   const waited = await page.evaluate((minutes) => {
     const s = globalThis.__game.scene.getScene('Cooking');
@@ -1489,6 +1495,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   check(sea.mode === 'ready' && sea.atSea >= 239 && sea.clock === 0 && sea.end === 'End day' && sea.wish.startsWith('Ha-neul'), `Slow tide after four minutes: ${JSON.stringify(sea)}, expected a day still going, with no clock, an End day button and the wish.`);
   await page.evaluate(() => { const s = globalThis.__state; s.specialOrders.orders = []; s.caught = []; for (const id of ['sardine', 'anchovy', 'croaker']) s.addCatch(id); });
   await click('End day');
+  check(await page.locator('.ask-card').count() === 0, 'Slow tide asked before ending a day that has no clock. FIX: endDayQuestion() in src/systems/LeavingDay.ts.');
 
   await scene('CoolerSelect');
   await click(/Auto-Pack/);
@@ -2161,6 +2168,11 @@ async function padJourney({ page, scene, shot, url }) {
   check(await page.evaluate((n) => globalThis.__state.caught.length > n, before), 'The fish got away from a needle held on the green zone with the left stick.');
   await fishing('ready');
   await press('Y', 700);
+  // The ring starts on the safe answer.
+  await page.locator('.ask-card').waitFor();
+  check(await page.evaluate(() => document.activeElement.dataset.foot) === 'back', 'The question before ending the day did not put the ring on Keep fishing. FIX: src/ui/dom/askFirst.ts.');
+  await walkTo('.ask-card [data-foot="main"]');
+  await press('A');
 
   await page.waitForFunction(() => ['SpecialOrders', 'CoolerSelect'].some((k) => globalThis.__game.scene.isActive(k)));
   if (await page.evaluate(() => globalThis.__game.scene.isActive('SpecialOrders'))) { await scene('SpecialOrders'); await page.waitForTimeout(500); await press('B'); }
@@ -2257,6 +2269,11 @@ async function promptsJourney({ page, scene, shot, url }) {
   await page.keyboard.press('Shift');
   await page.waitForTimeout(200);
   await shot('controls-guide-keyboard');
+  await guideScrolls(page, (y) => page.evaluate((v) => { globalThis.__pad.axes = [0, 0, 0, v]; }, y));
+  await guideReadable(page);
+  await page.locator('[data-step="grill.cook"] .cg-row').last().evaluate((row) => row.scrollIntoView({ block: 'nearest' }));
+  await page.waitForTimeout(500);
+  await shot('controls-guide-cat');
 }
 
 if (!existsSync('dist/index.html')) {

@@ -107,8 +107,9 @@
 .fishing-hud .gz-story .fh-brief__newtown b, .fishing-hud .gz-story .fh-brief__unlock b { color: var(--ink); }
 
 /* ---------- Button ---------- */
-.gz-foot { display: flex; justify-content: center; }
-.gz-go { font-size: 1.15em; padding: 0.5em 1.1em 0.5em 1.5em; }
+/* Last whatever joins the row, so the main button keeps the bottom right corner. */
+.gz-foot { display: flex; justify-content: flex-end; }
+.gz-go { order: 1; justify-self: end; min-height: var(--tap); font-size: 1.15em; padding: 0.5em 1.1em 0.5em 1.5em; }
 .gz-go.g-btn:focus-visible { outline-color: var(--ink); }
 .gz-key {
   font: inherit; font-size: max(0.72em, var(--tiny)); line-height: 1.5; padding: 0 0.55em; border-radius: 0.4em;

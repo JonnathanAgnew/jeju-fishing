@@ -33,7 +33,7 @@
 .bar-ui .bar-order { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
 .bar-ui .bar-title { margin: 0; font: 700 1.5em/1.15 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #fff2da; white-space: nowrap; text-shadow: 0 1px 0 #2a1638, 0 0.1em 0.5em rgba(30, 12, 44, 0.8); }
 .bar-ui .bar-zero { flex: none; padding: 0.24em 0.75em; border-radius: 0.5em; font-size: max(0.84em, var(--tiny)); font-weight: 700; color: #16321c; background: #b4e69a; }
-.bar-ui .bar-back { flex: none; font-size: max(0.84em, var(--tiny)); padding: 0.5em 0.95em; }
+.bar-ui .g-foot { position: absolute; left: calc(16px * var(--k, 1)); bottom: calc(16px * var(--k, 1)); }
 
 .bar-ui .bar-panel {
   position: absolute; right: calc(16px * var(--k, 1)); bottom: calc(16px * var(--k, 1)); width: calc(372px * var(--k, 1));

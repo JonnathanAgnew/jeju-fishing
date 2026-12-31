@@ -34,7 +34,7 @@
 /* ---------- rail ------------------------------------------------------------------------------------ */
 .sushi-ui .sushi-rail {
   position: absolute; left: 0; right: 0; top: 0; height: calc(38px * var(--k, 1));
-  padding: 0 calc(10px * var(--k, 1)) calc(4px * var(--k, 1)) calc(14px * var(--k, 1));
+  padding: 0 calc(10px * var(--k, 1)) 0 calc(14px * var(--k, 1));
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
   font-size: min(1em, calc(16.5px * var(--k, 1)));
   color: var(--wave);
@@ -44,6 +44,7 @@
   box-shadow: 0 calc(2px * var(--k, 1)) 0 var(--hinoki-dark), 0 calc(6px * var(--k, 1)) calc(10px * var(--k, 1)) rgba(16, 14, 36, 0.3);
 }
 .sushi-ui .sushi-rail__facts, .sushi-ui .sushi-rail__end { display: flex; align-items: center; flex: none; white-space: nowrap; }
+.sushi-ui .sushi-rail .g-btn { min-width: var(--tap); min-height: var(--tap); }
 .sushi-ui .sushi-rail__facts { gap: 1.5em; font-size: 0.92em; }
 .sushi-ui .sushi-rail__end { gap: 0.4em; }
 .sushi-ui .sushi-stat { display: inline-flex; align-items: baseline; gap: 0.35em; }
@@ -157,6 +158,7 @@
 .sushi-ui .sushi-part.is-wrong { animation: sushi-drop-back 420ms ease-in-out; }
 .sushi-ui .sushi-part.is-wrong img { animation: sushi-hop 420ms cubic-bezier(0.3, 0, 0.5, 1); }
 .sushi-ui .sushi-acts { display: flex; align-items: center; gap: 0.5em; }
+.sushi-ui .sushi-acts .g-btn { min-height: var(--tap); }
 .sushi-ui .sushi-acts__side { display: flex; flex-direction: column; align-items: stretch; gap: 0.35em; }
 .sushi-ui .sushi-act { font-size: max(0.82em, var(--tiny)); padding: 0.36em 0.8em; border-radius: 0.5em; box-shadow: none; justify-content: space-between; }
 .sushi-ui .sushi-poured { font-size: max(0.82em, var(--tiny)); font-weight: 700; text-align: center; color: #b9dca8; }

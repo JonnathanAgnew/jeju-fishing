@@ -19,7 +19,10 @@ import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, currentBoatLook } from '../ui/boatArt';
 import { showAwards } from '../ui/milestonePopup';
+import { endDayQuestion } from '../systems/LeavingDay';
+import { askFirst } from '../ui/dom/askFirst';
 import { PauseMenu } from '../ui/PauseMenu';
+import { photoHint } from '../ui/photo/photoHint';
 import { onUiScale, uiScale } from '../ui/uiScale';
 import { device, isHeld, onAction, padStick, rumble, setSteps } from '../ui/actions';
 import { goTo, money } from '../ui/widgets';
@@ -96,6 +99,8 @@ export class FishingScene extends Phaser.Scene {
   private coast!: JejuCoast;
   private backdrop!: BackdropHandle<FishingState, FishingBackdrop3D>;
   private pause!: PauseMenu;
+  /** The question before ending the day is up, and the day stands still. */
+  private asking = false;
   private holdDrop = false; // the drop key or button is down
   private holdMouse = false;
   private hitStop = 0;
@@ -129,6 +134,7 @@ export class FishingScene extends Phaser.Scene {
 
   init(): void {
     this.mode = 'briefing';
+    this.asking = false;
     this.fish = [];
     this.hooked = null;
     this.minigame = null;
@@ -211,7 +217,7 @@ export class FishingScene extends Phaser.Scene {
         case 'slowTide': this.paper?.slowTide(); break;
         case 'postcards': this.paper?.postcards(); break;
         case 'tug': this.tugPop(); break;
-        case 'endDay': if (this.canEnd) this.endDay(); break;
+        case 'endDay': this.askEndDay(); break;
         case 'pause': this.pause.toggle(); break;
       }
     });
@@ -230,8 +236,8 @@ export class FishingScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { window.removeEventListener('blur', blur); audio.stopLoops(); });
 
     // Nautical sea-glass DOM HUD (removed with the scene's layer on shutdown).
-    this.hud = new FishingHud(this, () => this.endDay());
-    this.pause = new PauseMenu(this, () => this.mode !== 'briefing' && this.mode !== 'over');
+    this.hud = new FishingHud(this, () => this.askEndDay());
+    this.pause = new PauseMenu(this, () => !this.asking && this.mode !== 'briefing' && this.mode !== 'over');
     onUiScale(this, (sc) => this.minigame?.layout(sc));
     this.updateHud();
     audio.setAmbient('day');
@@ -460,7 +466,8 @@ export class FishingScene extends Phaser.Scene {
     this.mode = 'ready';
     // The press that closed the briefing should not also drop the hook.
     this.letGo();
-    if (state.day === 1) this.showDay1Hint();
+    // Day 1 has the controls to read first.
+    if (state.day === 1) this.showDay1Hint(); else photoHint(this);
   }
 
   /** Day 1 onboarding: a small control card over the bottom hint that fades after a while or the first bite. */
@@ -648,7 +655,7 @@ export class FishingScene extends Phaser.Scene {
 
   // ---------- loop ----------
   update(_time: number, deltaMs: number): void {
-    if (this.pause.paused) return;
+    if (this.pause.paused || this.asking) return;
     this.follow3d();
     const dt = Math.min(deltaMs / 1000, 0.05);
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
@@ -861,6 +868,20 @@ export class FishingScene extends Phaser.Scene {
         this.cameras.main.shake(60, 0.003);
       }
     }
+  }
+
+  /** End the day, but ask first while there is daylight left to lose. */
+  private askEndDay() {
+    if (!this.canEnd || this.asking) return;
+    const q = endDayQuestion(this.sea, state.caught.length);
+    if (!q) { this.endDay(); return; }
+    this.letGo();
+    const still = (on: boolean) => {
+      this.asking = this.time.paused = on;
+      if (on) { this.tweens.pauseAll(); audio.stopLoops(); } else this.tweens.resumeAll();
+    };
+    still(true);
+    askFirst(this, 'nautical', q, () => { still(false); this.endDay(); }, () => still(false));
   }
 
   private endDay() {

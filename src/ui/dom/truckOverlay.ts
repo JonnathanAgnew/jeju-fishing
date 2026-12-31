@@ -15,6 +15,7 @@ import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { platterChips } from './platterChips';
 import type { PlatterChip } from '../festival/festivalNight';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import './truckOverlay.css';
 
 export interface TruckHandlers {
@@ -261,7 +262,7 @@ export function mountTruckEmptyNight(scene: Phaser.Scene, onClose: () => void): 
   layer.append(h('div', { class: 'glass truck-empty', role: 'dialog', 'aria-label': 'The cooler is empty' },
     h('h2', {}, 'The cooler is empty'),
     h('p', {}, 'No fish, no Po\'Boys tonight. The oven stays cold. Catch more tomorrow and the line will be back.'),
-    btn));
+    sheetFoot(null, btn)));
   requestAnimationFrame(() => btn.focus({ preventScroll: true }));
   return layer;
 }

@@ -3,6 +3,7 @@
 //
 // A step is one job in one scene. No key or button may do two things in the same step (tests/controls.test.ts).
 // Pad names follow the Xbox layout. L and R are the sticks pushed around, LS and RS the sticks pressed in.
+import { COPY } from './copy';
 import { NO_PHOTOS } from './photoData';
 
 export const PAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'] as const;
@@ -131,7 +132,9 @@ const TABLE = {
   // ---------- menus ----------
   'title.menu': { title: 'Title screen', scenes: ['Title'], focus: true, actions: [...MENU, BACK, act('continue', 'Continue', { keys: ['Enter', 'NumpadEnter'], pad: ['Menu'] })] },
   'pause.menu': { title: 'Pause menu', scenes: 'any', focus: true, actions: [...MENU, act('back', 'Resume', { keys: ['Escape', 'KeyP'], pad: ['B', 'Menu'] })] },
-  'guide.pages': { title: 'Controls', scenes: 'any', focus: true, actions: [...MENU, ...TABS, act('back', 'Back', { keys: ['Escape'], pad: ['B', 'Menu'] })] },
+  'guide.pages': { title: 'Controls', scenes: 'any', focus: true, actions: [...MENU, ...TABS,
+    act('scroll', 'Scroll', { mouse: 'Scroll', pad: ['R'], row: 'Scroll' }), act('scrollUp', 'Scroll', { keys: ['ArrowUp', 'PageUp'], keyText: '↑', alias: 'scroll', repeat: true, row: 'Scroll' }), act('scrollDown', 'Scroll', { keys: ['ArrowDown', 'PageDown'], keyText: '↓', alias: 'scroll', repeat: true, row: 'Scroll' }),
+    act('back', 'Back', { keys: ['Escape'], pad: ['B', 'Menu'] })] },
   'replays.list': { title: 'Replay Cutscenes', scenes: 'any', focus: true, actions: [...MENU, BACK] },
   'sheet.open': { title: 'An open card', scenes: 'any', focus: true, actions: [...MENU, BACK] },
   'transition.play': { title: 'Morning and evening', scenes: ['Transition'], actions: [act('skip', 'Skip', { keys: ['Space', 'Enter', 'NumpadEnter'], mouse: 'Click', pad: ['A'] })] },
@@ -257,17 +260,17 @@ const TABLE = {
 
   // ---------- the Harbor ----------
   'harbor.shop': {
-    title: 'The Harbor', scenes: ['UpgradeShop'], focus: true, actions: [...MENU, ...PARTS, act('logbook', 'Logbook', { mouse: 'Click Logbook', pad: ['View'] }), PAUSE, ...LASER],
+    title: 'The Harbor', scenes: ['UpgradeShop'], focus: true, actions: [...MENU, ...PARTS, act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), PAUSE, ...LASER],
   },
   'harbor.cat': {
     title: 'The cat, at the Harbor', scenes: ['UpgradeShop'], focus: true, actions: [
       ...FOCUS, act('petCat', 'Pet him', { keyText: 'Enter', mouse: 'Click him', pad: ['A'] }), act('rubCat', 'Belly rub', { mouse: 'Hold on him', pad: ['A'], hold: true }),
       act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Roll the yarn', { mouse: 'Click the yarn', pad: ['Y'] }), ...PARTS,
-      act('logbook', 'Logbook', { mouse: 'Click Logbook', pad: ['View'] }), PAUSE, ...LASER,
+      act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), PAUSE, ...LASER,
     ],
   },
   'logbook.pages': {
-    title: "The Navigator's Logbook", scenes: ['FishJournal'], actions: [
+    title: COPY.journal, scenes: ['FishJournal'], actions: [
       ...around('Look around'), ...TABS, act('tab', 'Open a tab', { keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'], keyText: '1-7', indexed: true, alias: 'tabNext' }),
       act('swap', 'Your records or your regulars', { mouse: 'Click the link', pad: ['Y'] }), act('replays', 'Replay cutscenes', { mouse: 'Click the link', pad: ['X'] }),
       act('back', 'Close', { keys: ['Escape', 'KeyJ'], pad: ['B', 'View'] }),

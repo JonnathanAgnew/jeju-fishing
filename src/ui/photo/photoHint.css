@@ -1,0 +1,5 @@
+/* It passes by and holds nothing beside it, so it keeps no room for the other device's button. */
+.photo-hint .swap__pad { display: none; }
+.pad-mode .photo-hint .swap__pad { display: inline-flex; }
+.pad-mode .photo-hint .swap__keys { display: none; }
+.photo-hint kbd { font: inherit; font-weight: 700; padding: 0 0.45em; border: 1px solid currentColor; border-radius: 0.3em; }

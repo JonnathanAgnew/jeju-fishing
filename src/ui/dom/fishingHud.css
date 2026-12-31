@@ -171,8 +171,8 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   gap: 0.6em;
-  /* PauseMenu's round button sits bottom-left (2.4em wide at 0.55em). */
-  padding-left: 2.9em;
+  /* PauseMenu's round button sits bottom-left (glass.css). */
+  padding-left: max(2.9em, var(--tap) + 0.5em);
   min-height: 2.4em;
 }
 .fishing-hud .fh-hint-slot { display: flex; justify-content: center; min-width: 0; padding-left: 7.5em; }
@@ -185,7 +185,7 @@
 }
 .fishing-hud .fh-hint .swap > * { justify-self: center; }
 .fishing-hud .fh-hint[hidden] { display: none; }
-.fishing-hud .fh-end { font-size: max(0.86em, var(--tiny)); padding: 0.55em 1.1em; }
+.fishing-hud .fh-end { font-size: max(0.86em, var(--tiny)); min-height: var(--tap); padding: 0.55em 1.1em; }
 .fishing-hud .fh-end[hidden] { display: none; }
 .fishing-hud .fh-end:disabled { opacity: 0.5; cursor: default; filter: none; transform: none; }
 
@@ -365,5 +365,5 @@
 .fishing-hud .fh-tut__swap > .swap__keys, .fishing-hud .fh-tut__swap > .swap__pad { white-space: normal; }
 .fishing-hud .fh-tut__bubble { color: var(--seaglass); text-shadow: 0 0 0.6em rgba(166, 236, 216, 0.7); }
 .fishing-hud .fh-tut__mult { color: var(--brass-hi); font-weight: 800; }
-.fishing-hud .fh-tut__go { align-self: center; margin-top: 0.2em; font-size: 1.02em; padding-inline: 1.6em; }
+.fishing-hud .fh-tut__go { font-size: 1.02em; padding-inline: 1.6em; }
 .fishing-hud .fh-tut__gear { text-align: center; font-size: max(0.74em, var(--tiny)); }
