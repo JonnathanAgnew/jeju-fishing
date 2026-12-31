@@ -201,11 +201,13 @@ export class CookingOverlay {
     this.setTemp = textSlot(temp);
     this.lidBtn = glassButton('', () => this.on.toggleLid(), { class: 'cook-lid' });
     this.serveBtn = glassButton([h('span', {}, 'Serve'), h('kbd', {}, 'Enter')], () => this.on.serve(), { variant: 'primary', class: 'cook-serve' });
+    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
     const panel = h('div', { class: 'glass cook-heat' },
       this.gauge,
       h('div', { class: 'cook-heat__body' },
         h('div', { class: 'cook-temp' }, h('span', { class: 'cook-temp__label' }, 'Grill temp'), temp),
-        this.lidBtn, this.serveBtn));
+        this.lidBtn, this.serveBtn),
+      this.toast);
 
     // ---------- bottom-right: seasoning + topping trays ----------
     const row = (label: string, labels: readonly string[], colors: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
@@ -227,13 +229,11 @@ export class CookingOverlay {
       this.garnishBtn.setAttribute('aria-pressed', 'false');
       reefRow = h('div', { class: 'cook-tray__row cook-reef' }, h('span', { class: 'cook-tray__label' }, 'Extra'), this.garnishBtn, count('abalone'), count('uni'));
     }
-    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
     const tray = h('div', { class: 'glass cook-tray' },
       row('Seasoning', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
       row('Topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
       reefRow,
-      h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'),
-      this.toast);
+      h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'));
 
     // v0.8: label on the squeezing stand's front. The stand itself is a Phaser zone.
     if (juicer) this.standBtn = glassButton('', () => this.on.juicer(), { class: 'cook-stand' });

@@ -303,15 +303,20 @@ async function grillJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
     .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
+  // This save has no juicer, so its button is added by hand. A bubble can sit by any guest: count its whole band.
+  await page.evaluate(() => document.querySelector('.cook-heat').parentElement.insertAdjacentHTML('beforeend', '<button class="glass glass-pill cook-stand">Squeeze juice <kbd>J</kbd></button>'));
   for (let i = 0; i < UI_SCALES; i++) {
     await nextUiScale(page);
     const covered = await page.evaluate(() => {
-      const box = (q) => document.querySelector(q).getBoundingClientRect(), tip = box('.cook-toast');
-      return ['.regular-bubble', '.cook-heat'].filter((q) => { const b = box(q); return !tip.width || (tip.top < b.bottom && tip.bottom > b.top && (q === '.regular-bubble' || tip.left < b.right)); });
+      const tip = document.querySelector('.cook-toast').getBoundingClientRect();
+      return ['.regular-bubble', '.cook-heat', '.cook-tray', '.cook-stand'].filter((q) => {
+        const b = document.querySelector(q).getBoundingClientRect(), across = q === '.regular-bubble' || (tip.left < b.right && tip.right > b.left);
+        return !tip.width || !b.height || (across && tip.top < b.bottom && tip.bottom > b.top);
+      });
     });
     const spill = await page.evaluate(() => { const t = document.querySelector('.cook-toast'); return t.scrollWidth > t.clientWidth ? t.textContent : ''; });
     check(!spill, `The grill's message "${spill}" runs out of its pill at UI Scale step ${i}. ROOT CAUSE: it can't wrap. FIX: keep .cook-toast at white-space: normal in cookingOverlay.css.`);
-    check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a band of the screen, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
+    check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a spot, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
   }
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
