@@ -47,10 +47,10 @@ export class UpgradeShopScene extends Phaser.Scene {
   private pause!: PauseMenu;
   /** The last pier scene opened from here (kept across visits). */
   private lastPlayed = '';
-  /** Closes the old box while it is open; null while it is shut. */
   /** Another hour for the 3D set, and the sheet behind the extra button. Null for most players. */
   private evening: HarborEvening | null = null;
   private keeps: KeepSheet | null = null;
+  /** Closes the old box while it is open; null while it is shut. */
   private closeBox: (() => boolean) | null = null;
 
   constructor() { super('UpgradeShop'); }

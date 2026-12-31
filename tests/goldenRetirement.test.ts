@@ -17,6 +17,9 @@ import { chooseLocation } from '../src/systems/FoodTruck';
 import * as golden from '../src/systems/GoldenRetirement';
 import { catchValue, RivalBoat, settleRace, type FishView } from '../src/systems/RivalBoat';
 import { goAshore } from '../src/systems/TackleBox';
+import { gazetteCard } from '../src/ui/dom/gazette';
+import { dressPaper } from '../src/ui/ending/paper';
+import { withOldBox } from '../src/ui/oldBox';
 import { WeatherDay, weatherForDay } from '../src/systems/Weather';
 
 const { CARDS, SLOW_TIDE } = quietData;
@@ -239,6 +242,48 @@ describe('postcards', () => {
       if (c.wish.kind === 'haul' || c.wish.kind === 'serve') expect(w.wish, c.id).toContain(['three', 'four', 'five', 'six'][c.wish.count - 3]);
       expect(regularById(c.from)).toBeTruthy();
     }
+  });
+});
+
+describe('the Gazette', () => {
+  const paper = () => gazetteCard({
+    day: state.day, headline: 'News', buzz: 'More news', news: null, festival: null, taste: [], trending: null, regular: null,
+    forecast: { sea: 'Calm Seas', color: '#fff', seaText: 'Calm', weather: 'Clear' },
+  }, () => {});
+  const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')].map((b) => b.textContent);
+
+  it('has a button for the album on a sailed save only', () => {
+    for (const oldBox of ['shut', 'open'] as const) {
+      Object.assign(state, DONE, { oldBox });
+      const el = paper(), before = el.innerHTML;
+      expect(dressPaper(el, state, () => {}), oldBox).toBeNull();
+      expect(el.innerHTML).toBe(before);
+    }
+    sailHome();
+    const el = paper();
+    expect(dressPaper(el, state, () => {})).not.toBeNull();
+    expect(buttons(el)).toContain('Album');
+  });
+
+  it('T turns slow tide on and off, and neither T nor Space gets past the open album', () => {
+    sailHome();
+    let told = 0;
+    const el = paper(), extras = dressPaper(el, state, () => { told++; })!;
+    expect(extras.key('KeyT') && golden.slowTideOn(state)).toBe(true);
+    expect(extras.key('KeyT') && !golden.slowTideOn(state)).toBe(true);
+    expect(extras.key('Space')).toBe(false);
+    [...el.querySelectorAll('button')].find((b) => b.textContent === 'Album')!.click();
+    expect(extras.key('KeyT') && !golden.slowTideOn(state)).toBe(true);
+    expect(extras.key('Space')).toBe(true);
+    expect(el.querySelector('.pc-album')).toBeNull();
+    expect(told).toBe(2);
+  });
+
+  it('asks for none of its files before the player has sailed', () => {
+    let asked = 0;
+    const scene = { events: { once: () => { asked++; } } } as unknown as Parameters<typeof withOldBox>[0];
+    for (const oldBox of ['shut', 'open'] as const) { state.oldBox = oldBox; withOldBox(scene, () => { asked++; }); }
+    expect(asked).toBe(0);
   });
 });
 
