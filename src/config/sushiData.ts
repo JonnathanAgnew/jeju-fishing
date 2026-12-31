@@ -4,7 +4,7 @@ import type { FishTier } from './fishData';
 
 export const SUSHI = {
   name: 'Pier Sunset Restaurant',
-  cost: 6000,
+  cost: 7000,
   /** Star rating needed on the day you buy it. A rating that falls later changes nothing. */
   minRating: 4,
   /** A sushi plate sells for the fish's list price times this, before craving and accuracy. */

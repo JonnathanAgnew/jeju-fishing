@@ -1,5 +1,6 @@
 // Festival platters at all three locations, and the fireworks after them (docs/specs/08).
 import { beforeEach, describe, expect, it } from 'vitest';
+import { BOATS } from '../src/config/upgradeData';
 import { FIREWORKS, PLATTER } from '../src/config/festivalData';
 import { FISH, FISH_TIERS, SPECIES, speciesById } from '../src/config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/config/gameConfig';
@@ -109,15 +110,15 @@ function grillNight(s: GameState, skill: Skill, rng = Math.random): { earnings: 
 }
 
 describe('pay', () => {
-  it('a perfect $55 and $8 pair at the grill is $63 of dishes and $38 on the platter line, or $28 with one dish at 50%', () => {
-    expect(grillNight(run(FESTIVAL_DAY, pair()), always)).toMatchObject({ dishes: 63, bonus: 38 });
+  it('a perfect $55 and $8 pair at the grill is $63 of dishes and $50 on the platter line, or $38 with one dish at 50%', () => {
+    expect(grillNight(run(FESTIVAL_DAY, pair()), always)).toMatchObject({ dishes: 63, bonus: 50 });
     const [guest] = planGrillGuests(pair(), true);
     expect(plateDish(guest, 0.5, 1)).toEqual({ bonus: 0, more: true });
-    expect(plateDish(guest, 1, 1)).toEqual({ bonus: 28, more: false });
+    expect(plateDish(guest, 1, 1)).toEqual({ bonus: 38, more: false });
   });
 
-  it('the same perfect pair adds $45 at the truck and $60 at the restaurant, on its own receipt line', () => {
-    for (const [play, bonus] of [[truckNight, 45], [sushiNight, 60]] as const) {
+  it('the same perfect pair adds $60 at the truck and $81 at the restaurant, on its own receipt line', () => {
+    for (const [play, bonus] of [[truckNight, 60], [sushiNight, 81]] as const) {
       const s = run(FESTIVAL_DAY, pair()), night = play(s, always);
       expect(s.ledger.platters).toEqual({ count: 1, tipEarned: bonus });
       expect(s.served).toHaveLength(2);
@@ -128,17 +129,17 @@ describe('pay', () => {
     }
   });
 
-  it('three dishes pay 80%, and a Burnt one counts as 0 and still completes the platter', () => {
+  it('three dishes pay 120%, and a Burnt one counts as 0 and still completes the platter', () => {
     const cooler = [fish('sea-bream'), fish('sea-bream'), fish('sea-bream')];
     const p = new Platter(cooler.map((f) => ({ fish: f, order: 0, work: null, acc: null as number | null })));
     p.finish(1); p.finish(0);
     expect([p.complete, p.bonus(1)]).toEqual([false, 0]);
     p.finish(1);
-    expect([p.complete, p.bonus(1)]).toEqual([true, Math.round(165 * 0.8 * (2 / 3))]);
+    expect([p.complete, p.bonus(1)]).toEqual([true, Math.round(165 * 1.2 * (2 / 3))]);
   });
 
   it('comes from list prices alone, so a craving and a streak never raise it', () => {
-    for (const [play, bonus] of [[truckNight, 45], [sushiNight, 60]] as const) {
+    for (const [play, bonus] of [[truckNight, 60], [sushiNight, 81]] as const) {
       const s = run(FESTIVAL_DAY, pair());
       s.cravings = [1, 3];
       play(s, always);
@@ -168,10 +169,10 @@ describe('pay', () => {
 });
 
 describe('a typical night', () => {
-  /** A day's catch that fills a ten-slot cooler, mostly mid-water and shallower. */
-  function catchFor(rng: () => number): CaughtFish[] {
+  /** A day's catch that fills this boat's cooler, mostly mid-water and shallower. */
+  function catchFor(rng: () => number, boat: number): CaughtFish[] {
     const cooler: CaughtFish[] = [];
-    for (let left = 10; left > 0;) {
+    for (let left = BOATS[boat - 1].capacity; left > 0;) {
       const weights = [28, 30, 26, 12, 4], tiers = FISH_TIERS.filter((t) => FISH[t].slots <= left);
       let r = rng() * tiers.reduce((n, t) => n + weights[t - 1], 0);
       const tier = tiers.find((t) => (r -= weights[t - 1]) < 0) ?? 1, pool = SPECIES.filter((s) => s.tier === tier);
@@ -189,10 +190,11 @@ describe('a typical night', () => {
   }
   const median = (list: number[]) => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)];
 
-  it.each([['grill', grillNight], ['truck', truckNight], ['restaurant', sushiNight]] as const)('festival nights at the %s earn 1.4 to 2 times a normal one', (_place, play) => {
+  // The boat a typical player has by the festivals they serve there (systems/EconomySim.ts).
+  it.each([['grill', grillNight, 3], ['truck', truckNight, 4], ['restaurant', sushiNight, 5]] as const)('festival nights at the %s earn 1.4 to 2 times a normal one', (_place, play, boat) => {
     const normal: number[] = [], festival: number[] = [];
     for (let n = 0; n < 1000; n++) {
-      const rng = seeded(n), cooler = catchFor(rng), skill: Skill = () => (rng() < 0.6 ? 'perfect' : 'off');
+      const rng = seeded(n), cooler = catchFor(rng, boat), skill: Skill = () => (rng() < 0.6 ? 'perfect' : 'off');
       const nights: [number, CaughtFish[], number[]][] = [[ORDINARY_DAY, cooler, normal], [FESTIVAL_DAY, withFestivalFish(cooler, n), festival]];
       const tiers = [1 + Math.floor(rng() * 3), 1 + Math.floor(rng() * 5)];
       for (const [day, catches, into] of nights) {

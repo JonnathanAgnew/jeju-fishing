@@ -8,11 +8,11 @@
 // the Harbor to force a routine. Treats, the laser, the yarn ball and petting (spec 09c) go through `catPlay`.
 import Phaser from 'phaser';
 import { HARBOR_HOMES, HARBOR_STRIP, HARBOR_STRIP_3D } from '../config/catCareData';
-import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
 import { OLD_BOX } from '../config/oldBoxData';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { buyLocation } from '../systems/Cutscene';
+import { buyGear, type GearKind } from '../systems/HarborShop';
 import { buySmoothieStation, chooseLocation } from '../systems/FoodTruck';
 import { buyFullBar } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
@@ -204,15 +204,8 @@ export class UpgradeShopScene extends Phaser.Scene {
     goTo(this, key, data);
   }
 
-  /** Same rules and prices as before (upgradeData): next tier only, only if you can afford it. */
-  private buy(kind: 'boat' | 'rod' | 'grill' | 'juicer'): void {
-    const next = kind === 'juicer' ? (state.hasJuicer ? null : JUICER) : kind === 'boat' ? BOATS[state.boatLevel] : kind === 'rod' ? RODS[state.rodLevel] : GRILL_UPGRADES[state.grillLevel];
-    if (!next || state.money < next.cost) return;
-    state.money -= next.cost;
-    if (kind === 'boat') state.boatLevel += 1;
-    else if (kind === 'rod') state.rodLevel += 1;
-    else if (kind === 'juicer') state.hasJuicer = true;
-    else state.grillLevel = GRILL_UPGRADES[state.grillLevel].level;
+  private buy(kind: GearKind): void {
+    if (!buyGear(state, kind)) return;
     if (kind === 'boat') this.dock.setBoatLook(currentBoatLook());
     this.bought();
   }

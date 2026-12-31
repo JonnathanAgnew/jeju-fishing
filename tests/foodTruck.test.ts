@@ -120,10 +120,10 @@ describe('saves and the Harbor', () => {
   });
 
   it('the truck and the station save and load', () => {
-    loadSave(v8Save);
+    loadSave({ ...v8Save, money: 5000 });
     expect(buyTruck(state)).toBe(true);
     expect(buySmoothieStation(state)).toBe(true);
-    expect(state.money).toBe(1912 - TRUCK.cost - SMOOTHIE_STATION.cost);
+    expect(state.money).toBe(5000 - TRUCK.cost - SMOOTHIE_STATION.cost);
     SaveSystem.save();
     state.newGame();
     expect(SaveSystem.load()).toBe(true);

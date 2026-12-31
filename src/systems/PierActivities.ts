@@ -7,6 +7,7 @@ import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type 
 import { SaveSystem } from '../state/SaveSystem';
 import { medalFor, type DerbyRound } from './DerbyCast';
 import { stockShrimp } from './FoodTruck';
+import { benefitOf } from './HarborShop';
 
 // ---------- Unlock ladder (v0.8) ----------
 
@@ -39,10 +40,10 @@ export function takeUnlockNews(): (typeof PIER_UNLOCKS)[number] | null {
 export type OrdersFrom = 'harbor' | 'day';
 
 /** Today's orders, rolled once per day (none before the board unlocks). Safe to call anytime. */
-export function ensureOrders(): SpecialOrder[] {
+export function ensureOrders(rng: () => number = Math.random): SpecialOrder[] {
   if (!isUnlocked('orders')) return [];
   if (state.specialOrders.day !== state.day) {
-    state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel) };
+    state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel, rng) };
   }
   return state.specialOrders.orders;
 }
@@ -229,7 +230,7 @@ export function potsActivity(): PierActivity {
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
           : { status: 'POTS ON DECK', tone: 'play', blurb: 'Find good ground, drop them, haul tomorrow morning.' };
-  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : POT_PITCH, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
+  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : `${benefitOf(state, 'pot')} ${POT_PITCH}`, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
 /** The Pier Activities sheet: the four side games, in unlock order. */
