@@ -192,6 +192,16 @@ describe('food and yarn', () => {
     expect([hooks.crunch, hooks.purr].map((f) => f.mock.calls.length)).toEqual([1, 1]);
   });
 
+  it('keeps a held belly rub waiting until he has swallowed', () => {
+    const crunch = vi.fn(), k = cat(20, 1, { crunch });
+    k.feed();
+    k.press();
+    run(k, 1.6);
+    expect([k.act, crunch.mock.calls.length]).toEqual(['eat', 1]);
+    run(k, 0.8);
+    expect(k.act).toBe('belly');
+  });
+
   it('leaves a resting ball for the dot', () => {
     const k = cat(40);
     k.rollYarn();

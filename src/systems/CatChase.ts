@@ -105,7 +105,7 @@ export class CatChase {
     this.enter('eat');
   }
 
-  /** Full: he has a polite sniff, once his mouth is empty. */
+  /** Full: he has a polite sniff, unless he is still chewing. */
   sniff(): void { if (this.act !== 'eat') this.enter('sniff'); }
 
   /** Trot over to `x` to say hello. */
@@ -164,7 +164,7 @@ export class CatChase {
   private step(dot: number | null): void {
     this.t += STEP;
     if (this.mealT !== null) this.mealT += STEP;
-    if (this.held !== null) {
+    if (this.held !== null && this.act !== 'eat') {
       const before = this.held;
       this.held += STEP;
       if (touchKind('cat', before) === 'pet' && touchKind('cat', this.held) === 'belly') { this.dashes = 0; this.enter('belly'); this.cuddle(); }
