@@ -766,7 +766,9 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await scene('Title');
   await click(/Continue/);
   await scene('UpgradeShop');
-  const before = await page.evaluate(() => JSON.stringify(globalThis.__state.toSave()));
+  // Everything but the count behind the "Say cheese" trophy.
+  const run = () => page.evaluate(() => { const s = globalThis.__state.toSave(), { photos, ...counts } = s.trophyCounts; return [photos, JSON.stringify({ ...s, trophyCounts: counts })]; });
+  const [, before] = await run();
 
   await camera();
   await page.keyboard.press('=');
@@ -779,7 +781,9 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await take();
   await named('jeju-day-13-2.png');
   await click('Done');
-  check(await page.evaluate(() => JSON.stringify(globalThis.__state.toSave())) === before, 'Taking photos changed the game.');
+  const [taken, after] = await run();
+  check(after === before, 'Taking photos changed the game.');
+  check(taken === 2, `Two photos were counted as ${taken}.`);
 
   await click(/Serve tonight at Beach Grill/);
   await page.locator('.head-out').click();
