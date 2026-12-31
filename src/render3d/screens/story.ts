@@ -169,7 +169,7 @@ export class StorySet extends ScreenSet<StoryState> {
     const mood = (to: RigPreset, k: number) => new Dusk(this.rig, this.water, this.grade, this.scene.fog as THREE.Fog, RIGS.sunset, to).set(k);
     if (s.id === 'intro') mood(MIAMI, 1); else if (s.id === 'truck') mood(RIGS.night, 0.42); else this.peaks({ hallasan: [-26, -88], seongsan: [16, -66], tint: 0x9a6a84, near: 0x7c5070 });
     if (s.id === 'truck') this.peaks({ hallasan: [-22, -88], seongsan: [22, -62], tint: 0x5e4274, near: 0x4a3462 });
-    this.show(stageAt(s.id, 0));
+    this.show(this.moment());
   }
 
   /** Paint every flat prop again. */
@@ -265,7 +265,9 @@ export class StorySet extends ScreenSet<StoryState> {
     const beam = darkWood([4, 0.2]); g.add(box(20, 0.4, 0.4, beam, 0, lens.eye.y + 2.6, wall + 1.2));
   }
 
-  protected tick(_dt: number, _t: number, _v: PhaserView): void { this.show(stageAt(this.id, this.clock)); }
+  /** What is on stage now. The volleyball court is this set with a stage of its own. */
+  protected moment(): Stage { return stageAt(this.id, this.clock); }
+  protected tick(_dt: number, _t: number, _v: PhaserView): void { this.show(this.moment()); }
 
   override dispose(): void { super.dispose(); for (const a of this.actors.values()) disposeTree(a.o); }
 }

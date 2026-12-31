@@ -16,6 +16,8 @@ import { SUSHI } from '../../config/sushiData';
 import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
 import { BOATS, GRILL_UPGRADES, JUICER, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
+import { cupNews, isCupDay } from '../../systems/VolleyballCup';
+import { ballIcon } from '../volleyball/ballArt';
 import { festivalNews } from '../../systems/Festivals';
 import { benefitOf, type PurchaseId } from '../../systems/HarborShop';
 import { sushiNeeds } from '../../systems/SushiCounter';
@@ -150,8 +152,9 @@ function pips(level: number, max: number): HTMLElement {
   return el;
 }
 
-/** Tonight's festival, or the news of the next one. Null on a quiet day. */
-function festivalSign(): HTMLElement | null {
+/** Today's tournament, tonight's festival, or the news of the next one. Null on a quiet day. */
+function daySign(): HTMLElement | null {
+  if (isCupDay(state.day)) return h('p', { class: 'fest-sign fest-sign--tonight fest-sign--cup' }, ballIcon(0), h('span', {}, cupNews(state.day)));
   const news = festivalNews(state.day);
   if (!news) return null;
   const { def, season } = news.festival;
@@ -165,7 +168,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   const walletText = h('span', { class: 'wallet__amt' });
   const wallet = h('div', { class: 'wallet', role: 'status', 'aria-live': 'polite' }, h('span', { class: 'wallet__coin' }, coinIcon()), walletText);
   const pauseSlot = h('span', { class: 'pause-slot' });
-  const head = h('header', { class: 'glass shop-head' }, h('h1', { class: 'shop-title' }, 'Harbor Shop'), festivalSign(), h('div', { class: 'shop-head__end' }, wallet, pauseSlot));
+  const head = h('header', { class: 'glass shop-head' }, h('h1', { class: 'shop-title' }, 'Harbor Shop'), daySign(), h('div', { class: 'shop-head__end' }, wallet, pauseSlot));
 
   // ---- Cards ----
   const row = h('div', { class: 'cards-row' });
@@ -305,15 +308,10 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       next ? h('span', { class: 'ink-next' }, next.cooler) : null);
     const slotInfo = h('div', { class: 'slot-info' },
       cooler,
-      h('span', { class: 'slot-info__vals' },
-        h('b', { class: 'ink-now' }, `${cur.capacity}`),
-        next ? h('span', { class: 'slot-info__to' }, ' → ') : null,
-        next ? h('b', { class: 'ink-next' }, `${next.capacity}`) : null,
-        h('span', { class: 'slot-info__max' }, ` of ${max} slots`)));
+      gain('boat', `Holds ${cur.capacity} slots, the most there is.`));
 
     return h('article', { class: 'glass card card--boat', 'aria-label': 'Boat and Cooler' },
       h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Boat & Cooler'), pips(lvl, BOATS.length)),
-      gain('boat'),
       previews,
       h('div', { class: 'card__body' }, slotInfo, track),
       cta(next, act.buyBoat));
@@ -330,19 +328,8 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
         pixelPreview((cb) => snapshotGrill(scene, next.level, cb), 'next', next.name))
       : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview((cb) => snapshotGrill(scene, lvl, cb), 'yours', cur.name));
 
-    // 1 slot → 2 slots → 3 slots, today's highlighted.
-    const steps = h('div', { class: 'g-steps', role: 'list', 'aria-label': 'Grill slots' });
-    GRILL_UPGRADES.forEach((t, i) => {
-      if (i) steps.append(h('span', { class: 'slot-info__to', 'aria-hidden': 'true' }, '→'));
-      const at = t.level === lvl ? 'now' : t.level === next?.level ? 'next' : 'rest';
-      const step = h('span', { class: `g-step g-step--${at}`, role: 'listitem' }, `${t.slots} ${t.slots === 1 ? 'slot' : 'slots'}`);
-      if (at === 'now') step.setAttribute('aria-current', 'step');
-      steps.append(step);
-    });
-
     return h('article', { class: 'glass card card--grill', 'aria-label': 'Beach Grill' },
-      h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Beach Grill'), steps, pips(lvl, GRILL_UPGRADES.length)),
-      gain('grill'),
+      h('div', { class: 'card__head' }, h('h2', { class: 'card__title' }, 'Beach Grill'), gain('grill', `Cooks ${cur.slots} fish at once.`), pips(lvl, GRILL_UPGRADES.length)),
       previews,
       cta(next, act.buyGrill));
   };

@@ -539,6 +539,12 @@ class AudioManager {
   /** Rod whipping forward, power 0-1. */
   whoosh(power = 0.5): void { this.noise(0.22 + power * 0.18, 0.12 + power * 0.1, 'bandpass', 700, { to: 2600 + power * 1600, q: 1.2 }); }
 
+  /** A palm on a volleyball, or the ball on sand. */
+  thump(power = 0.5): void {
+    this.tone(190, 0.07 + power * 0.04, 'sine', 0.1 + power * 0.1, { to: 80 });
+    this.noise(0.05, 0.05 + power * 0.08, 'bandpass', 900, { q: 1 });
+  }
+
   /** Pier crowd cheering, size 0-1. */
   cheer(size = 0.5): void {
     this.noise(0.9 + size * 0.7, 0.06 + size * 0.08, 'bandpass', 1100, { to: 1500, q: 0.7, attack: 0.18 });

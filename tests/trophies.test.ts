@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import v17Save from './fixtures/save-v17.json';
+import v19Save from './fixtures/save-v19.json';
 import { secretsIn, stringsIn } from './secretWords';
 import { LEGENDARIES, SPECIES } from '../src/config/fishData';
 import { REGULARS } from '../src/config/regularsData';
@@ -12,6 +13,8 @@ import { SaveSystem, migrate } from '../src/state/SaveSystem';
 import { petCat } from '../src/systems/CatCare';
 import { recordCatch } from '../src/systems/JournalSystem';
 import { pierActivities } from '../src/systems/PierActivities';
+import { beginPaidMatch } from '../src/systems/Volleyball';
+import { enterCup } from '../src/systems/VolleyballCup';
 import { BEFORE_SHELF, checkTrophies, countPet, countToward, countWeather, emptyTrophyCounts, nextTrophy, settleTrophyNight, trophyLine } from '../src/systems/Trophies';
 
 const plate = (accuracy = 1): ServedPlate => ({ tier: 1, species: 'sardine', accuracy, payout: 7, craving: false, doneness: 'Medium', targetDoneness: 'Medium', streak: 0 });
@@ -119,6 +122,16 @@ describe('the 28 trophies', () => {
   });
 });
 
+describe('a go at volleyball', () => {
+  it('counts for "Odd jobs", as a match or as a tournament', () => {
+    const match = new GameState(), cup = new GameState();
+    match.day = 11;
+    cup.day = 15;
+    expect([beginPaidMatch(match), !!enterCup(cup)]).toEqual([true, true]);
+    expect([match.sideActivityDays.volleyballDay, cup.sideActivityDays.volleyballDay]).toEqual([11, 15]);
+  });
+});
+
 describe('five-star nights', () => {
   it('count from 4.8 with 3 plates, reset below it, and skip a night of fewer than 3', () => {
     night(s, 3, 4.8); expect(s.starStreak).toBe(1);
@@ -184,6 +197,12 @@ describe('saves', () => {
     const second = load(first.toSave());
     expect([second.trophyNote, second.trophies]).toEqual([0, first.trophies]);
     expect(checkTrophies(second)).toEqual([]);
+  });
+  it('v19 keeps its progress and its volleyball, which counts toward "Odd jobs"', () => {
+    expect(v19Save.version).toBe(19);
+    s = load(v19Save);
+    for (const k of ['day', 'money', 'boatLevel', 'rodLevel', 'grillLevel', 'rating', 'totalEarned', 'volleyball'] as const) expect(s[k], k).toEqual(v19Save[k]);
+    expect(s.sideActivityDays).toEqual({ ...v19Save.sideActivityDays, volleyballDay: 15 });
   });
   it('with nothing to prove say nothing', () => {
     expect(load({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1 }).trophyNote).toBe(0);

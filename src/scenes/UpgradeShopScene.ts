@@ -31,6 +31,7 @@ import type { KeepSheet } from '../ui/ending';
 import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
 import { festivalDress } from '../ui/festival/state';
+import { harborCup } from '../ui/volleyball/harborCup';
 import { goTo, onKey, stopOverlays } from '../ui/widgets';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { HarborBackdrop3D, HarborEvening, HarborState } from '../render3d/HarborBackdrop3D';
@@ -71,11 +72,12 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     audio.setAmbient('day');
 
-    const festival = festivalDress(state.day);
+    const festival = festivalDress(state.day), cup = harborCup(state);
     const catMode = UpgradeShopScene.catMode();
     this.catPlay = this.makeCatPlay(catMode);
     const art = captureArt(this, () => createHarborDock(this, {
       festival,
+      cup,
       catMode,
       play: this.catPlay,
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
@@ -87,7 +89,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     withOldBox(this, (box) => { this.dock.wear(box.dockEvening); this.evening = box.setEvening(); this.set3d?.sync(); });
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
-      state: () => ({ mode: 'harbor', evening: this.evening, lanterns: state.keepsakes.lanterns, boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival }),
+      state: () => ({ mode: 'harbor', evening: this.evening, lanterns: state.keepsakes.lanterns, boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival, cup }),
       on3d: (on) => {
         showArt(this, art.objects, !on);
         Object.assign(this.catPlay.spot.strip, !on ? HARBOR_STRIP : catMode % 4 === 2 ? HARBOR_STRIP_3D.mirrored : HARBOR_STRIP_3D.plain);

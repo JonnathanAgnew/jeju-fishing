@@ -1,17 +1,21 @@
 // v0.6 pier side activities: the rules for Special Orders and crab traps, and the list the Harbor's
 // Pier Activities hub shows. Every rule that touches money or the save lives here, so the scenes only
 // draw and play. To add an activity, add an entry to pierActivities().
+import { DERBY_EVERY } from '../config/derbyData';
 import { rollOrders } from '../config/ordersData';
 import { POT_PITCH, TRAP_COSTS } from '../config/trapData';
+import { VOLLEYBALL_DAY } from '../config/volleyballData';
 import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type TrapSpot } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { medalFor, type DerbyRound } from './DerbyCast';
 import { stockShrimp } from './FoodTruck';
 import { benefitOf } from './HarborShop';
+import { paidMatchLeft, teamForDay } from './Volleyball';
+import { bracketToday, cupOpen, isCupDay, nextCupDay } from './VolleyballCup';
 
 // ---------- Unlock ladder (v0.8) ----------
 
-export type PierUnlockId = 'orders' | 'detector' | 'derby' | 'surfboard' | 'reef' | 'traps';
+export type PierUnlockId = 'orders' | 'detector' | 'derby' | 'surfboard' | 'reef' | 'traps' | 'volleyball';
 /** One new thing to do each morning after Day 3, smallest payday first. */
 export const PIER_UNLOCKS: { id: PierUnlockId; day: number; name: string; news: string }[] = [
   { id: 'orders', day: 4, name: 'Special Orders', news: 'Locals now pin fish orders to the pier board.' },
@@ -20,6 +24,7 @@ export const PIER_UNLOCKS: { id: PierUnlockId; day: number; name: string; news: 
   { id: 'surfboard', day: 7, name: 'Surfboard Shop', news: 'Jungmun surfers want custom boards.' },
   { id: 'reef', day: 8, name: 'Haenyeo Reef Dive', news: 'The haenyeo saved you a spot on the reef.' },
   { id: 'traps', day: 9, name: 'Crab & Shrimp Pots', news: 'Buy a pot, drop it, haul it up tomorrow.' },
+  { id: 'volleyball', day: VOLLEYBALL_DAY, name: 'Beach Volleyball', news: 'Nico the lifeguard needs a partner.' },
 ];
 export const unlockDay = (id: PierUnlockId): number => PIER_UNLOCKS.find((u) => u.id === id)!.day;
 /** Pots bought before v0.8 stay usable, so a haul that is already soaking is never stranded. */
@@ -165,8 +170,6 @@ export function stockReef(abalone: number, uni: number): void {
   SaveSystem.save();
 }
 
-/** The Casting Derby runs every 7th day. */
-export const DERBY_EVERY = 7;
 export const isDerbyDay = (): boolean => state.day % DERBY_EVERY === 0;
 /** A scoring derby is waiting (otherwise the pier is open for free practice). */
 export const derbyOpen = (): boolean => isDerbyDay() && !playedToday('derbyDay');
@@ -235,7 +238,17 @@ export function potsActivity(): PierActivity {
   return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : `${benefitOf(state, 'pot')} ${POT_PITCH}`, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
-/** The Pier Activities sheet: the four side games, in unlock order. */
+/** Beach volleyball: a tournament on its days, otherwise the day's match, and friendlies whenever you like. */
+function volleyballActivity(): PierGame {
+  const card = { id: 'volleyball', game: 'volleyballDay', scene: 'Volleyball', name: 'Beach Volleyball', canOpen: true } as const;
+  if (cupOpen(state)) return { ...card, blurb: bracketToday(state) ? 'Your next round is waiting on the sand.' : 'Eight teams, three rounds. The champions take $200.', status: 'TOURNAMENT!', tone: 'derby', action: 'Enter' };
+  const next = nextCupDay(state.day), cup = isCupDay(state.day) ? '' : next === state.day + 1 ? ' Tournament tomorrow.' : ` Next tournament on Day ${next}.`;
+  return paidMatchLeft(state)
+    ? { ...card, blurb: `You and Nico against ${teamForDay(state.day).name}.${cup}`, status: 'PLAY', tone: 'play', action: 'Play' }
+    : { ...card, blurb: `Friendly matches any time.${cup}`, status: 'DONE TODAY', tone: 'done', action: 'Friendly' };
+}
+
+/** The Pier Activities sheet: the five side games, in unlock order. */
 export function pierActivities(): PierGame[] {
   const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
@@ -247,6 +260,7 @@ export function pierActivities(): PierGame[] {
     derby,
     daily('surfboard', 'SurfboardShop', 'surfboardDay', 'Surfboard Shop', 'Shape a board and paint it any way you like.', 'Board sold. The next surfer comes tomorrow.', 'Build'),
     daily('reef', 'ReefDive', 'reefDiveDay', 'Haenyeo Reef Dive', 'Pry abalone, uni and pearls off the reef. Come up for air.', 'Dive done. Rest your lungs until tomorrow.', 'Dive'),
+    volleyballActivity(),
   ].map(gate);
 }
 

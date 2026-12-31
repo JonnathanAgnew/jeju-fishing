@@ -14,6 +14,7 @@ import { FULL_BAR } from '../config/barData';
 import { FINISHES, STYLE_PARTS, STYLES, SUSHI, SUSHI_ACCURACY } from '../config/sushiData';
 import { rollBoardWish, sellBoard } from '../config/surfboardData';
 import { GARNISHES, SAUCES, SMOOTHIE_STATION, TRUCK, TRUCK_ACCURACY, type NightLocation } from '../config/truckData';
+import { CUP, CUP_PRIZES, type SkillId, type Stars } from '../config/volleyballData';
 import { weatherById } from '../config/weatherData';
 import { state, type CaughtFish, type GameState } from '../state/GameState';
 import { batchFor } from './BatchBake';
@@ -27,7 +28,8 @@ import { buySmoothieStation, buyTruck, FoodTruckNight, stockShrimp } from './Foo
 import { todaysPaper, trendingPay, trendingTonight } from './Gazette';
 import { buyGear, GEAR_KINDS, nextGear } from './HarborShop';
 import { checkRivalMilestones, recordCatch, recordPlate } from './JournalSystem';
-import { DERBY_EVERY, ensureOrders, isUnlocked, matchCount, nextTrapCost, orderPay, unlockDay } from './PierActivities';
+import { DERBY_EVERY } from '../config/derbyData';
+import { ensureOrders, isUnlocked, matchCount, nextTrapCost, orderPay, unlockDay } from './PierActivities';
 import { planTables, plateDish, seatTable, tableOrders, type TableGuest } from './Platters';
 import { accuracy, platePay, scoreNight, type Order, type PlateFacts } from './RatingSystem';
 import { ReefDive } from './ReefDive';
@@ -36,6 +38,8 @@ import { catchValue, raceOnDay, settleRace } from './RivalBoat';
 import { buyFullBar, buySushi, SushiNight, sushiNeeds } from './SushiCounter';
 import { boxReady } from './TackleBox';
 import { cleanBonus, lootValue, rollLoot } from './TrapHaul';
+import { cashFor, teamForDay } from './Volleyball';
+import { isCupDay, opponentsFor } from './VolleyballCup';
 import { fogTip, seeded, weatherForDay, type Rng } from './Weather';
 
 // ---------- what a run reports ----------
@@ -346,7 +350,13 @@ const deck = <T>(roll: (rng: Rng) => T): ((rng: Rng) => T) => {
 const beach = deck((rng) => buryTargets(rng).reduce((sum, t) => sum + t.cash, 0));
 const reef = deck((rng) => new ReefDive(rng).items.reduce((sum, i) => sum + i.cash, 0));
 
-/** One entry a game. Beach volleyball (spec 09b) and its tournaments go here. */
+/** One match: whether this player wins it, and its stars. Losing earns none. */
+function volley(p: SimPlayer, skill: SkillId, rng: Rng): Stars {
+  if (rng() >= p.volleyball.wins[skill]) return 0;
+  return rng() >= p.volleyball.clear ? 1 : rng() >= p.volleyball.perfects ? 2 : 3;
+}
+
+/** One entry a game. */
 export const SIDE_GAMES: readonly SideGame[] = [
   { id: 'detector', open: () => isUnlocked('detector'), play: (_, p, rng) => Math.round(beach(rng) * p.finds) },
   { id: 'reef', open: () => isUnlocked('reef'), play: (_, p, rng) => Math.round(reef(rng) * p.reef) },
@@ -355,6 +365,11 @@ export const SIDE_GAMES: readonly SideGame[] = [
     return sellBoard(wish, wish.shape, p.readsWish ? wish.fins : other(['single', 'twin'] as const, wish.fins), true).total;
   } },
   { id: 'derby', event: true, open: (s) => s.day >= unlockDay('derby') && s.day % DERBY_EVERY === 0, play: (_, p) => medalFor(p.derbyScore).cash },
+  { id: 'volleyball', open: () => isUnlocked('volleyball'), play: (s, p, rng) => cashFor('paid', volley(p, teamForDay(s.day).skill, rng)) },
+  { id: 'cup', event: true, open: (s) => isUnlocked('volleyball') && isCupDay(s.day), play: (s, p, rng) => {
+    const lost = opponentsFor(s.day).findIndex((t) => volley(p, t.skill, rng) === 0);
+    return CUP_PRIZES[lost < 0 ? CUP.rounds : lost];
+  } },
   { id: 'traps', open: (s) => isUnlocked('traps') && s.crabTraps.owned > 0, play: (s, p, rng) => {
     let cash = 0;
     for (let i = 0; i < s.crabTraps.owned; i++) {

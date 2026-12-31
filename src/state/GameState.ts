@@ -20,6 +20,9 @@ import { creditOldSave, emptyTrophyCounts, sanitizeStreak, sanitizeTrophies, san
 import { emptyKeepsakes, emptyPostcards, sanitizeQuiet, type Keepsakes, type PostcardState } from '../systems/GoldenRetirement';
 import { sanitizeBoatArt, sanitizeFlag } from '../systems/BoatPaint';
 import { emptyGazette, GAZETTE, NEWS_KINDS, type GazetteState, type News } from '../config/gazetteData';
+import { CUP, MATCH, type Stars } from '../config/volleyballData';
+import { newVolleyball, winnerOf, type VolleyballState } from '../systems/Volleyball';
+import { ballsOwned, closeCup, type Bracket } from '../systems/VolleyballCup';
 import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } from '../config/regularsData';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
@@ -37,6 +40,7 @@ import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } 
  *  v16 added `catCare`;
  *  v17 added the heaviest Legendaries, painted hulls and the cabin flag;
  *  v18 added the festivals played;
+ *  v19 added `volleyball`;
  *  v20 added the trophies and their counts, the star streak, `slowTide`, `postcards` and `keepsakes`. */
 export const SAVE_VERSION = 20;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
@@ -123,7 +127,7 @@ export type TrapSpot = 'low' | 'good' | 'perfect';
 
 /** Last day each side activity was played (0 = never). */
 export interface SideActivityDays {
-  metalDetectorDay: number; surfboardDay: number; reefDiveDay: number; derbyDay: number;
+  metalDetectorDay: number; surfboardDay: number; reefDiveDay: number; derbyDay: number; volleyballDay: number;
 }
 export interface ReefToppings { abalone: number; uni: number; }
 /** The last custom board you built (v0.6 Pass 2). Ids and CSS hex colors, see config/surfboardData.ts. */
@@ -148,7 +152,7 @@ const emptyRack = (): (CustomSurfboardData | null)[] => Array(RACK_SLOTS).fill(n
 
 export const emptyOrders = (): SpecialOrdersState => ({ day: 0, orders: [] });
 export const emptyTraps = (): CrabTrapsState => ({ owned: 0, deployed: false, lastHaulDay: 0, deployedDay: 0, shrimpLogged: 0, spots: [] });
-export const emptyActivityDays = (): SideActivityDays => ({ metalDetectorDay: 0, surfboardDay: 0, reefDiveDay: 0, derbyDay: 0 });
+export const emptyActivityDays = (): SideActivityDays => ({ metalDetectorDay: 0, surfboardDay: 0, reefDiveDay: 0, derbyDay: 0, volleyballDay: 0 });
 
 /** `bonus: 'fog'` marks a sea fog catch, which earns a flat tip when it's served (systems/Weather.ts fogTip). */
 export interface CaughtFish { id: number; tier: FishTier; species: string; bonus?: 'fog'; }
@@ -281,6 +285,8 @@ export interface SaveData {
   flag?: string | null;
   // v18
   festivals?: FestivalNights;
+  // v19
+  volleyball?: VolleyballState;
   // v20
   trophies?: Record<string, number>;
   trophyCounts?: TrophyCounts;
@@ -376,6 +382,8 @@ export class GameState {
   boatArt: Record<number, string> = {};
   flag: string | null = null;
 
+  /** Beach volleyball: the paid match, titles and today's bracket. Rules live in systems/Volleyball.ts and VolleyballCup.ts (saved). */
+  volleyball: VolleyballState = newVolleyball();
   /** Trophies won, by id (config/trophyData.ts), with the day, 0 for one an older save had already earned. Rules live in systems/Trophies.ts (saved). */
   trophies: Record<string, number> = {};
   trophyCounts: TrophyCounts = emptyTrophyCounts();
@@ -543,6 +551,7 @@ export class GameState {
     const beaten = this.rivalBeatenTonight;
     this.rivalBeatenTonight = -1;
     this.derbyRounds = 0;
+    closeCup(this);
     this.day += 1;
     this.rollCravings(rng);
     this.rollSea(rng);
@@ -572,6 +581,7 @@ export class GameState {
       regulars: this.regulars, regularRound: this.regularRound, gazette: this.gazette,
       catCare: this.catCare,
       legendRecords: this.legendRecords, boatArt: this.boatArt, flag: this.flag,
+      volleyball: this.volleyball,
       trophies: this.trophies, trophyCounts: this.trophyCounts, starStreak: this.starStreak, bestStarStreak: this.bestStarStreak,
       slowTide: this.slowTide, postcards: this.postcards, keepsakes: this.keepsakes,
     };
@@ -606,6 +616,7 @@ export class GameState {
     this.regularRound = Array.isArray(d.regularRound) ? [...new Set(d.regularRound.filter(isRegular))] : [];
     this.gazette = sanitizeGazette(d.gazette, this.day, this.cravings);
     this.catCare = sanitizeCatCare(d.catCare);
+    this.volleyball = sanitizeVolleyball(d.volleyball, this.day);
     this.legendRecords = sanitizeLegends(d.legendRecords, this.day);
     this.boatArt = sanitizeBoatArt(d.boatArt, BOATS.length);
     this.flag = sanitizeFlag(d.flag);
@@ -758,6 +769,15 @@ function sanitizeCosmetics(c: Partial<BoatCosmetics> | undefined): BoatCosmetics
   return out;
 }
 
+/** A bracket left from an earlier day was paid when that day ended, so only today's is kept. */
+function sanitizeVolleyball(raw: SaveData['volleyball'], today: number): VolleyballState {
+  const n = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  const titles = n(raw?.titles, Number.MAX_SAFE_INTEGER), c = raw?.cup;
+  const scores = Array.isArray(c?.scores) ? c.scores.filter((s) => Array.isArray(s) && s.length === 2).map((s): [number, number] => [n(s[0], MATCH.most), n(s[1], MATCH.most)]).filter((s) => winnerOf(...s)).slice(0, CUP.rounds) : [];
+  const lost = scores.findIndex((s) => winnerOf(...s) === 'them'), played = lost < 0 ? scores : scores.slice(0, lost + 1), won = lost < 0 ? played.length : lost;
+  const cup: Bracket | null = c?.day === today ? { day: today, won, out: lost >= 0 || won === CUP.rounds || c.out === true, scores: played } : null;
+  return { paidDay: n(raw?.paidDay, today), bestStars: n(raw?.bestStars, 3) as Stars, titles, ball: n(raw?.ball, ballsOwned(titles) - 1), cup };
+}
 function sanitizeLegends(raw: SaveData['legendRecords'], today: number): Record<string, LegendRecord> {
   const out: Record<string, LegendRecord> = {};
   for (const { id } of LEGENDARIES) {

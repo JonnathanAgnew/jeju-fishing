@@ -44,12 +44,12 @@ const range = (tip: { min: number; max: number }): string => `$${tip.min}-${tip.
 /** What gets better, in one line. Null once there is no next level to buy. */
 export function benefitOf(s: GameState, id: PurchaseId): string | null {
   switch (id) {
-    case 'boat': { const next = BOATS[s.boatLevel]; return next ? `Brings home ${next.capacity - s.boat.capacity} more slots of fish a day.` : null; }
+    case 'boat': { const next = BOATS[s.boatLevel]; return next ? `Holds ${next.capacity} slots, up from ${s.boat.capacity}.` : null; }
     case 'rod': {
       const now = s.rod, next = RODS[s.rodLevel];
       return next ? `Steers ${more(next.steerSpeed, now.steerSpeed)} and reels ${more(next.reelMult, now.reelMult)} faster. Line ${more(next.tensionMult, now.tensionMult)} stronger.` : null;
     }
-    case 'grill': { const next = GRILL_UPGRADES[s.grillLevel]; return next ? `Cooks ${next.slots} fish at once.` : null; }
+    case 'grill': { const next = GRILL_UPGRADES[s.grillLevel]; return next ? `Cooks ${next.slots} fish at once, up from ${s.grill.slots}.` : null; }
     case 'juicer': return `Every guest you serve tips ${range(JUICE_TIP)} for a glass.`;
     case 'truck': return `Fish sells for ${more(TRUCK.fishPriceFactor, 1)} more`;
     case 'smoothie': return `${range(SMOOTHIE_STATION.tip)} tip on every plate`;

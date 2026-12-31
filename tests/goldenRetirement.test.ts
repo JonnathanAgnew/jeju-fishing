@@ -247,7 +247,7 @@ describe('postcards', () => {
 
 describe('the Gazette', () => {
   const paper = () => gazetteCard({
-    day: state.day, headline: 'News', buzz: 'More news', news: null, festival: null, taste: [], trending: null, regular: null,
+    day: state.day, headline: 'News', buzz: 'More news', news: null, festival: null, cup: null, taste: [], trending: null, regular: null,
     forecast: { sea: 'Calm Seas', color: '#fff', seaText: 'Calm', weather: 'Clear' },
   }, () => {});
   const buttons = (el: HTMLElement) => [...el.querySelectorAll('button')].map((b) => b.textContent);
