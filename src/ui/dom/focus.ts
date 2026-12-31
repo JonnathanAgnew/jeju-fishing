@@ -43,7 +43,8 @@ export function closestSpot(from: Box, spots: readonly Spot[]): number {
   return best;
 }
 
-const CONTROLS = 'button, [role="button"], [role="switch"], a[href], input, select, textarea, [data-focus]';
+/** Everything the ring can stand on. */
+export const CONTROLS = 'button, [role="button"], [role="switch"], a[href], input, select, textarea, [data-focus]';
 const DIRS: Partial<Record<ActionId, Dir>> = { focusUp: 'up', focusDown: 'down', focusLeft: 'left', focusRight: 'right' };
 export const focusDir = (id: ActionId): Dir | undefined => DIRS[id];
 

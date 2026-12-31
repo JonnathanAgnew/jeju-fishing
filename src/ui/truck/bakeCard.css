@@ -6,7 +6,7 @@
   display: flex; flex-direction: column; gap: 0.35em;
 }
 .truck-ui .bake-steps { display: flex; gap: 1.5em; margin: 0; padding: 0; list-style: none; }
-.truck-ui .bake-step { display: inline-flex; align-items: center; gap: 0.5em; font-size: 0.86em; font-weight: 700; color: var(--glass-text-soft); }
+.truck-ui .bake-step { display: inline-flex; align-items: center; gap: 0.5em; font-size: max(0.86em, var(--tiny)); font-weight: 700; color: var(--glass-text-soft); }
 .truck-ui .bake-step.is-now { color: var(--neon); }
 .truck-ui .bake-pips { display: inline-flex; gap: 0.22em; }
 .truck-ui .bake-pip { width: 0.62em; height: 0.62em; border-radius: 50%; border: 0.13em solid currentColor; opacity: 0.6; }
@@ -16,11 +16,11 @@
 .truck-ui .bake-pip[data-grade='rough'] { background: #c98a6a; border-color: #f0c4a8; }
 .truck-ui .bake-body { display: flex; align-items: center; gap: 0.5em; }
 .truck-ui .bake-hint { flex: 1 1 0; min-width: 0; margin: 0; font-size: 0.92em; font-weight: 600; line-height: 1.25; }
-.truck-ui .bake-body .g-btn { flex: none; font-size: 0.86em; padding: 0.46em 0.75em; gap: 0.45em; white-space: nowrap; }
+.truck-ui .bake-body .g-btn { flex: none; font-size: max(0.86em, var(--tiny)); padding: 0.46em 0.75em; gap: 0.45em; white-space: nowrap; }
 .truck-ui .bake-quick .swap { justify-items: center; }
 .truck-ui .bake-press { touch-action: none; }
 .truck-ui .bake-press kbd {
-  font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
+  font: inherit; font-size: max(0.78em, var(--tiny)); font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
   background: rgba(42, 24, 4, 0.12); border: 1px solid rgba(42, 24, 4, 0.3);
 }
 .truck-ui .bake-card.is-done { align-items: center; gap: 0.1em; padding: 0.55em 1em 0.65em; text-align: center; animation: bake-done 360ms cubic-bezier(0.2, 0.8, 0.3, 1.4) both; }

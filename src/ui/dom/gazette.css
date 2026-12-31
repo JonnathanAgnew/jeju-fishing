@@ -111,7 +111,7 @@
 .gz-go { font-size: 1.15em; padding: 0.5em 1.1em 0.5em 1.5em; }
 .gz-go.g-btn:focus-visible { outline-color: var(--ink); }
 .gz-key {
-  font: inherit; font-size: 0.72em; line-height: 1.5; padding: 0 0.55em; border-radius: 0.4em;
+  font: inherit; font-size: max(0.72em, var(--tiny)); line-height: 1.5; padding: 0 0.55em; border-radius: 0.4em;
   background: rgba(0, 40, 44, 0.3); border: 1px solid rgba(210, 255, 240, 0.45);
 }
 

@@ -17,7 +17,7 @@
 
 /* ---------- Air: the coral part is the swim up ---------- */
 .reef-ui .rf-breath { position: relative; display: flex; align-items: center; gap: 0.7em; padding: 0.42em 0.95em; border-radius: 1.2em; }
-.reef-ui .rf-label { font-size: 0.86em; }
+.reef-ui .rf-label { font-size: max(0.86em, var(--tiny)); }
 .reef-ui .rf-track { position: relative; width: min(15em, 28cqw); height: 1em; border-radius: 0.5em; overflow: hidden; background: #03202c; box-shadow: inset 0 0.1em 0.3em rgba(0, 0, 0, 0.6); }
 .reef-ui .rf-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(180deg, #f2fffb 0%, var(--air) 34%, #4fd8cf 100%); }
 .reef-ui .rf-need { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(115deg, rgba(255, 125, 94, 0.92) 0 0.34em, rgba(214, 74, 60, 0.92) 0.34em 0.68em); border-right: 0.16em solid #fff4e4; }
@@ -47,7 +47,7 @@
 .reef-ui .rf-chip.is-bump { animation: rf-bump 300ms ease-out; }
 @keyframes rf-bump { 40% { transform: scale(1.32); } }
 
-.reef-ui .rf-leave { position: absolute; top: calc(12px * var(--k, 1)); right: var(--edge); font-size: 0.82em; padding: 0.45em 1.05em; }
+.reef-ui .rf-leave { position: absolute; top: calc(12px * var(--k, 1)); right: var(--edge); font-size: max(0.82em, var(--tiny)); padding: 0.45em 1.05em; }
 .reef-ui .rf-leave.is-finish { --glass-rim: var(--float); --glass-bg: rgba(150, 84, 16, 0.8); }
 
 /* Plain type on the water: no extra glass over the play field. */
@@ -62,8 +62,9 @@
 
 /* ---------- Cards ---------- */
 .reef-ui .rf-card {
-  position: absolute; right: calc(26px * var(--k, 1)); top: 50%; transform: translateY(-50%);
-  width: min(22em, 54cqw); max-height: 94cqh; overflow: auto; padding: 1.1em 1.35em 1.25em; border-radius: 1.4em;
+  position: absolute; right: calc(26px * var(--k, 1)); top: calc(50% + 1.3em); transform: translateY(-50%); /* below the leave button */
+  font-size: min(1em, 18px * var(--k, 1));
+  width: min(22em, 54cqw); max-height: calc(100cqh - 4.6em); overflow: auto; padding: 1.1em 1.35em 1.25em; border-radius: 1.4em;
   --glass-bg: rgba(4, 52, 68, 0.84);
   animation: rf-card 280ms ease-out both;
 }
@@ -71,24 +72,24 @@
 @keyframes rf-card { from { opacity: 0; translate: 0 0.7em; } }
 .reef-ui .rf-card h2 { margin: 0 0 0.35em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.62em; line-height: 1.1; text-wrap: balance; }
 .reef-ui .rf-lead { margin: 0 0 0.75em; line-height: 1.42; }
-.reef-ui .rf-note { margin: 0.55em 0 0; font-size: 0.86em; font-weight: 500; line-height: 1.4; color: var(--glass-text-soft); }
+.reef-ui .rf-note { margin: 0.55em 0 0; font-size: max(0.86em, var(--tiny)); font-weight: 500; line-height: 1.4; color: var(--glass-text-soft); }
 .reef-ui .rf-pantry { color: #ffd592; }
-.reef-ui .rf-how { display: grid; grid-template-columns: auto 1fr; gap: 0.42em 0.9em; margin: 0; padding-top: 0.75em; border-top: 1px solid var(--glass-rim); font-size: 0.9em; line-height: 1.35; }
+.reef-ui .rf-how { display: grid; grid-template-columns: auto 1fr; gap: 0.42em 0.9em; margin: 0; padding-top: 0.75em; border-top: 1px solid var(--glass-rim); font-size: max(0.9em, var(--tiny)); line-height: 1.35; }
 .reef-ui .rf-how dt { color: var(--float); }
 .reef-ui .rf-how dd { margin: 0; }
 .reef-ui kbd { font: inherit; font-weight: 700; padding: 0 0.42em; margin-right: 0.12em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--glass-rim); }
 .reef-ui .rf-main { width: 100%; margin-top: 1em; }
 
-.reef-ui .rf-sort { width: min(25em, 60cqw); }
+.reef-ui .rf-sort { width: min(max(25em, 300px * var(--k, 1)), 60cqw); }
 .reef-ui .rf-rows { list-style: none; margin: 0; padding: 0; }
 .reef-ui .rf-rows li { display: grid; grid-template-columns: calc(56px * var(--k, 1)) 1fr auto 3.1em; align-items: center; gap: 0.6em; padding: 0.4em 0; }
 .reef-ui .rf-rows li + li { border-top: 1px solid rgba(196, 255, 236, 0.16); }
 .reef-ui .rf-box { display: grid; place-items: center; height: calc(40px * var(--k, 1)); }
 .reef-ui .rf-what { display: grid; line-height: 1.2; min-width: 0; }
-.reef-ui .rf-what small { font-size: 0.78em; font-weight: 500; color: var(--glass-text-soft); }
+.reef-ui .rf-what small { font-size: max(0.78em, var(--tiny)); font-weight: 500; color: var(--glass-text-soft); }
 .reef-ui .rf-amt { text-align: right; font-weight: 700; }
 .reef-ui .is-pearl b, .reef-ui .is-pearl .rf-amt { color: #ffdff0; }
-.reef-ui .rf-keep { display: flex; align-items: center; gap: 0.35em; font-size: 0.9em; }
+.reef-ui .rf-keep { display: flex; align-items: center; gap: 0.35em; font-size: max(0.9em, var(--tiny)); }
 .reef-ui .rf-kept { min-width: 4.2em; text-align: center; }
 .reef-ui .rf-kept b { display: inline-block; min-width: 0.7em; color: #ffd592; }
 .reef-ui .rf-step { width: 1.95em; height: 1.95em; padding: 0; font-size: 1em; line-height: 1; backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none; }

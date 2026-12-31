@@ -13,8 +13,8 @@
 .spot-ui .sp-hud.is-back { opacity: 0.35; }
 
 .spot-ui .sp-top { position: absolute; top: calc(9px * var(--k, 1)); left: var(--edge); right: var(--edge); display: flex; align-items: flex-start; justify-content: space-between; gap: 0.8em; }
-.spot-ui .sp-leave { flex: none; margin-left: auto; font-size: 0.82em; padding: 0.45em 1.1em; }
-.spot-ui .sp-msg { margin: 0; max-width: 25em; padding: 0.4em 1em; border-radius: 1.1em; font-size: 0.88em; text-wrap: balance; transition: opacity 200ms ease; }
+.spot-ui .sp-leave { flex: none; margin-left: auto; font-size: max(0.82em, var(--tiny)); padding: 0.45em 1.1em; }
+.spot-ui .sp-msg { margin: 0; max-width: 25em; padding: 0.4em 1em; border-radius: 1.1em; font-size: max(0.88em, var(--tiny)); text-wrap: balance; transition: opacity 200ms ease; }
 .spot-ui .sp-msg.is-off { opacity: 0; }
 .spot-ui .sp-msg[data-tone='good'] { color: #d4ffe2; }
 .spot-ui .sp-msg[data-tone='warn'] { --glass-bg: rgba(112, 40, 32, 0.8); --glass-rim: rgba(255, 176, 150, 0.5); color: #ffe8de; }
@@ -27,20 +27,20 @@
 .spot-ui .sp-pot { display: block; width: calc(36px * var(--k, 1)); height: calc(28px * var(--k, 1)); image-rendering: pixelated; }
 .spot-ui .sp-bottom .sp-pot { max-height: 1.6em; width: auto; }
 .spot-ui .sp-slot[data-grade='sinking'] .sp-pot { opacity: 0.4; }
-.spot-ui .sp-grade { font-size: 0.84em; font-weight: 700; }
+.spot-ui .sp-grade { font-size: max(0.84em, var(--tiny)); font-weight: 700; }
 .spot-ui [data-grade='low'] .sp-grade, .spot-ui .sp-sonar[data-grade='low'] .sp-word { color: var(--low); }
 .spot-ui [data-grade='good'] .sp-grade, .spot-ui .sp-sonar[data-grade='good'] .sp-word { color: var(--good); }
 .spot-ui [data-grade='perfect'] .sp-grade, .spot-ui .sp-sonar[data-grade='perfect'] .sp-word { color: var(--perfect); }
 
 .spot-ui .sp-sonar { gap: 0.65em; }
-.spot-ui .sp-label { font-size: 0.84em; color: var(--glass-text-soft); }
+.spot-ui .sp-label { font-size: max(0.84em, var(--tiny)); color: var(--glass-text-soft); }
 .spot-ui .sp-bar { position: relative; width: 7.5em; height: 0.6em; border-radius: 0.3em; background: rgba(2, 18, 26, 0.6); box-shadow: inset 0 0 0 1px rgba(190, 240, 236, 0.25); overflow: hidden; }
 .spot-ui .sp-fill { position: absolute; inset: 0 auto 0 0; background: var(--low); }
 .spot-ui .sp-sonar[data-grade='good'] .sp-fill { background: var(--good); }
 .spot-ui .sp-sonar[data-grade='perfect'] .sp-fill { background: var(--perfect); }
 .spot-ui .sp-mark { position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(240, 255, 250, 0.6); }
-.spot-ui .sp-word { min-width: 4.8em; font-weight: 700; font-size: 0.9em; }
-.spot-ui .sp-undo { margin-left: auto; font-size: 0.82em; padding: 0 1.1em; }
+.spot-ui .sp-word { min-width: 4.8em; font-weight: 700; font-size: max(0.9em, var(--tiny)); }
+.spot-ui .sp-undo { margin-left: auto; font-size: max(0.82em, var(--tiny)); padding: 0 1.1em; }
 
 /* ---------- The verdict where a pot lands ---------- */
 .spot-ui .sp-stamp {
@@ -63,12 +63,12 @@
 .spot-ui .sp-card p { margin: 0; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
 .spot-ui .sp-rows { list-style: none; margin: 0; padding: 0; }
 .spot-ui .sp-rows li { display: grid; grid-template-columns: auto 4.4em 1fr; align-items: center; gap: 0.7em; padding: 0.3em 0; }
-.spot-ui .sp-rows span { font-size: 0.88em; font-weight: 500; color: var(--glass-text-soft); }
+.spot-ui .sp-rows span { font-size: max(0.88em, var(--tiny)); font-weight: 500; color: var(--glass-text-soft); }
 .spot-ui .sp-rows [data-grade='low'] b { color: var(--low); }
 .spot-ui .sp-rows [data-grade='good'] b { color: var(--good); }
 .spot-ui .sp-rows [data-grade='perfect'] b { color: var(--perfect); }
 .spot-ui .sp-actions { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1em; }
-.spot-ui .sp-actions .g-btn { flex: 1 1 auto; font-size: 0.9em; padding-inline: 0.9em; }
+.spot-ui .sp-actions .g-btn { flex: 1 1 auto; font-size: max(0.9em, var(--tiny)); padding-inline: 0.9em; }
 
 @media (prefers-reduced-motion: reduce) {
   .spot-ui .sp-stamp { animation-name: sp-hold; animation-timing-function: linear; }

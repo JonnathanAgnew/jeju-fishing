@@ -13,7 +13,7 @@
   font: 700 1.3em 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #ffe2b0;
 }
 .juicer-ui .jc-close { position: absolute; right: calc(8px * var(--k, 1)); top: calc(5px * var(--k, 1)); height: calc(32px * var(--k, 1)); padding: 0 0.9em; font-size: 0.92em; }
-.juicer-ui .jc-close kbd { margin-left: 0.6em; font: inherit; font-size: 0.8em; opacity: 0.7; }
+.juicer-ui .jc-close kbd { margin-left: 0.6em; font: inherit; font-size: max(0.8em, var(--tiny)); opacity: 0.7; }
 
 /* Ten fruits standing on the shelf, their names on its front edge. */
 .juicer-ui .jc-shelf { position: absolute; left: 0; right: 0; top: calc(42px * var(--k, 1)); height: calc(102px * var(--k, 1)); display: grid; grid-template-columns: repeat(10, 1fr); }

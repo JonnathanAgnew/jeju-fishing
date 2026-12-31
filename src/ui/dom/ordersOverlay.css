@@ -86,7 +86,7 @@
   justify-content: space-between;
 }
 .orders-ui .od-key {
-  font: inherit; font-size: 0.82em; line-height: 1.4;
+  font: inherit; font-size: max(0.82em, var(--tiny)); line-height: 1.4;
   min-width: 1.5em; border-radius: 0.4em; text-align: center;
   background: rgba(0, 40, 44, 0.28); border: 1px solid rgba(210, 255, 240, 0.4);
 }

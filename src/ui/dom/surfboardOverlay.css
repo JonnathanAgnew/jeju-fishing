@@ -30,9 +30,9 @@
 .surf-ui .sf-ticket h2 { font-size: 1.12em; margin-bottom: 0.35em; }
 .surf-ui .sf-ticket dl { margin: 0; }
 .surf-ui .sf-ticket dl div { display: flex; align-items: center; gap: 0.5em; padding: 0.16em 0; border-top: 1px dashed rgba(70, 60, 60, 0.26); }
-.surf-ui .sf-ticket dt { width: 3.5em; flex: none; font-size: 0.86em; color: #6d6470; }
+.surf-ui .sf-ticket dt { width: 3.5em; flex: none; font-size: max(0.86em, var(--tiny)); color: #6d6470; }
 .surf-ui .sf-ticket dd { margin: 0; display: flex; align-items: center; gap: 0.4em; font-weight: 700; white-space: nowrap; }
-.surf-ui .sf-ticket p { margin: 0; padding-top: 0.3em; border-top: 1px dashed rgba(70, 60, 60, 0.26); font-size: 0.86em; color: #6d6470; }
+.surf-ui .sf-ticket p { margin: 0; padding-top: 0.3em; border-top: 1px dashed rgba(70, 60, 60, 0.26); font-size: max(0.86em, var(--tiny)); color: #6d6470; }
 .surf-ui .sf-tick { margin: 0 0.2em 0.15em auto; width: 0.38em; height: 0.75em; border: solid #23866a; border-width: 0 0.17em 0.17em 0; rotate: 42deg; opacity: 0; }
 .surf-ui .is-ok .sf-tick { opacity: 1; }
 
@@ -52,7 +52,7 @@
 /* ---------- Ways out, above the rack ---------- */
 .surf-ui .sf-exits { position: absolute; right: var(--edge); top: var(--edge); display: flex; flex-direction: column; align-items: stretch; gap: 0.45em; font-size: min(1em, calc(18 * var(--p))); }
 .surf-ui .sf-finish { padding: 0.5em 1.2em; }
-.surf-ui .sf-leave { font-size: 0.82em; padding: 0.42em 1.05em; }
+.surf-ui .sf-leave { font-size: max(0.82em, var(--tiny)); padding: 0.42em 1.05em; }
 .surf-ui .sf-tag {
   position: absolute; right: calc(86 * var(--p)); top: calc(119 * var(--p)); translate: 50% 0; margin: 0; padding: 0.1em 0.6em; border-radius: 0.3em;
   font-size: min(0.92em, calc(15 * var(--p))); color: #2a2a3c; background: #f7edd8; box-shadow: 0 0.15em 0.4em rgba(20, 12, 10, 0.55); white-space: nowrap;
@@ -75,8 +75,8 @@
 .surf-ui .sf-tray { display: flex; gap: 1.1em; }
 .surf-ui .sf-box[data-tray='board'] .sf-tray:not(.sf-tray--board), .surf-ui .sf-box[data-tray='paint'] .sf-tray--board { display: none; }
 .surf-ui .sf-tray--board { display: grid; grid-template-columns: auto auto; align-content: center; gap: 0.7em 1.6em; min-height: 6.6em; }
-.surf-ui .sf-help { grid-column: 1 / -1; margin: 0; font-size: 0.88em; text-align: center; color: var(--glass-text-soft); }
-.surf-ui .sf-group p { display: flex; gap: 0.5em; margin: 0 0 0.3em; font-size: 0.84em; color: var(--glass-text-soft); white-space: nowrap; }
+.surf-ui .sf-help { grid-column: 1 / -1; margin: 0; font-size: max(0.88em, var(--tiny)); text-align: center; color: var(--glass-text-soft); }
+.surf-ui .sf-group p { display: flex; gap: 0.5em; margin: 0 0 0.3em; font-size: max(0.84em, var(--tiny)); color: var(--glass-text-soft); white-space: nowrap; }
 .surf-ui .sf-group p b { color: var(--accent); }
 .surf-ui .sf-opts { display: flex; gap: 0.3em; }
 .surf-ui .sf-opt {
@@ -116,7 +116,7 @@
 .surf-ui .sf-group--stamps .sf-opts { display: grid; grid-template-columns: repeat(2, auto); }
 .surf-ui .sf-group--stamps canvas { height: 1.9em; }
 .surf-ui .sf-undo { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.4em; }
-.surf-ui .sf-small { font-size: 0.9em; padding: 0.5em 1em; }
+.surf-ui .sf-small { font-size: max(0.9em, var(--tiny)); padding: 0.5em 1em; }
 .surf-ui .sf-small:disabled { opacity: 0.4; cursor: default; transform: none; }
 
 /* ---------- With a gamepad ---------- */
@@ -126,12 +126,13 @@
 .g-btn:has(> .sf-badge), .bl-tab:has(> .sf-badge) { position: relative; }
 .sf-badge { position: absolute; right: calc(-9px * var(--k, 1)); top: calc(-5px * var(--k, 1)); z-index: 1; pointer-events: none; }
 .sf-badge .swap__hold { display: none; }
-.surf-ui .sf-undo .sf-badge { right: auto; left: calc(-14px * var(--k, 1)); top: 50%; translate: 0 -50%; }
+.surf-ui .sf-undo .sf-badge { right: auto; left: calc(var(--glyph) * -0.58); top: 50%; translate: 0 -50%; }
 /* The words make way for the glyph without making the button any wider. */
 .surf-ui .sf-undo .sf-small { padding-inline: var(--side, 1em); }
 .pad-mode .surf-ui .sf-undo .sf-small { padding-inline: calc(var(--side, 1em) + 0.4em) calc(var(--side, 1em) - 0.4em); }
-.surf-ui .sf-undo .g-btn > .swap:not(.sf-badge) .swap__pad { width: 0; justify-self: center; justify-content: center; font-size: 0.7em; white-space: nowrap; }
+.surf-ui .sf-undo .g-btn > .swap:not(.sf-badge) .swap__pad { width: 0; justify-self: center; justify-content: center; font-size: max(0.7em, var(--tiny)); white-space: nowrap; }
 .surf-ui .sf-legend {
+  --glyph: var(--glyph-full);
   position: absolute; left: 1em; bottom: calc(100% + 4 * var(--p)); display: flex; gap: 1em; margin: 0; padding: 0.15em 0.8em; border-radius: 999px; visibility: hidden;
   font-size: calc(12 * var(--p)); font-weight: 600; white-space: nowrap; color: #fff0d8; background: rgba(26, 16, 36, 0.72);
 }
@@ -184,10 +185,10 @@
 .surf-ui .sf-ask, .surf-ui .sf-saved { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
 .surf-ui .sf-ask { font-size: 0.92em; }
 .surf-ui .sf-place .sf-actions { margin-top: auto; gap: 0.35em; }
-.surf-ui .sf-place .sf-actions .sf-small { padding-inline: 0.8em; font-size: 0.84em; }
+.surf-ui .sf-place .sf-actions .sf-small { padding-inline: 0.8em; font-size: max(0.84em, var(--tiny)); }
 .surf-ui .sf-saved { margin-top: auto; color: var(--good); outline: none; padding-bottom: 0.3em; }
 
 @container (max-width: 50em) {
-  .surf-ui .sf-bubble, .surf-ui .sf-ticket { font-size: 0.86em; }
+  .surf-ui .sf-bubble, .surf-ui .sf-ticket { font-size: max(0.86em, var(--tiny)); }
 }
 @media (prefers-reduced-motion: reduce) { .surf-ui .sf-card--result { animation: none; } }

@@ -25,15 +25,15 @@
   position: absolute; image-rendering: pixelated;
   left: calc(290px * var(--k, 1) - var(--glass-x) * var(--art)); top: calc(380px * var(--k, 1) - var(--glass-y) * var(--art));
 }
-.bar-ui kbd { margin-left: 0.3em; font: inherit; font-size: 0.8em; font-weight: 700; opacity: 0.7; }
+.bar-ui kbd { margin-left: 0.3em; font: inherit; font-size: max(0.8em, var(--tiny)); font-weight: 700; opacity: 0.7; }
 
 .bar-ui .bar-head {
   position: absolute; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 1em; height: 3.7em; padding: 0 1em 0 1.2em;
 }
 .bar-ui .bar-order { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
 .bar-ui .bar-title { margin: 0; font: 700 1.5em/1.15 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #fff2da; white-space: nowrap; text-shadow: 0 1px 0 #2a1638, 0 0.1em 0.5em rgba(30, 12, 44, 0.8); }
-.bar-ui .bar-zero { flex: none; padding: 0.24em 0.75em; border-radius: 0.5em; font-size: 0.84em; font-weight: 700; color: #16321c; background: #b4e69a; }
-.bar-ui .bar-back { flex: none; font-size: 0.84em; padding: 0.5em 0.95em; }
+.bar-ui .bar-zero { flex: none; padding: 0.24em 0.75em; border-radius: 0.5em; font-size: max(0.84em, var(--tiny)); font-weight: 700; color: #16321c; background: #b4e69a; }
+.bar-ui .bar-back { flex: none; font-size: max(0.84em, var(--tiny)); padding: 0.5em 0.95em; }
 
 .bar-ui .bar-panel {
   position: absolute; right: calc(16px * var(--k, 1)); bottom: calc(16px * var(--k, 1)); width: calc(372px * var(--k, 1));
@@ -57,7 +57,7 @@
 .bar-ui .bar-pour .bar-swatch { width: 1.6em; height: 1.6em; }
 .bar-ui .bar-pour__text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 .bar-ui .bar-pour__text b { font: 700 1.3em/1.15 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; }
-.bar-ui .bar-pour__text span { font-size: 0.84em; }
+.bar-ui .bar-pour__text span { font-size: max(0.84em, var(--tiny)); }
 .bar-ui .bar-pour .prompt { margin-left: auto; }
 /* Only the gamepad has a button for these, so the picture hangs beside the word and leaves it centered. */
 .bar-ui .bar-mix, .bar-ui .bar-done__btn { position: relative; }
@@ -81,7 +81,7 @@
   font: inherit; color: #38200f; background: none; border: 0; border-radius: 0.45em; cursor: pointer;
 }
 .bar-ui .bar-garnish img { width: calc(20 * var(--art)); height: calc(20 * var(--art)); image-rendering: pixelated; }
-.bar-ui .bar-garnish span { font-size: 0.78em; font-weight: 700; line-height: 1.1; min-height: 2.2em; display: flex; align-items: center; text-align: center; }
+.bar-ui .bar-garnish span { font-size: max(0.78em, var(--tiny)); font-weight: 700; line-height: 1.1; min-height: 2.2em; display: flex; align-items: center; text-align: center; }
 .bar-ui .bar-garnish:disabled { cursor: default; }
 .bar-ui .bar-tray:not(.is-ready) { filter: brightness(0.62) saturate(0.75); }
 .bar-ui .bar-tray.is-ready .bar-garnish { background: rgba(255, 244, 218, 0.35); }

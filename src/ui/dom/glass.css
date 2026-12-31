@@ -8,8 +8,13 @@
   pointer-events: none;
   overflow: hidden;
   z-index: 10;
-  /* Mini never drops below 10.5px on small windows (but never grows past Normal either). */
-  font-size: max(calc(16px * var(--k, 1) * var(--ui-scale, 0.85)), min(10.5px, calc(16px * var(--k, 1) * 0.85)));
+  /* Mini never drops below 11.5px on small windows (but never grows past Normal either). */
+  font-size: max(calc(16px * var(--k, 1) * var(--ui-scale, 0.85)), min(11.5px, calc(16px * var(--k, 1) * 0.85)));
+  /* The smallest type anywhere: 9px at Mini, 11px from Normal up. */
+  --tiny: clamp(9px, calc(9px + (var(--ui-scale, 0.85) - 0.425) * 5px), 11px);
+  /* Gamepad glyphs are 16 art pixels: 24px x --k, and about half that at Mini, where 16px is one screen pixel each. */
+  --glyph-full: calc(24px * var(--k, 1));
+  --glyph: min(var(--glyph-full), max(min(16px, var(--glyph-full)), round(down, calc(37px * var(--k, 1) * var(--ui-scale, 0.85)), 8px)));
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -206,7 +211,7 @@
 .g-cycle:hover { background: rgba(255, 255, 255, 0.14); }
 .g-cycle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .g-cycle:disabled { opacity: 0.55; cursor: default; }
-.g-note { margin: 0 0.2em 0.3em; max-width: 19em; font-size: 0.82em; font-weight: 500; line-height: 1.35; color: var(--glass-text); opacity: 0.8; }
+.g-note { margin: 0 0.2em 0.3em; max-width: 19em; font-size: max(0.82em, var(--tiny)); font-weight: 500; line-height: 1.35; color: var(--glass-text); opacity: 0.8; }
 .g-note[hidden] { display: none; }
 .g-divider { height: 1px; margin: 0.45em 0; background: linear-gradient(90deg, transparent, var(--glass-rim), transparent); border: 0; }
 
@@ -245,7 +250,7 @@
   position: absolute; top: 0.9em; right: 0.9em;
   display: flex; align-items: center; gap: 0.5em;
 }
-.title-ui .version { font-size: 0.85em; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45em; }
+.title-ui .version { font-size: max(0.85em, var(--tiny)); font-weight: 700; display: inline-flex; align-items: center; gap: 0.45em; }
 .title-ui .version::before {
   content: ''; width: 0.5em; height: 0.5em; border-radius: 50%;
   background: #3cc6b5; box-shadow: 0 0 0.45em rgba(60, 198, 181, 0.85);
@@ -258,11 +263,11 @@
   width: 12.5em;
 }
 .title-ui .menu .g-btn { font-size: 1.12em; padding: 0.7em 1.4em; }
-.title-ui .menu .g-btn--primary .tri { font-size: 0.78em; margin-right: 0.05em; }
+.title-ui .menu .g-btn--primary .tri { font-size: max(0.78em, var(--tiny)); margin-right: 0.05em; }
 .title-ui .jar {
   align-self: center;
   margin-top: -0.2em;
-  font-size: 0.82em; font-weight: 700;
+  font-size: max(0.82em, var(--tiny)); font-weight: 700;
   color: var(--accent-ink);
   padding: 0.3em 0.9em; border-radius: 999px;
   background: linear-gradient(180deg, #ffe3a2 0%, #f3bd5c 100%);
@@ -276,18 +281,19 @@
 }
 .title-ui .hint {
   grid-column: 2;
-  font-size: 0.82em; font-weight: 600;
+  font-size: max(0.82em, var(--tiny)); font-weight: 600;
   color: var(--glass-text-soft);
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
 .title-ui .hint kbd { font: inherit; color: var(--accent); font-weight: 700; }
-.title-ui .credit { grid-column: 3; justify-self: end; font-size: 0.8em; font-weight: 700; }
+.title-ui .credit { grid-column: 3; justify-self: end; font-size: max(0.8em, var(--tiny)); font-weight: 700; }
 .title-ui .credit .spark { color: var(--accent); margin-right: 0.35em; }
 
 /* Settings popover under the gear */
 .title-ui .settings {
-  position: absolute; top: 3.7em; right: 0.9em;
-  width: 16.5em;
+  /* The gear above it grows with the UI Scale; the type stops where the last row meets the bottom edge. */
+  position: absolute; top: calc(max(16px * var(--k, 1) * var(--ui-scale, 0.85), 11.5px) * 3.7); right: 0.9em;
+  width: 16.5em; font-size: min(1em, 16.5px * var(--k, 1));
   padding: 0.7em 0.9em 0.6em;
   border-radius: 1.1em;
   transform-origin: top right;
@@ -337,6 +343,6 @@
 .pause-ui .sheet .g-btn { width: 100%; margin: 0.18em 0; }
 .pause-ui .sheet .pair { display: flex; gap: 0.4em; }
 .pause-ui .sheet .pair .g-btn { padding-inline: 0.3em; white-space: nowrap; }
-.pause-ui .sheet .foot { margin-top: 0.45em; text-align: center; font-size: 0.78em; color: var(--glass-text-soft); }
+.pause-ui .sheet .foot { margin-top: 0.45em; text-align: center; font-size: max(0.78em, var(--tiny)); color: var(--glass-text-soft); }
 .pause-ui .sheet .foot kbd { font: inherit; font-weight: 700; color: var(--accent); }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

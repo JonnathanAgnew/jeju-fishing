@@ -5,6 +5,7 @@ import { BASE_COLORS, DECALS, FINS, STRIPE_COLORS, shapeName, type PaintColor } 
 import { BOARD_NAME_MAX, RACK_SLOTS, state, type CustomSurfboardData, type SurfboardDesign } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { isShowcased, rackBoard, renameRackBoard, saveBoardToRack, showcaseRackBoard, unrackedBoard } from '../systems/SurfboardRack';
+import { padBadge } from './dom/padHints';
 import { glassButton, h, mountSceneUi } from './dom/UiOverlay';
 import { openSheet } from './actions';
 import { paintRack } from './surf/rackArt';
@@ -30,7 +31,7 @@ export function createSurfboardModal(scene: Phaser.Scene, on: { changed(): void 
   const places = h('div', { class: 'srk-places' });
   const note = h('p', { class: 'srk-note' });
   const sheet = h('section', { class: 'glass srk-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Surfboards', tabindex: '-1' },
-    h('header', { class: 'srk-head' }, h('h2', {}, 'Surfboards'), glassButton('Close', () => { audio.click(); close(); }, { class: 'srk-close' })),
+    h('header', { class: 'srk-head' }, h('h2', {}, 'Surfboards'), glassButton(['Close', padBadge('sheet.open/back')], () => { audio.click(); close(); }, { class: 'srk-close', ariaLabel: 'Close' })),
     stage, places, note);
   const scrim = h('div', { class: 'srk-scrim ui-interactive', hidden: true }, sheet);
   scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(); });

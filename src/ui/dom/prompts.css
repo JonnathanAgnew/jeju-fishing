@@ -10,9 +10,9 @@
 :where(.g-btn):has(> .pad-tag) { position: relative; }
 .pad-tag .swap__pad { padding: 0.1em 0.3em; border-radius: 999px; color: #fff6e4; background: rgba(12, 18, 32, 0.86); }
 .pad-tag .pad-glyph { margin-block: 0; }
-.swap__hold { font-size: 0.8em; opacity: 0.8; }
-/* Two screen px per art pixel at 1280x720, and three real ones on a 1080p handheld at 150%. The margins keep it from making its line taller. */
-.pad-glyph { width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); margin-block: calc(-6px * var(--k, 1)); image-rendering: pixelated; flex: none; }
+.swap__hold { font-size: max(0.8em, var(--tiny)); opacity: 0.8; }
+/* From Normal up that is two screen px per art pixel at 1280x720, and three real ones on a 1080p handheld at 150%. The margins keep it from making its line taller. */
+.pad-glyph { width: var(--glyph); height: var(--glyph); margin-block: calc(var(--glyph) * -0.25); image-rendering: pixelated; flex: none; }
 
 /* The ring shows whenever the pad is in hand, however the control got its focus. */
 .pad-mode #ui-root :focus { outline: 3px solid #ffd45e; outline-offset: 3px; box-shadow: 0 0 0 3px rgba(20, 12, 24, 0.75); }

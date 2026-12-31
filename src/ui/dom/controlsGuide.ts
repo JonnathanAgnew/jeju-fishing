@@ -49,13 +49,13 @@ function glyphs(pad: readonly PadInput[]): (Node | string)[] {
 export function openControlsGuide(host: HTMLElement, step: StepId | null): void {
   const sailed = sailedHome(state) || !!(SaveSystem.peek() && sailedHome(SaveSystem.peek()!));
   const pages = guidePages(sailed), first = Math.max(0, pages.findIndex((p) => p.steps.some((s) => s.id === step)));
-  const body = h('div', { class: 'cg-body' });
+  const cols = h('div', { class: 'cg-cols' }), body = h('div', { class: 'cg-body' }, cols);
   const tabs = pages.map((p, i) => glassButton(p.name, () => { audio.click(); show(i); }, { class: 'cg-tab' }));
   let at = first;
   const show = (i: number, scrollTo: StepId | null = null) => {
     at = (i + pages.length) % pages.length;
     tabs.forEach((t, k) => { t.setAttribute('aria-pressed', String(k === at)); });
-    body.replaceChildren(...pages[at].steps.map((s) => {
+    cols.replaceChildren(...pages[at].steps.map((s) => {
       const sec = h('section', { class: 'cg-step', 'data-focus': true, tabindex: '-1', 'aria-label': s.title }, h('h3', {}, s.title), h('dl', {}, ...s.rows.flatMap((r) => [
         h('dt', {}, r.label),
         h('dd', {}, swap(
@@ -67,7 +67,7 @@ export function openControlsGuide(host: HTMLElement, step: StepId | null): void 
     }));
     tabs[at].scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     const here = body.querySelector<HTMLElement>(`[data-step="${scrollTo}"]`);
-    if (here) { body.prepend(here); here.classList.add('is-here'); }
+    if (here) { cols.prepend(here); here.classList.add('is-here'); }
     body.scrollTop = 0;
   };
   const sheet = h('div', { class: 'glass cg-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Controls' },

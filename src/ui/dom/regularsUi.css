@@ -9,6 +9,8 @@
   transition: opacity 280ms ease;
 }
 .regular-bubble.is-leaving { opacity: 0; }
+/* A kitchen close-up has its own words where the guests stand. */
+#ui-root:has(.juicer-ui, .smoothie-ui, .bar-ui, .is-prepping) .regular-bubble { visibility: hidden; }
 .regular-bubble:not([data-seat='0']) { justify-content: flex-end; }
 .rb-card {
   position: relative;
@@ -38,7 +40,7 @@
 }
 .rb-who { display: flex; align-items: baseline; gap: 0.6em; white-space: nowrap; }
 .rb-who b { font-weight: 800; }
-.rb-who span { font-size: 0.82em; color: #84501c; }
+.rb-who span { font-size: max(0.82em, var(--tiny)); color: #84501c; }
 .rb-text { overflow-wrap: anywhere; }
 @keyframes rb-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
 
@@ -80,7 +82,7 @@
 .wr-paper { background: #f8f0db; box-shadow: 0 1.1em 2.2em -0.5em rgba(10, 4, 0, 0.75); }
 .wr-image { display: block; image-rendering: pixelated; object-fit: contain; }
 .wr-text { overflow-wrap: anywhere; white-space: pre-line; }
-.wr-from { display: flex; flex-direction: column; font-size: 0.9em; line-height: 1.3; }
+.wr-from { display: flex; flex-direction: column; font-size: max(0.9em, var(--tiny)); line-height: 1.3; }
 .wr-from span { font-weight: 500; color: #6d5842; }
 
 /* A page from a ruled pad, held by one pin. */

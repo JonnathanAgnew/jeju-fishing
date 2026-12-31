@@ -11,6 +11,7 @@
     "lint": "eslint --max-warnings 0 src tests && node scripts/check-repo.mjs",
     "test": "vitest run",
     "smoke": "node scripts/verify-smoke.mjs",
+    "verify:parity": "npm run build && node scripts/verify-parity.mjs",
     "verify": "npm run typecheck && npm run lint && npm run test && npm run build && npm run smoke"
   },
   "dependencies": {

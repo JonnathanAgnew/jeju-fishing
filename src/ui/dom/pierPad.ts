@@ -29,20 +29,20 @@ export function howTo(keys: Words, pad: Words): HTMLElement {
 }
 
 /** The pad's button beside a button. It takes no room, so the button keeps its size. */
-export function padBadge(p: Prompt): HTMLElement {
+export function sideBadge(p: Prompt): HTMLElement {
   const b = prompt(p, { key: '' });
-  b.classList.add('pad-badge');
+  b.classList.add('side-badge');
   return b;
 }
 /** A button whose words can change without losing its badge. `side` is the edge of the screen it stands at. */
 export function badgedButton(b: HTMLButtonElement, p: Prompt, side: 'left' | 'right'): { say(text: string): void; badge(p: Prompt): void } {
   const words = h('span', {}, ...b.childNodes);
-  let mark = padBadge(p);
+  let mark = sideBadge(p);
   b.classList.add('has-badge', `is-${side}`);
   b.replaceChildren(words, mark);
   return {
     say: (text) => { words.textContent = text; },
-    badge: (next) => { const was = mark; mark = padBadge(next); was.replaceWith(mark); },
+    badge: (next) => { const was = mark; mark = sideBadge(next); was.replaceWith(mark); },
   };
 }
 

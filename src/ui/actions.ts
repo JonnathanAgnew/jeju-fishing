@@ -135,6 +135,12 @@ function targets(): { step: StepId; to: Heard; within: () => HTMLElement | null;
   });
 }
 
+/** What the keys and buttons do at this moment, and where the focus ring may go. For scripts/verify-parity.mjs. */
+export function controlsNow(): { step: StepId; ring: boolean; within: HTMLElement | null } | null {
+  const [t] = targets();
+  return t ? { step: t.step, ring: !!STEPS[t.step].focus, within: t.within() } : null;
+}
+
 /** Is this key press meant for a text field? */
 export const isTyping = (t: EventTarget | null): boolean => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !/^(range|checkbox|radio|button)$/.test(t.type)) || (t instanceof HTMLElement && t.isContentEditable);
 

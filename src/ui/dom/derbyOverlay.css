@@ -7,15 +7,15 @@
 }
 .derby-ui [hidden] { display: none; }
 .derby-ui .glass { --glass-bg: rgba(7, 42, 66, 0.72); }
-.derby-ui .cd-soft { font-size: 0.8em; font-weight: 600; color: var(--glass-text-soft); line-height: 1.2; }
-.derby-ui .cd-label { font-weight: 700; font-size: 0.86em; line-height: 1; }
+.derby-ui .cd-soft { font-size: max(0.8em, var(--tiny)); font-weight: 600; color: var(--glass-text-soft); line-height: 1.2; }
+.derby-ui .cd-label { font-weight: 700; font-size: max(0.86em, var(--tiny)); line-height: 1; }
 
 /* ---------- Wind ---------- */
 .derby-ui .cd-air { position: absolute; left: var(--edge); top: calc(10px * var(--k, 1)); display: grid; justify-items: start; gap: 0.5em; }
 .derby-ui .cd-wind { display: flex; align-items: center; gap: 0.75em; padding: 0.5em 1.1em 0.5em 0.6em; border-radius: 2.4em; }
 .derby-ui .cd-wind.is-new { animation: cd-gust 1.5s ease-out; }
 @keyframes cd-gust { 0%, 45% { border-color: var(--gold); box-shadow: var(--rim-light), 0 0 0 0.16em rgba(255, 210, 62, 0.75), 0 0 1.6em 0.1em rgba(255, 210, 62, 0.55); } }
-.derby-ui .cd-fresh { font-size: 0.8em; padding: 0.4em 1.05em; }
+.derby-ui .cd-fresh { font-size: max(0.8em, var(--tiny)); padding: 0.4em 1.05em; }
 .derby-ui .cd-hud:not([data-mode='practice']) .cd-fresh { display: none; }
 .derby-ui .cd-arrow { width: 3.7em; height: 3.7em; flex: none; }
 .derby-ui .cd-arrow svg { display: block; width: 100%; height: 100%; overflow: visible; }
@@ -24,7 +24,7 @@
 .derby-ui .cd-ptr { fill: #7ff0c4; stroke: #06283c; stroke-width: 1.2; transform-origin: 24px 24px; transform: rotate(var(--turn, 0deg)) scale(var(--gust, 1)); transition: transform 700ms cubic-bezier(0.3, 1.5, 0.5, 1), fill 300ms; }
 .derby-ui .cd-arrow[data-way='head'] .cd-ptr { fill: #ff9a78; }
 .derby-ui .cd-windtext { display: grid; line-height: 1.12; }
-.derby-ui .cd-kn { font-weight: 700; font-size: 0.86em; }
+.derby-ui .cd-kn { font-weight: 700; font-size: max(0.86em, var(--tiny)); }
 .derby-ui .cd-kn b { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.75em; line-height: 1; }
 .derby-ui .cd-word { font-weight: 700; }
 
@@ -51,7 +51,7 @@
 .derby-ui .cd-slot.is-here { box-shadow: inset 0 0 0 1px rgba(255, 210, 62, 0.8); }
 .derby-ui .cd-slot.is-new { background: rgba(255, 210, 62, 0.34); animation: cd-new 420ms cubic-bezier(0.2, 1.5, 0.4, 1); }
 @keyframes cd-new { from { scale: 1.3; } }
-.derby-ui .cd-goal { font-weight: 700; font-size: 0.8em; line-height: 1.15; color: var(--gold); }
+.derby-ui .cd-goal { font-weight: 700; font-size: max(0.8em, var(--tiny)); line-height: 1.15; color: var(--gold); }
 .derby-ui .cd-standings { list-style: none; margin: 0; padding: 0.35em 0 0; border-top: 1px solid var(--glass-rim); }
 .derby-ui .cd-board .cd-standings { --row: 1.36em; position: relative; height: calc(var(--row) * 4 + 0.35em); }
 .derby-ui .cd-row { display: grid; grid-template-columns: 1.7em 0.9em 1fr auto; align-items: center; gap: 0.45em; padding-inline: 0.35em; border-radius: 0.5em; line-height: 1.3; }
@@ -59,7 +59,7 @@
 .derby-ui .cd-row.is-you { background: rgba(255, 255, 255, 0.15); font-weight: 700; }
 .derby-ui .cd-row.is-new b { animation: cd-tick 700ms ease-out; }
 @keyframes cd-tick { 0%, 40% { color: var(--gold); scale: 1.25; } }
-.derby-ui .cd-place { font-size: 0.82em; color: var(--glass-text-soft); }
+.derby-ui .cd-place { font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); }
 .derby-ui .cd-row b { text-align: right; transform-origin: 100% 50%; }
 .derby-ui .cd-tally { display: flex; align-items: baseline; gap: 0.6em; }
 .derby-ui .cd-tally b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.95em; line-height: 1.05; }
@@ -89,10 +89,10 @@
 .derby-ui .cd-tube canvas { display: block; width: 100%; height: 100%; }
 .derby-ui .cd-calm { position: absolute; top: -0.12em; bottom: -0.2em; width: 0; left: calc(var(--tube) * var(--inset) + var(--at, 0) * (100% - 2 * var(--tube) * var(--inset))); }
 .derby-ui .cd-calm i { position: absolute; left: -0.09em; top: 0; bottom: 0; width: 0.18em; border-radius: 0.1em; background: #eafcff; box-shadow: 0 0 0 1px rgba(4, 32, 47, 0.75), 0 0 0.5em rgba(234, 252, 255, 0.7); }
-.derby-ui .cd-calm em { position: absolute; top: 100%; left: 0; transform: translateX(-50%); font-style: normal; font-size: 0.8em; line-height: 1.25; font-weight: 700; white-space: nowrap; }
-.derby-ui .cd-meter .cd-label { padding-left: 0.4em; font-size: 0.8em; line-height: 1.5; }
+.derby-ui .cd-calm em { position: absolute; top: 100%; left: 0; transform: translateX(-50%); font-style: normal; font-size: max(0.8em, var(--tiny)); line-height: 1.25; font-weight: 700; white-space: nowrap; }
+.derby-ui .cd-meter .cd-label { padding-left: 0.4em; font-size: max(0.8em, var(--tiny)); line-height: 1.5; }
 .derby-ui .cd-arc { display: flex; align-items: center; }
-.derby-ui .cd-arcdial { height: 5.2em; width: 6.44em; display: block; overflow: visible; }
+.derby-ui .cd-arcdial { --unit: calc(max(5.2em, var(--tiny) * 84 / 9.6) / 84); height: calc(var(--unit) * 84); width: calc(var(--unit) * 104); display: block; overflow: visible; }
 .derby-ui .cd-arcdial path { fill: none; stroke-linecap: round; }
 .derby-ui .cd-bore { stroke: #0a3348; }
 .derby-ui .cd-bore.is-rim { stroke: rgba(206, 248, 255, 0.5); transition: stroke 220ms ease; }
@@ -117,7 +117,7 @@
 .derby-ui .cd-meter[data-step='arc'] .cd-arcdial { filter: drop-shadow(0 0 0.34em rgba(255, 190, 62, 0.8)); }
 .derby-ui .cd-meter[data-step='arc'] .cd-bore.is-rim { stroke: #ffe9a0; }
 
-.derby-ui .cd-leave { position: absolute; left: var(--edge); bottom: calc(10px * var(--k, 1)); font-size: 0.8em; padding: 0.45em 1.05em; }
+.derby-ui .cd-leave { position: absolute; left: var(--edge); bottom: calc(10px * var(--k, 1)); font-size: max(0.8em, var(--tiny)); padding: 0.45em 1.05em; }
 .derby-ui .cd-leave.is-finish { font-size: 0.95em; --glass-rim: var(--gold); }
 .derby-ui .cd-hud.is-card > :not(.cd-leave) { display: none; }
 
@@ -148,30 +148,30 @@
 .derby-ui .cd-result { width: 20.5em; min-width: 0; }
 .derby-ui .cd-card h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.55em; line-height: 1.08; }
 .derby-ui .p-1 h2 { color: #ffe07a; }
-.derby-ui .cd-line { margin: 0.3em 0 0; font-size: 0.86em; font-weight: 500; color: var(--glass-text-soft); line-height: 1.3; }
+.derby-ui .cd-line { margin: 0.3em 0 0; font-size: max(0.86em, var(--tiny)); font-weight: 500; color: var(--glass-text-soft); line-height: 1.3; }
 .derby-ui .cd-final .cd-standings { margin-top: 0.5em; padding-block: 0.35em; }
 .derby-ui .cd-final .cd-row { padding-block: 0.14em; }
-.derby-ui .cd-newbest { margin-left: 0.7em; font-size: 0.78em; font-weight: 700; color: #3a2408; background: var(--gold); border-radius: 1em; padding: 0.08em 0.7em; }
+.derby-ui .cd-newbest { margin-left: 0.7em; font-size: max(0.78em, var(--tiny)); font-weight: 700; color: #3a2408; background: var(--gold); border-radius: 1em; padding: 0.08em 0.7em; }
 .derby-ui .cd-bests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4em; }
 .derby-ui .cd-bests > span { display: grid; justify-items: center; gap: 0.15em; padding: 0.35em 0.3em; border-radius: 0.7em; background: rgba(2, 20, 34, 0.5); }
 .derby-ui .cd-bests > span > span { display: flex; align-items: center; gap: 0.4em; }
-.derby-ui .cd-bests small { font-size: 0.78em; color: var(--glass-text-soft); }
+.derby-ui .cd-bests small { font-size: max(0.78em, var(--tiny)); color: var(--glass-text-soft); }
 .derby-ui .cd-purse { display: flex; align-items: center; justify-content: space-between; gap: 0.8em; min-height: 3.7em; margin: 0.35em 0 0; }
 .derby-ui .cd-pursename { font-weight: 700; line-height: 1.2; }
-.derby-ui .cd-pursename small { display: block; margin-top: 0.1em; font-size: 0.8em; font-weight: 600; color: var(--glass-text-soft); }
+.derby-ui .cd-pursename small { display: block; margin-top: 0.1em; font-size: max(0.8em, var(--tiny)); font-weight: 600; color: var(--glass-text-soft); }
 .derby-ui .cd-purse > b { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.7em; line-height: 1.1; color: var(--gold); }
 .derby-ui .cd-buttons { display: flex; gap: 0.6em; margin-top: 0.6em; }
 .derby-ui .cd-buttons .g-btn { flex: 1; padding-inline: 0.8em; }
 .derby-ui .cd-card > .cd-result:first-child { margin-left: 0.3em; }
 .derby-ui .cd-start .cd-result { width: 27em; }
-.derby-ui .cd-how { display: grid; grid-template-columns: auto 1fr; gap: 0.4em 0.9em; margin: 0.7em 0 0; padding-top: 0.65em; border-top: 1px solid var(--glass-rim); font-size: 0.9em; line-height: 1.35; }
+.derby-ui .cd-how { display: grid; grid-template-columns: auto 1fr; gap: 0.4em 0.9em; margin: 0.7em 0 0; padding-top: 0.65em; border-top: 1px solid var(--glass-rim); font-size: max(0.9em, var(--tiny)); line-height: 1.35; }
 .derby-ui .cd-how dt { color: var(--gold); font-weight: 700; }
 .derby-ui .cd-how dd { margin: 0; }
 .derby-ui kbd { font: inherit; font-weight: 700; padding: 0 0.42em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--glass-rim); }
 .derby-ui .cd-modes { display: grid; grid-template-columns: 1.25fr 1fr; gap: 0.6em; margin-top: 0.95em; }
 .derby-ui .cd-mode { display: grid; align-content: center; gap: 0.15em; padding: 0.7em 0.9em; white-space: normal; text-align: center; }
 .derby-ui .cd-mode b { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.25em; line-height: 1.1; }
-.derby-ui .cd-mode span { font-size: 0.8em; font-weight: 600; line-height: 1.25; }
+.derby-ui .cd-mode span { font-size: max(0.8em, var(--tiny)); font-weight: 600; line-height: 1.25; }
 
 @container (max-height: 30em) {
   .derby-ui .cd-card { padding-block: 0.6em 0.7em; gap: 0.8em; }

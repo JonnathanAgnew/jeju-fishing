@@ -267,8 +267,11 @@ export class CookingOverlay {
 
   setCloseLabel(s: string): void { this.setClose(s); }
 
-  /** v0.5: while the trophy cutting board is up, the HUD dims and stops taking clicks. */
-  setPrepping(on: boolean): void { this.layer.classList.toggle('is-prepping', on); }
+  /** While the cutting board or the juicer is up, the HUD dims, takes no clicks and keeps Tab and Enter off its buttons. */
+  setPrepping(on: boolean): void {
+    this.layer.classList.toggle('is-prepping', on);
+    for (const el of this.layer.children) el.toggleAttribute('inert', on);
+  }
   setCloseEnabled(on: boolean): void { this.closeBtn.disabled = !on; }
 
   setTicket(i: number, t: TicketView | null): void {
