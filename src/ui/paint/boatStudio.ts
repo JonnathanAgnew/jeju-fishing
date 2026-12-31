@@ -15,6 +15,7 @@ import { drawFlag, FLAG_DENSITY, FLAG_FPS, FLAG_FRAMES, FLAG_SHEET, FLAG_STILL }
 import { BoatStudioOverlay } from '../dom/boatStudioOverlay';
 import type { PaintMode } from '../dom/paintTray';
 import { addHiResTexture } from '../hires';
+import { asHud } from '../hud';
 import { boardPaintwork, boardThumb } from '../surf/boardArt';
 import { drawTool } from '../surf/bayArt';
 import { paintStudio, STUDIO_FLOOR } from '../truck/studioArt';
@@ -84,7 +85,7 @@ export class BoatStudio {
     this.flag = add.image(0, 0, `${FLAG_KEY}-${FLAG_STILL}`).setOrigin(FLAG_SHEET.pole / FLAG_SHEET.w, 1);
     this.boat = add.image(0, 0, BOAT_KEY).setOrigin(0);
     this.cloth = add.image(CLOTH.x, CLOTH.y, CLOTH_KEY).setOrigin(0).setScale(CLOTH.zoom);
-    this.toolG = add.graphics();
+    this.toolG = asHud(add.graphics());
     this.room = add.container(0, 0, [add.image(0, 0, ROOM_KEY).setOrigin(0), this.standG, this.flag, this.boat, this.cloth, this.toolG]).setDepth(50).setVisible(false);
 
     this.ui = new BoatStudioOverlay(scene, { opacity: this.opacity, sources: this.sources }, {
