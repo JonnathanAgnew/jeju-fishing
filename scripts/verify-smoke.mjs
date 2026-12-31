@@ -309,6 +309,8 @@ async function grillJourney({ page, scene, shot, click, url }) {
       const box = (q) => document.querySelector(q).getBoundingClientRect(), tip = box('.cook-toast');
       return ['.regular-bubble', '.cook-heat'].filter((q) => { const b = box(q); return !tip.width || (tip.top < b.bottom && tip.bottom > b.top && (q === '.regular-bubble' || tip.left < b.right)); });
     });
+    const spill = await page.evaluate(() => { const t = document.querySelector('.cook-toast'); return t.scrollWidth > t.clientWidth ? t.textContent : ''; });
+    check(!spill, `The grill's message "${spill}" runs out of its pill at UI Scale step ${i}. ROOT CAUSE: it can't wrap. FIX: keep .cook-toast at white-space: normal in cookingOverlay.css.`);
     check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a band of the screen, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
   }
   await page.keyboard.press('Enter');

@@ -261,6 +261,7 @@
 .cook-ui .cook-toast {
   /* Above the tray: a regular's speech bubble fills the band between the tickets and the grill. */
   position: absolute; right: 0; bottom: calc(100% + 0.5em); width: max-content; max-width: 100%;
+  font-size: 0.8em; white-space: normal; text-wrap: balance;
   transform: translateY(0.3em);
   opacity: 0; pointer-events: none;
   transition: opacity 180ms ease, transform 180ms ease;

@@ -362,7 +362,7 @@ describe('the yarn ball', () => {
 });
 
 describe('saves', () => {
-  it('a save from the version before keeps its progress and cat, with 0 points and 3 treats', () => {
+  it('an older save keeps its progress and cat, with 0 points and 3 treats', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     load(saveBefore);
     expect([state.day, state.money, state.boatLevel, state.rodLevel, state.grillLevel]).toEqual([saveBefore.day, saveBefore.money, saveBefore.boatLevel, saveBefore.rodLevel, saveBefore.grillLevel]);
