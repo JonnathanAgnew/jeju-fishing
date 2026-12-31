@@ -303,6 +303,14 @@ async function grillJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
     .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const covered = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect(), tip = box('.cook-toast');
+      return ['.regular-bubble', '.cook-heat'].filter((q) => { const b = box(q); return !tip.width || (tip.top < b.bottom && tip.bottom > b.top && (q === '.regular-bubble' || tip.left < b.right)); });
+    });
+    check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a band of the screen, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
+  }
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const served = await page.evaluate(() => globalThis.__state.served[0]);

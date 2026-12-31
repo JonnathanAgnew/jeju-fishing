@@ -227,18 +227,18 @@ export class CookingOverlay {
       this.garnishBtn.setAttribute('aria-pressed', 'false');
       reefRow = h('div', { class: 'cook-tray__row cook-reef' }, h('span', { class: 'cook-tray__label' }, 'Extra'), this.garnishBtn, count('abalone'), count('uni'));
     }
+    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
     const tray = h('div', { class: 'glass cook-tray' },
       row('Seasoning', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
       row('Topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
       reefRow,
-      h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'));
-
-    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
+      h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'),
+      this.toast);
 
     // v0.8: label on the squeezing stand's front. The stand itself is a Phaser zone.
     if (juicer) this.standBtn = glassButton('', () => this.on.juicer(), { class: 'cook-stand' });
 
-    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, ...(this.standBtn ? [this.standBtn] : []), this.toast);
+    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, ...(this.standBtn ? [this.standBtn] : []));
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
   }
 
