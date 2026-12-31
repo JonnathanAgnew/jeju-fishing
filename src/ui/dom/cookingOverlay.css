@@ -41,6 +41,11 @@
 /* Fresh juice: pixel glass icon at whole canvas pixels, golden tip range. */
 .cook-ui .cook-juice { align-items: center; }
 .cook-ui .cook-juice[hidden] { display: none; }
+/* The drink's name gives way when the bar runs out of room. The pill's title still tells what it does. */
+.cook-ui .cook-top__group > * { flex: none; }
+.cook-ui .cook-top__group > .cook-juice { flex: 0 1 auto; min-width: 0; }
+.cook-ui .cook-juice > * { flex: none; }
+.cook-ui .cook-juice .cook-unit { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cook-ui .cook-juice__icon { height: calc(34px * var(--k, 1)); width: auto; margin: calc(-9px * var(--k, 1)) 0; image-rendering: pixelated; }
 .cook-ui .cook-juice .cook-num { color: #ffc04a; }
 /* Large UI Scales: a long streak needs the room, so the juice pill keeps only its icon and tip. */

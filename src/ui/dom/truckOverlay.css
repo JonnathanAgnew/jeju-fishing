@@ -42,6 +42,11 @@
 .truck-ui .truck-stat--earned .truck-num { color: #ffd46a; }
 .truck-ui .truck-smoothie { align-items: center; }
 .truck-ui .truck-smoothie[hidden] { display: none; }
+/* The drink's name gives way when the bar runs out of room. The pill's title still tells what it does. */
+.truck-ui .truck-top__group > * { flex: none; }
+.truck-ui .truck-top__group > .truck-smoothie { flex: 0 1 auto; min-width: 0; }
+.truck-ui .truck-smoothie > * { flex: none; }
+.truck-ui .truck-smoothie .truck-unit { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .truck-ui .truck-smoothie__icon { height: calc(30px * var(--k, 1)); width: auto; margin: calc(-8px * var(--k, 1)) 0; image-rendering: pixelated; }
 .truck-ui .truck-smoothie .truck-num { color: #ffc04a; }
 /* With a drink to pour and a streak running, the bar is at its fullest beside the cat's buttons. */
