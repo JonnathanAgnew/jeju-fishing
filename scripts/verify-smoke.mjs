@@ -21,6 +21,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -142,6 +143,8 @@ async function play(browser, url, run, save, label, journey) {
       const s = globalThis.__game?.scene.getScene(k);
       return s?.scene.isActive() && !s.cameras.main.fadeEffect.isRunning && s.cameras.main.fadeEffect.alpha === 0;
     }, key);
+    // Journeys start scenes by hand; lateScenes() plays the title without this wait.
+    if (key === 'Title') await page.evaluate(() => globalThis.__ready);
   };
   const shot = async (name) => {
     const file = `${OUT}/${run.prefix}${name}.png`;
@@ -2252,7 +2255,8 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  startupIsSmall();
+  const JOURNEYS = [[SAVE_V10, 'late', lateScenes], [SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

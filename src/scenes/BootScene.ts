@@ -5,6 +5,7 @@ import { preloadBackdrops } from '../render3d/backdrop';
 import { getGraphicsMode } from '../render3d/graphicsMode';
 import { ALL_FISH, CLASSIC_SPECIES, FISH_TIERS, OCEAN, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
+import { fetchAllScenes } from './sceneLoader';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
 
@@ -60,7 +61,14 @@ export class BootScene extends Phaser.Scene {
     screen()?.step(0.5 + 0.4 * (1 - this.jobs.length / this.total));
     if (this.jobs.length) return;
     this.ready = true;
-    void Promise.all(this.rest).then(() => { screen()?.done(); this.scene.start('Title'); });
+    void Promise.all(this.rest).then(() => { this.toTitle(); });
+  }
+
+  private toTitle(): void {
+    screen()?.done();
+    this.scene.start('Title');
+    // Their 3D sets are known only once the scenes are here.
+    void fetchAllScenes(this.game).then(preloadBackdrops);
   }
 
   private canvas(key: string, w: number, h: number): CanvasRenderingContext2D {

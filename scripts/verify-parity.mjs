@@ -72,6 +72,7 @@ function hands(page, url, mode) {
     },
     /** Load the save the way Continue does, then go straight to a scene. `state` is put on top of the save first. */
     async start(key, { state = {}, data, set = true } = {}) {
+      await run(() => globalThis.__ready);
       await run(([k, over, d]) => {
         const g = globalThis.__game.scene, title = g.getScene('Title');
         if (title.sys.isActive()) title.continueGame();

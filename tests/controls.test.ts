@@ -6,13 +6,10 @@ import { allowsPhotos } from '../src/systems/PhotoFrame';
 import { guidePages } from '../src/ui/dom/controlsGuide';
 import { controlsIn, FocusRing, nextSpot, type Box, type Dir, type Spot } from '../src/ui/dom/focus';
 import { device, openSheet } from '../src/ui/actions';
+import { keyOf, SCENES } from './sceneList';
 import { secretsIn, stringsIn } from './secretWords';
 
 const all = STEP_IDS.flatMap((id) => STEPS[id].actions.map((a) => ({ id, a })));
-const main = readFileSync('src/main.ts', 'utf8');
-const SCENES = [...main.slice(main.indexOf('scene: ['), main.indexOf('],', main.indexOf('scene: ['))).matchAll(/(\w+)Scene\b/g)].map((m) => m[1]);
-/** Class names whose Phaser key is different. */
-const keyOf = (name: string): string => /super\('(\w+)'\)/.exec(readFileSync(`src/scenes/${name}Scene.ts`, 'utf8'))![1];
 
 describe('the table', () => {
   it('every action has a key or mouse control, a pad control and a label', () => {
@@ -69,7 +66,7 @@ describe('the table', () => {
 describe('the Controls guide', () => {
   const listed = (sailed: boolean) => guidePages(sailed).flatMap((p) => p.steps.map((s) => s.id));
 
-  it('lists every step, so every scene in main.ts', () => {
+  it('lists every step, so every scene in the game', () => {
     expect([...GUIDE.flatMap((g) => g.steps)].sort()).toEqual([...STEP_IDS].sort());
     const scenes = new Set(listed(false).flatMap((id) => (STEPS[id].scenes === 'any' ? [] : [...STEPS[id].scenes])));
     // Boot is only the moment before the first picture.

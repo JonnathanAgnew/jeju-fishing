@@ -9,6 +9,8 @@ import Phaser from 'phaser';
 import { COLORS, GLASS, PALETTE, RENDER_ZOOM } from '../config/gameConfig';
 import { audio } from '../systems/AudioManager';
 import { asHud } from './hud';
+import { fetchAllScenes, sceneHere } from '../scenes/sceneLoader';
+import { waitForScene } from './dom/sceneWait';
 
 /** Text object type used across the UI. */
 export type UIText = Phaser.GameObjects.Text;
@@ -254,19 +256,28 @@ export function isChanging(scene: Phaser.Scene): boolean {
  * Fade to another scene. Only the first call per scene counts, so two quick clicks (say Journal,
  * then Title screen) can't start two scenes on top of each other. Overlays launched over this scene
  * (the Fish Journal from the pause menu) are stopped first so nothing is left paused behind.
+ * A scene whose code is still on its way starts when it arrives (ui/dom/sceneWait.ts).
  */
 export function goTo(scene: Phaser.Scene, key: string, data?: object): void {
   if (leaving.has(scene)) return;
   leaving.add(scene);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => leaving.delete(scene));
+  let closed = false;
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { closed = true; leaving.delete(scene); });
   scene.input.enabled = false;
   scene.cameras.main.fadeOut(220, 23, 20, 28);
-  scene.cameras.main.once('camerafadeoutcomplete', () => {
+  const go = () => {
     leaving.delete(scene);
     scene.input.enabled = true;
     stopOverlays(scene);
     // Always pass data: Phaser hands a scene its previous start data again when given none.
     scene.scene.start(key, data ?? {});
+  };
+  // Asking before the fade ends gives a slow download a head start.
+  const arrived = sceneHere(scene.game, key) ? null : waitForScene(scene.game, key, () => closed);
+  if (!arrived) void fetchAllScenes(scene.game);
+  scene.cameras.main.once('camerafadeoutcomplete', () => {
+    if (arrived) void arrived.then((ok) => { if (ok && !closed) go(); });
+    else go();
   });
 }
 

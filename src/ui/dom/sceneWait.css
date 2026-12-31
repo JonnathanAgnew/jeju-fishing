@@ -1,0 +1,4 @@
+.scene-wait { z-index: 90; display: grid; place-items: center; }
+.scene-wait__card { width: min(26em, 92%); padding: 1.2em 1.4em 1.1em; border-radius: 1.2em; }
+.scene-wait__card h2 { margin: 0 0 0.4em; font-size: 1.25em; }
+.scene-wait__card p { margin: 0 0 1.1em; line-height: 1.45; }

@@ -1,0 +1,78 @@
+// What the title screen costs to download, and what happens when a player is quicker than the scenes behind it.
+import { readFileSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
+
+/** The JavaScript in front of the title, Phaser aside, as the network carries it (gzip, kB). It was 121 when this was set. */
+const BUDGET_KB = 135;
+
+function check(ok, message) { if (!ok) throw new Error(message); }
+
+/** Reads the built index.html: its script and everything that script needs at once. */
+export function startupIsSmall(dist = 'dist') {
+  const html = readFileSync(`${dist}/index.html`, 'utf8');
+  const files = [...html.matchAll(/<(?:script|link)[^>]+(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map((m) => ({ name: m[1], code: readFileSync(`${dist}/${m[1]}`) }));
+  const engine = files.filter((f) => /\/phaser-/.test(f.name)), own = files.filter((f) => !engine.includes(f));
+  check(engine.length === 1 && own.length > 0, `Phaser is not a file of its own in front of the title: ${files.map((f) => f.name)}. ROOT CAUSE: the bundler mixed it with the game's code, so every release downloads it again. FIX: manualChunks in vite.config.ts.`);
+  const kb = own.reduce((n, f) => n + gzipSync(f.code, { level: 9 }).length, 0) / 1000;
+  check(kb <= BUDGET_KB, `The title downloads ${kb.toFixed(0)} kB of the game's own code, over its budget of ${BUDGET_KB}. ROOT CAUSE: something the title imports pulls in a scene, a painter or a big table. FIX: find it with the closure in tests/sceneLoader.test.ts and load it with the scenes in src/scenes/parts/.`);
+  check(!own.some((f) => f.code.includes('THREE.WebGLRenderer')), 'Three.js is downloaded before the title. ROOT CAUSE: a plain import from src/render3d/ that is not a type. FIX: `import type`, or go through backdropModule().');
+  return kb;
+}
+
+/** A tab on its own fresh profile with the host page's save, since these runs break requests on purpose. `route` answers each of the game's files. */
+async function visit({ page: host, url }, route, play) {
+  await host.goto(url);
+  const save = await host.evaluate(() => localStorage.getItem('jeju-fishing-save-v1'));
+  const context = await host.context().browser().newContext({ viewport: { width: 1280, height: 720 } });
+  try {
+    await context.addInitScript((s) => { if (!localStorage.getItem('jeju-fishing-save-v1')) localStorage.setItem('jeju-fishing-save-v1', s); }, save);
+    await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    await context.route(/\/assets\//, route);
+    const page = await context.newPage(), crashes = [];
+    page.setDefaultTimeout(30_000);
+    page.on('pageerror', (e) => crashes.push(e.message));
+    const up = (key) => page.waitForFunction((k) => { const s = globalThis.__game?.scene.getScene(k); return s?.sys.isActive() && !s.cameras.main.fadeEffect.isRunning; }, key);
+    await page.goto(url);
+    await up('Title');
+    check(await page.evaluate(() => !globalThis.__game.scene.getScene('UpgradeShop')), 'The Harbor was here before its download, so this proves nothing.');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await play(page, () => up('UpgradeShop'));
+    check(!crashes.length, `Errors while scenes were late: ${crashes}`);
+  } finally {
+    await context.close();
+  }
+}
+
+/** Continue pressed before the scenes are here, then a download that fails and is tried again. */
+export async function lateScenes(t) {
+  let release;
+  const held = new Promise((ok) => { release = ok; }), asked = [];
+  await visit(t, async (r) => {
+    if (/\/(first|rest)-.*\.js/.test(r.request().url())) { asked.push(r.request().url()); await held; }
+    await r.continue().catch(() => {});
+  }, async (page, harbor) => {
+    await page.getByText('Getting the next scene ready').waitFor();
+    check(asked.length > 0, 'Nothing was downloading while the title was up. ROOT CAUSE: fetchAllScenes() is not called from BootScene.');
+    release();
+    await harbor();
+    check(await page.locator('.scene-wait').count() === 0, 'The waiting line stays on screen at the Harbor.');
+    await page.evaluate(() => globalThis.__ready);
+  });
+
+  // Script and stylesheet are both lost, and at the second try the stylesheet again.
+  let lose = /\/first-/;
+  await visit(t, (r) => (lose?.test(r.request().url()) ? r.abort() : r.continue()), async (page, harbor) => {
+    const card = page.getByRole('alertdialog');
+    await card.waitFor();
+    lose = /\/first-.*\.css/;
+    await page.keyboard.press('Escape');
+    // The second card can be there within a frame, so tell them apart by a mark.
+    await card.evaluate((el) => { el.dataset.first = ''; });
+    await card.getByRole('button', { name: 'Try again' }).click();
+    await page.locator('[role="alertdialog"]:not([data-first])').waitFor();
+    lose = null;
+    await card.getByRole('button', { name: 'Try again' }).click();
+    await harbor();
+    check(await page.evaluate(() => [...document.styleSheets].some((s) => /first-/.test(s.href ?? ''))), 'The Harbor opened without its stylesheet. ROOT CAUSE: Vite asks for a lost stylesheet only once. FIX: mendStyles() in src/scenes/sceneLoader.ts.');
+  });
+}

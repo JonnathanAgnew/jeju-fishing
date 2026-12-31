@@ -2,27 +2,7 @@ import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from './config/gameConfig';
 import { BootScene } from './scenes/BootScene';
 import { TitleScene } from './scenes/TitleScene';
-import { FishingScene } from './scenes/FishingScene';
-import { CoolerSelectScene } from './scenes/CoolerSelectScene';
-import { CookingScene } from './scenes/CookingScene';
-import { FoodTruckScene } from './scenes/FoodTruckScene';
-import { SushiScene } from './scenes/SushiScene';
-import { NightSummaryScene } from './scenes/NightSummaryScene';
-import { UpgradeShopScene } from './scenes/UpgradeShopScene';
-import { AvatarCustomizeScene } from './scenes/AvatarCustomizeScene';
-import { BoatCustomizeScene } from './scenes/BoatCustomizeScene';
-import { TransitionScene } from './scenes/TransitionScene';
-import { FishJournalScene } from './scenes/FishJournalScene';
-import { CatCustomizeScene } from './scenes/CatCustomizeScene';
-import { SpecialOrdersScene } from './scenes/SpecialOrdersScene';
-import { TrapHaulScene } from './scenes/TrapHaulScene';
-import { MetalDetectorScene } from './scenes/MetalDetectorScene';
-import { SurfboardShopScene } from './scenes/SurfboardShopScene';
-import { ReefDiveScene } from './scenes/ReefDiveScene';
-import { CutsceneScene } from './scenes/CutsceneScene';
-import { TruckStudioScene } from './scenes/TruckStudioScene';
-import { CastingDerbyScene } from './scenes/CastingDerbyScene';
-import { VolleyballScene } from './scenes/VolleyballScene';
+import { allScenes } from './scenes/sceneLoader';
 import { state } from './state/GameState';
 import { SaveSystem } from './state/SaveSystem';
 import { audio } from './systems/AudioManager';
@@ -56,14 +36,12 @@ const game = new Phaser.Game({
   scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
   physics: { default: 'arcade', arcade: { debug: false } },
   input: { activePointers: 1 },
-  scene: [BootScene, TitleScene, FishingScene, CoolerSelectScene, CookingScene, FoodTruckScene, SushiScene, NightSummaryScene, UpgradeShopScene,
-    AvatarCustomizeScene, BoatCustomizeScene, TransitionScene, FishJournalScene, CatCustomizeScene, SpecialOrdersScene, TrapHaulScene,
-    MetalDetectorScene, SurfboardShopScene, ReefDiveScene, CastingDerbyScene, VolleyballScene, TruckStudioScene, CutsceneScene],
+  scene: [BootScene, TitleScene], // the others arrive once the title is up (scenes/sceneLoader.ts)
 });
 
 initUiOverlay(game);
 initPhotoMode(game);
 initGamepad(game);
 
-// Debug handles for the browser console (e.g. __state.money = 9999).
-Object.assign(window, { __game: game, __state: state, __audio: audio, __ui: { setScale: setUiScaleIndex, controlsNow } });
+// Debug handles for the browser console (e.g. __state.money = 9999). __ready resolves once every scene can be started by hand.
+Object.assign(window, { __game: game, __state: state, __audio: audio, __ready: allScenes, __ui: { setScale: setUiScaleIndex, controlsNow } });

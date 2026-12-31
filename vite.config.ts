@@ -4,8 +4,16 @@ export default defineConfig({
   base: './',
   server: { host: true, port: 5173 },
   build: {
-    chunkSizeWarningLimit: 2000,
+    chunkSizeWarningLimit: 1250, // kB, just above Phaser, the largest chunk
     // demo.html is the HD-2D style showcase (src/demo/). It shares src/render3d with the game but not its startup.
-    rollupOptions: { input: { main: 'index.html', demo: 'demo.html' } },
+    rollupOptions: {
+      input: { main: 'index.html', demo: 'demo.html' },
+      // The engine changes only with its version, so on its own it stays in the browser's cache from one release to the next.
+      output: {
+        manualChunks: (id) => (/node_modules\/phaser\/|commonjsHelpers/.test(id) ? 'phaser' : undefined),
+        // Code that several chunks share would otherwise be named after one module in it, which hides what it is and can give a secret away.
+        chunkFileNames: (c) => (c.isDynamicEntry || c.name === 'phaser' ? 'assets/[name]-[hash].js' : 'assets/shared-[hash].js'),
+      },
+    },
   },
 });
