@@ -25,6 +25,8 @@ const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8')
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
 /** The same game on the morning of the first festival, with the truck picked for tonight. */
 const SAVE_FESTIVAL = JSON.stringify({ ...SAVE_V12, day: 12, tonightLocation: 'truck', bakedBefore: true, resumeAt: 'harbor', journal: { ...SAVE_V12.journal, perfectPlates: 0 } });
+/** The first Summer Surf Festival. */
+const SURF_DAY = 20;
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
@@ -131,14 +133,14 @@ async function play(browser, url, run, save, label, journey) {
 }
 
 const EVERYDAY_FISH = ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail'];
-/** Pack four fish nobody ordered and end the day, so it goes straight to the cooler. */
-async function endDayWithFish({ page, click }, species = EVERYDAY_FISH) {
-  await page.evaluate((ids) => {
+/** Pack `count` fish nobody ordered and end the day, so it goes straight to the cooler. */
+async function endDayWithFish({ page, click }, species = EVERYDAY_FISH, count = 4) {
+  await page.evaluate(([ids, n]) => {
     const s = globalThis.__state;
     const ordered = s.specialOrders.orders.map((o) => o.speciesId);
     s.caught = [];
-    ids.filter((id) => !ordered.includes(id)).slice(0, 4).forEach((id) => s.addCatch(id));
-  }, species);
+    ids.filter((id) => !ordered.includes(id)).slice(0, n).forEach((id) => s.addCatch(id));
+  }, [species, count]);
   await click('End day early');
 }
 
@@ -230,7 +232,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await shot('03-fishing');
   await page.keyboard.up('Space');
   await weatherAndRival({ page, shot });
-  await endDayWithFish({ page, click });
+  await endDayWithFish({ page, click }, [...EVERYDAY_FISH, 'spanish-mackerel', 'black-rockfish'], 7); // Day 12 is a festival: seven fish always fill all three seats
 
   await scene('CoolerSelect');
   await click(/Auto-Pack/);
@@ -244,7 +246,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
   const waited = await page.evaluate((minutes) => {
     const s = globalThis.__game.scene.getScene('Cooking');
-    const seen = () => JSON.stringify([s.seats.map((g) => [g?.name, g?.order, g?.status]), s.queue.length, s.earnings, globalThis.__state.served.length, globalThis.__state.unserved]);
+    const seen = () => JSON.stringify([s.seats.map((g) => [g?.name, g?.order, g?.platter?.dishes]), s.queue.length, s.earnings, globalThis.__state.served.length, globalThis.__state.unserved]);
     const before = seen();
     let now = s.time.now;
     for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
@@ -252,8 +254,8 @@ async function grillJourney({ page, scene, shot, click, url }) {
   }, GUEST_WAIT_MINUTES);
   check(waited.before === waited.after, `Guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.before} After: ${waited.after}`);
 
-  // Cook the first order exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
-  await page.locator('.cook-ticket').first().click();
+  // Cook a platter's first dish exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
+  await page.locator('.cook-ticket:has(.platter)').first().click({ position: { x: 20, y: 40 } });
   const plate = await page.evaluate(() => {
     const s = globalThis.__game.scene.getScene('Cooking');
     const slot = s.grill.slots[0];
@@ -276,6 +278,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const served = await page.evaluate(() => globalThis.__state.served[0]);
   check(served.accuracy === 1 && served.payout > 0, `A perfect plate scored ${served.accuracy} and paid $${served.payout}.`);
+  check(served.targetDoneness === 'Well-Blackened', `A platter dish ordered Well-Blackened was recorded as ordered ${served.targetDoneness}. ROOT CAUSE: CookingScene.serve() read the order after plateDish() moved the guest on. FIX: read it before.`);
 }
 
 /** Stop the game with a story scene `sec` into itself, take its picture and carry on. */
@@ -1114,10 +1117,16 @@ async function festivalJourney({ page, scene, shot, click, url }) {
     await exact('Serve');
     await page.waitForFunction((was) => globalThis.__state.served.length === was + 1, n);
   };
+  const records = () => page.evaluate(() => Object.fromEntries(Object.entries(globalThis.__state.journal.stats).map(([id, s]) => [id, s.bestPlatePayout ?? 0])));
+  const old = await records();
   const dishes = await page.locator(`${ticket} .platter__dish`).count();
   await page.locator(`${ticket} .platter__dish`).last().click(); // any order: start from the last one
   await build();
+  const now = await records(), first = await page.evaluate(() => globalThis.__state.served[0].species);
+  const beaten = Object.keys(now).filter((id) => now[id] !== (old[id] ?? 0));
+  check(beaten.join() === first, `Serving a ${first} from a platter changed the best-plate record of ${JSON.stringify(beaten)}. ROOT CAUSE: the scene read the guest's order after it moved on to the next dish. FIX: read plate.guest.order in FoodTruckScene.serve().`);
   await page.waitForTimeout(1800); // the "Perfect!" stamp fades
+  await page.waitForFunction(() => !document.querySelector('.award'));
   await shot('festival-platter');
   check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
   while (await served() < dishes) await build();
@@ -1126,22 +1135,31 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   await page.evaluate(() => globalThis.__game.loop.sleep());
   await shot('festival-fireworks');
   await page.evaluate(() => globalThis.__game.loop.wake());
-  const paid = await page.evaluate(() => globalThis.__state.ledger.platters);
+  const [paid, plate] = await page.evaluate(() => [globalThis.__state.ledger.platters, globalThis.__state.served[0]]);
   check(paid.count === 1 && paid.tipEarned > 0, `A perfect platter put ${JSON.stringify(paid)} on the receipt, expected one with a bonus.`);
 
   // The same platters on the other two locations' tickets.
-  for (const [key, tag, file] of [['Cooking', '.cook-ticket', 'cookingOverlay'], ['Sushi', '.sushi-tag', 'sushiOverlay']]) {
-    await page.evaluate((k) => {
+  for (const [key, tag, file, day] of [['Cooking', '.cook-ticket', 'cookingOverlay', 12], ['Sushi', '.sushi-tag', 'sushiOverlay', SURF_DAY]]) {
+    await page.evaluate(([k, d]) => {
       const g = globalThis.__game;
+      globalThis.__state.day = d;
       for (const s of g.scene.getScenes(true)) if (s.scene.key !== k) g.scene.stop(s.scene.key);
       g.scene.start(k);
-    }, key);
+    }, [key, day]);
     await scene(key);
     await page.waitForFunction((k) => { const s = globalThis.__game.scene.getScene(k); return (s.night?.seats ?? s.seats).some((g) => g?.platter); }, key);
     await page.waitForTimeout(600);
     await platterFits(page, tag, file);
     await shot(`festival-${key.toLowerCase()}`);
   }
+
+  // Closing up after at least one plate ends the festival with a last show over the Night Summary.
+  await page.evaluate((plate) => { const m = globalThis.__game.scene; globalThis.__state.served = [plate]; m.stop('Sushi'); m.start('NightSummary'); }, plate);
+  await scene('NightSummary');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('NightSummary').fireworks.sky.live.length >= 2, null, { polling: 'raf' });
+  await shot('festival-closing');
+  const festivals = await page.evaluate(() => globalThis.__state.festivals);
+  check(festivals.surf === 1, `A Surf Festival night with plates served was counted as ${JSON.stringify(festivals)}.`);
 }
 
 /** Every platter ticket keeps its text and dishes inside, at every UI Scale, in this computer's font and in a wider one. */
@@ -1173,8 +1191,8 @@ try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
   const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_FESTIVAL, 'festival', festivalJourney]];
-  const only = process.argv[2]; // one journey by name, while working on it
-  const jobs = JOURNEYS.filter((j) => !only || j[1] === only).flatMap((j) => RUNS.map((run) => [run, ...j]));
+  const only = process.argv[2]?.split(","); // journeys by name, while working on them
+  const jobs = JOURNEYS.filter((j) => !only || only.includes(j[1])).flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;
   const player = async () => { while (next < jobs.length) { const i = next++; done[i] = await play(browser, url, ...jobs[i]); } };

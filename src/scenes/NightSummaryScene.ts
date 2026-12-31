@@ -29,6 +29,8 @@ const NIGHT_3D = backdropModule<ShoreState>(() => import('../render3d/ScreenBack
 
 export class NightSummaryScene extends Phaser.Scene {
   private ticks: ((dt: number) => void)[] = [];
+  /** The festival's last fireworks, over either set. Null on an ordinary night. */
+  private fireworks: FireworksView | null = null;
 
   constructor() { super('NightSummary'); }
 
@@ -44,7 +46,8 @@ export class NightSummaryScene extends Phaser.Scene {
     });
     audio.setAmbient('night');
     audio.stopLoops();
-    if (festival) this.closingShow();
+    this.fireworks = festival && new FireworksView(this, 'beach');
+    this.fireworks?.launch();
 
     const night = state.day;
     const prev = state.rating;
@@ -83,13 +86,7 @@ export class NightSummaryScene extends Phaser.Scene {
   update(_t: number, dms: number): void {
     const dt = Math.min(dms, 100) / 1000;
     for (const f of this.ticks) f(dt);
-  }
-
-  /** The festival's last fireworks, over either set. */
-  private closingShow(): void {
-    const show = new FireworksView(this, 'beach');
-    this.ticks.push((dt) => show.update(dt));
-    show.launch();
+    this.fireworks?.update(dt);
   }
 
   /** 2D Lite: the moonlit beach after closing, lanterns still lit, you and the cat by the last coals. */

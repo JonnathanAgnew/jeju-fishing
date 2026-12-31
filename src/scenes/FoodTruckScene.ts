@@ -508,11 +508,10 @@ export class FoodTruckScene extends Phaser.Scene {
     const seat = this.prepSeat();
     if (seat < 0) return;
     if (!this.night.ready(seat)) { this.flash(this.missing(seat), 'warn'); return; }
-    const guest = this.night.seats[seat]!;
     const fly = this.boards[seat].snapshot().setDepth(35);
     const plate = this.night.serve(seat, { tightPack: state.tightPack, smoothie: !!this.jug && jugFull(this.jug), bread: this.night.bake?.batch?.tip });
     if (!plate) { fly.destroy(); return; }
-    const species = guest.order.filling.kind === 'fish' ? guest.order.filling.fish.species : undefined;
+    const { filling } = plate.guest.order, species = filling.kind === 'fish' ? filling.fish.species : undefined;
     const awards = recordPlate(plate.pay, plate.perfect, species);
     if (plate.smoothie > 0 && this.jug) { this.jug.poured += 1; this.showJug(); }
     if (!plate.more) {

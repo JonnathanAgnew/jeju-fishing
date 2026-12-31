@@ -455,6 +455,7 @@ export class CookingScene extends Phaser.Scene {
     const seat = slot.seat;
     const guest = this.seats[seat]!;
     turnToFish(guest, slot.fish.id);
+    const { order } = guest; // plateDish() moves a platter on to its next one
     const done = donenessOf(slot.cook);
     // Guard against accidental serves: a fish must reach at least Light Sear before it can leave the grill.
     if (done === 'Raw') {
@@ -463,7 +464,7 @@ export class CookingScene extends Phaser.Scene {
     }
     const fish = slot.fish;
     const burnt = done === 'Burnt';
-    const acc = accuracy({ tier: fish.tier, species: fish.species, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, guest.order);
+    const acc = accuracy({ tier: fish.tier, species: fish.species, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, order);
     const craving = state.craves(fish);
     // Perfect-plate streak: plate 2 of a streak earns +10%, plate 3 +20%, and so on. Any miss resets it.
     const perfect = acc >= PERFECT_ACCURACY;
@@ -484,7 +485,7 @@ export class CookingScene extends Phaser.Scene {
       state.reefLuxuryToppings[reef] -= 1;
       if (this.reefLeft() < 1) this.garnishOn = false;
     }
-    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice + fog + platter, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: pay + garnish + juice + fog + platter, craving, doneness: done, targetDoneness: order.doneness, streak: this.streak });
     this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, fog, platter, perfect });
     this.earnings += pay + garnish + juice + fog + platter;
     if (juice) { this.jug!.poured += 1; this.showJug(); }
