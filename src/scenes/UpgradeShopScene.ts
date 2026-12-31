@@ -26,6 +26,7 @@ import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { showUnlockNews } from '../ui/dom/unlockToast';
 import { showTrophyNote } from '../ui/trophies/trophyNotes';
+import { photoHint } from '../ui/photo/photoHint';
 import { showLine } from '../ui/dom/dockLine';
 import { openOldBox, withOldBox } from '../ui/oldBox';
 import type { KeepSheet } from '../ui/ending';
@@ -45,6 +46,8 @@ const HARBOR_3D = backdropModule<HarborState>(() => import('../render3d/HarborBa
 
 /** A friend sits where he is for a moment, then trots over. */
 const GREET_AFTER_MS = 900;
+/** Photo Mode's one-time hint comes once the screen has settled. */
+const PHOTO_HINT_MS = 1500;
 
 const SHOP_KEYS: readonly Hint[] = [['harbor.shop/choose', 'Choose'], [['harbor.shop/tabPrev', 'harbor.shop/tabNext'], 'Jump'], ['harbor.shop/laser', 'Laser'], ['harbor.shop/logbook', COPY.journal], ['harbor.shop/pause', 'Pause']];
 const CAT_KEYS: readonly Hint[] = [['harbor.cat/petCat', 'Pet'], ['harbor.cat/rubCat', 'Belly rub'], ['harbor.cat/treat', 'Treat'], ['harbor.cat/yarn', 'Roll yarn'], ['harbor.cat/laser', 'Laser'], ['harbor.cat/logbook', COPY.journal], ['harbor.cat/pause', 'Pause']];
@@ -149,7 +152,9 @@ export class UpgradeShopScene extends Phaser.Scene {
     const { activities, pots } = this.ui.pier;
     if (data?.pots) pots.open();
     else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
-    if (!showUnlockNews(this)) showTrophyNote(this);
+    showUnlockNews(this);
+    showTrophyNote(this);
+    this.time.delayedCall(PHOTO_HINT_MS, () => photoHint(this));
     this.standSpots();
     setSteps(this, () => (!this.input.enabled ? null : document.activeElement === this.spots.tom.el ? 'harbor.cat' : 'harbor.shop'));
     onAction(this, (e) => {

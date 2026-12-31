@@ -2,14 +2,14 @@
 // table on the right, the closed-up beach shack clear between them. The scene works out every number.
 import type Phaser from 'phaser';
 import { PAD } from '../../config/controlsData';
+import type { ReceiptRow } from '../../systems/Receipt';
 import { prompt } from '../dom/prompts';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import './night.css';
 
-export type ReceiptRow = { kind: 'head'; label: string } | { kind: 'line'; label: string; amount: string; tone?: string };
 export interface NightView {
   title: string; rows: ReceiptRow[]; jar: string;
-  tonight: number; overall: number; delta: { text: string; tone: 'up' | 'down' | 'flat' }; facts: string[]; hungry: string | null;
+  tonight: number; overall: number; delta: { text: string; tone: 'up' | 'down' | 'flat' }; facts: string[]; unserved: string | null;
   reviews: { stars: number; author: string; text: string }[];
   stickers: { src: string; name: string }[];
   ranks: { name: string; rating: number; you: boolean }[];
@@ -41,7 +41,7 @@ export class NightOverlay {
       h('div', { class: 'nt-side' },
         h('section', { class: 'glass nt-card nt-score' },
           this.tonight,
-          h('div', {}, h('h2', {}, 'Overall rating'), this.stars(v.overall), h('p', { class: `nt-delta is-${v.delta.tone}` }, v.delta.text), v.hungry ? h('p', { class: 'nt-delta is-down' }, v.hungry) : null)),
+          h('div', {}, h('h2', {}, 'Overall rating'), this.stars(v.overall), h('p', { class: `nt-delta is-${v.delta.tone}` }, v.delta.text), v.unserved ? h('p', { class: 'nt-unserved' }, v.unserved) : null)),
         h('section', { class: 'glass nt-card nt-reviews ui-interactive' },
           h('div', { class: 'nt-top' }, h('h2', {}, 'What guests are saying'), scroll()),
           reviews,

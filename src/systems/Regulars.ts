@@ -86,7 +86,7 @@ export interface Visit {
   hung: WallItem[];
 }
 
-/** The favorites on this plate, in the order the Logbook lists them. */
+/** The favorites on this plate, in the order the Fish Journal lists them. */
 function favoritesOn(id: RegularId, v: VisitFacts): FavoriteKind[] {
   const r = regularById(id);
   const has: Record<FavoriteKind, boolean> = {

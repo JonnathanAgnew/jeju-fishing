@@ -90,7 +90,7 @@ describe('festival fish', () => {
   });
 });
 
-describe('the Logbook', () => {
+describe('the Fish Journal', () => {
   it('stays complete without festival fish, and catching one changes no medal or seal', () => {
     for (const s of SPECIES) for (let i = 0; i < 30; i++) recordCatch(s.id);
     expect(state.journal.badges).toContain(ALL_SPECIES_ID);

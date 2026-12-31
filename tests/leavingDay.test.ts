@@ -9,7 +9,7 @@ import { photoHint, photosKnown } from '../src/ui/photo/photoHint';
 /** Only what an HTML overlay needs from its scene. */
 function sceneOf(key: string): Phaser.Scene {
   return {
-    scene: { key }, sys: { isActive: () => true }, time: { delayedCall: () => undefined }, events: new Phaser.Events.EventEmitter(),
+    scene: { key }, sys: { isActive: () => true, settings: { status: Phaser.Scenes.RUNNING } }, time: { delayedCall: () => ({ remove() {} }), addEvent: () => ({ remove() {} }) }, events: new Phaser.Events.EventEmitter(),
     cameras: { main: Object.assign(new Phaser.Events.EventEmitter(), { fadeEffect: { isRunning: false } }) },
   } as unknown as Phaser.Scene;
 }

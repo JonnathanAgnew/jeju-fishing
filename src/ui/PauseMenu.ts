@@ -15,6 +15,7 @@ import { graphicsRow } from './dom/graphicsRow';
 import { openPhotoMode } from './photo/photoMode';
 import { openControlsGuide } from './dom/controlsGuide';
 import { padRows } from './dom/padRows';
+import { saveRows } from './dom/saveRows';
 import { prompt } from './dom/prompts';
 import { askFirst } from './dom/askFirst';
 import { sheetFoot } from './dom/sheetFoot';
@@ -106,7 +107,7 @@ export class PauseMenu {
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
       graphicsRow(),
       ...padRows(),
-      // The save buttons belong here, side by side in one `pair`: the sheet has room for that one row at every UI Scale.
+      ...saveRows(this.scene, () => this.resume()),
       h('div', { class: 'g-divider' }),
       sheetFoot(titleBtn, resumeBtn));
     // The scrim swallows clicks so nothing in the paused scene underneath can be pressed.

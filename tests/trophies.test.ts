@@ -1,4 +1,4 @@
-// Spec 10, part 2 (docs/specs/10-progression-economy-and-achievements.md): the Logbook's trophy shelf.
+// Spec 10, part 2 (docs/specs/10-progression-economy-and-achievements.md): the Fish Journal's trophy shelf.
 import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import v17Save from './fixtures/save-v17.json';
@@ -88,7 +88,7 @@ describe('the 28 trophies', () => {
     earns(s); checkTrophies(s);
     expect(s.trophies[id], 'earned').toBeGreaterThan(0);
   });
-  it('count a fish landed by the Logbook, and the cat once a day', () => {
+  it('count a fish landed by the Fish Journal, and the cat once a day', () => {
     state.newGame();
     recordCatch('bluefin-tuna', { weightKg: 90 });
     checkTrophies(state);

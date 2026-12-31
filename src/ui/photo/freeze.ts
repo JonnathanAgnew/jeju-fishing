@@ -1,5 +1,5 @@
 // Stops the whole game between two frames and starts it again on the same one. Scenes are really paused, so nothing in
-// them can move; ones that were already paused (under the Logbook, say) are left alone and stay that way.
+// them can move; ones that were already paused (under the Fish Journal, say) are left alone and stay that way.
 import type Phaser from 'phaser';
 
 type Tweens = { prevTime: number; startTime: number };

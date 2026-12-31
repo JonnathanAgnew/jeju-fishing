@@ -11,6 +11,7 @@ import { FoodTruckNight } from '../src/systems/FoodTruck';
 import { writeReviews } from '../src/systems/RatingSystem';
 import truckScene from '../src/scenes/FoodTruckScene.ts?raw';
 import nightSummary from '../src/scenes/NightSummaryScene.ts?raw';
+import receipt from '../src/systems/Receipt.ts?raw';
 
 const bream = (id: number): CaughtFish => ({ id, tier: 3, species: 'sea-bream' });
 beforeEach(() => { localStorage.clear(); state.newGame(); });
@@ -189,7 +190,7 @@ describe('the fresh-bread tip', () => {
     const L = state.ledger;
     expect(L.fishSold[0].baseEarned + L.accuracyAdjust + L.cravingBonus + L.perfectTips.reduce((a, t) => a + t.tipEarned, 0) + L.smoothieTips.tipEarned + L.breadTips.tipEarned)
       .toBe(state.served[0].payout);
-    expect(nightSummary).toMatch(/L\.breadTips\.tipEarned/);
+    expect(receipt).toMatch(/L\.breadTips\.tipEarned/);
   });
 });
 

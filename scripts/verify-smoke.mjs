@@ -14,6 +14,7 @@
 // A v14 save paints its boat's hull and flag to match its truck.
 // With a pretend standard gamepad and nothing else it plays a day, a night and the start of the next day, then checks that no card
 // moves at the Harbor or the grill when the prompts change between pad and keys, and opens the Controls guide.
+// It raises the longest toast of each kind at the Harbor, at sea and at all three counters, and checks that none covers anything.
 // On a v17 save it gets the trophies that save proves in one note, reads the shelf, and wins more on a five-star night.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
@@ -25,6 +26,9 @@ import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
 import { harborChecks } from './smoke/harbor.mjs';
 import { fisherFooter, footersInPlace } from './smoke/footers.mjs';
 import { endDayAsks, endDayEarly, guideReadable, guideScrolls, pauseBigEnough, titleAsks } from './smoke/controls.mjs';
+import { receiptFits } from './smoke/receipt.mjs';
+import { saveFileWorks } from './smoke/saves.mjs';
+import { toastsJourney } from './smoke/toasts.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -1124,13 +1128,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('NightSummary');
   const receipt = await page.locator('.nt-rows').innerText();
   check(receipt.includes('Sushi sold') && receipt.includes('Drink tips'), `The night receipt doesn't list the sushi and the drink: ${JSON.stringify(receipt)}`);
-  const wideFont = await page.addStyleTag({ content: '.night-ui .nt-line { letter-spacing: 0.08em; }' });
-  const cut = await page.evaluate(() => [...document.querySelectorAll('.nt-line')].filter((l) => {
-    const [label, amount] = [l.querySelector('span'), l.querySelector('b')];
-    return label.scrollWidth > label.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || amount.getClientRects().length !== 1 || amount.offsetHeight > 2 * parseFloat(getComputedStyle(amount).fontSize);
-  }).map((l) => l.textContent));
-  check(!cut.length, `Receipt lines are cut off in a wide font: ${JSON.stringify(cut)}. ROOT CAUSE: a label can't wrap, or its amount does. FIX: in night.css, let .nt-line span wrap and keep .nt-line b on one line.`);
-  await wideFont.evaluate((el) => el.remove());
+  await receiptFits(page);
   await page.waitForTimeout(1200);
   await shot('sushi-receipt');
 }
@@ -1769,8 +1767,21 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   await shot('festival-platter');
   check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
   while (await served() < dishes) await build();
-  await page.waitForFunction((clear) => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return (0, eval)(clear) && live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, TRUCK_CLEAR, { polling: 'raf' });
-  await page.evaluate(() => globalThis.__game.loop.sleep());
+  // The last dish of the platter sends up the show. It is over before the plate's rating, its tips and any awards leave the picture, so
+  // the picture is of one more round, stepped by hand: a slow computer can't miss the moment.
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky.bursts.length > 0);
+  await page.waitForFunction(TRUCK_CLEAR);
+  const lit = await page.evaluate((clear) => {
+    const g = globalThis.__game, { fireworks } = g.scene.getScene('FoodTruck').festival, { sky } = fireworks;
+    g.loop.sleep();
+    for (let i = 0, now = g.loop.time; i < 60 * 30; i++) {
+      if (sky.bursts.every((b) => b.at + b.life < sky.t)) fireworks.launch();
+      g.step(now += 1000 / 60, 1000 / 60);
+      if ((0, eval)(clear) && sky.live.length >= 2 && sky.live.some((l) => l.k > 0.1 && l.k < 0.5)) return true;
+    }
+    return false;
+  }, TRUCK_CLEAR);
+  check(lit, 'Half a minute of fireworks over the Food Truck never had two bursts open in a clear picture. ROOT CAUSE: the show is too thin, or something never leaves the screen. FIX: FIREWORKS in festivalData.ts, or what TRUCK_CLEAR finds.');
   await shot('festival-fireworks');
   await page.evaluate(() => globalThis.__game.loop.wake());
   const night = await page.evaluate(() => { const { served: plates, ledger } = globalThis.__state; return { served: plates, ledger }; }), paid = night.ledger.platters;
@@ -2054,12 +2065,12 @@ async function trophyJourney({ page, scene, shot, click, url }) {
   const over = await page.evaluate(() => {
     globalThis.__game.scene.getScene('NightSummary').time.paused = true;
     const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale'), out = [], wideFont = document.createElement('style');
-    wideFont.textContent = '.award-ui *, .night-ui * { letter-spacing: 0.08em; }';
+    wideFont.textContent = '.toast-lane *, .night-ui * { letter-spacing: 0.08em; }';
     for (const wider of [false, true]) {
       if (wider) document.head.append(wideFont);
       for (const k of [0.425, 0.85, 1.02, 1.275]) {
         ui.style.setProperty('--ui-scale', String(k));
-        const el = document.querySelector('.award-ui .award'), n = el.getBoundingClientRect();
+        const el = document.querySelector('.toast-lane .award'), n = el.getBoundingClientRect();
         if (el.scrollWidth > el.clientWidth + 1) out.push(`words cut at ${k}${wider ? ' wide' : ''}`);
         for (const card of document.querySelectorAll('.nt-card')) { const c = card.getBoundingClientRect(); if (n.left < c.right && n.right > c.left && n.top < c.bottom && n.bottom > c.top) out.push(`${card.className} at ${k}${wider ? ' wide' : ''}`); }
       }
@@ -2276,6 +2287,26 @@ async function promptsJourney({ page, scene, shot, url }) {
   await shot('controls-guide-cat');
 }
 
+/** Spec 12: a save goes out as a file and comes back from one, through the pause menu, which keeps its two ways out in reach. */
+async function savesJourney({ page, scene, shot, click, url }) {
+  const open = async () => {
+    await scene('Title');
+    await click(/^Continue/);
+    await scene('UpgradeShop');
+    await page.waitForTimeout(600);
+    await click('Pause (Esc or P)');
+    await page.waitForTimeout(300);
+  };
+  await page.goto(url);
+  await open();
+  for (let i = 0; i < UI_SCALES; i++) {
+    await footersInPlace(page, 'the pause menu');
+    await page.getByRole('button', { name: 'UI scale' }).click();
+  }
+  await shot('pause-saves');
+  await saveFileWorks(page, open);
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -2290,7 +2321,7 @@ try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
   startupIsSmall();
-  const JOURNEYS = [[SAVE_V10, 'late', lateScenes], [SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'late', lateScenes], [SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [JSON.stringify({ ...JSON.parse(readFileSync('tests/fixtures/save-v19.json', 'utf8')), resumeAt: 'harbor' }), 'toasts', toastsJourney], [SAVE_PAD, 'saves', savesJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

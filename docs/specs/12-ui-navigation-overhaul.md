@@ -45,4 +45,5 @@ The owner's request of 31 December 2026. Nothing here changes a rule of play, a 
 - `tests/saveFile.test.ts`: an exported save comes back unchanged, an older one is migrated, and a broken one changes nothing.
 - `tests/receipt.test.ts`: the receipt's lines and its unserved guests.
 - `scripts/verify-smoke.mjs`: toasts are measured against every button and title (`toast-lane.png`), the guide's rows against its footer
-  (`controls-guide-cat.png`), and the footers' corners (`harbor-customize.png`, `fisher-footer.png`).
+  (`controls-guide-cat.png`), and the footers' corners (`harbor-customize.png`, `fisher-footer.png`). A save goes out and back in (`pause-saves.png`).
+- `scripts/smoke/startup.mjs`: the title's JavaScript, Phaser aside, stays under its budget, and a scene that is late or fails to load can be waited for or tried again.
