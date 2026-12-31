@@ -127,8 +127,10 @@
 .sf-badge { position: absolute; right: calc(-9px * var(--k, 1)); top: calc(-5px * var(--k, 1)); z-index: 1; pointer-events: none; }
 .sf-badge .swap__hold { display: none; }
 .surf-ui .sf-undo .sf-badge { right: auto; left: calc(-14px * var(--k, 1)); top: 50%; translate: 0 -50%; }
-.pad-mode .surf-ui .sf-undo .sf-small { padding-inline: 1.25em 0.35em; }
-.surf-ui .sf-undo .swap__pad { justify-content: center; }
+/* The words make way for the glyph without making the button any wider. */
+.surf-ui .sf-undo .sf-small { padding-inline: var(--side, 1em); }
+.pad-mode .surf-ui .sf-undo .sf-small { padding-inline: calc(var(--side, 1em) + 0.4em) calc(var(--side, 1em) - 0.4em); }
+.surf-ui .sf-undo .g-btn > .swap:not(.sf-badge) .swap__pad { width: 0; justify-self: center; justify-content: center; font-size: 0.7em; white-space: nowrap; }
 .surf-ui .sf-legend {
   position: absolute; left: 1em; bottom: calc(100% + 4 * var(--p)); display: flex; gap: 1em; margin: 0; padding: 0.15em 0.8em; border-radius: 999px; visibility: hidden;
   font-size: calc(12 * var(--p)); font-weight: 600; white-space: nowrap; color: #fff0d8; background: rgba(26, 16, 36, 0.72);

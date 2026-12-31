@@ -96,7 +96,7 @@ export class SurfboardOverlay extends StudioHud<StampId> {
   }
 
   /** The first paint is down: from here the way out is to finish. */
-  setStarted(): void { this.leaveBtn.hidden = true; this.showTray('paint'); }
+  setStarted(): void { this.leaveBtn.hidden = true; badged(this.hud.querySelector<HTMLElement>('.sf-finish')!, 'studio.paint/leave'); this.showTray('paint'); }
 
   // ------------------------------------------------------------------ cards
 
