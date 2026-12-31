@@ -1453,7 +1453,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
     const s = globalThis.__game.scene.getScene('Fishing');
     let now = s.time.now;
     for (let i = 0; i < 240 * 20; i++) s.sys.step(now += 50, 50);
-    return { mode: s.mode, atSea: Math.round(s.sea.atSea), clock: document.querySelector('.fh-clock').getClientRects().length, end: document.querySelector('.fh-end').textContent, wish: document.querySelector('.fh-wish').textContent };
+    return { mode: s.mode, atSea: Math.round(s.sea.atSea), clock: document.querySelector('.fh-clock').getClientRects().length, end: document.querySelector('.fh-end__label').textContent, wish: document.querySelector('.fh-wish').textContent };
   });
   check(sea.mode === 'ready' && sea.atSea >= 239 && sea.clock === 0 && sea.end === 'End day' && sea.wish.startsWith('Ha-neul'), `Slow tide after four minutes: ${JSON.stringify(sea)}, expected a day still going, with no clock, an End day button and the wish.`);
   await page.evaluate(() => { const s = globalThis.__state; s.specialOrders.orders = []; s.caught = []; for (const id of ['sardine', 'anchovy', 'croaker']) s.addCatch(id); });

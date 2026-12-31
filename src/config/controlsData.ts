@@ -50,6 +50,8 @@ export const PAD = {
   flick: { press: 0.55, release: 0.4 },
   holdSec: 0.5,
   repeat: { after: 0.4, every: 0.12 },
+  /** Lines of text a full stick scrolls in a second. */
+  scroll: 22,
   /** px the mouse has to travel before the prompts swap back. */
   mouseSwap: 6,
 };
@@ -125,7 +127,7 @@ const TABLE = {
   'sheet.open': { title: 'An open card', scenes: 'any', focus: true, actions: [...MENU, BACK] },
   'transition.play': { title: 'Morning and evening', scenes: ['Transition'], actions: [act('skip', 'Skip', { keys: ['Space', 'Enter', 'NumpadEnter'], mouse: 'Click', pad: ['A'] })] },
   'cutscene.play': { title: 'Story scenes', scenes: ['Cutscene'], actions: [act('skip', 'Skip', { keys: ['Space', 'Enter', 'NumpadEnter', 'Escape'], mouse: 'Click', pad: ['A'] })] },
-  'night.receipt': { title: 'Night Summary', scenes: ['NightSummary'], focus: true, actions: [...MENU] },
+  'night.receipt': { title: 'Night Summary', scenes: ['NightSummary'], focus: true, actions: [...MENU, act('scroll', 'Scroll the receipt or reviews', { mouse: 'Scroll', pad: ['R'] })] },
 
   // ---------- the day ----------
   'fishing.paper': {
@@ -154,8 +156,9 @@ const TABLE = {
   },
   'cooler.pack': {
     title: 'Pack the Cooler', scenes: ['CoolerSelect'], actions: [
-      stick('Move the hand'), ...around('Move the hand'),
-      act('grab', 'Pick up and place', { keys: ['Space'], mouse: 'Drag', pad: ['A'] }),
+      stick('Move the hand'),
+      ...([['up', 'Up'], ['down', 'Down'], ['left', 'Left'], ['right', 'Right']] as const).map(([id, b]) => act(id, `Hand ${id}`, { mouse: 'Move the mouse', pad: [b], row: 'Move the hand' })),
+      act('grab', 'Pick up, place or press', { mouse: 'Drag', pad: ['A'] }),
       act('rotate', 'Rotate', { keys: ['KeyR'], mouse: 'Right-click', pad: ['X'] }),
       act('putBack', 'Put it back', { keys: ['Escape'], pad: ['B'] }),
       act('autoPack', 'Auto-Pack', { mouse: 'Click Auto-Pack', pad: ['Y'] }),

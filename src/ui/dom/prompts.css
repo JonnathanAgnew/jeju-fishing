@@ -5,6 +5,11 @@
 .prompt > * { justify-self: center; }
 .pad-mode .swap__pad { visibility: inherit; }
 .pad-mode .swap__keys { visibility: hidden; }
+/* It overlaps only the control's rim, so its words stay clear. */
+.pad-tag { position: absolute; bottom: calc(100% - 0.5em); right: 0.2em; pointer-events: none; }
+:where(.g-btn):has(> .pad-tag) { position: relative; }
+.pad-tag .swap__pad { padding: 0.1em 0.3em; border-radius: 999px; color: #fff6e4; background: rgba(12, 18, 32, 0.86); }
+.pad-tag .pad-glyph { margin-block: 0; }
 .swap__hold { font-size: 0.8em; opacity: 0.8; }
 /* Two screen px per art pixel at 1280x720, and three real ones on a 1080p handheld at 150%. The margins keep it from making its line taller. */
 .pad-glyph { width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); margin-block: calc(-6px * var(--k, 1)); image-rendering: pixelated; flex: none; }

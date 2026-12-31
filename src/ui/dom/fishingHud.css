@@ -183,6 +183,7 @@
   padding: 0.42em 1em;
   --glass-bg: rgba(6, 26, 42, 0.62);
 }
+.fishing-hud .fh-hint .swap > * { justify-self: center; }
 .fishing-hud .fh-hint[hidden] { display: none; }
 .fishing-hud .fh-end { font-size: 0.86em; padding: 0.55em 1.1em; }
 .fishing-hud .fh-end[hidden] { display: none; }
@@ -358,6 +359,10 @@
   box-shadow: inset 0 -0.12em 0 rgba(0, 0, 0, 0.25);
   white-space: nowrap;
 }
+/* A paragraph rather than a line: both versions wrap, and the longer one sets the height. */
+.fishing-hud .fh-tut__swap { display: grid; }
+.fishing-hud .fh-tut__swap > .swap__pad { display: block; }
+.fishing-hud .fh-tut__swap > .swap__keys, .fishing-hud .fh-tut__swap > .swap__pad { white-space: normal; }
 .fishing-hud .fh-tut__bubble { color: var(--seaglass); text-shadow: 0 0 0.6em rgba(166, 236, 216, 0.7); }
 .fishing-hud .fh-tut__mult { color: var(--brass-hi); font-weight: 800; }
 .fishing-hud .fh-tut__go { align-self: center; margin-top: 0.2em; font-size: 1.02em; padding-inline: 1.6em; }

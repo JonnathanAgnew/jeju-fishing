@@ -1,6 +1,7 @@
 // Spec 10, part 3 (docs/specs/10-progression-economy-and-achievements.md): life after sailing home.
 import { beforeEach, describe, expect, it } from 'vitest';
 import v17Save from './fixtures/save-v17.json';
+import { fakeScene } from './fakeScene';
 import { secretsIn, stringsIn } from './secretWords';
 import { CARD_WORDS, KEEPSAKES } from '../src/config/afterData';
 import { DAY_LENGTHS, SAVE_KEY } from '../src/config/gameConfig';
@@ -17,6 +18,7 @@ import { chooseLocation } from '../src/systems/FoodTruck';
 import * as golden from '../src/systems/GoldenRetirement';
 import { catchValue, RivalBoat, settleRace, type FishView } from '../src/systems/RivalBoat';
 import { goAshore } from '../src/systems/TackleBox';
+import { initActions, onAction, setSteps } from '../src/ui/actions';
 import { gazetteCard } from '../src/ui/dom/gazette';
 import { dressPaper } from '../src/ui/ending/paper';
 import { withOldBox } from '../src/ui/oldBox';
@@ -295,16 +297,35 @@ describe('the Gazette', () => {
 
   it('T turns slow tide on and off, and neither T nor Space gets past the open album', () => {
     sailHome();
-    let told = 0;
-    const el = paper(), extras = dressPaper(el, state, () => { told++; })!;
-    expect(extras.key('KeyT') && golden.slowTideOn(state)).toBe(true);
-    expect(extras.key('KeyT') && !golden.slowTideOn(state)).toBe(true);
-    expect(extras.key('Space')).toBe(false);
-    [...el.querySelectorAll('button')].find((b) => b.textContent === 'Album')!.click();
-    expect(extras.key('KeyT') && !golden.slowTideOn(state)).toBe(true);
-    expect(extras.key('Space')).toBe(true);
-    expect(el.querySelector('.pc-album')).toBeNull();
+    let told = 0, gone = 0;
+    const el = paper(), extras = dressPaper(el, state, () => { told++; })!, { scene } = fakeScene();
+    document.body.append(el);
+    initActions({ padLost: () => {}, padPressed: () => {} });
+    setSteps(scene, () => 'fishing.paper');
+    onAction(scene, (e) => {
+      if (!e.down) return;
+      if (e.id === 'slowTide') extras.slowTide(); else if (e.id === 'postcards') extras.postcards(); else if (e.id === 'go') gone++;
+    });
+    const press = (code: string) => { for (const type of ['keydown', 'keyup']) (document.activeElement ?? window).dispatchEvent(new KeyboardEvent(type, { code, bubbles: true, cancelable: true })); };
+    press('KeyT');
+    expect(golden.slowTideOn(state)).toBe(true);
+    press('KeyT');
+    expect(golden.slowTideOn(state)).toBe(false);
+    press('Space');
+    expect(gone).toBe(1);
+    for (const shut of ['Space', 'Escape']) {
+      [...el.querySelectorAll('button')].find((b) => b.textContent === 'Album')!.click();
+      expect(el.querySelector('.pc-album')).not.toBeNull();
+      press('KeyT');
+      expect(golden.slowTideOn(state)).toBe(false);
+      press(shut);
+      expect(el.querySelector('.pc-album'), shut).toBeNull();
+      expect(gone, shut).toBe(1);
+    }
     expect(told).toBe(2);
+    press('Space');
+    expect(gone).toBe(2);
+    el.remove();
   });
 
   it('asks for none of its files before the player has sailed', () => {

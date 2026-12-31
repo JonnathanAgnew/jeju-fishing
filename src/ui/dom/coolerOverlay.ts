@@ -6,6 +6,7 @@
 //
 // The scene owns all state and logic; update() repaints the panel from a plain view model.
 import type Phaser from 'phaser';
+import { prompt, swap } from './prompts';
 import { glassButton, glassSwitch, h, mountSceneUi } from './UiOverlay';
 import './coolerOverlay.css';
 
@@ -18,6 +19,17 @@ export interface CoolerView {
   tight: boolean;
   confirmEmpty: boolean; // the Head out button is asking to confirm an empty cooler
 }
+
+/** The gamepad's hand, open and closed, 14x16. o outline, w glove, s its shaded side, c cuff. */
+const HAND = [
+  ['...oo.........', '..owwo........', '..owwo........', '..owwo........', '..owwooo......', '..owwowwoo....', '..owwowwowoo..', 'oo.owwwwwwowo.', 'owwowwwwwwwwo.', 'owwwwwwwwwwso.', '.owwwwwwwwwso.', '..owwwwwwwsso.', '...owwwwwsso..', '...occccccco..', '...occccccco..', '...ooooooooo..'],
+  ['..............', '..............', '..............', '..............', '...ooooooo....', '..owwowwowoo..', '..owwowwowowo.', '.oowwwwwwwwwo.', 'owwowwwwwwwwo.', 'owwwwwwwwwwso.', '.owwwwwwwwwso.', '..owwwwwwwsso.', '...owwwwwsso..', '...occccccco..', '...occccccco..', '...ooooooooo..'],
+].map((rows) => () => {
+  const c = h('canvas', { width: '14', height: '16' }) as HTMLCanvasElement, g = c.getContext('2d')!;
+  const ink: Record<string, string> = { o: '#1b1410', w: '#fff6e4', s: '#d9c4a0', c: '#2aa6c4' };
+  rows.forEach((row, y) => [...row].forEach((v, x) => { if (ink[v]) { g.fillStyle = ink[v]; g.fillRect(x, y, 1, 1); } }));
+  return c;
+});
 
 export interface CoolerSetup {
   day: number;
@@ -42,6 +54,10 @@ export class CoolerOverlay {
   private tightEl: HTMLElement;
   private leaveBtn: HTMLButtonElement;
   private lastTight = false;
+  private leaveLabel = h('span', {}, 'Head to Beach Grill \u2192');
+  private hand = h('div', { class: 'cl-hand', 'aria-hidden': 'true' }, ...HAND.map((paint) => paint()));
+  /** The button under the hand. */
+  private touching: HTMLButtonElement | null = null;
 
   constructor(scene: Phaser.Scene, setup: CoolerSetup) {
     this.layer = mountSceneUi(scene, 'nautical', 'cooler-ui');
@@ -53,10 +69,12 @@ export class CoolerOverlay {
     this.meterEl = h('div', { class: 'cl-meter', role: 'progressbar', 'aria-label': 'Ice tiles filled' }, this.fillEl);
     this.tightEl = h('div', { class: 'cl-tight', 'aria-live': 'polite' });
 
-    const autoIcon = h('span', { class: 'cl-auto__icon', 'aria-hidden': 'true' }, '\u2726');
+    const autoIcon = swap([h('span', { class: 'cl-auto__icon' }, '\u2726')], [prompt('cooler.pack/autoPack', { key: '' })]);
+    autoIcon.setAttribute('aria-hidden', 'true');
+    autoIcon.classList.add('cl-auto__swap');
     const autoBtn = glassButton([autoIcon, 'Auto-Pack'], setup.onAutoPack, { class: 'cl-auto' });
     const clearBtn = glassButton('Unpack all', setup.onClear, { class: 'cl-clear' });
-    this.leaveBtn = glassButton('Head to Beach Grill \u2192', setup.onLeave, { variant: 'primary', class: 'cl-leave' });
+    this.leaveBtn = glassButton(this.leaveLabel, setup.onLeave, { variant: 'primary', class: 'cl-leave' });
 
     const cravings = setup.cravings.length
       ? h('div', { class: 'cl-cravings' }, h('span', { class: 'cl-cravings__label' }, 'Cravings 2\u00d7'),
@@ -84,10 +102,27 @@ export class CoolerOverlay {
       toggle,
       h('div', { class: 'cl-spacer' }),
       this.leaveBtn,
-      h('p', { class: 'cl-note' }, 'Unpacked fish are released back to the sea.'));
+      h('p', { class: 'cl-note' }, swap(['Unpacked fish are released back to the sea.'], [prompt('cooler.pack/leave', { key: '', read: true }), 'to go. The rest swim free.'])));
 
-    this.layer.append(panel);
+    this.layer.append(panel, this.hand);
   }
+
+  /** Put the pad's hand at a point of the world. Any button under it gets the focus ring; returns whether there is one. */
+  moveHand(x: number, y: number, holding: boolean): boolean {
+    Object.assign(this.hand.style, { left: `calc(${(x * 2).toFixed(1)}px * var(--k, 1))`, top: `calc(${(y * 2).toFixed(1)}px * var(--k, 1))` });
+    this.hand.classList.toggle('is-holding', holding);
+    const at = this.layer.getBoundingClientRect(), k = at.width / 480;
+    const under = holding ? null : document.elementFromPoint(at.left + x * k, at.top + y * k)?.closest('button') ?? null;
+    const button = under && this.layer.contains(under) && !under.disabled ? under : null;
+    if (button !== this.touching) {
+      this.touching?.blur();
+      button?.focus({ preventScroll: true });
+      this.touching = button;
+    }
+    return !!button;
+  }
+  /** Press the button under the hand. */
+  pressHand(): boolean { this.touching?.click(); return !!this.touching; }
 
   update(v: CoolerView): void {
     this.valueEl.textContent = v.value;
@@ -107,7 +142,7 @@ export class CoolerOverlay {
       this.tightEl.classList.add('is-pop');
     }
     this.lastTight = v.tight;
-    this.leaveBtn.textContent = v.confirmEmpty ? 'Cooler is empty \u00b7 Head out?' : 'Head to Beach Grill \u2192';
+    this.leaveLabel.textContent = v.confirmEmpty ? 'Cooler is empty \u00b7 Head out?' : 'Head to Beach Grill \u2192';
     this.leaveBtn.classList.toggle('is-warn', v.confirmEmpty);
   }
 }

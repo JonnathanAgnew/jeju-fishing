@@ -37,6 +37,13 @@ export function prompt(p: Prompt, o: { key?: string; class?: string; read?: bool
   return s;
 }
 
+/** The pad's button on the corner of a control that keys have no prompt for. The control has to be positioned. */
+export function padTag(p: Prompt): HTMLElement {
+  const tag = prompt(p, { key: '' });
+  tag.classList.add('pad-tag');
+  return tag;
+}
+
 /** The control's name in words, for text drawn by Phaser: 'Space' or 'A'. */
 export function promptWord(p: Prompt): string {
   const b = split(p);

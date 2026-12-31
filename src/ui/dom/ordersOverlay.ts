@@ -7,6 +7,7 @@ import type Phaser from 'phaser';
 import type { NoteBox } from '../orders/boardArt';
 import { money } from '../widgets';
 import { loadPenFont, onPenFont } from './penFont';
+import { prompt } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './ordersOverlay.css';
 
@@ -62,7 +63,7 @@ export class OrdersOverlay {
     v.notes.forEach((n, i) => {
       const foot = n.done ? null
         : n.hand ? glassButton([
-          h('kbd', { class: 'od-key', 'aria-hidden': 'true' }, String(i + 1)),
+          prompt('orders.board/order', { key: String(i + 1), class: 'od-key' }),
           h('span', {}, `Hand in ${n.hand.count}`),
           h('span', { class: 'od-price' }, `+${money(n.hand.cash)}`)], () => this.act.hand(i), { variant: 'primary', class: 'od-hand' })
           : h('p', { class: 'od-missing' }, n.missing);
