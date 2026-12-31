@@ -2040,8 +2040,8 @@ async function plugIn(page) {
   await page.addInitScript(() => {
     globalThis.__pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     navigator.getGamepads = () => [globalThis.__pad];
-    globalThis.__otherInput = 0;
-    for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(kind, (e) => { if (e.isTrusted) globalThis.__otherInput += 1; }, true);
+    globalThis.__otherInput = [];
+    for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(kind, (e) => { if (e.isTrusted) globalThis.__otherInput.push(`${kind} ${e.code ?? `${e.clientX},${e.clientY} moved ${e.movementX},${e.movementY}`} at ${Math.round(performance.now())} ms in ${globalThis.__game?.scene.getScenes(true).map((o) => o.scene.key)}`); }, true);
   });
   const set = (name, down) => page.evaluate(([i, on]) => { globalThis.__pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, [PAD_BUTTONS.indexOf(name), down]);
   const press = (name, ms = 0) => page.evaluate(async ([i, wait]) => {
@@ -2171,7 +2171,8 @@ async function padJourney({ page, scene, shot, url }) {
   await press('A');
   await scene('Fishing');
   check(await page.evaluate(() => globalThis.__state.day) === 14, 'The pad did not reach the next morning.');
-  check(await page.evaluate(() => globalThis.__otherInput) === 0, 'The gamepad run used a mouse or a keyboard.');
+  const other = await page.evaluate(() => globalThis.__otherInput);
+  check(!other.length, `The gamepad run used a mouse or a keyboard: ${JSON.stringify(other)}.`);
 }
 
 /** Spec 11: nothing moves when the prompts change, and the guide shows the device in your hands. */

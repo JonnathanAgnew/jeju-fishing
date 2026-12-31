@@ -2,6 +2,7 @@
 // the arrow keys or pointing at the sand to move; Space or a click to hit as the ring closes, holding toward the near or
 // far court to aim. Rules: systems/Volleyball.ts and VolleyballCup.ts. Tuning: config/volleyballData.ts.
 import Phaser from 'phaser';
+import { PAD } from '../config/controlsData';
 import { GAME_WIDTH } from '../config/gameConfig';
 import { BALLS, COURT, ROUND_NAMES, type TeamDef } from '../config/volleyballData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
@@ -22,8 +23,6 @@ import { goTo } from '../ui/widgets';
 
 const BEACH_3D = backdropModule<void>(() => import('../render3d/screens/volley').then((m) => m.VolleySet));
 const CARD_AFTER = 1.5; // seconds between the last point and the match card
-const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the ball
-const AIM_TILT = 0.25; // how far the stick leans before it aims
 
 type Phase = 'menu' | 'play' | 'done' | 'result';
 
@@ -211,7 +210,7 @@ export class VolleyballScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', release);
     window.addEventListener('pagehide', pageHide);
     setSteps(this, () => (this.leaving ? null : this.ui.cardOpen ? 'pier.card' : 'volley.play'));
-    guardCard(this, () => this.ui.cardOpen && this.u <= CARD_GUARD);
+    guardCard(this, () => this.ui.cardOpen && this.u <= PAD.cardGuardSec);
     onAction(this, (e) => {
       if (this.steering.hear(e)) { if (e.down) { e.prevent(); this.point = null; } return; }
       if (!e.down) { if (e.id === 'hit' && this.phase === 'play') e.prevent(); return; } // the press was handled; don't also click a focused button
@@ -233,7 +232,7 @@ export class VolleyballScene extends Phaser.Scene {
   /** Toward the far court or the near one: the held key or stick, or which part of their half you point at. */
   private get aim(): Aim {
     const { x } = this.steering.push;
-    if (Math.abs(x) >= AIM_TILT) return x > 0 ? 'far' : 'near';
+    if (Math.abs(x) >= PAD.aimTilt) return x > 0 ? 'far' : 'near';
     if (this.point === null || this.point < COURT.walk.near) return null;
     return this.point > (COURT.land.near + COURT.land.far) / 2 ? 'far' : 'near';
   }

@@ -4,6 +4,7 @@
 // the surface) and the net is yours to sell or keep for the grill; run out of air below and it is lost.
 // Rules: systems/ReefDive.ts. Tuning: config/reefData.ts. Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { PAD } from '../config/controlsData';
 import { BREATH, DIVE, JELLY, LOOT, PRY, REEF, SWIM, type ReefKind } from '../config/reefData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
 import type { ReefState } from '../render3d/MinigameBackdrops3D';
@@ -23,7 +24,6 @@ import { goTo, text } from '../ui/widgets';
 
 const REEF_3D = backdropModule<ReefState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.ReefBackdrop3D));
 const VIEW_W = 480, VIEW_H = 270, FLOAT_Y = REEF.water + 1, FLOAT_GAP = 25;
-const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for a shell
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const turn = (a: number, b: number, k: number) => a + (((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k;
@@ -137,7 +137,7 @@ export class ReefDiveScene extends Phaser.Scene {
     window.addEventListener('pagehide', pageHide);
     const onCard = () => this.phase === 'ready' || this.phase === 'summary';
     setSteps(this, () => (this.leaving ? null : onCard() ? 'pier.card' : 'reef.dive'));
-    guardCard(this, () => onCard() && this.u <= CARD_GUARD);
+    guardCard(this, () => onCard() && this.u <= PAD.cardGuardSec);
     onAction(this, (e) => {
       if (this.steering.hear(e)) { if (e.down && this.phase === 'dive') { e.prevent(); this.byHand(); } return; }
       if (e.id === 'pry') {

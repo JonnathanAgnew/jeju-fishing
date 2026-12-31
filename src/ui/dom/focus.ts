@@ -2,25 +2,18 @@
 import type { ActionId } from '../../config/controlsData';
 
 export interface Box { left: number; top: number; right: number; bottom: number }
-/** A control on the page. `layer` is how high it sits; a sheet covers whatever is below its own layer. */
-export interface Spot { box: Box; layer: number }
-export interface Sheet { box: Box; layer: number }
+export interface Spot { box: Box }
 export type Dir = 'up' | 'down' | 'left' | 'right';
 
 const mid = (b: Box) => ({ x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 });
-const covered = (s: Spot, sheets: readonly Sheet[]): boolean => {
-  const c = mid(s.box);
-  return sheets.some((o) => o.layer > s.layer && c.x >= o.box.left && c.x <= o.box.right && c.y >= o.box.top && c.y <= o.box.bottom);
-};
 /** Empty space between two spans, 0 when they overlap. */
 const gap = (a0: number, a1: number, b0: number, b1: number) => Math.max(0, b0 - a1, a0 - b1);
 
 /** The index of the nearest control in a direction, or -1. Controls straight ahead win over ones off to the side. */
-export function nextSpot(from: Box, spots: readonly Spot[], dir: Dir, sheets: readonly Sheet[] = []): number {
+export function nextSpot(from: Box, spots: readonly Spot[], dir: Dir): number {
   const c = mid(from), across = dir === 'up' || dir === 'down';
   let best = -1, least = Infinity;
   spots.forEach((s, i) => {
-    if (covered(s, sheets)) return;
     const b = s.box, m = mid(b);
     const ahead = dir === 'up' ? c.y - m.y : dir === 'down' ? m.y - c.y : dir === 'left' ? c.x - m.x : m.x - c.x;
     if (ahead <= 1) return;
@@ -85,7 +78,7 @@ export class FocusRing {
     if (at instanceof HTMLElement && at !== document.body && within.contains(at) && at.matches(CONTROLS) && at.checkVisibility() && !at.closest('[inert]') && !at.matches(':disabled')) { this.last = boxOf(at); return at; }
     const all = controlsIn(within);
     if (!all.length) return null;
-    const near = this.last && !all.some((el) => el.matches('[data-focus-first]')) ? all[closestSpot(this.last, all.map((el) => ({ box: boxOf(el), layer: 0 })))] : null;
+    const near = this.last && !all.some((el) => el.matches('[data-focus-first]')) ? all[closestSpot(this.last, all.map((el) => ({ box: boxOf(el) })))] : null;
     const to = near ?? all.find((el) => el.matches('[data-focus-first]')) ?? all.find((el) => el.matches('.g-btn--primary')) ?? all[0];
     this.to(to);
     return to;
@@ -100,7 +93,7 @@ export class FocusRing {
       at.dispatchEvent(new Event('input', { bubbles: true })); at.dispatchEvent(new Event('change', { bubbles: true }));
       return;
     }
-    const all = controlsIn(within).filter((el) => el !== at), to = all[nextSpot(boxOf(at), all.map((el) => ({ box: boxOf(el), layer: 0 })), dir)];
+    const all = controlsIn(within).filter((el) => el !== at), to = all[nextSpot(boxOf(at), all.map((el) => ({ box: boxOf(el) })), dir)];
     if (to) this.to(to);
   }
 

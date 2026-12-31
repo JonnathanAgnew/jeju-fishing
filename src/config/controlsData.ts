@@ -17,6 +17,8 @@ export interface Binding<I extends string = string> {
   keys?: readonly string[];
   /** The key to show when the browser itself handles it, or a shorter name for several. */
   keyText?: string;
+  /** The same keys by what they type, for keyboards that have them in another place. */
+  chars?: readonly string[];
   /** What the mouse does instead, in words. */
   mouse?: string;
   pad?: readonly PadInput[];
@@ -54,6 +56,12 @@ export const PAD = {
   scroll: 22,
   /** px the mouse has to travel before the prompts swap back. */
   mouseSwap: 6,
+  /** World px a second the laser dot moves at a full stick. */
+  laserDot: 170,
+  /** How far the stick leans before it aims a volleyball hit. */
+  aimTilt: 0.25,
+  /** Seconds a new card ignores a press that was meant for the game under it. */
+  cardGuardSec: 0.35,
 };
 
 export type Rumble = 'bite' | 'perfect' | 'growl';
@@ -329,7 +337,7 @@ const TABLE = {
       stick('Move the frame', 'Drag'), act('up', 'Frame up', { keys: ['ArrowUp'], pad: ['Up'], repeat: true, row: 'Move the frame' }), act('down', 'Frame down', { keys: ['ArrowDown'], pad: ['Down'], repeat: true, row: 'Move the frame' }),
       act('left', 'Frame left', { keys: ['ArrowLeft'], pad: ['Left'], repeat: true, row: 'Move the frame' }), act('right', 'Frame right', { keys: ['ArrowRight'], pad: ['Right'], repeat: true, row: 'Move the frame' }),
       act('swing', 'Swing the 3D camera', { mouse: 'Drag the dial', pad: ['R'], row: 'Swing the 3D camera' }), act('swingLeft', 'Swing left', { keys: ['KeyQ'], alias: 'swing', repeat: true, row: 'Swing the 3D camera' }), act('swingRight', 'Swing right', { keys: ['KeyE'], alias: 'swing', repeat: true, row: 'Swing the 3D camera' }),
-      act('zoomOut', 'Zoom', { keys: ['Minus', 'NumpadSubtract'], mouse: 'Scroll', pad: ['LT'], repeat: true, row: 'Zoom' }), act('zoomIn', 'Zoom', { keys: ['Equal', 'NumpadAdd'], mouse: 'Scroll', pad: ['RT'], repeat: true, row: 'Zoom' }),
+      act('zoomOut', 'Zoom', { keys: ['Minus', 'NumpadSubtract'], chars: ['-', '_'], mouse: 'Scroll', pad: ['LT'], repeat: true, row: 'Zoom' }), act('zoomIn', 'Zoom', { keys: ['Equal', 'NumpadAdd'], chars: ['+', '='], mouse: 'Scroll', pad: ['RT'], repeat: true, row: 'Zoom' }),
       act('lookPrev', 'Pick a look', { mouse: 'Click a look', pad: ['LB'], row: 'Pick a look' }), act('lookNext', 'Pick a look', { mouse: 'Click a look', pad: ['RB'], row: 'Pick a look' }),
       act('look', 'Pick a look', { keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4'], keyText: '1-4', indexed: true, alias: 'lookNext' }),
       act('take', 'Take it', { keys: ['Space'], mouse: 'Click', pad: ['A'] }), act('back', 'Leave', { keys: ['Escape', 'KeyC'], pad: ['B'] }),
@@ -368,7 +376,7 @@ const KEY_NAMES: Record<string, string> = {
   Space: 'Space', Enter: 'Enter', NumpadEnter: 'Enter', Escape: 'Esc', ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', BracketLeft: '[', BracketRight: ']',
   Minus: '-', Equal: '+', NumpadSubtract: '-', NumpadAdd: '+', Tab: 'Tab',
 };
-export const keyName = (code: string): string => KEY_NAMES[code] ?? code.replace(/^(Key|Digit|Numpad)/, '');
+export const keyName = (k: string): string => KEY_NAMES[k] ?? k.replace(/^(Key|Digit|Numpad)/, '');
 
 export function bindingOf(step: StepId, id: ActionId): Binding {
   const b = STEPS[step]?.actions.find((a) => a.id === id);

@@ -1,7 +1,7 @@
 // What the gamepad needs from the whole game: a pause when it's unplugged, and sound from its first press.
 import type Phaser from 'phaser';
 import { audio } from '../systems/AudioManager';
-import { initActions, openSheet } from './actions';
+import { device, initActions, openSheet } from './actions';
 import { h, uiRoot } from './dom/UiOverlay';
 import { freezeGame } from './photo/freeze';
 import './dom/gamepad.css';
@@ -33,7 +33,7 @@ export function padLost(freeze: () => (() => void) | null): void {
   audio.hold(true);
   uiRoot().append(veil);
   const resume = () => { giveBack(); veil.remove(); window.removeEventListener('keydown', key, true); audio.hold(false); thaw(); };
-  const key = (e: KeyboardEvent) => { e.preventDefault(); e.stopImmediatePropagation(); resume(); };
+  const key = (e: KeyboardEvent) => { e.preventDefault(); e.stopImmediatePropagation(); device.key(); resume(); };
   const giveBack = openSheet({ step: 'pad.lost', el: veil, on: (e) => { if (e.down) resume(); } });
   veil.addEventListener('click', resume);
   window.addEventListener('keydown', key, true);

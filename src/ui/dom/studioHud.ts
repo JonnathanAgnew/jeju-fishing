@@ -7,7 +7,7 @@ import { closestSpot, controlsIn, nextSpot, type Box, type Dir } from './focus';
 import type { PaintTray } from './paintTray';
 import { h, mountSceneUi } from './UiOverlay';
 
-const spot = (el: HTMLElement) => ({ box: el.getBoundingClientRect() as Box, layer: 0 });
+const spot = (el: HTMLElement) => ({ box: el.getBoundingClientRect() as Box });
 
 /** A gamepad glyph pinned to the corner of its button. It takes no room, so nothing moves when it shows. */
 export function badge(p: Prompt): HTMLElement { const b = prompt(p, { key: '' }); b.classList.add('sf-badge'); return b; }

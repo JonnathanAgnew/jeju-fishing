@@ -155,7 +155,7 @@ function keyDown(e: KeyboardEvent): void {
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
   for (const { step, to } of all) {
     const at = document.activeElement;
-    const b = STEPS[step].actions.find((a) => a.keys?.includes(e.code));
+    const acts = STEPS[step].actions, b = acts.find((a) => a.chars?.includes(e.key)) ?? acts.find((a) => a.keys?.includes(e.code));
     if (e.repeat && !(b?.repeat && heldKeys.get(e.code)?.id === b.id)) continue;
     // preventDefault() above takes Space away from the focused button, so a menu gives it back.
     if ((!b || b.alias === 'choose') && e.code === 'Space' && STEPS[step].focus && at instanceof HTMLButtonElement) {
@@ -164,7 +164,7 @@ function keyDown(e: KeyboardEvent): void {
     }
     if (!b || (b.id === 'photo' && !plain)) continue;
     const id = b.id as ActionId;
-    const ev: ActionEvent = { id, down: true, device: 'keys', index: b.keys!.indexOf(e.code), mod: !plain, repeat: e.repeat, shift: e.shiftKey, stamp: e.timeStamp, prevent: () => e.preventDefault() };
+    const ev: ActionEvent = { id, down: true, device: 'keys', index: Math.max(0, b.keys?.indexOf(e.code) ?? 0), mod: !plain, repeat: e.repeat, shift: e.shiftKey, stamp: e.timeStamp, prevent: () => e.preventDefault() };
     if (e.repeat) { to(ev); continue; }
     if (first(ev)) return;
     heldKeys.set(e.code, { id, to });

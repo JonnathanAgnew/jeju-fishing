@@ -3,6 +3,7 @@
 // press) on the sand to walk; Space, the Dig button or a click on the coil to dig. Rules: systems/DetectorHunt.ts. Tuning and loot: config/detectorData.ts.
 // Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { PAD } from '../config/controlsData';
 import { SKIN_TONES } from '../config/avatarData';
 import { BEACH, HUNT } from '../config/detectorData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
@@ -25,7 +26,6 @@ const BEACH_3D = backdropModule<BeachState>(() => import('../render3d/MinigameBa
 const INK = 0x17151f;
 const VIEW_W = 480, VIEW_H = 270;
 const REPATH = 0.12; // seconds between looks at where a held press points
-const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the scoop
 const SCOOP = 0.6; // seconds per dig
 const LOOT_HOLD = 1.15, RELIC_HOLD = 3.1;
 const SAND = [0xa3774a, 0xc09460, 0xb0844f, 0xfff6d8], WATER = [0xffffff, 0xb8f2e2, 0x7be0d8, 0xe4fbf4];
@@ -135,7 +135,7 @@ export class MetalDetectorScene extends Phaser.Scene {
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', release);
     window.addEventListener('pagehide', pageHide);
-    guardCard(this, () => this.phase === 'summary' && this.u <= CARD_GUARD);
+    guardCard(this, () => this.phase === 'summary' && this.u <= PAD.cardGuardSec);
     onAction(this, (e) => {
       if (this.steering.hear(e)) { if (e.down) { e.prevent(); this.press = null; } return; }
       if (!e.down) { if (e.id === 'dig') e.prevent(); return; } // the press was already handled; don't also click a focused button

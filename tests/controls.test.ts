@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindingOf, GUIDE, STEP_IDS, STEPS, type ActionId, type StepId } from '../src/config/controlsData';
 import { allowsPhotos } from '../src/systems/PhotoFrame';
 import { guidePages } from '../src/ui/dom/controlsGuide';
-import { nextSpot, type Box, type Dir, type Spot } from '../src/ui/dom/focus';
+import { controlsIn, FocusRing, nextSpot, type Box, type Dir, type Spot } from '../src/ui/dom/focus';
 import { device, openSheet } from '../src/ui/actions';
 import { secretsIn, stringsIn } from './secretWords';
 
@@ -88,7 +88,7 @@ describe('the Controls guide', () => {
 describe('the focus ring', () => {
   const box = (left: number, top: number, w = 80, h = 30): Box => ({ left, top, right: left + w, bottom: top + h });
   /** Three columns of cards, the last one shorter, with a wide button under them. */
-  const page: Spot[] = [box(0, 0), box(100, 0), box(200, 0), box(0, 50), box(100, 50), box(200, 50), box(0, 100), box(100, 100), box(0, 150, 280)].map((b) => ({ box: b, layer: 0 }));
+  const page: Spot[] = [box(0, 0), box(100, 0), box(200, 0), box(0, 50), box(100, 50), box(200, 50), box(0, 100), box(100, 100), box(0, 150, 280)].map((b) => ({ box: b }));
 
   it('each direction moves to the nearest control', () => {
     const from = (i: number, d: Dir) => nextSpot(page[i].box, page, d);
@@ -108,13 +108,35 @@ describe('the focus ring', () => {
     }
   });
 
-  it('never lands under an open sheet', () => {
-    const sheet = { box: box(90, -10, 200, 100), layer: 1 }, button = { box: box(120, 10), layer: 1 };
-    const spots = [...page, button];
-    for (const from of [0, 3, 6, 8]) for (const d of ['up', 'down', 'left', 'right'] as const) {
-      expect([1, 2, 4, 5]).not.toContain(nextSpot(page[from].box, spots, d, [sheet]));
-    }
-    expect(nextSpot(page[0].box, spots, 'right', [sheet])).toBe(9);
+  it('from every control, each direction goes to one that is ahead, and nothing ahead is nearer in every way', () => {
+    const mid = (b: Box) => ({ x: (b.left + b.right) / 2, y: (b.top + b.bottom) / 2 });
+    page.forEach(({ box: from }, i) => {
+      for (const d of ['up', 'down', 'left', 'right'] as const) {
+        const across = d === 'up' || d === 'down', c = mid(from);
+        const ahead = (b: Box) => { const m = mid(b); return d === 'up' ? c.y - m.y : d === 'down' ? m.y - c.y : d === 'left' ? c.x - m.x : m.x - c.x; };
+        const aside = (b: Box) => (across ? Math.max(0, b.left - from.right, from.left - b.right) : Math.max(0, b.top - from.bottom, from.top - b.bottom));
+        const row = page.filter((s) => ahead(s.box) > 1 && aside(s.box) === 0), n = nextSpot(from, page, d), at = `${d} from ${i}`;
+        if (!row.length) { if (n >= 0) expect(ahead(page[n].box), at).toBeGreaterThan(1); continue; }
+        expect(n, at).toBeGreaterThanOrEqual(0);
+        if (aside(page[n].box) === 0) expect(ahead(page[n].box), at).toBe(Math.min(...row.map((s) => ahead(s.box))));
+        else expect(ahead(page[n].box), at).toBeLessThan(Math.min(...row.map((s) => ahead(s.box))));
+      }
+    });
+  });
+
+  it('under an open sheet nothing can take the ring, whatever way it is pushed', () => {
+    const root = document.createElement('div'), sheet = document.createElement('div');
+    const put = (at: Box, into: HTMLElement, name: string) => { const b = document.createElement('button'); b.textContent = name; b.getBoundingClientRect = () => ({ ...at, width: at.right - at.left, height: at.bottom - at.top }) as DOMRect; b.checkVisibility = () => true; into.append(b); };
+    page.forEach((s, i) => put(s.box, root, `under ${i}`));
+    expect(controlsIn(root)).toHaveLength(page.length);
+    sheet.setAttribute('aria-modal', 'true');
+    sheet.checkVisibility = () => true;
+    put(box(0, 0), sheet, 'Yes'); put(box(100, 0), sheet, 'No');
+    root.append(sheet);
+    document.body.append(root);
+    expect(controlsIn(root).map((e) => e.textContent)).toEqual(['Yes', 'No']);
+    const ring = new FocusRing();
+    for (const d of ['down', 'right', 'down', 'right', 'up', 'left', 'left', 'down'] as const) { ring.move(root, d); expect(['Yes', 'No']).toContain(document.activeElement!.textContent); }
   });
 
   afterEach(() => { device.key(); document.body.replaceChildren(); });

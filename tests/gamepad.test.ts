@@ -6,7 +6,7 @@ import { MINIGAME } from '../src/config/fishData';
 import { RODS } from '../src/config/upgradeData';
 import { stepNeedle, type NeedleInput } from '../src/systems/FightNeedle';
 import { PadReader, PadRouter, stickVec, type PadSnapshot } from '../src/systems/GamepadInput';
-import { device, initActions, onAction, pollPads, rumble, setSteps } from '../src/ui/actions';
+import { device, initActions, onAction, openSheet, pollPads, rumble, setSteps } from '../src/ui/actions';
 import { glyphArt, PAD_INPUTS } from '../src/ui/dom/padGlyphs';
 import { padLost, SoundLine } from '../src/ui/gamepad';
 import { glyphSet, setGlyphSet, setRumble } from '../src/ui/padPrefs';
@@ -158,6 +158,26 @@ describe('the pad in the player’s hands', () => {
       expect(document.querySelector('.pad-lost')).toBeNull();
       pads = [pad({ index: 3 })]; poll();
     }
+  });
+
+  it('a key that carries on after an unplug also brings the keyboard prompts back', () => {
+    pads = [pad({ buttons: buttons(A) })]; poll();
+    const thaw = vi.fn();
+    padLost(() => thaw);
+    expect(device.now).toBe('pad');
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ShiftLeft', key: 'Shift' }));
+    expect(thaw).toHaveBeenCalledTimes(1);
+    expect(device.now).toBe('keys');
+  });
+
+  it('Photo Mode zooms with plus and minus wherever the keyboard has them', () => {
+    const close = openSheet({ step: 'photo.frame', el: document.body, on: (e) => heard.push(`${e.id} ${e.down}`) });
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'BracketRight', key: '+' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'BracketRight', key: '+' }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Slash', key: '-' }));
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Slash', key: '-' }));
+    close();
+    expect(heard).toEqual(['zoomIn true', 'zoomIn false', 'zoomOut true', 'zoomOut false']);
   });
 
   it('with rumble off, nothing asks the pad to vibrate', () => {

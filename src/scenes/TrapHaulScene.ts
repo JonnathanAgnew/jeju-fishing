@@ -5,6 +5,7 @@
 // pot). Then sell the haul. Physics: systems/TrapHaul.ts. Tuning and loot: config/trapData.ts.
 // Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { PAD } from '../config/controlsData';
 import { SKIN_TONES } from '../config/avatarData';
 import { HAUL, LOOT_KINDS, type LootKind, type SpotGrade } from '../config/trapData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
@@ -38,7 +39,6 @@ const WINCH = { x: 50, y: 62, r: 11 };
 const LAND = { up: 0.2, over: 0.52, down: 0.68 };
 const POP = { gap: 0.045, fly: 0.26, rest: 0.32 }; // the catch tumbling out, and the look at it after
 const HINT = 'Hold to crank. Ease off when the rope turns red.';
-const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the winch
 
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -157,7 +157,7 @@ export class TrapHaulScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', releaseAll);
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pagehide', pageHide);
-    guardCard(this, () => this.phase === 'summary' && this.u <= CARD_GUARD);
+    guardCard(this, () => this.phase === 'summary' && this.u <= PAD.cardGuardSec);
     onAction(this, (e) => {
       if (e.id === 'crank') {
         this.held.key = e.down;

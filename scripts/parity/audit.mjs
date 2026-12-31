@@ -147,7 +147,7 @@ export function audit({ min, allowed, covers, rolls }) {
       say('ring', `the ring can't stand on ${name(el)}`);
     }
     if (all.length) {
-      const spots = all.map((el) => ({ box: box(el.getBoundingClientRect()), layer: 0 })), first = Math.max(0, all.findIndex((el) => el.matches('[data-focus-first]')), all.findIndex((el) => el.matches('.g-btn--primary')));
+      const spots = all.map((el) => ({ box: box(el.getBoundingClientRect()) })), first = Math.max(0, all.findIndex((el) => el.matches('[data-focus-first]')), all.findIndex((el) => el.matches('.g-btn--primary')));
       const got = new Set([first]), next = [first];
       while (next.length) {
         const from = next.pop(), others = spots.map((s, i) => ({ s, i })).filter(({ i }) => i !== from);
@@ -170,7 +170,7 @@ export function walk() {
   // Moving the ring scrolls a list, and then everything is somewhere else.
   const still = all.filter((el) => { for (let p = el.parentElement; p; p = p.parentElement) if (/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight + 1) return false; return true; });
   if (still.length !== all.length || all.length < 2) return null;
-  const spots = all.map((el) => ({ box: el.getBoundingClientRect(), layer: 0 })), start = 0, ways = new Map([[start, []]]), next = [start];
+  const spots = all.map((el) => ({ box: el.getBoundingClientRect() })), start = 0, ways = new Map([[start, []]]), next = [start];
   while (next.length) {
     const from = next.shift(), others = spots.map((s, i) => ({ s, i })).filter(({ i }) => i !== from);
     for (const dir of ['up', 'down', 'left', 'right']) {

@@ -3,6 +3,7 @@
 // Every 7th day your score wins a purse. Practice is any ring, no limit, no rivals and nothing saved.
 // Rules and flight: systems/DerbyCast.ts and DerbyRivals.ts. Tuning: config/derbyData.ts. Money: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { PAD } from '../config/controlsData';
 import { SKIN_TONES } from '../config/avatarData';
 import { CAST, DERBY_EVERY, RINGS } from '../config/derbyData';
 import { RENDER_ZOOM } from '../config/gameConfig';
@@ -29,7 +30,6 @@ const DERBY_3D = backdropModule<DerbyState>(() => import('../render3d/MinigameBa
 const WHIP = 0.2; // seconds from the angle press to the bobber leaving the rod
 const SHOW = 0.8; // a landing stays on show this long
 const REEL = 0.4;
-const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the rod
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => { const u = clamp01(v); return u * u * (3 - 2 * u); };
@@ -171,7 +171,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     window.addEventListener('pagehide', pageHide);
     const onCard = () => this.phase === 'menu' || this.phase === 'summary';
     setSteps(this, () => (this.leaving ? null : onCard() ? 'pier.card' : 'derby.cast'));
-    guardCard(this, () => onCard() && this.u <= CARD_GUARD);
+    guardCard(this, () => onCard() && this.u <= PAD.cardGuardSec);
     onAction(this, (e) => {
       if (e.id === 'cast') {
         if (e.down) this.press('key');
