@@ -842,11 +842,15 @@ async function trophyWall({ page, shot }) {
     // The UI Scale steps in the settings, short of the smallest.
     const tall = await card.evaluate((el) => {
       const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale');
-      const over = [0.85, 1.02, 1.275].map((k) => { ui.style.setProperty('--ui-scale', String(k)); return el.scrollHeight - el.clientHeight; });
+      const steps = () => [0.85, 1.02, 1.275].map((k) => { ui.style.setProperty('--ui-scale', String(k)); return el.scrollHeight - el.clientHeight; });
+      const over = steps(), wide = document.head.appendChild(document.createElement('style'));
+      wide.textContent = '.trophy-card * { letter-spacing: 0.08em; }'; // about as wide as the fonts on GitHub's runner
+      over.push(...steps());
+      wide.remove();
       ui.style.setProperty('--ui-scale', was);
       return over;
     });
-    check(tall.every((px) => px <= 1), `The card of mount ${i + 1} is too tall for the screen: ${JSON.stringify(tall)}. ROOT CAUSE: it needs more height than a UI Scale leaves it. FIX: tighten .trophy-card in trophyWallOverlay.css.`);
+    check(tall.every((px) => px <= 1), `The card of mount ${i + 1} is too tall for the screen: ${JSON.stringify(tall)}. ROOT CAUSE: words wrap in a wide font or at a large UI Scale. FIX: let .trophy-art shrink further in trophyWallOverlay.css.`);
     if (i === 3) {
       const row = await card.locator('.trophy-mini').allInnerTexts();
       check(row.length === 4 && row.every((t, k) => (k % 3 ? t.trim() === 'Bare board' : WANT[k].every((w) => t.includes(w)))), `The row under the open mount says ${JSON.stringify(row)}.`);
