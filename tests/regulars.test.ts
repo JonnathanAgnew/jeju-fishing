@@ -14,6 +14,8 @@ import { arrivalLine, catLine, nextRegular, paintFamily, rankOf, recordVisit, se
 import { SushiNight, type SushiGuest } from '../src/systems/SushiCounter';
 import { packLook, weathered } from '../src/systems/TruckLook';
 import { seeded } from '../src/systems/Weather';
+import { besideBubble, bubbleSpan } from '../src/ui/regulars/bubbleSpot';
+import { WALL_AT, wallItemAt, wallSpots } from '../src/ui/regulars/wallArt';
 
 function loadSave(save: unknown): boolean {
   localStorage.setItem(SAVE_KEY, JSON.stringify(save));
@@ -260,6 +262,42 @@ describe('the wall', () => {
     expect(wall).toEqual([{ id: 'moon', kind: 'note' }, { id: 'sora', kind: 'note' }, { id: 'sora', kind: 'polaroid' }, { id: 'sora', kind: 'keepsake' }]);
     state.truckOwned = state.sushiOwned = true;
     for (const place of ['grill', 'truck', 'sushi'] as const) { state.tonightLocation = place; expect(wallOf(state)).toEqual(wall); }
+  });
+
+  it('a visit reports everything it brings, even when it jumps past a rank', () => {
+    const why = 'ROOT CAUSE: looking only at the rank reached misses gifts of the ranks skipped. FIX: compare wallOf() before and after the visit.';
+    state.regulars = { moon: { points: 1, found: [] } };
+    expect(recordVisit(state, 'moon', best('moon')), why).toMatchObject({ rankUp: 2, hung: [{ id: 'moon', kind: 'note' }] });
+    expect(recordVisit(state, 'moon', facts()).hung).toEqual([]);
+  });
+
+  it('clicking any item on the wall finds that item, however full the wall is', () => {
+    for (const place of ['grill', 'truck', 'sushi'] as const) {
+      for (const points of [2, 9, 18]) {
+        for (let friends = 1; friends <= REGULARS.length; friends++) {
+          state.regulars = Object.fromEntries(REGULARS.slice(0, friends).map((r) => [r.id, { points, found: [] }]));
+          const items = wallOf(state), spots = wallSpots(place, items), { w, h } = WALL_AT[place];
+          spots.forEach((s, i) => {
+            const x = s.x + s.w / 2, y = s.y + s.h / 2;
+            expect(x > 0 && x < w && y > 0 && y < h, `${place}: item ${i} hangs off the wall`).toBe(true);
+            expect(wallItemAt(place, items, x, y), `${place}, ${items.length} items. ROOT CAUSE: the click and the painting disagree on where things hang. FIX: both use wallSpots().`).toBe(i);
+          });
+        }
+      }
+    }
+  });
+});
+
+describe('the speech bubble', () => {
+  it('never covers a tip that pops up at any seat', () => {
+    const SEAT_X = [84, 240, 396];
+    for (const seat of [0, 1, 2] as const) for (const at of SEAT_X) for (const w of [30, 48, 66]) {
+      const [left, right] = bubbleSpan(seat), x = besideBubble(seat, at, w);
+      expect(x + w / 2 <= left || x - w / 2 >= right, `a tip ${w} wide at ${at}, bubble at seat ${seat}`).toBe(true);
+      expect(x - w / 2 >= 0 && x + w / 2 <= 480).toBe(true);
+      expect(Math.abs(x - at)).toBeLessThanOrEqual(w / 2 + 20);
+    }
+    expect(besideBubble(null, 84, 48)).toBe(84);
   });
 });
 

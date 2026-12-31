@@ -1,10 +1,11 @@
 // What the regulars say and leave behind: a speech bubble beside a guest at night, and the reader for what hangs on the
 // wall. Both draw only what they are handed.
+import { bubbleSpan, type Seat } from '../regulars/bubbleSpot';
 import { loadPenFont } from './penFont';
 import { glassButton, h } from './UiOverlay';
 import './regularsUi.css';
 
-const SAY_MS = 7000;
+const SAY_MS = 7000, NEWS_MS = 3200;
 
 export class RegularBubble {
   private readonly host = h('div', { class: 'regular-bubble', role: 'status' });
@@ -12,9 +13,15 @@ export class RegularBubble {
 
   constructor(layer: HTMLElement) { layer.append(this.host); }
 
-  say(v: { seat: 0 | 1 | 2; name: string; portrait: string; text: string; rank: string | null; ms?: number }): void {
+  /** Whose bubble is up, or null. */
+  get seat(): Seat | null { return this.host.childElementCount ? Number(this.host.dataset.seat) as Seat : null; }
+
+  say(v: { seat: Seat; name: string; portrait: string; text: string; rank: string | null; ms?: number }): void {
     window.clearTimeout(this.timer);
+    const [left, right] = bubbleSpan(v.seat);
     this.host.dataset.seat = String(v.seat);
+    this.host.style.setProperty('--left', String(left));
+    this.host.style.setProperty('--wide', String(right - left));
     this.host.classList.remove('is-leaving');
     this.host.replaceChildren(h('div', { class: 'rb-card' },
       h('img', { class: 'rb-portrait', src: v.portrait, alt: '' }),
@@ -29,6 +36,29 @@ export class RegularBubble {
   hide(): void {
     window.clearTimeout(this.timer);
     this.host.replaceChildren();
+  }
+}
+
+/** Tells the player that something new hangs on the wall, placed so it never covers the wall itself. */
+export class WallNews {
+  private readonly host: HTMLElement;
+  private timer = 0;
+
+  constructor(layer: HTMLElement, place: 'grill' | 'truck' | 'sushi') {
+    this.host = h('div', { class: `glass glass-pill wall-news at-${place}`, role: 'status', hidden: true });
+    layer.append(this.host);
+  }
+
+  show(msg: string): void {
+    window.clearTimeout(this.timer);
+    this.host.textContent = msg;
+    this.host.hidden = false;
+    this.timer = window.setTimeout(() => this.hide(), NEWS_MS);
+  }
+
+  hide(): void {
+    window.clearTimeout(this.timer);
+    this.host.hidden = true;
   }
 }
 

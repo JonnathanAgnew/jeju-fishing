@@ -258,7 +258,6 @@ export class SushiScene extends Phaser.Scene {
       opened: () => this.held.clear(),
       closed: () => {},
       hung: () => this.set3d?.sync(),
-      flash: (msg) => this.flash(msg, 'good', 3200),
       popTip: (tip, key) => this.popTip(this.tipX, tip, key),
     });
 
@@ -510,9 +509,10 @@ export class SushiScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
-        if (plate.drink > 0 && drink) this.popTip(tx, plate.drink, this.drinkKey(drink));
         this.tipX = tx;
-        showAwards(this, [...awards, ...this.regulars!.served(seat, plate, plate.drink > 0)]);
+        const ranks = this.regulars!.served(seat, plate, plate.drink > 0); // first, so the tips keep clear of what they say
+        if (plate.drink > 0 && drink) this.popTip(tx, plate.drink, this.drinkKey(drink));
+        showAwards(this, [...awards, ...ranks]);
       },
     });
   }
@@ -544,7 +544,7 @@ export class SushiScene extends Phaser.Scene {
     const w = icon.width + 3 + label.width, ht = icon.height + 4;
     const bg = this.add.graphics();
     glassPanel(bg, -6, -ht / 2, w + 13, ht, { tone: 'night', radius: 9, alpha: 1.2 });
-    const pop = this.add.container(Math.round(x - w / 2), 104, [bg, icon, label]).setDepth(47).setScale(0.3).setAlpha(0);
+    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), 104, [bg, icon, label]).setDepth(47).setScale(0.3).setAlpha(0);
     this.tweens.add({ targets: pop, scale: 1, alpha: 1, duration: 200, delay: 140, ease: 'Back.easeOut', onStart: () => audio.clink() });
     this.tweens.add({ targets: pop, y: 88, alpha: 0, duration: 700, delay: 1150, ease: 'Sine.easeIn', onComplete: () => pop.destroy() });
   }

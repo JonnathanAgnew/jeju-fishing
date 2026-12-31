@@ -247,7 +247,6 @@ export class FoodTruckScene extends Phaser.Scene {
       opened: () => {},
       closed: () => {},
       hung: () => this.set3d?.sync(),
-      flash: (msg) => this.flash(msg, 'good', 3200),
       popTip: (tip, key) => this.popTip(this.tipX, tip, key, 107),
     });
 
@@ -525,10 +524,11 @@ export class FoodTruckScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
+        this.tipX = tx;
+        const ranks = this.regulars!.served(seat, plate, plate.bread > 0 || plate.smoothie > 0); // first, so the tips keep clear of what they say
         if (plate.bread > 0) this.popTip(tx, plate.bread, dyed(this, ROLL_KEY, this.bread!.tint), 107);
         if (plate.smoothie > 0 && this.jug) this.popTip(tx, plate.smoothie, smoothieCupTexture(this, this.jug.fruit, this.jug.mix), 88);
-        this.tipX = tx;
-        showAwards(this, [...awards, ...this.regulars!.served(seat, plate, plate.bread > 0 || plate.smoothie > 0)]);
+        showAwards(this, [...awards, ...ranks]);
       },
     });
   }
@@ -560,7 +560,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;
-    const pop = this.add.container(Math.round(x - w / 2), y).setDepth(47);
+    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47);
     const bg = this.add.graphics();
     glassPanel(bg, -6, -9, w + 13, 18, { tone: 'night', radius: 9, alpha: 1.2 });
     pop.add([bg, icon, label]);

@@ -82,6 +82,8 @@ export interface Visit {
   tip: number;
   /** Favorites found out tonight. */
   found: FavoriteKind[];
+  /** What this visit adds to the wall. */
+  hung: WallItem[];
 }
 
 /** The favorites on this plate, in the order the Logbook lists them. */
@@ -95,6 +97,7 @@ function favoritesOn(id: RegularId, v: VisitFacts): FavoriteKind[] {
 
 /** A regular has been served. Friendship only goes up. */
 export function recordVisit(s: GameState, id: RegularId, v: VisitFacts): Visit {
+  const wall = giftsOf(s, id).length;
   const before = s.regulars[id] ?? { points: 0, found: [] }, had = favoritesOn(id, v);
   const points = VISIT_POINTS.served + (had.includes('fish') ? VISIT_POINTS.fish : 0)
     + (had.includes('fruit') || had.includes('drink') ? VISIT_POINTS.drink : 0) + (v.perfect && !v.burnt ? VISIT_POINTS.perfect : 0);
@@ -103,7 +106,7 @@ export function recordVisit(s: GameState, id: RegularId, v: VisitFacts): Visit {
   if (s.regularTonight?.id === id) s.regularTonight.served = true;
   s.regulars[id] = { points: total, found: [...before.found, ...found] };
   if (rankUp === RANKS.length) noteNews(s, { kind: 'family', name: regularById(id).name });
-  return { id, points, rank, rankUp, tip: v.pay > 0 ? RANKS[rank - 1]?.tip ?? 0 : 0, found };
+  return { id, points, rank, rankUp, tip: v.pay > 0 ? RANKS[rank - 1]?.tip ?? 0 : 0, found, hung: giftsOf(s, id).slice(wall) };
 }
 
 /** The toast for a new rank. */
@@ -113,10 +116,11 @@ export function rankAward(v: Visit): Award[] {
   return [{ id: `regular-${v.id}-${v.rankUp}`, title: `${regularById(v.id).name}: ${name}`, detail: brings, cash: 0, regular: v.id }];
 }
 
+/** What one regular has given you, oldest first. */
+const giftsOf = (s: GameState, id: RegularId): WallItem[] => WALL_ITEMS.filter((w) => rankOf(s.regulars[id]?.points ?? 0) >= w.rank).map(({ kind }) => ({ id, kind }));
+
 /** Everything the regulars have given you. All three locations hang the same. */
-export function wallOf(s: GameState): WallItem[] {
-  return REGULARS.flatMap(({ id }) => WALL_ITEMS.filter((w) => rankOf(s.regulars[id]?.points ?? 0) >= w.rank).map(({ kind }) => ({ id, kind })));
-}
+export const wallOf = (s: GameState): WallItem[] => REGULARS.flatMap(({ id }) => giftsOf(s, id));
 
 // ---------- what they say ----------
 

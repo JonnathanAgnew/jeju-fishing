@@ -31,6 +31,8 @@ describe('pitfalls that lint blocks', () => {
     ['src/ui/truck/poboyArt.ts', 'roll.setTint(0xdc9036);', 'Tint on art whose color means something'],
     ['src/ui/cooking/guestSpotlight.ts', 'ring.setTint(color);', 'Tint on art whose color means something'],
     ['src/ui/sushi/plateArt.ts', 'slice.setTint(0xf08060);', 'Tint on art whose color means something'],
+    ['src/scenes/FishJournalScene.ts', 'face.setTintFill(0x8a6a44);', 'Silhouette made with setTintFill()'],
+    ['src/scenes/FoodTruckScene.ts', 'fish.setTintFill(0x8a6a44);', 'Silhouette made with setTintFill()'],
     ['tests/invariants.test.ts', "it.skip('x', () => {});", 'Test switched off'],
     ['src/ui/dom/truckOverlay.ts', "h('div', { class: `truck-ticket seat-${i}`, role: 'button' });", 'Clickable HTML that never gets the click'],
     ['src/ui/dom/truckOverlay.ts', "h('div', { class: 'tile', role: 'button' });", 'Clickable HTML that never gets the click'],

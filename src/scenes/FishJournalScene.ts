@@ -25,6 +25,7 @@ import { drinkName } from '../systems/Bar';
 import { rankName, rankOf } from '../systems/Regulars';
 import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
+import { silhouette } from '../ui/dye';
 import { replayList } from '../ui/dom/replayList';
 import { h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
@@ -240,7 +241,7 @@ export class FishJournalScene extends Phaser.Scene {
       for (const [cx, cy] of [[x + 1, y + 1], [x + cw - 3, y + 1], [x + 1, y + ch - 3], [x + cw - 3, y + ch - 3]]) g.fillStyle(SEPIA, 0.9).fillRect(cx, cy, 2, 2);
       const img = this.P(this.add.image(x + cw / 2, y + 16, fishTexture(sp.id)).setDepth(3));
       img.setScale(Math.min(1, (cw - 8) / img.frame.width, 20 / img.frame.height));
-      if (!known) img.setTintFill(SEPIA).setAlpha(0.55);
+      if (!known) img.setTexture(silhouette(this, fishTexture(sp.id), SEPIA)).setAlpha(0.55);
       this.ink(x + cw / 2, y + 28, known ? sp.shortName : '???', known ? (sp.shortName.length > 10 ? 5 : 6) : 7, known ? INK : INK_SOFT, { origin: [0.5, 0], bold: !known });
       if (!known) this.ink(x + cw / 2, y + 35.5, FISH[sp.tier].zone, 5.5, INK_FAINT, { origin: [0.5, 0], italic: true });
       else {
@@ -274,7 +275,7 @@ export class FishJournalScene extends Phaser.Scene {
     g.lineStyle(0.5, SEPIA, 0.5).strokeRect(x0 + 3, py + 3, 122, 44);
     const img = this.P(this.add.image(x0 + 64, py + 25, fishTexture(sp.id)).setDepth(3));
     img.setScale(Math.min(3, Math.floor(Math.min(110 / img.frame.width, 38 / img.frame.height) * 2) / 2 || 1));
-    if (!known) img.setTintFill(SEPIA).setAlpha(0.6);
+    if (!known) img.setTexture(silhouette(this, fishTexture(sp.id), SEPIA)).setAlpha(0.6);
     this.depthGauge(g, x0 + 136, py, sp.tier, false);
 
     const ty = py + 56;
@@ -363,8 +364,7 @@ export class FishJournalScene extends Phaser.Scene {
     for (const [cx, cy] of [[x + 8, y + 8], [x + w - 8, y + 8], [x + 8, y + h - 8], [x + w - 8, y + h - 8]]) g.fillStyle(0xffe08a, 1).fillCircle(cx, cy, 1.5);
     const img = this.P(this.add.image(x + w / 2 - 12, y + 34, fishTexture(l.id)).setDepth(3));
     img.setScale(Math.min(2, Math.floor(Math.min((w - 70) / img.frame.width, 40 / img.frame.height) * 2) / 2 || 1));
-    if (!got) img.setTintFill(0x2a0608).setAlpha(0.85);
-    else img.setTint(0xffffff);
+    if (!got) img.setTexture(silhouette(this, fishTexture(l.id), 0x2a0608)).setAlpha(0.85);
     const name = got ? l.name : '? ? ?';
     this.ink(x + 11, y + 55, name, 9, 0xffe08a, { bold: true });
     this.ink(x + w - 11, y + 57, got ? money(l.price) : `${money(Math.floor(l.price / 100) * 100)}+`, 7, 0xffe08a, { origin: [1, 0], bold: true });
@@ -480,7 +480,7 @@ export class FishJournalScene extends Phaser.Scene {
       const key = `logbook-${r.id}`;
       if (!this.textures.exists(key)) this.textures.addCanvas(key, portraitCanvas(r.id));
       const face = this.P(this.add.image(LP.x + 25, y + 16, key).setDepth(3));
-      if (!friend) face.setTintFill(SEPIA).setAlpha(0.55);
+      if (!friend) face.setTexture(silhouette(this, key, SEPIA)).setAlpha(0.55);
       this.ink(x, y + 2, friend ? r.name : '???', 7.5, friend ? INK : INK_SOFT, { bold: true });
       this.ink(LP.x + LP.w - 14, y + 3, rankName(rankOf(points)) ?? (friend ? 'New face' : 'Not met yet'), 6.5, INK_RED, { origin: [1, 0], italic: true });
       const known = (k: FavoriteKind, name: string) => (found.includes(k) ? name : '?');
@@ -532,7 +532,7 @@ export class FishJournalScene extends Phaser.Scene {
       g.fillStyle(passed ? 0xe8d8a8 : 0xe2cc98, passed ? 0.9 : 0.45).fillRect(LP.x + 10, y, LP.w - 20, 45);
       g.lineStyle(0.75, passed ? INK_RED : SEPIA, 0.9).strokeRect(LP.x + 10.5, y + 0.5, LP.w - 21, 44);
       const s = this.P(this.add.image(LP.x + 30, y + 22, stickerTexture(this, i)).setScale(3).setDepth(3));
-      if (!passed) s.setTintFill(SEPIA).setAlpha(0.45);
+      if (!passed) s.setTexture(silhouette(this, stickerTexture(this, i), SEPIA)).setAlpha(0.45);
       this.ink(LP.x + 52, y + 5, rv.name, rv.name.length > 22 ? 6.5 : 8, passed ? INK : INK_SOFT, { bold: true });
       this.ink(LP.x + 52, y + 17, `Rated ${theirs.toFixed(1)} ★`, 6.5, INK_SOFT, { italic: true });
       this.ink(LP.x + 52, y + 28, passed ? 'Passed. Sticker on your cooler.' : `Beat ${theirs.toFixed(1)} to earn its sticker`, 6, passed ? INK_RED : INK_FAINT, { italic: true });

@@ -60,6 +60,7 @@ const TINY: Record<RegularId, { rows: string[]; pal: Record<string, number> }> =
 };
 
 type Size = { w: number; h: number };
+type Spot = Size & { x: number; y: number };
 const NOTE: Size = { w: 13, h: 12 }, PHOTO: Size = { w: 13, h: 15 };
 const sizeOf = (i: WallItem): Size => (i.kind === 'note' ? NOTE : i.kind === 'polaroid' ? PHOTO : { w: 13, h: TINY[i.id].rows.length });
 
@@ -91,6 +92,9 @@ function hang(c: Ctx, item: WallItem, x: number, y: number): void {
 function pin(c: Ctx, col: number, x: number, y: number): void {
   box(c, INK, x - 1, y, 4, 3, 0.55); box(c, col, x - 1, y - 1, 3, 3); box(c, 0xffffff, x - 1, y - 1, 1, 1, 0.8);
 }
+function hangAll(c: Ctx, items: WallItem[], spots: Spot[], pinned: boolean): void {
+  spots.forEach((s, i) => { hang(c, items[i], s.x, s.y); if (pinned) pin(c, REGULAR_COLORS[items[i].id], s.x + Math.floor(s.w / 2), s.y); });
+}
 
 const FRAME = 4, LEGS = 6;
 /** The grill's cork board. It fills up in rows, spread out while there is room, and still hangs with one card before the first gift. */
@@ -112,39 +116,59 @@ function paintBoard(c: Ctx, items: WallItem[], w: number, full: number): void {
     pin(c, 0xe0503c, x + 12, y + 1);
     return;
   }
-  const n = items.length, rows = n < 4 ? 1 : n < 9 ? 2 : n < 13 ? 3 : 4, ih = h - FRAME * 2, iw = w - FRAME * 2;
+  hangAll(c, items, boardSpots(items, w, full), true);
+}
+function boardSpots(items: WallItem[], w: number, full: number): Spot[] {
+  const n = items.length, rows = n < 4 ? 1 : n < 9 ? 2 : n < 13 ? 3 : 4, ih = full - LEGS - FRAME * 2, iw = w - FRAME * 2, out: Spot[] = [];
   for (let r = 0, k = 0; r < rows; r++) {
     const count = Math.ceil((n - k) / (rows - r));
     for (let i = 0; i < count; i++, k++) {
-      const it = items[k], s = sizeOf(it), loose = rows < 3 ? 1 : 0;
-      const x = Math.round(FRAME + (iw * (i + 0.5)) / count - s.w / 2), y = Math.round(FRAME + (ih * (r + 0.5)) / rows - s.h / 2) + (((k * 5) % 3) - 1) * loose * 2;
-      hang(c, it, x, y); pin(c, REGULAR_COLORS[it.id], x + Math.floor(s.w / 2), y);
+      const s = sizeOf(items[k]), loose = rows < 3 ? 1 : 0;
+      out.push({ ...s, x: Math.round(FRAME + (iw * (i + 0.5)) / count - s.w / 2), y: Math.round(FRAME + (ih * (r + 0.5)) / rows - s.h / 2) + (((k * 5) % 3) - 1) * loose * 2 });
     }
   }
+  return out;
 }
 
-/** Left edges of `n` slots side by side in the middle of `w`, no wider apart than `most`. */
-function slots(n: number, w: number, most: number): { x: number; w: number }[] {
+/** `n` slots side by side in the middle of `w`, no wider apart than `most`: the left edge of something `iw` wide in each. */
+function inSlots(n: number, w: number, most: number, iw: number): number[] {
   const sw = Math.min(most, Math.floor(w / n)), x0 = Math.floor((w - sw * n) / 2);
-  return Array.from({ length: n }, (_, i) => ({ x: x0 + i * sw, w: sw }));
+  return Array.from({ length: n }, (_, i) => x0 + i * sw + Math.floor((sw - iw) / 2));
 }
-/** The truck's magnets, straight on the steel. */
-function paintMagnets(c: Ctx, items: WallItem[], w: number, h: number): void {
-  slots(items.length, w, 30).forEach(({ x, w: sw }, i) => {
-    const it = items[i], s = sizeOf(it), px = x + Math.floor((sw - s.w) / 2), py = Math.floor((h - s.h) / 2) + (i % 2 ? 2 : -1);
-    hang(c, it, px, py); pin(c, REGULAR_COLORS[it.id], px + Math.floor(s.w / 2), py);
-  });
-}
+/** The truck's magnets hang straight on the steel. */
+const magnetSpots = (items: WallItem[], w: number, h: number): Spot[] => inSlots(items.length, w, 30, NOTE.w).map((x, i) => {
+  const s = sizeOf(items[i]);
+  return { ...s, x, y: Math.floor((h - s.h) / 2) + (i % 2 ? 2 : -1) };
+});
 /** The restaurant's frames: dark lacquer, a mat in the regular's color, and what they gave you. */
+const FRAME_W = 21;
+const frameSpots = (items: WallItem[], w: number, h: number): Spot[] => inSlots(items.length, w, 32, FRAME_W).map((x, i) => {
+  const s = sizeOf(items[i]);
+  return { ...s, x: x + (FRAME_W - s.w) / 2, y: Math.floor((h - 1 - s.h) / 2) };
+});
 function paintFrames(c: Ctx, items: WallItem[], w: number, h: number): void {
-  slots(items.length, w, 32).forEach(({ x, w: sw }, i) => {
-    const it = items[i], s = sizeOf(it), fw = 21, px = x + Math.floor((sw - fw) / 2), fh = h - 1;
+  const spots = frameSpots(items, w, h);
+  spots.forEach((s, i) => {
+    const fw = FRAME_W, px = s.x - (fw - s.w) / 2, fh = h - 1;
     box(c, SHADE, px + 1, 1, fw, fh, 0.6); box(c, 0x6e4424, px, 0, fw, fh); box(c, 0xf0c888, px, 0, fw, 1); box(c, 0xd8a868, px, 1, 1, fh - 2);
-    box(c, REGULAR_COLORS[it.id], px + 2, 2, fw - 4, fh - 4); box(c, 0x2a2230, px + 3, 3, fw - 6, fh - 6);
-    hang(c, it, px + Math.floor((fw - s.w) / 2), Math.floor((fh - s.h) / 2));
+    box(c, REGULAR_COLORS[items[i].id], px + 2, 2, fw - 4, fh - 4); box(c, 0x2a2230, px + 3, 3, fw - 6, fh - 6);
   });
+  hangAll(c, items, spots, false);
 }
-const PAINT: Record<WallPlace, (c: Ctx, items: WallItem[], w: number, h: number) => void> = { grill: paintBoard, truck: paintMagnets, sushi: paintFrames };
+const SPOTS: Record<WallPlace, (items: WallItem[], w: number, h: number) => Spot[]> = { grill: boardSpots, truck: magnetSpots, sushi: frameSpots };
+
+/** Where each item hangs, in world px from the wall's top left. */
+export function wallSpots(place: WallPlace, items: WallItem[]): Spot[] {
+  const { w, h } = WALL_AT[place], d = SPRITE_DENSITY;
+  return SPOTS[place](items, w * d, h * d).map((s) => ({ x: s.x / d, y: s.y / d, w: s.w / d, h: s.h / d }));
+}
+/** The item closest to a point on the wall, or 0 on an empty wall. */
+export function wallItemAt(place: WallPlace, items: WallItem[], x: number, y: number): number {
+  const off = wallSpots(place, items).map((s) => Math.hypot(s.x + s.w / 2 - x, s.y + s.h / 2 - y));
+  return Math.max(0, off.indexOf(Math.min(...off)));
+}
+
+const PAINT: Record<WallPlace, (c: Ctx, items: WallItem[], w: number, h: number) => void> = { grill: paintBoard, truck: (c, items, w, h) => hangAll(c, items, magnetSpots(items, w, h), true), sushi: paintFrames };
 
 /** The wall at `place`, 2 px per world px. Blank at the truck and the restaurant until the first gift. */
 export function wallCanvas(place: WallPlace, items: WallItem[]): HTMLCanvasElement {

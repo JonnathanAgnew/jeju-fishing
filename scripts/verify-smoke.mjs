@@ -946,7 +946,32 @@ async function regularsJourney({ page, scene, shot, click, url }) {
     await exact('Serve');
     if (i !== seat) break;
     await page.waitForFunction(() => globalThis.__state.regulars.sora.points === 19);
-    await page.waitForTimeout(1600);
+    // Every frame until the wall's news is up: do the bubble, the tips, the news and the wall keep clear of each other?
+    const covered = await page.evaluate(() => new Promise((done, fail) => {
+      const scene = globalThis.__game.scene.getScene('FoodTruck'), found = new Set(), late = Date.now() + 10000;
+      let tips = 0;
+      const look = () => {
+        const c = scene.game.canvas.getBoundingClientRect(), k = c.width / 480;
+        const boxes = ['.rb-card', '.wall-news:not([hidden])'].flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => [sel, el.getBoundingClientRect()]));
+        const wall = scene.wall.img;
+        boxes.push(['the wall', new DOMRect(c.x + wall.x * k, c.y + wall.y * k, wall.width * k, wall.height * k)]);
+        for (const o of scene.children.list) {
+          if (o.type !== 'Container' || o.depth !== 47 || o.alpha < 0.3) continue;
+          const b = o.getBounds();
+          boxes.push(['a tip', new DOMRect(c.x + b.x * k, c.y + b.y * k, b.width * k, b.height * k)]);
+          tips += 1;
+        }
+        boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => {
+          if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) found.add(`${a} over ${b}`);
+        }));
+        if (tips && document.querySelector('.wall-news:not([hidden])')) done([...found]);
+        else if (Date.now() > late) fail(new Error(`No tip (${tips}) or no news from the wall after a gift.`));
+        else requestAnimationFrame(look);
+      };
+      look();
+    }));
+    check(!covered.length, `Messages cover each other when a regular is served: ${covered.join(', ')}. FIX: tips go through RegularNight.tipX(), and .wall-news sits clear of WALL_AT in regularsUi.css.`);
+    await page.waitForTimeout(250);
     await shot('regular-served');
     await page.keyboard.press('n');
     await page.locator('.wall-reader').waitFor();
@@ -973,12 +998,17 @@ async function regularsJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => !document.querySelector('.rb-card'));
   await shot('regulars-wall');
   const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
-  await page.mouse.click(at.x + 124 * at.k, at.y + 88 * at.k);
+  await page.mouse.click(at.x + 112 * at.k, at.y + 79 * at.k);
   const first = await page.locator('.wr-stage').innerText();
   check(first.includes('A note from Captain Moon'), `Clicking the cork board opened ${JSON.stringify(first)}, expected Captain Moon's note.`);
   await page.keyboard.press('n');
   await page.waitForTimeout(250);
   await shot('regular-note');
+  await page.keyboard.press('Escape');
+  // The board has two rows of two: Moon's note and Sora's, then Sora's Polaroid and keepsake.
+  await page.mouse.click(at.x + 135 * at.k, at.y + 96 * at.k);
+  const kept = await page.locator('.wr-count').innerText();
+  check(kept === '4 of 4', `Clicking the keepsake on the cork board opened card ${kept}. ROOT CAUSE: the reader opens at the first card whatever was clicked. FIX: pass wallItemAt() to WallReader.show().`);
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('Escape');
@@ -991,7 +1021,7 @@ async function regularsJourney({ page, scene, shot, click, url }) {
 
 /** Spec 04: the shut box on Day 1, then on a finished save the open box, the crossing (quit partway and skipped), the cove and home. */
 async function boxJourney({ page, scene, shot, click, url }) {
-  const SECRET = /palawan|\bretire\b|20 feb 2020/i; // as in tests/secretWords.ts: Captain Moon is a retired ferry captain
+  const SECRET = /palawan|\bretire\b|retirement|20 feb 2020/i; // whole word: Captain Moon is a "Retired ferry captain"
   const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2?)$/.test(f)), holds = files.filter((f) => /\.(js|css)$/.test(f) && SECRET.test(readFileSync(`dist/assets/${f}`, 'utf8')));
   const named = files.filter((f) => /palawan|retire|cove|voyage|crossing|ending|tackle|polaroid/i.test(f));
   check(holds.length > 0, 'No built file holds the ending, so this check proves nothing. FIX: update SECRET to match the text in src/config/endingData.ts.');

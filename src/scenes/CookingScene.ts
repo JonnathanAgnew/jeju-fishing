@@ -339,7 +339,6 @@ export class CookingScene extends Phaser.Scene {
       opened: () => { this.paint = null; this.ui?.setPrepping(true); },
       closed: () => this.ui?.setPrepping(false),
       hung: () => this.set3d?.sync(),
-      flash: (msg) => this.flash(msg, 'good', 3200),
       popTip: (tip, key) => this.popTip(this.tipX, tip, key, 106),
     });
 
@@ -538,10 +537,11 @@ export class CookingScene extends Phaser.Scene {
       onComplete: () => {
         plate.destroy();
         this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus });
+        this.tipX = tx;
+        const ranks = this.regulars!.served(seat, extra, !!juice || !!reef); // first, so the tips keep clear of what they say
         if (reef) this.popTip(tx, garnish, netKey(reef), juice ? 126 : 106);
         if (juice) this.popTip(tx, juice, ensureJuiceIcon(this, this.jug!.fruit), 106);
-        this.tipX = tx;
-        showAwards(this, [...awards, ...this.regulars!.served(seat, extra, !!juice || !!reef)]);
+        showAwards(this, [...awards, ...ranks]);
       },
     });
   }
@@ -614,7 +614,7 @@ export class CookingScene extends Phaser.Scene {
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;
-    const pop = this.add.container(Math.round(x - w / 2), y).setDepth(47); // on the counter, in front of the guest
+    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47); // on the counter, in front of the guest
     const bg = this.add.graphics();
     glassPanel(bg, -6, -9, w + 13, 18, { tone: 'night', radius: 9, alpha: 1.2 });
     pop.add([bg, icon, label]);

@@ -2,17 +2,18 @@
 // reader. The rules are in systems/Regulars.ts; the scene says when a guest sits down and when a plate lands.
 import type Phaser from 'phaser';
 import { fishTexture } from '../../config/fishData';
-import { REGULAR_VISITS, regularById, WALL_ITEMS, type RegularId, type WallItem } from '../../config/regularsData';
+import { REGULAR_VISITS, regularById, type RegularId, type WallItem } from '../../config/regularsData';
 import { REGULAR_WORDS } from '../../config/regularsText';
 import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { trendingTonight } from '../../systems/Gazette';
 import type { Award } from '../../systems/JournalSystem';
 import { arrivalLine, rankAward, rankName, rankOf, wallOf, type Visit } from '../../systems/Regulars';
-import { RegularBubble, WallReader, type WallCard } from '../dom/regularsUi';
+import { RegularBubble, WallNews, WallReader, type WallCard } from '../dom/regularsUi';
 import { mountSceneUi } from '../dom/UiOverlay';
+import { besideBubble, type Seat } from './bubbleSpot';
 import { keepsakeCanvas, polaroidCanvas, portraitCanvas, regularTexture } from './regularArt';
-import { WALL_AT, wallTexture, type WallPlace } from './wallArt';
+import { WALL_AT, wallItemAt, wallTexture, type WallPlace } from './wallArt';
 
 const WALL_DEPTH: Record<WallPlace, number> = { grill: -10, truck: 4.5, sushi: 4.5 };
 /** A second flat tip waits this long, so the first can be read. */
@@ -60,29 +61,34 @@ export interface RegularHost {
   closed(): void;
   /** Something new hangs on the wall. */
   hung(): void;
-  flash(msg: string): void;
   popTip(tip: number, key: string): void;
 }
 
 export class RegularNight {
   private readonly bubble: RegularBubble;
+  private readonly news: WallNews;
   private readonly reader: WallReader;
   private guitar: Phaser.Time.TimerEvent | null = null;
 
-  constructor(private readonly scene: Phaser.Scene, place: WallPlace, private readonly wall: WallView, private readonly host: RegularHost) {
+  constructor(private readonly scene: Phaser.Scene, private readonly place: WallPlace, private readonly wall: WallView, private readonly host: RegularHost) {
     const layer = mountSceneUi(scene, 'ember', 'regulars-ui');
     this.bubble = new RegularBubble(layer);
+    this.news = new WallNews(layer, place);
     this.reader = new WallReader(layer, host);
     const { x, y, w, h } = WALL_AT[place];
-    scene.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.read());
-    scene.events.once('shutdown', () => this.bubble.hide());
+    scene.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', (_: Phaser.Input.Pointer, atX: number, atY: number) => this.read(atX, atY));
+    scene.events.once('shutdown', () => { this.bubble.hide(); this.news.hide(); });
   }
 
   /** The reader is up, and the kitchen waits. */
   get reading(): boolean { return this.reader.open; }
 
-  private read(): void {
-    if (!this.reading && this.host.free()) { audio.click(); this.reader.show(wallOf(state).map(cardFor)); }
+  /** Opens the item at a point on the wall, or the first one. */
+  private read(x?: number, y?: number): void {
+    if (this.reading || !this.host.free()) return;
+    const items = wallOf(state);
+    audio.click();
+    this.reader.show(items.map(cardFor), x === undefined || y === undefined ? 0 : wallItemAt(this.place, items, x, y));
   }
 
   /** Takes a KeyboardEvent.code. True when the kitchen should ignore it. */
@@ -96,13 +102,16 @@ export class RegularNight {
 
   private say(seat: number, id: RegularId, text: string, ms?: number): void {
     this.bubble.say({
-      seat: seat as 0 | 1 | 2, name: regularById(id).name, portrait: portraitCanvas(id).toDataURL(), text, rank: rankName(rankOf(state.regulars[id]?.points ?? 0)), ms,
+      seat: seat as Seat, name: regularById(id).name, portrait: portraitCanvas(id).toDataURL(), text, rank: rankName(rankOf(state.regulars[id]?.points ?? 0)), ms,
     });
   }
 
   arrived(seat: number, id: RegularId | undefined): void {
     if (id) this.say(seat, id, arrivalLine(state, id));
   }
+
+  /** Where a tip `w` wide pops up for a guest at `x`: beside the speech bubble, never under it. */
+  tipX(x: number, w: number): number { return besideBubble(this.bubble.seat, x, w); }
 
   /** The plate has landed. With `wait`, a tip the scene shows itself goes first. Returns the toast for a new rank. */
   served(seat: number, plate: { trending: number; regular: number; visit: (Visit & { says: string }) | null }, wait = false): Award[] {
@@ -113,10 +122,10 @@ export class RegularNight {
     if (!visit) return [];
     this.say(seat, visit.id, visit.says, 4500);
     if (visit.id === REGULAR_VISITS.lastGuest) this.play();
-    if (WALL_ITEMS.some((w) => w.rank === visit.rankUp)) {
+    if (visit.hung.length) {
       this.wall.refresh();
       this.host.hung();
-      this.host.flash('Something new hangs on your wall. Press N to read it.');
+      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => this.news.show('Something new hangs on your wall. Press N to read it.'));
     }
     return rankAward(visit);
   }
@@ -127,5 +136,5 @@ export class RegularNight {
     this.guitar ??= this.scene.time.addEvent({ delay: BEAT_MS, loop: true, callback: () => { const hz = TUNE[beat++ % TUNE.length]; if (hz) audio.pluck(hz); } });
   }
 
-  close(): void { this.reader.close(); this.bubble.hide(); this.guitar?.remove(); }
+  close(): void { this.reader.close(); this.bubble.hide(); this.news.hide(); this.guitar?.remove(); }
 }
