@@ -213,9 +213,11 @@ const TABLE = {
   },
   'sushi.counter': {
     title: 'Sushi: the counter', scenes: ['Sushi'], actions: [
-      ...GUESTS, act('seat', 'Pick a seat', { keys: SEAT_KEYS, keyText: '1-3', indexed: true, alias: 'guestNext' }), act('nextDish', 'Next dish on a platter', { keys: ['KeyQ'], alias: 'guestNext' }),
+      // No arrows here: with the keyboard they always belong to the board and the tray.
+      act('guestPrev', 'Pick a guest or a dish', { mouse: 'Click it', pad: ['Left'], row: 'Pick a guest or a dish' }), act('guestNext', 'Pick a guest or a dish', { mouse: 'Click it', pad: ['Right'], row: 'Pick a guest or a dish' }),
+      act('seat', 'Pick a seat', { keys: SEAT_KEYS, keyText: '1-3', indexed: true, alias: 'guestNext' }), act('nextDish', 'Next dish on a platter', { keys: ['KeyQ'], alias: 'guestNext' }),
       act('start', 'Start their plate', { keys: ['Space'], mouse: 'Click the guest', pad: ['A'] }), act('serve', 'Serve', { keys: ['Enter'], pad: ['RT'] }),
-      act('bar', 'The bar', { keys: ['KeyD'], pad: ['View'] }), WALL, PAUSE, CLOSE_UP, ...CAT,
+      act('bar', 'The bar', { keys: ['KeyD'], pad: ['View'] }), act('trophies', 'Look at the Trophy Wall', { mouse: 'Click a frame', pad: ['Up'] }), WALL, PAUSE, CLOSE_UP, ...CAT,
     ],
   },
   'sushi.slice': {
@@ -223,7 +225,7 @@ const TABLE = {
       stick('Move the knife'), act('left', 'Knife left', { keys: ['ArrowLeft'], pad: ['Left'], row: 'Move the knife' }), act('right', 'Knife right', { keys: ['ArrowRight'], pad: ['Right'], row: 'Move the knife' }),
       act('tilt', 'Turn the knife', { mouse: 'Slant the stroke', pad: ['R'], row: 'Turn the knife' }), act('tiltUp', 'Turn the knife', { keys: ['ArrowUp'], pad: ['Up'], row: 'Turn the knife' }), act('tiltDown', 'Turn the knife', { keys: ['ArrowDown'], pad: ['Down'], row: 'Turn the knife' }),
       act('cut', 'Cut', { keys: ['Space'], mouse: 'Drag along the line', pad: ['RT'] }), act('wipe', 'Wipe the board', { keys: ['KeyF'], pad: ['X'] }),
-      act('done', 'Done', { mouse: 'Click a guest', pad: ['A', 'B'] }), act('seat', 'Pick a seat', { keys: SEAT_KEYS, keyText: '1-3', indexed: true, alias: 'done' }),
+      act('serve', 'Serve', { keys: ['Enter'], alias: 'done' }), act('done', 'Done', { mouse: 'Click a guest', pad: ['A', 'B'] }), act('seat', 'Pick a seat', { keys: SEAT_KEYS, keyText: '1-3', indexed: true, alias: 'done' }),
       act('nextDish', 'Next dish on a platter', { keys: ['KeyQ'], alias: 'done' }), act('bar', 'The bar', { keys: ['KeyD'], pad: ['View'] }), act('laser', 'Laser pointer on or off', { keys: ['KeyV'], alias: 'done' }),
       act('wall', 'Read your wall', { keys: ['KeyN'], alias: 'done' }), PAUSE,
     ],
@@ -232,16 +234,16 @@ const TABLE = {
     title: 'Sushi: assembling', scenes: ['Sushi'], actions: [
       act('partPrev', 'Pick a part', { keys: ['ArrowLeft'], pad: ['Left'], row: 'Pick a part' }), act('partNext', 'Pick a part', { keys: ['ArrowRight'], pad: ['Right'], row: 'Pick a part' }),
       act('part', 'Add it', { keys: ['Space'], mouse: 'Click it', pad: ['A'] }), act('finishPrev', 'Finish', { mouse: 'Click a finish', pad: ['LB'], row: 'Finish' }), act('finishNext', 'Finish', { mouse: 'Click a finish', pad: ['RB'], row: 'Finish' }),
-      act('serve', 'Serve', { keys: ['Enter'], pad: ['RT'] }), act('back', 'Back to the guests', { mouse: 'Click a guest', pad: ['B'] }),
+      act('wipe', 'Wipe the board', { keys: ['KeyF'], pad: ['X'] }), act('serve', 'Serve', { keys: ['Enter'], pad: ['RT'] }), act('back', 'Back to the guests', { mouse: 'Click a guest', pad: ['B'] }),
       act('seat', 'Pick a seat', { keys: SEAT_KEYS, keyText: '1-3', indexed: true, alias: 'back' }), act('nextDish', 'Next dish on a platter', { keys: ['KeyQ'], alias: 'back' }),
       act('bar', 'The bar', { keys: ['KeyD'], pad: ['View'] }), act('laser', 'Laser pointer on or off', { keys: ['KeyV'], alias: 'back' }), act('wall', 'Read your wall', { keys: ['KeyN'], alias: 'back' }), PAUSE,
     ],
   },
   'sushi.bar': {
     title: 'Full Bar', scenes: ['Sushi'], actions: [
-      act('pour', 'Hold to pour', { keys: ['Space'], mouse: 'Hold Pour', pad: ['RT'] }), act('shake', 'Shake', { mouse: 'Click Shake', pad: ['X'] }), act('stir', 'Stir', { mouse: 'Click Stir', pad: ['Y'] }),
+      act('pour', 'Hold to pour', { keys: ['Space', 'Enter'], mouse: 'Hold Pour', pad: ['RT'] }), act('shake', 'Shake', { mouse: 'Click Shake', pad: ['X'] }), act('stir', 'Stir', { mouse: 'Click Stir', pad: ['Y'] }),
       act('garnishPrev', 'Pick the garnish', { mouse: 'Click a garnish', pad: ['LB'], row: 'Pick the garnish' }), act('garnishNext', 'Pick the garnish', { mouse: 'Click a garnish', pad: ['RB'], row: 'Pick the garnish' }),
-      act('hand', 'Add it, or hand it over', { mouse: 'Click', keyText: 'Enter', pad: ['A'] }), act('back', 'Back to the counter', { keys: ['Escape'], pad: ['B', 'View'] }),
+      act('hand', 'Add it, or hand it over', { mouse: 'Click a garnish, then Done', pad: ['A'] }), act('back', 'Back to the counter', { keys: ['Escape'], pad: ['B', 'View'] }),
     ],
   },
 

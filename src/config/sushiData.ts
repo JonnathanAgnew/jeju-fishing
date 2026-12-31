@@ -41,6 +41,8 @@ export const SLICE = {
 
 /** The knife on the keyboard: a tap moves it one step, and an arrow held for `holdDelay` seconds moves or tilts it at these speeds. */
 export const KNIFE = { pxPerSec: 70, degPerSec: 40, stepPx: 1, stepDeg: 1, maxTilt: 40, holdDelay: 0.2 };
+/** The knife on a gamepad's sticks: its speed at full tilt. A light push is slower still, for landing on the line. */
+export const KNIFE_STICK = { pxPerSec: 110, degPerSec: 60 };
 
 export const STYLES = ['Nigiri', 'Maki', 'Sashimi'] as const;
 export type SushiStyle = (typeof STYLES)[number];

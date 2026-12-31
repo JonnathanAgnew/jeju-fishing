@@ -10,7 +10,8 @@ import Phaser from 'phaser';
 import { AUTO_END_NIGHT_DELAY, MAX_SEATED_CUSTOMERS, SERVE_FLY_MS, STREAK_BONUS_PER_PLATE } from '../config/cookingData';
 import { fishTexture, speciesById } from '../config/fishData';
 import { GLASS, RENDER_ZOOM } from '../config/gameConfig';
-import { CUT_DEFS, FILLET, FINISH_COLORS, KNIFE, SLICE, SMALL_PLATE, STYLE_PARTS, type Finish, type SushiPart, type SushiStyle } from '../config/sushiData';
+import { CUT_DEFS, FILLET, FINISH_COLORS, FINISHES, KNIFE, KNIFE_STICK, SLICE, SMALL_PLATE, STYLE_PARTS, type Finish, type SushiPart, type SushiStyle } from '../config/sushiData';
+import type { ActionId, StepId } from '../config/controlsData';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { drinkById, type DrinkOrder } from '../systems/Bar';
@@ -20,11 +21,12 @@ import { wallOf } from '../systems/Regulars';
 import { SushiNight, guideLines, orderText, slashFrom, slashX, type Point, type ServedSushi, type Slash, type SushiOrder } from '../systems/SushiCounter';
 import { FESTIVAL_HINT, festivalNight, platterView, type FestivalNight } from '../ui/festival/festivalNight';
 import { showAwards } from '../ui/milestonePopup';
+import { device, onAction, padStick, rumble, setSteps, type ActionEvent } from '../ui/actions';
 import { PauseMenu } from '../ui/PauseMenu';
 import { asHud } from '../ui/hud';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { WALL_AT } from '../ui/regulars/wallArt';
-import { glassPanel, goTo, money, onKey, onKeyUp, text, type TextOpts } from '../ui/widgets';
+import { glassPanel, goTo, money, text, type TextOpts } from '../ui/widgets';
 import { drinkIcon } from '../ui/sushi/barArt';
 import { SushiCounterArt } from '../ui/sushi/counterArt';
 import { BAR_AT, BOARD, GUEST_FEET_Y, HUD_Y, PLATE, SEAT_X, SHELF, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
@@ -77,8 +79,10 @@ export class SushiScene extends Phaser.Scene {
   /** The mouse over the board, or null while the arrows have the knife. */
   private hover: Point | null = null;
   private aim: Slash = { at: 0, tilt: 0 };
-  /** Arrow keys held, with the seconds each has been down. */
-  private held = new Map<string, number>();
+  /** The knife's keys held, with the seconds each has been down. */
+  private held = new Map<ActionId, number>();
+  /** The gamepad's player is at the picked plate, slicing or building, and not choosing among the guests. */
+  private atPlate = false;
   private icons = new Map<string, string>();
   private coinFx!: Phaser.GameObjects.Particles.ParticleEmitter;
   private art: SushiCounterArt | null = null;
@@ -116,6 +120,7 @@ export class SushiScene extends Phaser.Scene {
     this.hover = null;
     this.aim = { at: FILLET.x + FILLET.w / 2, tilt: 0 };
     this.held.clear();
+    this.atPlate = false;
     this.icons.clear();
     this.art = null;
     this.flatArt = [];
@@ -146,13 +151,12 @@ export class SushiScene extends Phaser.Scene {
     if (!this.night.total) {
       this.makeCat();
       this.attach3d();
+      setSteps(this, () => (this.finished ? null : 'night.closed'));
       const closed = mountSushiEmptyNight(this, () => this.finish()), button = closed.querySelector('button')!;
       this.trophies = new TrophyWallOverlay(this, this.mounts, {
         canOpen: () => !this.busy(),
         shown: (on) => { closed.classList.toggle('is-busy', on); closed.toggleAttribute('inert', on); if (!on) button.focus({ preventScroll: true }); },
       });
-      // onKey() stops Space, so a focused button is pressed here.
-      onKey(this, (e) => { if (!this.trophies!.key(e.code) && e.code === 'Space' && document.activeElement === button) button.click(); });
       return;
     }
     this.lit = true;
@@ -305,29 +309,55 @@ export class SushiScene extends Phaser.Scene {
       popTip: (tip, key) => this.popTip(this.tipX, tip, key, 104),
     });
 
-    onKey(this, (e) => {
-      if (this.regulars?.reading) { this.regulars.key(e.code); return; }
-      if (this.bar?.open) { this.bar.key(e.code, true); return; }
-      if (this.trophies!.key(e.code)) return;
-      if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
-      if (this.busy() || this.ending) return;
-      const focused = this.ui!.focused;
-      switch (e.code) {
-        case 'Digit1': case 'Digit2': case 'Digit3': this.select(Number(e.code.slice(-1)) - 1); break;
-        case 'ArrowLeft': case 'ArrowRight': case 'ArrowUp': case 'ArrowDown': this.arrow(e); break;
-        // A button with the focus takes Space and Enter for itself. onKey() stops Space, so it is pressed here.
-        case 'Space': if (focused) focused.click(); else this.chop(); break;
-        case 'Enter': if (!focused) this.serve(); break;
-        case 'KeyQ': this.nextDish(); break;
-        case 'KeyF': this.wipe(); break;
-        case 'KeyD': this.openBar(); break;
-        case 'KeyN': this.regulars!.key(e.code); break;
+    setSteps(this, () => this.controls());
+    onAction(this, (e) => this.act(e));
+  }
+
+  /**
+   * Which controls are live. The keyboard and mouse have the whole counter at hand, so only the plate decides. The gamepad picks a
+   * guest first, then goes to their plate.
+   */
+  private controls(): StepId | null {
+    if (this.finished) return null;
+    if (this.bar?.open) return 'sushi.bar';
+    if (this.seat() < 0 || this.choosing()) return 'sushi.counter';
+    return this.night.step(this.selected) === 'slice' ? 'sushi.slice' : 'sushi.build';
+  }
+
+  /** The gamepad is among the guests. A small plate has nothing to make, so it never leaves them. */
+  private choosing(): boolean { return device.now === 'pad' && (!this.atPlate || !this.sushi(this.seat())); }
+
+  private act(e: ActionEvent): void {
+    if (this.bar?.open) { this.bar.act(e); return; }
+    if (!e.down) { this.held.delete(e.id); return; }
+    if (e.id === 'pause') { this.pause?.toggle(); return; }
+    if (e.id === 'closeUp') { if (!this.busy()) this.finish(); return; }
+    if (this.busy() || this.ending) return;
+    const pad = e.device === 'pad', focused = pad ? null : this.ui!.focused ?? this.trophies!.focused;
+    switch (e.id) {
+      case 'seat': this.select(e.index); break;
+      case 'guestPrev': this.nextGuest(-1); break;
+      case 'guestNext': this.nextGuest(1); break;
+      case 'left': case 'right': case 'tiltUp': case 'tiltDown': e.prevent(); this.arrow(e.id); break;
+      case 'partPrev': case 'partNext': {
+        const dir = e.id === 'partPrev' ? -1 : 1;
+        e.prevent();
+        if (pad) this.ui!.moveChoice(dir); else this.ui!.moveFocus(dir);
+        break;
       }
-    });
-    onKeyUp(this, (e) => {
-      if (this.bar?.open) this.bar.key(e.code, false);
-      this.held.delete(e.code);
-    });
+      // A button with the focus takes Space and Enter for itself. Space never reaches it, so it is pressed here.
+      case 'start': if (pad) this.startPlate(); else focused?.click(); break;
+      case 'cut': if (focused) focused.click(); else this.chop(); break;
+      case 'part': (pad ? this.ui!.focused : focused)?.click(); break;
+      case 'serve': if (!focused) this.serve(); break;
+      case 'finishPrev': this.nextFinish(-1); break;
+      case 'finishNext': this.nextFinish(1); break;
+      case 'done': case 'back': this.leavePlate(); break;
+      case 'nextDish': this.nextDish(); break;
+      case 'wipe': this.wipe(); break;
+      case 'bar': this.openBar(); break;
+      case 'trophies': this.trophies!.view(); break;
+    }
   }
 
   // ---------- guests ----------
@@ -370,9 +400,39 @@ export class SushiScene extends Phaser.Scene {
     if (next !== undefined) this.pickDish(seat, next);
   }
 
+  /** With a gamepad: the guest beside the picked one, where each dish still to make on a platter counts as one. */
+  private nextGuest(dir: number): void {
+    const stops = this.night.seats.flatMap((g, seat): { seat: number; dish: number }[] => (!g ? [] : g.platter
+      ? g.platter.dishes.flatMap((d, dish) => (d.acc === null ? [{ seat, dish }] : [])) : [{ seat, dish: -1 }]));
+    if (!stops.length) return;
+    const on = this.seat(), dish = on < 0 ? -1 : this.night.seats[on]!.platter?.current ?? -1;
+    const at = stops.findIndex((s) => s.seat === on && s.dish === dish), to = stops[at < 0 ? 0 : (at + dir + stops.length) % stops.length];
+    if (to.dish < 0) this.select(to.seat); else this.pickDish(to.seat, to.dish);
+  }
+
+  /** With a gamepad: from the guests to the picked one's plate. */
+  private startPlate(): void {
+    const seat = this.seat();
+    if (seat < 0) return;
+    if (!this.sushi(seat)) { this.flash(this.night.ready(seat) ? 'Small fish go out as they are' : this.missing(seat), 'info'); return; }
+    audio.click();
+    this.hover = null;
+    // The right stick is about to turn the knife, so it can't keep the laser dot too.
+    this.ui!.catHost.querySelector<HTMLButtonElement>('[aria-label="Laser pointer"][aria-pressed="true"]')?.click();
+    this.atPlate = true;
+  }
+
+  private leavePlate(): void {
+    if (this.stroke) return;
+    audio.click();
+    this.held.clear();
+    this.atPlate = false;
+  }
+
   /** Work on seat i, with the keyboard's knife back in the middle. */
   private pick(i: number): void {
     this.selected = i;
+    this.atPlate = false;
     this.aim = { at: FILLET.x + FILLET.w / 2, tilt: 0 };
     this.held.clear();
   }
@@ -392,26 +452,22 @@ export class SushiScene extends Phaser.Scene {
   }
 
   // ---------- slicing ----------
-  private arrow(e: KeyboardEvent): void {
-    e.preventDefault();
-    if (this.night.step(this.selected) !== 'slice') {
-      if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') this.ui!.moveFocus(e.code === 'ArrowLeft' ? -1 : 1);
-      return;
-    }
+  private arrow(id: ActionId): void {
     if (this.stroke) return;
     this.hover = null;
-    this.held.set(e.code, 0);
-    this.nudge(e.code, KNIFE.stepPx, KNIFE.stepDeg);
+    this.held.set(id, 0);
+    this.step(id, KNIFE.stepPx, KNIFE.stepDeg);
   }
 
-  private nudge(code: string, px: number, deg: number): void {
+  /** Move the knife the way one key points. */
+  private step(id: ActionId, px: number, deg: number): void {
+    this.nudge(id === 'left' ? -px : id === 'right' ? px : 0, id === 'tiltUp' ? deg : id === 'tiltDown' ? -deg : 0);
+  }
+
+  private nudge(px: number, deg: number): void {
     const { aim } = this;
-    if (code === 'ArrowLeft') aim.at -= px;
-    else if (code === 'ArrowRight') aim.at += px;
-    else if (code === 'ArrowUp') aim.tilt += deg;
-    else aim.tilt -= deg;
-    aim.at = Phaser.Math.Clamp(aim.at, FILLET.x, FILLET.x + FILLET.w);
-    aim.tilt = Phaser.Math.Clamp(aim.tilt, -KNIFE.maxTilt, KNIFE.maxTilt);
+    aim.at = Phaser.Math.Clamp(aim.at + px, FILLET.x, FILLET.x + FILLET.w);
+    aim.tilt = Phaser.Math.Clamp(aim.tilt + deg, -KNIFE.maxTilt, KNIFE.maxTilt);
   }
 
   private chop(): void {
@@ -420,7 +476,7 @@ export class SushiScene extends Phaser.Scene {
     this.knife.aim(this.aim, FILLET_MID);
     this.knife.chop();
     // A copy: the slice keeps the line it was cut on while the knife moves away.
-    if (this.cut({ ...this.aim }) && this.night.step(this.selected) === 'build') { this.updateUi(); this.ui!.focusNext(); }
+    if (this.cut({ ...this.aim }) && this.night.step(this.selected) === 'build') { this.updateUi(); this.toNext(); }
   }
 
   private cut(slash: Slash | null): boolean {
@@ -440,6 +496,15 @@ export class SushiScene extends Phaser.Scene {
     this.tweens.add({ targets: pop, y: pop.y - 9, duration: 700, ease: 'Sine.easeOut' });
     this.tweens.add({ targets: pop, alpha: 0, duration: 250, delay: 550, onComplete: () => pop.destroy() });
     return true;
+  }
+
+  /** The sticks move and turn the knife while they are pushed. */
+  private stickKnife(dt: number): void {
+    if (this.stroke) return;
+    const x = padStick(this, 'L').x, turn = padStick(this, 'R').x;
+    if (!x && !turn) return;
+    this.hover = null;
+    this.nudge(x * Math.abs(x) * KNIFE_STICK.pxPerSec * dt, turn * Math.abs(turn) * KNIFE_STICK.degPerSec * dt);
   }
 
   private wipe(): void {
@@ -491,6 +556,15 @@ export class SushiScene extends Phaser.Scene {
     this.handOn();
   }
 
+  /** The gamepad's shoulder buttons walk through the finishes, brushing each one on. */
+  private nextFinish(dir: number): void {
+    const seat = this.seat();
+    if (this.busy() || seat < 0) return;
+    if (this.night.step(seat) === 'build') { this.flash(this.missing(seat), 'info'); return; }
+    const { finish } = this.night.plates[seat], n = FINISHES.length, at = finish ? FINISHES.indexOf(finish) : dir > 0 ? -1 : n;
+    this.brush(FINISHES[(at + dir + n) % n]);
+  }
+
   /** The plate settles on the shelf. */
   private bump(seat: number): void {
     const { root } = this.plates[seat];
@@ -498,11 +572,20 @@ export class SushiScene extends Phaser.Scene {
     this.tweens.add({ targets: root, y: { from: PLATE.y - 3, to: PLATE.y }, duration: 160, ease: 'Bounce.easeOut' });
   }
 
-  /** On the keyboard, move on to the next thing to press. */
+  /** Without the mouse, move on to the next thing to press. */
   private handOn(): void {
     if (!this.ui!.focused) return;
     this.updateUi();
-    this.ui!.focusNext();
+    this.toNext();
+  }
+
+  /** The keyboard's focus also goes to Serve and the drink. The gamepad has buttons for those. */
+  private toNext(): void { if (device.now === 'pad') this.ui!.focusChoice(true); else this.ui!.focusNext(); }
+
+  /** While building, the gamepad's ring is always on something to add, and nowhere else is there a ring. */
+  private keepRing(): void {
+    if (device.now !== 'pad' || this.busy()) return;
+    if (this.controls() === 'sushi.build') this.ui!.focusChoice(); else this.ui!.focused?.blur();
   }
 
   // ---------- the bar ----------
@@ -618,6 +701,7 @@ export class SushiScene extends Phaser.Scene {
   /** "Perfect!" stamp slams onto the screen with a coin burst from the guest. */
   private perfectStamp(x: number, y: number): void {
     audio.perfect();
+    rumble('perfect');
     this.coinFx.explode(16, x, y);
     // `scale: 3` is the font size, so the slam tweens object scale 2 -> 1.
     const label = inked(this, 0, 0, 'Perfect!', { scale: 3, color: GLASS.navy, origin: [0.5, 0.5], shadow: false, bold: true });
@@ -663,13 +747,15 @@ export class SushiScene extends Phaser.Scene {
     if (frozen || this.regulars?.reading) { this.stroke = null; this.held.clear(); return; }
     this.night.update(dt);
     if (this.bar?.open) this.bar.update(dt);
-    for (const [code, t] of this.held) {
-      this.held.set(code, t + dt);
-      if (t >= KNIFE.holdDelay) this.nudge(code, KNIFE.pxPerSec * dt, KNIFE.degPerSec * dt);
+    this.stickKnife(dt);
+    for (const [id, t] of this.held) {
+      this.held.set(id, t + dt);
+      if (t >= KNIFE.holdDelay) this.step(id, KNIFE.pxPerSec * dt, KNIFE.degPerSec * dt);
     }
     this.drawCounter();
     this.drawKnife(dt);
     this.updateUi();
+    this.keepRing();
     // Everyone has been served: wrap up the night.
     if (this.night.done && !this.ending) {
       this.ending = true;
@@ -709,7 +795,7 @@ export class SushiScene extends Phaser.Scene {
     const seat = this.seat(), o = this.sushi(seat), slicing = this.night.step(seat) === 'slice';
     if (!slicing) this.stroke = null;
     let aim: Slash | null = null, tip = FILLET.y - 2;
-    if (slicing && !this.bar?.open && !this.trophies?.open) {
+    if (slicing && !this.bar?.open && !this.trophies?.open && !this.choosing()) {
       aim = this.aim;
       if (this.hover) { aim = this.pointerAim(this.hover); tip = this.hover.y; }
     }
@@ -792,18 +878,19 @@ export class SushiScene extends Phaser.Scene {
 
   private trayView(): SushiTrayView {
     const seat = this.seat(), { night } = this, o = this.sushi(seat);
-    const view: SushiTrayView = { mode: 'none', say: '', cuts: [], tilt: 0, canWipe: null, style: null, laid: [], species: '', finish: null, drink: 'none', ready: false };
+    const view: SushiTrayView = { mode: 'none', say: '', pad: null, counter: this.choosing() ? { start: null } : null, cuts: [], tilt: 0, canWipe: null, style: null, laid: [], species: '', finish: null, drink: 'none', ready: false };
     if (seat < 0) return { ...view, say: night.done ? 'That was the last plate' : 'The next guest is on their way' };
     const p = night.plates[seat], mix = night.drinks[seat], step = night.step(seat)!;
     view.drink = !mix ? 'none' : mix.done ? 'done' : 'todo';
     view.ready = step === 'serve';
     const toServe = step === 'drink' && mix ? `Now the ${drinkById(mix.order.id).name}` : 'Ready to serve';
     if (!o) return { ...view, mode: 'small', say: `Small fish go out as they are. ${toServe}` };
+    if (view.counter) view.counter.start = p.style || p.slices.some(Boolean) ? 'Back to their plate' : 'Start their plate';
     Object.assign(view, { style: p.style, laid: this.laid(seat), species: o.fish.species, finish: p.finish });
     if (step === 'slice') {
-      return { ...view, mode: 'slice', say: 'Drag along each guide line, or use the arrow keys and Space', cuts: p.slices.map((s) => s && s.score >= SLICE.perfect), tilt: CUT_DEFS[o.cut].tilt, canWipe: this.night.canWipe(seat) };
+      return { ...view, mode: 'slice', pad: 'slice', say: 'Drag along each guide line, or use the arrow keys and Space', cuts: p.slices.map((s) => s && s.score >= SLICE.perfect), tilt: CUT_DEFS[o.cut].tilt, canWipe: this.night.canWipe(seat) };
     }
-    if (step === 'build') return { ...view, mode: 'build', say: p.style ? 'Add the parts in order' : 'Pick the style', canWipe: this.night.canWipe(seat) };
-    return { ...view, mode: 'finish', say: step === 'finish' ? 'Brush on a finish' : toServe };
+    if (step === 'build') return { ...view, mode: 'build', pad: 'build', say: p.style ? 'Add the parts in order' : 'Pick the style', canWipe: this.night.canWipe(seat) };
+    return { ...view, mode: 'finish', pad: step === 'finish' ? 'finish' : null, say: step === 'finish' ? 'Brush on a finish' : toServe };
   }
 }

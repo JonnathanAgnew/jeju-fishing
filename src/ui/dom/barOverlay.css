@@ -58,7 +58,10 @@
 .bar-ui .bar-pour__text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.2; }
 .bar-ui .bar-pour__text b { font: 700 1.3em/1.15 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; }
 .bar-ui .bar-pour__text span { font-size: 0.84em; }
-.bar-ui .bar-pour kbd { margin-left: auto; }
+.bar-ui .bar-pour .prompt { margin-left: auto; }
+/* Only the gamepad has a button for these, so the picture hangs beside the word and leaves it centered. */
+.bar-ui .bar-mix, .bar-ui .bar-done__btn { position: relative; }
+.bar-ui .bar-mix .prompt, .bar-ui .bar-done__btn .prompt { position: absolute; right: 0.6em; }
 .bar-ui .bar-pour.is-held { transform: translateY(2px); filter: brightness(0.93); }
 .bar-ui .bar-mixes { display: flex; gap: 0.6em; }
 .bar-ui .bar-mix { flex: 1; font-size: 1.2em; }
