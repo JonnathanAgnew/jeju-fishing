@@ -2,7 +2,7 @@
 // sea fog with a rival boat out) -> Cooler -> Beach Grill on a v6 save. On a v8 save it buys the Food Truck and its
 // Smoothie Station, bakes a Golden Batch and serves a Po'Boy. On v10 saves it visits the crab pots, the cat customizer
 // and the Casting Derby, and checks favorite fish and the grill's order tickets at every UI Scale. On a v11 save it buys the
-// Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
+// Pier Sunset Restaurant and its Full Bar, then looks over the trophy wall, slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
@@ -779,6 +779,41 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await shot('photo-album');
 }
 
+/** Spec 09: two Legendaries and two bare boards on the restaurant's wall, each up close, by mouse and by keyboard. */
+async function trophyWall({ page, shot }) {
+  const spots = page.locator('.trophy-spot'), card = page.locator('.trophy-card');
+  const night = () => page.evaluate(() => { const s = globalThis.__game.scene.getScene('Sushi'); return JSON.stringify([s.selected, s.night.plates, s.pause.paused, globalThis.__state.served.length]); });
+  const before = await night();
+  await page.mouse.move(640, 640);
+  await shot('trophy-wall');
+  const WANT = [['Goliath Grouper', '210 kg', 'Before the wall'], ['Bare board'], ['Bare board'], ['Tiger Shark', '412.7 kg', 'Day 23']];
+  for (const [i, words] of WANT.entries()) {
+    await spots.nth(i).click();
+    const said = `${await card.innerText()} ${await card.getAttribute('aria-label')} ${await spots.nth(i).getAttribute('aria-label')}`;
+    check(words.every((w) => said.includes(w)), `Mount ${i + 1} says ${JSON.stringify(said)}, expected ${JSON.stringify(words)}.`);
+    check(words.length > 1 || !/bluefin|tuna|swordfish|legend|kg|day/i.test(said), `A bare board gives a hint: ${JSON.stringify(said)}. ROOT CAUSE: something besides null reached the wall for a Legendary that wasn't landed. FIX: legendMounts() must return null for it.`);
+    const cut = await card.evaluate((el) => [...el.querySelectorAll('h2, p')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+    check(!cut.length, `A trophy plate's words are cut off: ${JSON.stringify(cut)}.`);
+    await page.waitForTimeout(250);
+    if (i < 2) await shot(i ? 'trophy-wall-bare' : 'trophy-wall-before');
+    if (i === 3) await shot('trophy-wall-close');
+    if (i % 2) await page.mouse.click(640, 460); // the cutting board, under the veil
+    else await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'hidden' });
+  }
+  await spots.nth(3).focus();
+  for (const key of ['Enter', 'Space']) {
+    await page.keyboard.press(key);
+    await card.waitFor({ state: 'visible' });
+    for (const k of ['Digit2', 'ArrowLeft', 'KeyD']) await page.keyboard.press(k);
+    await page.keyboard.press('Escape');
+    await card.waitFor({ state: 'hidden' });
+  }
+  await page.evaluate(() => document.activeElement.blur());
+  const after = await night();
+  check(before === after, `Looking at the trophy wall changed the counter. Before: ${before} After: ${after}. ROOT CAUSE: input went through the card. FIX: SushiScene.busy() must count the open wall, and its onKey() must ask the wall first.`);
+}
+
 /** v11 save: buy the restaurant and the bar, then slice, build and serve one perfect Nigiri with a zero-proof drink. */
 async function sushiJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
@@ -822,6 +857,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
     await nextUiScale(page);
   }
 
+  await page.evaluate(() => { globalThis.__state.legendRecords = { 'goliath-grouper': { weight: 210, day: null }, 'tiger-shark': { weight: 412.7, day: 23 } }; });
   await page.locator('.head-out').click();
   await scene('Transition');
   await page.keyboard.press('Space');
@@ -873,13 +909,16 @@ async function sushiJourney({ page, scene, shot, click, url }) {
     const fit = await page.evaluate((f) => {
       const r = globalThis.__game.canvas.getBoundingClientRect(), k = r.width / 480;
       const cut = [...document.querySelectorAll('.sushi-tag:not([hidden]) .sushi-fit, .sushi-rail, .sushi-tray')].filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent);
-      return { cut, trayTop: (document.querySelector('.sushi-tray').getBoundingClientRect().top - r.top) / k, bottom: f.y + f.h };
+      const wallTop = document.querySelector('.trophy-spot').getBoundingClientRect().top, onWall = [...document.querySelectorAll('.sushi-tag:not([hidden])')].some((t) => t.getBoundingClientRect().bottom > wallTop);
+      return { cut, onWall, trayTop: (document.querySelector('.sushi-tray').getBoundingClientRect().top - r.top) / k, bottom: f.y + f.h };
     }, FILLET);
     const at = `UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}`;
     check(!fit.cut.length, `Restaurant text is cut off at ${at}: ${JSON.stringify(fit.cut)}. ROOT CAUSE: the row runs wider than its box. FIX: check that fitRow() in sushiOverlay.ts ran after the last change of font, scale or size.`);
+    check(!fit.onWall, `An order tag reaches down over the trophy wall at ${at}. ROOT CAUSE: the tag grew. FIX: cap its type in sushiOverlay.css.`);
     check(fit.trayTop >= fit.bottom, `The tray covers the fillet at ${at}: its top is at ${fit.trayTop}, the fillet ends at ${fit.bottom}. ROOT CAUSE: the tray outgrew the counter. FIX: cap its size in sushiOverlay.css.`);
   }
   await page.addStyleTag({ content: '.sushi-tag, .sushi-tray { letter-spacing: normal !important; }' });
+  await trophyWall({ page, shot });
 
   await page.locator('.sushi-tag.seat-0').click();
   const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
