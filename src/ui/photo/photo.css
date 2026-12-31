@@ -52,6 +52,7 @@
 .ph-zoom { display: flex; align-items: center; gap: 0.25em; }
 .ph-zoom .g-btn { width: 1.9em; height: 1.9em; font-size: 0.95em; }
 .ph-zoom .g-btn:disabled { opacity: 0.35; cursor: default; }
+.ph-zoom .pad-badge { top: calc(-17px * var(--k, 1)); left: 50%; transform: translateX(-50%); }
 .ph-zoom__at { min-width: 1.9em; text-align: center; color: var(--accent); }
 .ph-swing { display: flex; flex-direction: column; align-items: center; gap: 0.3em; font-size: 0.82em; }
 #ui-root .ph-swing__dial { pointer-events: auto; width: 7em; margin: 0; accent-color: var(--accent); cursor: ew-resize; }
@@ -82,6 +83,9 @@
   45% { filter: brightness(0.8) contrast(0.5) sepia(0.5) hue-rotate(40deg) saturate(0.7); }
   100% { filter: none; }
 }
+
+/* On the card, under the picture. */
+.pad-badge.ph-write { left: 1.5%; top: auto; bottom: 3.5%; }
 
 /* ---------- a full album ---------- */
 .photo-ui:has(> .ph-replace) > :not(.ph-replace) { visibility: hidden; }

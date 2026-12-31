@@ -7,6 +7,9 @@ import { ALBUM } from '../../config/photoData';
 import type { OldBox } from '../../state/GameState';
 import { loadPenFont } from '../dom/penFont';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
+import { openSheet, type ActionEvent } from '../actions';
+import { padBadge } from '../dom/padHints';
+import { prompt, swap } from '../dom/prompts';
 import { onPhotosTaken } from './photoMode';
 import { savePng } from './picture';
 import { captionBox, fitWords, photoCard, type Card } from './polaroid';
@@ -21,12 +24,12 @@ export class AlbumPage {
   private photos: Photo[] = [];
   private page = 0;
   private cards: Card[] = [];
-  private large: { el: HTMLElement; photo: Photo; commit(): void; free(): void } | null = null;
+  private large: { el: HTMLElement; photo: Photo; commit(): void; free(): void; act(e: ActionEvent): void; giveBack(): void } | null = null;
   private readonly off: () => void;
   private gone = false;
 
   /** `count` writes "12 photos" on the page. */
-  constructor(scene: Phaser.Scene, private readonly box: OldBox, private readonly count: (text: string) => void, private readonly store: PhotoStore = photoStore) {
+  constructor(private readonly scene: Phaser.Scene, private readonly box: OldBox, private readonly count: (text: string) => void, private readonly store: PhotoStore = photoStore) {
     loadPenFont();
     this.layer = mountSceneUi(scene, 'nautical', 'album-ui');
     this.layer.append(this.spread);
@@ -40,6 +43,8 @@ export class AlbumPage {
     this.gone = true;
     this.off(); this.close(); this.clear(); this.layer.remove();
   }
+  /** How many photos it shows. */
+  get size(): number { return this.photos.length; }
   private clear(): void { for (const c of this.cards) c.free(); this.cards = []; this.spread.replaceChildren(); }
 
   private async refresh(): Promise<void> {
@@ -56,7 +61,8 @@ export class AlbumPage {
     this.count(photos.length ? `${photos.length} ${photos.length === 1 ? 'photo' : 'photos'}` : '');
     if (!photos.length) {
       this.spread.append(h('div', { class: 'album-empty' }, h('div', { class: 'album-empty__frame', 'aria-hidden': 'true' }),
-        h('p', {}, refused ? "This browser won't store photos, so there is nothing to keep here." : 'No photos yet. Press C anywhere to take one.')));
+        h('p', {}, refused ? "This browser won't store photos, so there is nothing to keep here."
+          : swap(['No photos yet. Press C anywhere to take one.'], ['No photos yet. ', prompt('logbook.album/photo', { key: '' }), ' anywhere to take one.']))));
       return;
     }
     albumPage(photos, this.page).forEach((p, i) => {
@@ -85,10 +91,12 @@ export class AlbumPage {
       if (this.large) this.large.photo = photo;
       void this.store.reword(was, photo.caption);
     };
-    const usual = () => {
-      const save = glassButton('Save as PNG', () => { commit(); void savePng(photo.picture, photo.caption, photoFileName(photo.day, nthOfDay(this.photos, photo))); }, { variant: 'primary' });
-      row.replaceChildren(save, glassButton('Change the words', () => { words.focus(); words.select(); }), glassButton('Delete', ask), glassButton('Close', () => this.shut()));
-    };
+    const save = () => { commit(); void savePng(photo.picture, photo.caption, photoFileName(photo.day, nthOfDay(this.photos, photo))); };
+    const usual = () => row.replaceChildren(
+      glassButton(['Save as PNG', padBadge('logbook.photo/savePng')], save, { variant: 'primary', ariaLabel: 'Save as PNG' }),
+      glassButton(['Change the words', padBadge('logbook.photo/caption')], write, { ariaLabel: 'Change the words' }),
+      glassButton(['Delete', padBadge('logbook.photo/deletePhoto')], ask, { ariaLabel: 'Delete' }),
+      glassButton(['Close', padBadge('logbook.photo/back')], () => this.shut(), { ariaLabel: 'Close' }));
     const ask = () => {
       const keep = glassButton('Keep it', usual);
       row.replaceChildren(h('span', { class: 'album-large__ask' }, 'Delete this photo for good?'), keep, glassButton('Delete it', () => void this.remove(photo), { variant: 'danger' }));
@@ -96,16 +104,26 @@ export class AlbumPage {
     };
     usual();
     const el = h('div', { class: 'album-large', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photo', tabindex: '-1' }, h('div', { class: 'album-large__photo' }, card.el), row);
-    // Phaser and the Logbook's keys listen on the window; what is typed here is for the photo alone.
-    for (const type of ['keydown', 'keyup', 'keypress'] as const) words.addEventListener(type, (e) => { e.stopPropagation(); if (type === 'keydown' && !e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) words.blur(); });
-    this.large = { el, photo, commit, free: card.free };
+    const write = () => { words.focus(); words.select(); };
+    const act = (e: ActionEvent) => {
+      if (!e.down) return;
+      if (e.id === 'back') this.shut();
+      else if (e.id === 'left' || e.id === 'right') {
+        const next = this.photos[this.photos.findIndex((p) => p.id === photo.id) + (e.id === 'left' ? -1 : 1)];
+        if (next) this.open(next);
+      } else if (e.id === 'savePng') save();
+      else if (e.id === 'caption') write();
+      else if (e.id === 'deletePhoto') ask();
+    };
+    this.large = { el, photo, commit, free: card.free, act, giveBack: openSheet({ step: 'logbook.photo', el, scene: this.scene, on: act }) };
     this.layer.classList.add('is-open');
     this.layer.append(el);
     el.focus({ preventScroll: true });
   }
   private close(): void {
-    this.large?.commit(); this.large?.free(); this.large?.el.remove();
+    const was = this.large;
     this.large = null;
+    was?.commit(); was?.free(); was?.el.remove(); was?.giveBack();
     this.layer.classList.remove('is-open');
   }
   private shut(): void {
@@ -123,23 +141,16 @@ export class AlbumPage {
     await this.refresh();
   }
 
-  /** True when the album used the key. */
-  key(e: KeyboardEvent): boolean {
-    // onKey() cancels Space, so a focused button never gets its own click from it. Enter still does.
-    const at = document.activeElement;
-    if (e.code === 'Space' && at instanceof HTMLButtonElement && this.layer.contains(at)) { at.click(); return true; }
-    const by = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : 0;
-    if (this.large) {
-      if (e.code === 'Escape') this.shut();
-      else if (by) {
-        const next = this.photos[this.photos.findIndex((p) => p.id === this.large!.photo.id) + by];
-        if (next) this.open(next);
-      }
-      return e.code !== 'KeyC';
-    }
-    if (!by) return false;
-    const to = this.page + by;
-    if (to >= 0 && to < albumPages(this.photos.length)) this.turn(by);
-    return true;
+  /** On the open pages: the arrow keys turn them, and the pad works on the photo its ring is on. */
+  act(e: ActionEvent): void {
+    if (!e.down) return;
+    const by = e.id === 'left' ? -1 : e.id === 'right' ? 1 : 0, to = this.page + by;
+    if (by) { if (to >= 0 && to < albumPages(this.photos.length)) this.turn(by); return; }
+    if (e.id !== 'savePng' && e.id !== 'caption' && e.id !== 'deletePhoto') return;
+    const nth = [...this.spread.querySelectorAll('.album-photo')].indexOf(document.activeElement!), photo = albumPage(this.photos, this.page)[nth];
+    if (!photo) return;
+    if (e.id !== 'savePng') this.open(photo);
+    else void savePng(photo.picture, photo.caption, photoFileName(photo.day, nthOfDay(this.photos, photo)));
+    this.large?.act(e);
   }
 }

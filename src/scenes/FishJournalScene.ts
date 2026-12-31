@@ -33,6 +33,9 @@ import { checkTrophies, isWon, trophyLine } from '../systems/Trophies';
 import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
 import { silhouette } from '../ui/dye';
+import { device, onAction, openSheet, setSteps, type ActionEvent } from '../ui/actions';
+import { PadBar, type Hint } from '../ui/dom/padHints';
+import { onPrompts } from '../ui/dom/prompts';
 import { replayList } from '../ui/dom/replayList';
 import { asHud } from '../ui/hud';
 import { h, mountSceneUi } from '../ui/dom/UiOverlay';
@@ -42,13 +45,20 @@ import { portraitCanvas } from '../ui/regulars/regularArt';
 import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
 import { PLAQUE, plaqueTexture } from '../ui/trophies/plaqueArt';
-import { TEXT_RESOLUTION, goTo, money, onKey } from '../ui/widgets';
+import { TEXT_RESOLUTION, goTo, money } from '../ui/widgets';
 
 const DESK_3D = backdropModule<DeskState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DeskSet));
 
 export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
 type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'festival' | 'trophies' | 'album';
+const STEP: Partial<Record<ActionEvent['id'], [number, number]>> = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] };
+/** The nearest of `at` from the one at `from`, in a direction, or -1. */
+function nearest(at: readonly { x: number; y: number }[], from: number, [dx, dy]: readonly [number, number]): number {
+  const o = at[from];
+  return at.map((p, i) => ({ i, on: (p.x - o.x) * dx + (p.y - o.y) * dy, off: Math.abs((p.x - o.x) * dy) + Math.abs((p.y - o.y) * dx) }))
+    .filter((p) => p.on > 1).sort((a, b) => a.on + a.off * 4 - b.on - b.off * 4)[0]?.i ?? -1;
+}
 const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['festival', 'Festivals'], ['trophies', 'Trophies'], ['album', 'Album']];
 
 // Inks on parchment.
@@ -84,7 +94,8 @@ const secText = (s: number) => (s <= 0 ? '—' : `${s.toFixed(1)} s`);
 export class FishJournalScene extends Phaser.Scene {
   private data0: FishJournalData = {};
   private closing = false;
-  private replays: HTMLElement | null = null;
+  private replays: { layer: HTMLElement; giveBack(): void } | null = null;
+  private bar!: PadBar;
   private album: AlbumPage | null = null;
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
@@ -93,6 +104,10 @@ export class FishJournalScene extends Phaser.Scene {
   private trophyPick = 0;
   private plaques: { x: number; y: number }[] = [];
   private showTrophy: (i: number) => void = () => undefined;
+  /** The medals of the Records tab, and which one is being read. */
+  private medals: { x: number; y: number; read(): void }[] = [];
+  private medalPick = -1;
+  private medalFrame: Phaser.GameObjects.Graphics | null = null;
   /** The Records tab's left page shows the regulars instead of the tallies. */
   private showRegulars = false;
   private page: Phaser.GameObjects.GameObject[] = [];
@@ -130,6 +145,8 @@ export class FishJournalScene extends Phaser.Scene {
     if (!overlay) under.push(this.add.image(0, 0, 'logbook-desk').setOrigin(0), light(this, 0, 0, 230, 0xffa450, 0.32));
     this.add.image(0, 0, 'logbook-book').setOrigin(0);
     this.drawRibbon();
+    this.bar = new PadBar('logbook-bar');
+    mountSceneUi(this, 'nautical', 'logbook-ui').append(this.bar.el);
     this.drawTabs();
     this.render();
     this.lampOnBook();
@@ -143,21 +160,36 @@ export class FishJournalScene extends Phaser.Scene {
     close.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.close());
     const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-7 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
     hint.setShadow(0, 1, '#000', 2, false, true);
+    onPrompts(this, () => { hint.setVisible(device.now !== 'pad'); if (this.medalPick < 0) this.setCaption(null, false); this.showKeys(); });
 
-    onKey(this, (e) => {
-      if (this.replays) { if (e.code === 'Escape') { e.stopImmediatePropagation(); this.closeReplays(); } return; }
-      if (this.album?.key(e)) { e.stopImmediatePropagation(); return; }
-      if (e.code === 'Escape' || e.code === 'KeyJ') { e.stopImmediatePropagation(); this.close(); return; }
-      const d = /^Digit([1-7])$/.exec(e.code);
-      if (d) { this.setTab(TABS[Number(d[1]) - 1][0]); return; }
-      if (this.tab === 'trophies') { this.moveTrophy(e.code); return; }
-      const list: SpeciesDef[] = this.tab === 'species' ? SPECIES : this.tab === 'festival' ? FESTIVAL_FISH : [], row = this.tab === 'species' ? 4 : 2;
-      if (!list.length) return;
-      const i = list.findIndex((s) => s.id === this.picked);
-      const step = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyD' ? 1
-        : e.code === 'ArrowUp' || e.code === 'KeyW' ? -row : e.code === 'ArrowDown' || e.code === 'KeyS' ? row : 0;
-      if (step) this.select(list[(i + step + list.length) % list.length].id);
-    });
+    setSteps(this, () => (this.closing ? null : this.tab === 'album' ? 'logbook.album' : 'logbook.pages'));
+    onAction(this, (e) => { if (e.down) this.act(e); });
+  }
+
+  private act(e: ActionEvent): void {
+    if (e.id === 'back') { this.close(); return; }
+    if (e.id === 'tab') { this.setTab(TABS[e.index][0]); return; }
+    if (e.id === 'tabPrev' || e.id === 'tabNext') { this.setTab(TABS[(TABS.findIndex(([t]) => t === this.tab) + (e.id === 'tabNext' ? 1 : TABS.length - 1)) % TABS.length][0]); return; }
+    if (this.tab === 'album') { this.album?.act(e); return; }
+    if (this.tab === 'records' && e.id === 'swap') { this.turnRecords(); return; }
+    if (this.tab === 'records' && e.id === 'replays') { this.openReplays(); return; }
+    const dir = STEP[e.id];
+    if (!dir) return;
+    if (this.tab === 'trophies') { this.moveTrophy(dir); return; }
+    if (this.tab === 'records') { this.moveMedal(dir); return; }
+    const list: SpeciesDef[] = this.tab === 'species' ? SPECIES : this.tab === 'festival' ? FESTIVAL_FISH : [], row = this.tab === 'species' ? 4 : 2;
+    if (!list.length) return;
+    const i = list.findIndex((s) => s.id === this.picked);
+    this.select(list[(i + dir[0] + dir[1] * row + list.length) % list.length].id);
+  }
+
+  /** What the pad's buttons do on this tab, along the edge of the desk. */
+  private showKeys(): void {
+    const at = this.tab, hints: Hint[] = [[at === 'album' ? 'logbook.album/back' : 'logbook.pages/back', 'Close'], [['logbook.pages/tabPrev', 'logbook.pages/tabNext'], 'Tabs']];
+    if (at === 'album') { if (this.album?.size) hints.push(['logbook.album/choose', 'Open'], ['logbook.album/savePng', 'Save as PNG'], ['logbook.album/caption', 'Caption'], ['logbook.album/deletePhoto', 'Delete']); }
+    else if (at !== 'legend' && at !== 'rivals') hints.push([['logbook.pages/left', 'logbook.pages/right'], 'Browse']);
+    if (at === 'records') hints.push(['logbook.pages/swap', this.showRegulars ? 'Records' : 'Regulars'], ['logbook.pages/replays', 'Cutscenes']);
+    this.bar.show(hints);
   }
 
   /** Lamplight falling across the open pages from the top left, the far corner left in the cool dark. */
@@ -247,6 +279,8 @@ export class FishJournalScene extends Phaser.Scene {
     this.page.forEach((o) => o.destroy());
     this.page = [];
     this.caption = null;
+    this.medals = []; this.medalPick = -1;
+    this.showKeys();
     if (this.tab !== 'album') { this.album?.destroy(); this.album = null; }
     if (this.tab === 'species') { this.speciesGrid(); this.fieldEntry(); }
     else if (this.tab === 'legend') this.legendSpread();
@@ -481,7 +515,7 @@ export class FishJournalScene extends Phaser.Scene {
     const j = state.journal;
     if (this.showRegulars) this.regularsPage(g); else this.tallyPage(g);
     const other = this.ink(LP.x + LP.w - 8, LP.y + 7, this.showRegulars ? 'Your records ›' : 'Your regulars ›', 7.5, INK_RED, { origin: [1, 0], bold: true });
-    other.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.showRegulars = !this.showRegulars; audio.click(); this.render(); });
+    other.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.turnRecords());
     // A brass plate on the desk, beside Close.
     const replay = asHud(this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6)), b = replay.getBounds();
     this.brassPlate(asHud(this.P(this.add.graphics().setDepth(5))), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
@@ -503,6 +537,7 @@ export class FishJournalScene extends Phaser.Scene {
       this.ink(cx, cy + 15, b.short, 6, have ? INK : INK_FAINT, { origin: [0.5, 0], bold: have });
       this.inspectable(img, b, have);
     });
+    this.medalFrame = this.P(this.add.graphics().setDepth(3));
     const capY = RP.y + 150;
     this.inkRule(g, x0, capY - 4, w);
     this.caption = {
@@ -586,25 +621,31 @@ export class FishJournalScene extends Phaser.Scene {
 
   private openReplays(): void {
     if (this.replays) return;
-    this.replays = mountSceneUi(this, 'nautical', 'pause-ui is-open');
-    const list = replayList(this, () => this.closeReplays());
-    this.replays.append(h('div', { class: 'scrim' }, list));
+    const layer = mountSceneUi(this, 'nautical', 'pause-ui is-open'), list = replayList(this, () => this.closeReplays());
+    layer.append(h('div', { class: 'scrim' }, list));
+    this.replays = { layer, giveBack: openSheet({ step: 'replays.list', el: layer, scene: this, on: (e) => { if (e.id === 'back' && e.down) this.closeReplays(); } }) };
     list.querySelector('button')!.focus({ preventScroll: true });
   }
-  private closeReplays(): void { this.replays?.remove(); this.replays = null; }
+  private closeReplays(): void {
+    const was = this.replays;
+    this.replays = null;
+    was?.layer.remove(); was?.giveBack();
+  }
 
   private inspectable(obj: Phaser.GameObjects.Image, def: BadgeDef, have: boolean): void {
+    const read = () => this.setCaption(def, have);
+    this.medals.push({ x: obj.x, y: obj.y, read });
     obj.setInteractive({ useHandCursor: false });
-    obj.on('pointerover', () => this.setCaption(def, have));
-    obj.on('pointerdown', () => this.setCaption(def, have));
-    obj.on('pointerout', () => this.setCaption(null, false));
+    obj.on('pointerover', () => { this.medalPick = -1; this.medalFrame?.clear(); read(); });
+    obj.on('pointerdown', read);
+    obj.on('pointerout', () => { if (this.medalPick < 0) this.setCaption(null, false); });
   }
 
   private setCaption(def: BadgeDef | null, have: boolean): void {
     const c = this.caption;
     if (!c) return;
     if (!def) {
-      c.title.setText('Point at a medal to read it').setColor(hexCss(INK_FAINT));
+      c.title.setText(device.now === 'pad' ? 'Move to a medal to read it' : 'Point at a medal to read it').setColor(hexCss(INK_FAINT));
       c.cash.setText('');
       c.detail.setText('');
       return;
@@ -711,16 +752,25 @@ export class FishJournalScene extends Phaser.Scene {
   }
 
   /** To the nearest plaque that way, across the spine too. */
-  private moveTrophy(code: string): void {
-    const dir = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }[code];
-    if (!dir) return;
-    const from = this.plaques[this.trophyPick], [dx, dy] = dir;
-    const near = this.plaques.map((p, i) => ({ i, on: (p.x - from.x) * dx + (p.y - from.y) * dy, off: Math.abs((p.x - from.x) * dy) + Math.abs((p.y - from.y) * dx) }))
-      .filter((p) => p.on > 1).sort((a, b) => a.on + a.off * 4 - b.on - b.off * 4)[0];
-    if (!near) return;
+  private moveTrophy(dir: readonly [number, number]): void {
+    const i = nearest(this.plaques, this.trophyPick, dir);
+    if (i < 0) return;
     audio.click();
-    this.showTrophy(near.i);
+    this.showTrophy(i);
   }
+
+  /** The first press lands on the first medal. */
+  private moveMedal(dir: readonly [number, number]): void {
+    const i = this.medalPick < 0 ? 0 : nearest(this.medals, this.medalPick, dir);
+    if (i < 0) return;
+    audio.click();
+    this.medalPick = i;
+    this.medals[i].read();
+    const { x, y } = this.medals[i];
+    this.medalFrame?.clear().lineStyle(1.5, INK_RED, 1).strokeRoundedRect(x - 16, y - 18, 32, 32, 4);
+  }
+
+  private turnRecords(): void { this.showRegulars = !this.showRegulars; audio.click(); this.render(); }
 
   // ------------------------------------------------------------------ Album spread
 
@@ -730,7 +780,7 @@ export class FishJournalScene extends Phaser.Scene {
     this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
     this.inkRule(g, RP.x + 10, RP.y + 20, RP.w - 20);
     const count = this.ink(RP.x + RP.w - 10, RP.y + 8, '', 6.5, INK_RED, { origin: [1, 0], italic: true });
-    this.album ??= new AlbumPage(this, state.oldBox, (text) => { if (count.active) count.setText(text); });
+    this.album ??= new AlbumPage(this, state.oldBox, (text) => { if (!count.active) return; count.setText(text); this.showKeys(); });
   }
 
   // ------------------------------------------------------------------ book furniture

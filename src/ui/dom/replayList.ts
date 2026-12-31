@@ -6,6 +6,7 @@ import { catLookOf } from '../../systems/CatCare';
 import { state } from '../../state/GameState';
 import { unlockedScenes } from '../../systems/Cutscene';
 import { storyStill } from '../story/still';
+import { padBadge } from './padHints';
 import { glassButton, h } from './UiOverlay';
 import './replayList.css';
 
@@ -23,5 +24,5 @@ export function replayList(scene: Phaser.Scene, back: () => void): HTMLElement {
   return h('div', { class: 'glass sheet replay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Replay cutscenes' },
     h('h2', {}, 'Replay cutscenes'),
     h('div', { class: 'replay__list' }, ...rows),
-    glassButton('Back', back, { class: 'replay__back' }));
+    glassButton(['Back', padBadge('replays.list/back')], back, { class: 'replay__back', ariaLabel: 'Back' }));
 }

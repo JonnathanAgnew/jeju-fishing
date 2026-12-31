@@ -32,7 +32,11 @@ import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
 import { festivalDress } from '../ui/festival/state';
 import { harborCup } from '../ui/volleyball/harborCup';
-import { goTo, onKey, stopOverlays } from '../ui/widgets';
+import { beforeActions, onAction, setSteps } from '../ui/actions';
+import type { Hint } from '../ui/dom/padHints';
+import { mountSceneUi } from '../ui/dom/UiOverlay';
+import { worldSpot, type WorldBox, type WorldSpot } from '../ui/dom/worldSpots';
+import { goTo, stopOverlays } from '../ui/widgets';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { HarborBackdrop3D, HarborEvening, HarborState } from '../render3d/HarborBackdrop3D';
 
@@ -40,6 +44,10 @@ const HARBOR_3D = backdropModule<HarborState>(() => import('../render3d/HarborBa
 
 /** A friend sits where he is for a moment, then trots over. */
 const GREET_AFTER_MS = 900;
+
+const SHOP_KEYS: readonly Hint[] = [['harbor.shop/choose', 'Choose'], [['harbor.shop/tabPrev', 'harbor.shop/tabNext'], 'Jump'], ['harbor.shop/laser', 'Laser'], ['harbor.shop/logbook', 'Logbook'], ['harbor.shop/pause', 'Pause']];
+const CAT_KEYS: readonly Hint[] = [['harbor.cat/petCat', 'Pet'], ['harbor.cat/rubCat', 'Belly rub'], ['harbor.cat/treat', 'Treat'], ['harbor.cat/yarn', 'Roll yarn'], ['harbor.cat/laser', 'Laser'], ['harbor.cat/logbook', 'Logbook'], ['harbor.cat/pause', 'Pause']];
+const DOT_KEYS: readonly Hint[] = [['harbor.shop/laserDot', 'Move the dot'], ...SHOP_KEYS.slice(2)];
 
 export class UpgradeShopScene extends Phaser.Scene {
   dock!: HarborDock;
@@ -54,6 +62,8 @@ export class UpgradeShopScene extends Phaser.Scene {
   private keeps: KeepSheet | null = null;
   /** Closes the old box while it is open; null while it is shut. */
   private closeBox: (() => boolean) | null = null;
+  /** See-through buttons over the cats and the old box, for the focus ring. */
+  private spots!: Record<'tom' | 'queen' | 'box', WorldSpot>;
 
   constructor() { super('UpgradeShop'); }
 
@@ -139,11 +149,40 @@ export class UpgradeShopScene extends Phaser.Scene {
     if (data?.pots) pots.open();
     else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
     if (!showUnlockNews(this)) showTrophyNote(this);
-    onKey(this, (e) => {
-      // Esc closes whatever is open first; with nothing open it pauses.
-      if (e.code === 'Escape' && !this.pause.paused && (this.closeBox?.() || this.keeps?.close() || boards.close() || activities.close() || pots.close())) return;
-      if (e.code === 'Escape' || e.code === 'KeyP') this.pause.toggle();
+    this.standSpots();
+    setSteps(this, () => (!this.input.enabled ? null : document.activeElement === this.spots.tom.el ? 'harbor.cat' : 'harbor.shop'));
+    onAction(this, (e) => {
+      if (!e.down) return;
+      // The box and the boards may still be open; closing them comes before pausing.
+      if (e.id === 'pause') { if (!this.closeBox?.() && !boards.close()) this.pause.toggle(); }
+      else if (e.id === 'logbook') this.leave('FishJournal', { returnTo: 'UpgradeShop' });
+      else if (e.id === 'tabPrev') this.ui.jump(-1);
+      else if (e.id === 'tabNext') this.ui.jump(1);
     });
+  }
+
+  update(): void {
+    for (const s of Object.values(this.spots)) s.follow();
+    const on = this.catPlay.laser;
+    this.ui.keys(document.activeElement === this.spots.tom.el ? CAT_KEYS : on ? DOT_KEYS : SHOP_KEYS);
+  }
+
+  private standSpots(): void {
+    const layer = mountSceneUi(this, 'boathouse', 'harbor-spots');
+    /** From the cats' own strip to the screen, whichever way the 3D set faces. */
+    const seen = (r: WorldBox | undefined): WorldBox | null => {
+      if (!r) return null;
+      const set = this.set3d.current, a = set?.fromStrip(r.x, r.y) ?? r, b = set?.fromStrip(r.x + r.w, r.y + r.h) ?? { x: r.x + r.w, y: r.y + r.h };
+      return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+    };
+    const cat = (kind: 'tom' | 'queen') => () => seen(this.dock.cats.info().hitboxes[kind]);
+    this.spots = {
+      tom: worldSpot(layer, 'Your cat', cat('tom'), () => { this.dock.cats.press('tom'); this.catPlay.letGo(); }),
+      queen: worldSpot(layer, 'His friend', cat('queen'), () => this.dock.cats.press('queen')),
+      box: worldSpot(layer, 'An old box', () => { const set = this.set3d.current; return set ? set.boxRect() : this.dock.boxRect; }, () => this.pressBox()),
+    };
+    // Tab skips it: nothing else here says it can be pressed.
+    this.spots.box.el.tabIndex = -1;
   }
 
   /** Today's pier routine: `window.__catMode` (debug override) or day % 4. */
@@ -187,19 +226,24 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       const x = p.x / this.cameras.main.zoom, y = p.y / this.cameras.main.zoom, set = this.set3d.current;
       if (this.pause.paused || this.closeBox || over.length || set?.catAt(x, y) || !(set ? set.boxAt(x, y) : this.dock.boxAt(x, y))) return;
-      if (boxOpen(state)) { this.openBox(); return; }
-      audio.rattle();
-      this.dock.rattleBox();
-      set?.rattleBox();
-      showLine(this, OLD_BOX.shutLine, OLD_BOX.lineSec);
+      this.pressBox();
     });
+  }
+
+  private pressBox(): void {
+    if (boxOpen(state)) { this.openBox(); return; }
+    audio.rattle();
+    this.dock.rattleBox();
+    this.set3d.current?.rattleBox();
+    showLine(this, OLD_BOX.shutLine, OLD_BOX.lineSec);
   }
 
   private openBox(): void {
     // Pressing anything else while it loads means you've moved on, so the box stays shut.
     let moved = false;
     const move = () => { moved = true; }, presses = ['pointerdown', 'keydown'] as const;
-    const settle = () => { for (const p of presses) window.removeEventListener(p, move, true); };
+    const pad = beforeActions((e) => { moved ||= e.device === 'pad'; return false; });
+    const settle = () => { pad(); for (const p of presses) window.removeEventListener(p, move, true); };
     for (const p of presses) window.addEventListener(p, move, true);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, settle);
     openOldBox(this).finally(settle).then((box) => {

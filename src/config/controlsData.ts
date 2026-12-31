@@ -79,6 +79,11 @@ const TABS = [
   act('tabPrev', 'Switch tabs', { mouse: 'Click a tab', pad: ['LB'], row: 'Switch tabs' }),
   act('tabNext', 'Switch tabs', { mouse: 'Click a tab', pad: ['RB'], row: 'Switch tabs' }),
 ];
+/** The Harbor has no tabs, so LB and RB jump between its groups of cards. */
+const PARTS = [
+  act('tabPrev', 'Jump to another part', { mouse: 'Point', pad: ['LB'], row: 'Jump to another part' }),
+  act('tabNext', 'Jump to another part', { mouse: 'Point', pad: ['RB'], row: 'Jump to another part' }),
+];
 const LEFT_KEYS = ['KeyA', 'ArrowLeft'], RIGHT_KEYS = ['KeyD', 'ArrowRight'], UP_KEYS = ['KeyW', 'ArrowUp'], DOWN_KEYS = ['KeyS', 'ArrowDown'];
 const sideways = (row: string) => [
   act('left', `${row} left`, { keys: LEFT_KEYS, pad: ['Left'], row }), act('right', `${row} right`, { keys: RIGHT_KEYS, pad: ['Right'], row }),
@@ -237,19 +242,19 @@ const TABLE = {
 
   // ---------- the Harbor ----------
   'harbor.shop': {
-    title: 'The Harbor', scenes: ['UpgradeShop'], focus: true, actions: [...MENU, ...TABS, act('logbook', 'Logbook', { mouse: 'Click Logbook', pad: ['View'] }), PAUSE, ...LASER],
+    title: 'The Harbor', scenes: ['UpgradeShop'], focus: true, actions: [...MENU, ...PARTS, act('logbook', 'Logbook', { mouse: 'Click Logbook', pad: ['View'] }), PAUSE, ...LASER],
   },
   'harbor.cat': {
     title: 'The cat, at the Harbor', scenes: ['UpgradeShop'], focus: true, actions: [
       ...FOCUS, act('petCat', 'Pet him', { keyText: 'Enter', mouse: 'Click him', pad: ['A'] }), act('rubCat', 'Belly rub', { mouse: 'Hold on him', pad: ['A'], hold: true }),
-      act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Roll the yarn', { mouse: 'Click the yarn', pad: ['Y'] }), ...TABS,
+      act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Roll the yarn', { mouse: 'Click the yarn', pad: ['Y'] }), ...PARTS,
       act('logbook', 'Logbook', { mouse: 'Click Logbook', pad: ['View'] }), PAUSE, ...LASER,
     ],
   },
   'logbook.pages': {
     title: "The Navigator's Logbook", scenes: ['FishJournal'], actions: [
       ...around('Look around'), ...TABS, act('tab', 'Open a tab', { keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7'], keyText: '1-7', indexed: true, alias: 'tabNext' }),
-      act('swap', 'Other rivals or regulars', { mouse: 'Click the link', pad: ['Y'] }), act('replays', 'Replay cutscenes', { mouse: 'Click the link', pad: ['X'] }),
+      act('swap', 'Your records or your regulars', { mouse: 'Click the link', pad: ['Y'] }), act('replays', 'Replay cutscenes', { mouse: 'Click the link', pad: ['X'] }),
       act('back', 'Close', { keys: ['Escape', 'KeyJ'], pad: ['B', 'View'] }),
     ],
   },
@@ -261,13 +266,20 @@ const TABLE = {
       act('back', 'Close', { keys: ['Escape', 'KeyJ'], pad: ['B'] }),
     ],
   },
+  'logbook.photo': {
+    title: 'A photo from the album', scenes: ['FishJournal'], focus: true, actions: [
+      ...MENU, act('left', 'Turn to the next photo', { keys: LEFT_KEYS, pad: ['LB'], row: 'Turn to the next photo' }), act('right', 'Turn to the next photo', { keys: RIGHT_KEYS, pad: ['RB'], row: 'Turn to the next photo' }),
+      act('savePng', 'Save as PNG', { mouse: 'Click Save as PNG', pad: ['X'] }), act('caption', 'Write a caption', { mouse: 'Click the words', pad: ['Y'] }), act('deletePhoto', 'Delete', { mouse: 'Click Delete', pad: ['View'] }), BACK,
+    ],
+  },
   'avatar.look': {
     title: 'Your fisher', scenes: ['AvatarCustomize'], actions: [
       act('up', 'Pick a look', { keys: ['ArrowUp'], pad: ['Up'], repeat: true, row: 'Pick a look' }), act('down', 'Pick a look', { keys: ['ArrowDown'], pad: ['Down'], repeat: true, row: 'Pick a look' }),
       act('left', 'Pick a look', { keys: ['ArrowLeft'], pad: ['Left'], repeat: true, row: 'Pick a look' }), act('right', 'Pick a look', { keys: ['ArrowRight'], pad: ['Right'], repeat: true, row: 'Pick a look' }),
       act('tabPrev', 'Switch tabs', { mouse: 'Click a tab', pad: ['LB'], row: 'Switch tabs' }), act('tabNext', 'Switch tabs', { keys: ['Tab'], mouse: 'Click a tab', pad: ['RB'], row: 'Switch tabs' }),
-      act('tab', 'Open a tab', { keys: ['Digit1', 'Digit2', 'Digit3'], keyText: '1-3', indexed: true, alias: 'tabNext' }),
-      act('random', 'Randomize', { keys: ['KeyR'], pad: ['X'] }), act('done', 'Done', { keys: ['Enter'], mouse: 'Click the button', pad: ['A'] }), act('back', 'Back', { keys: ['Escape'], pad: ['B'] }),
+      act('tab', 'Open a tab', { keys: ['Digit1', 'Digit2', 'Digit3', 'Numpad1', 'Numpad2', 'Numpad3'], keyText: '1-3', indexed: true, alias: 'tabNext' }),
+      act('bottom', 'Next color for the bottom half', { mouse: 'Click a color', pad: ['Y'], repeat: true }),
+      act('random', 'Randomize', { keys: ['KeyR'], pad: ['X'] }), act('done', 'Done', { keys: ['Enter', 'NumpadEnter'], mouse: 'Click the button', pad: ['A'] }), act('back', 'Back', { keys: ['Escape'], pad: ['B'] }),
     ],
   },
   'cat.look': { title: 'Your cat', scenes: ['CatCustomize'], focus: true, actions: [...MENU, ...TABS, act('petCat', 'Pet him', { mouse: 'Click him', pad: ['X'] }), BACK] },
@@ -309,8 +321,8 @@ const TABLE = {
     title: 'Photo Mode', scenes: 'any', actions: [
       stick('Move the frame', 'Drag'), act('up', 'Frame up', { keys: ['ArrowUp'], pad: ['Up'], repeat: true, row: 'Move the frame' }), act('down', 'Frame down', { keys: ['ArrowDown'], pad: ['Down'], repeat: true, row: 'Move the frame' }),
       act('left', 'Frame left', { keys: ['ArrowLeft'], pad: ['Left'], repeat: true, row: 'Move the frame' }), act('right', 'Frame right', { keys: ['ArrowRight'], pad: ['Right'], repeat: true, row: 'Move the frame' }),
-      act('swing', 'Swing the 3D camera', { mouse: 'Drag the dial', pad: ['R'], row: 'Swing the 3D camera' }), act('swingLeft', 'Swing left', { keys: ['KeyQ'], alias: 'swing', row: 'Swing the 3D camera' }), act('swingRight', 'Swing right', { keys: ['KeyE'], alias: 'swing', row: 'Swing the 3D camera' }),
-      act('zoomOut', 'Zoom', { keys: ['Minus', 'NumpadSubtract'], mouse: 'Scroll', pad: ['LT'], row: 'Zoom' }), act('zoomIn', 'Zoom', { keys: ['Equal', 'NumpadAdd'], mouse: 'Scroll', pad: ['RT'], row: 'Zoom' }),
+      act('swing', 'Swing the 3D camera', { mouse: 'Drag the dial', pad: ['R'], row: 'Swing the 3D camera' }), act('swingLeft', 'Swing left', { keys: ['KeyQ'], alias: 'swing', repeat: true, row: 'Swing the 3D camera' }), act('swingRight', 'Swing right', { keys: ['KeyE'], alias: 'swing', repeat: true, row: 'Swing the 3D camera' }),
+      act('zoomOut', 'Zoom', { keys: ['Minus', 'NumpadSubtract'], mouse: 'Scroll', pad: ['LT'], repeat: true, row: 'Zoom' }), act('zoomIn', 'Zoom', { keys: ['Equal', 'NumpadAdd'], mouse: 'Scroll', pad: ['RT'], repeat: true, row: 'Zoom' }),
       act('lookPrev', 'Pick a look', { mouse: 'Click a look', pad: ['LB'], row: 'Pick a look' }), act('lookNext', 'Pick a look', { mouse: 'Click a look', pad: ['RB'], row: 'Pick a look' }),
       act('look', 'Pick a look', { keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4'], keyText: '1-4', indexed: true, alias: 'lookNext' }),
       act('take', 'Take it', { keys: ['Space'], mouse: 'Click', pad: ['A'] }), act('back', 'Leave', { keys: ['Escape', 'KeyC'], pad: ['B'] }),
@@ -363,7 +375,7 @@ export const GUIDE: readonly { name: string; steps: readonly StepId[]; later?: t
   { name: 'Beach Grill', steps: ['grill.cook', 'grill.fillet', 'grill.juicer', 'wall.notes', 'night.closed'] },
   { name: 'Food Truck', steps: ['truck.window', 'truck.bake', 'truck.smoothie'] },
   { name: 'Sushi', steps: ['sushi.counter', 'sushi.slice', 'sushi.build', 'sushi.bar', 'wall.trophies'] },
-  { name: 'Harbor', steps: ['harbor.shop', 'harbor.cat', 'logbook.pages', 'logbook.album', 'boat.look', 'cat.look', 'avatar.look'] },
+  { name: 'Harbor', steps: ['harbor.shop', 'harbor.cat', 'logbook.pages', 'logbook.album', 'logbook.photo', 'boat.look', 'cat.look', 'avatar.look'] },
   { name: 'Studios', steps: ['studio.paint'] },
   { name: 'Pier games', steps: ['pots.place', 'pots.haul', 'beach.sweep', 'reef.dive', 'derby.cast', 'volley.play', 'pier.card'] },
   { name: 'Photos', steps: ['photo.frame', 'photo.print'] },

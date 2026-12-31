@@ -9,6 +9,9 @@ export const SWING_MAX = 12;
 export const SWING_STEP = 2;
 /** Picture pixels one press of an arrow key moves the frame at 1x. */
 export const NUDGE = 48;
+/** Full stick on a gamepad: picture pixels per second the frame moves at 1x, and degrees per second the camera swings. */
+export const STICK_PAN = 560;
+export const STICK_SWING = 14;
 /** A press that moves less than this many CSS pixels is a click, which takes the photo. */
 export const CLICK_SLOP = 5;
 

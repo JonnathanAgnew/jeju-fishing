@@ -34,6 +34,8 @@ import { glassButton, h, mountSceneUi } from './UiOverlay';
 import type { CatPlay } from '../cat/catPlay';
 import { truckThumb } from '../truck/truckPicture';
 import { createPierHub, type PierHub } from './pierHub';
+import { controlsIn } from './focus';
+import { PadBar, type Hint } from './padHints';
 import './shopOverlay.css';
 
 export interface ShopActions {
@@ -73,6 +75,10 @@ export interface ShopOverlay {
   celebrate(): void;
   /** The pier sheets. */
   pier: Pick<PierHub, 'activities' | 'pots'>;
+  /** Move the focus ring to the next or the previous group of cards. */
+  jump(by: 1 | -1): void;
+  /** What the gamepad's buttons do now, along the bottom. */
+  keys(hints: readonly Hint[]): void;
   /** Where the header keeps its pause button. */
   pauseSlot: HTMLElement;
   /** The row of buttons along the bottom, left of the way out. */
@@ -180,7 +186,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   void document.fonts.ready.then(fit);
 
   // ---- Pier: buttons on the boardwalk, sheets over the whole screen ----
-  const pier = createPierHub(layer, { play: act.play, bought: () => { refresh(); celebrate(); } });
+  const pier = createPierHub(scene, layer, { play: act.play, bought: () => { refresh(); celebrate(); } });
 
   // ---- Locations boardwalk ----
   const locs = h('div', { class: 'locs' });
@@ -208,7 +214,8 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       glassButton('Journal', act.journal)),
     headOut);
 
-  layer.append(head, cards, strip, nav);
+  const padKeys = new PadBar('shop-keys');
+  layer.append(head, cards, strip, nav, padKeys.el);
   const catCard = mountCatCard(scene, cards, { play: act.catPlay, live: act.catLive, spent: act.spent });
 
   const locText = (name: string, status: HTMLElement | string, perk: string | null = null) => h('span', { class: 'loc__text' },
@@ -416,7 +423,15 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     void wallet.offsetWidth; // restart the animation
     wallet.classList.add('is-spent');
   };
+  const jump = (by: 1 | -1) => {
+    const [left, right] = row.children, parts = [left, cards.querySelector('.cat-card')!, right, strip, nav] as HTMLElement[], n = parts.length;
+    const at = parts.findIndex((p) => p.contains(document.activeElement)), from = at < 0 && by < 0 ? 0 : at;
+    for (let i = 1; i <= n; i++) {
+      const first = controlsIn(parts[(from + by * i + n * 2) % n])[0];
+      if (first) { first.focus({ preventScroll: true }); return; }
+    }
+  };
   refresh();
 
-  return { refresh, refreshCat: catCard.refresh, celebrate, pier, pauseSlot, nav: nav.querySelector<HTMLElement>('.shop-nav__left')! };
+  return { refresh, refreshCat: catCard.refresh, celebrate, jump, keys: (hints) => padKeys.show(hints), pier, pauseSlot, nav: nav.querySelector<HTMLElement>('.shop-nav__left')! };
 }

@@ -19,7 +19,8 @@ import { CatLookOverlay, type CatLookPart, type CatLookSection } from '../ui/dom
 import type { CollaredLook } from '../ui/cat/paintCat';
 import { drawCatPose, drawHeart, type CatPose } from '../ui/shop/harborArt';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
-import { goTo, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { goTo } from '../ui/widgets';
 
 const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
 
@@ -103,7 +104,13 @@ export class CatCustomizeScene extends Phaser.Scene {
       },
       onBack: () => this.leave(),
     });
-    onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
+    setSteps(this, () => (this.input.enabled ? 'cat.look' : null));
+    onAction(this, (e) => {
+      if (!e.down) return;
+      if (e.id === 'back') this.leave();
+      else if (e.id === 'petCat') this.pet();
+      else if (e.id === 'tabPrev' || e.id === 'tabNext') this.ui.turnTab(e.id === 'tabNext' ? 1 : -1);
+    });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D, state: () => ({ mode: 'cat', lanterns: state.keepsakes.lanterns, cat: this.dressed }), on3d: (on) => showArt(this, art, !on),

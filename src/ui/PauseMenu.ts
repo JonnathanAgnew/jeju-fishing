@@ -13,7 +13,7 @@ import { openPhotoMode } from './photo/photoMode';
 import { openControlsGuide } from './dom/controlsGuide';
 import { padRows } from './dom/padRows';
 import { swap, prompt } from './dom/prompts';
-import { openSheet, stepOf } from './actions';
+import { device, openSheet, stepOf } from './actions';
 import { glassButton, glassSwitch, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
 
 const THEMES: Record<string, GlassTheme> = { Cooking: 'ember', UpgradeShop: 'boathouse' };
@@ -38,6 +38,7 @@ export class PauseMenu {
   private layer: HTMLElement;
   private scrim: HTMLElement | null = null;
   private giveBack: (() => void) | null = null;
+  private replaysBtn: HTMLButtonElement | null = null;
 
   /**
    * canPause: return false to ignore the toggle (e.g. during the briefing or a scene transition).
@@ -50,7 +51,7 @@ export class PauseMenu {
   }
 
   toggle(): void {
-    if (this.listing) this.build();
+    if (this.listing) this.closeReplays();
     else if (this.paused) this.resume();
     else if (this.canPause()) this.pause();
   }
@@ -85,12 +86,13 @@ export class PauseMenu {
       setUiScaleIndex(uiScaleIndex() + 1);
       scaleBtn.textContent = uiScaleLabel();
     });
+    this.replaysBtn = glassButton('Replay cutscenes', () => this.openReplays());
     const resumeBtn = glassButton('Resume', () => this.resume(), { variant: 'primary' });
     const sheet = h('div', { class: 'glass sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused' },
       h('h2', {}, 'Paused'),
       resumeBtn,
       h('div', { class: 'pair' }, glassButton('Fish Journal', () => this.openJournal()), glassButton('Photo Mode', () => openPhotoMode())),
-      h('div', { class: 'pair' }, glassButton('Controls', () => openControlsGuide(this.layer, stepOf(this.scene))), glassButton('Replay cutscenes', () => this.openReplays())),
+      h('div', { class: 'pair' }, glassButton('Controls', () => openControlsGuide(this.layer, stepOf(this.scene))), this.replaysBtn),
       h('div', { class: 'g-divider' }),
       glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
       glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
@@ -115,9 +117,15 @@ export class PauseMenu {
 
   private openReplays(): void {
     this.listing = true;
-    const list = replayList(this.scene, () => this.build());
+    const list = replayList(this.scene, () => this.closeReplays());
     this.scrim!.replaceChildren(list);
     list.querySelector('button')!.focus({ preventScroll: true });
+  }
+
+  /** Back to the menu. The pad's ring goes back to the button that opened the list. */
+  private closeReplays(): void {
+    this.build();
+    if (device.now === 'pad') this.replaysBtn?.focus({ preventScroll: true });
   }
 
   resume(): void {

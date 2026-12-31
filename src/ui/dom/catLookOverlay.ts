@@ -12,6 +12,8 @@ import type Phaser from 'phaser';
 import { BREEDS, EXPRESSIONS, type CatCosmetics } from '../../config/catCosmeticsData';
 import { buildCat, paintCat, REST } from '../cat/paintCat';
 import type { CatPose } from '../shop/harborArt';
+import { padBadge } from './padHints';
+import { prompt, swap } from './prompts';
 import { glassButton, glassSwitch, h, mountSceneUi } from './UiOverlay';
 import './catLook.css';
 
@@ -97,7 +99,7 @@ export class CatLookOverlay {
       return { button, canvas };
     });
     const panel = h('section', { class: 'glass cl-panel ui-interactive', 'aria-label': 'Cat options' },
-      h('div', { class: 'cl-tabs', role: 'tablist' }, ...this.tabs.values()), this.body,
+      h('div', { class: 'cl-tabs', role: 'tablist' }, ...this.tabs.values(), padBadge('cat.look/tabPrev'), padBadge('cat.look/tabNext', 'pad-badge--right')), this.body,
       h('div', { class: 'cl-faces', role: 'group', 'aria-label': 'Expression' }, ...this.faces.map((f) => f.button)));
 
     for (const [p, label] of POSES) {
@@ -108,13 +110,20 @@ export class CatLookOverlay {
     const poseBar = h('div', { class: 'glass glass-pill cl-poses ui-interactive', role: 'group', 'aria-label': 'Preview pose' }, ...this.poses.values());
     this.collar = glassSwitch('Red collar', () => this.collarOn, setup.onCollar);
     this.collarBox = h('div', { class: 'glass glass-pill cl-collar ui-interactive' }, this.collar);
-    const tip = h('span', { class: 'cl-tip' }, 'Click him for a pet');
+    const tip = h('span', { class: 'cl-tip' }, swap(['Click him for a pet'], [prompt('cat.look/petCat', { key: '' }), 'Pet him']));
     this.toastEl = h('div', { class: 'cl-toast', role: 'status', 'aria-live': 'polite' });
     const foot = h('footer', { class: 'cl-foot' },
-      glassButton('Back to harbor', setup.onBack),
+      glassButton(['Back to harbor', padBadge('cat.look/back')], setup.onBack, { ariaLabel: 'Back to harbor' }),
       glassButton('Randomize', setup.onRandom),
       glassButton('Classic tom', setup.onReset));
     this.layer.append(head, panel, h('div', { class: 'cl-stage' }, poseBar, this.collarBox, tip), this.toastEl, foot);
+  }
+
+  /** Open the next or the previous tab. */
+  turnTab(by: 1 | -1): void {
+    const at = SECTIONS.findIndex(([s]) => this.tabs.get(s)!.classList.contains('is-on')), [to] = SECTIONS[(at + by + SECTIONS.length) % SECTIONS.length];
+    this.setup.onSection(to);
+    this.tabs.get(to)!.focus({ preventScroll: true });
   }
 
   render(v: CatLookView): void {

@@ -15,6 +15,8 @@ export interface ActionEvent {
   index: number;
   /** Held down long enough to press again. Only actions marked `repeat` do. */
   repeat: boolean;
+  /** Shift was down with the key. */
+  shift?: boolean;
   /** When it happened, on the performance.now() clock in ms. */
   stamp: number;
   /** Keep the browser from acting on the key as well, such as clicking the focused button. */
@@ -33,7 +35,11 @@ export interface SheetOptions {
   /** The scene it belongs to. While that one is paused for another on top of it, such as the Logbook, the sheet is out of play. */
   scene?: Phaser.Scene;
 }
-interface Sheet extends SheetOptions { from: HTMLElement | null }
+interface Sheet extends SheetOptions {
+  from: HTMLElement | null;
+  /** What the frozen game let go of while an exclusive sheet was open, for when it closes. */
+  late: (() => void)[];
+}
 
 const scenes = new Map<Phaser.Scene, SceneControls>();
 const sheets: Sheet[] = [];
@@ -88,7 +94,7 @@ export function rumble(kind: Rumble): void { if (device.now === 'pad' && reader.
 
 /** Take the controls for a sheet, on top of any other. Returns the function that gives them back and puts the focus ring where it was. */
 export function openSheet(o: SheetOptions): () => void {
-  const at = document.activeElement, sheet: Sheet = { ...o, from: at instanceof HTMLElement && at !== document.body ? at : null };
+  const at = document.activeElement, sheet: Sheet = { ...o, from: at instanceof HTMLElement && at !== document.body ? at : null, late: [] };
   sheets.push(sheet);
   ring.forget();
   return () => {
@@ -97,6 +103,7 @@ export function openSheet(o: SheetOptions): () => void {
     sheets.splice(i, 1);
     ring.forget();
     if (device.now === 'pad' && sheet.from?.isConnected) ring.to(sheet.from);
+    for (const up of sheet.late) up();
   };
 }
 const topSheet = (): Sheet | undefined => sheets.filter((s) => !s.scene || s.scene.sys.isActive()).pop();
@@ -121,24 +128,27 @@ function targets(): { step: StepId; to: Heard; within: () => HTMLElement | null;
   });
 }
 
-const isTyping = (t: EventTarget | null): boolean => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && t.type !== 'range') || (t instanceof HTMLElement && t.isContentEditable);
+/** Is this key press meant for a text field? */
+export const isTyping = (t: EventTarget | null): boolean => t instanceof HTMLTextAreaElement || (t instanceof HTMLInputElement && !/^(range|checkbox|radio|button)$/.test(t.type)) || (t instanceof HTMLElement && t.isContentEditable);
 
 // ---------- keyboard ----------
 
 function keyDown(e: KeyboardEvent): void {
   device.key();
-  if (e.repeat || isTyping(e.target)) return;
+  if (isTyping(e.target)) return;
   const all = targets();
-  if (all.length && e.code === 'Space') e.preventDefault();
+  if (!e.repeat && all.length && e.code === 'Space') e.preventDefault();
   const plain = !e.ctrlKey && !e.metaKey && !e.altKey;
   for (const { step, to } of all) {
     const at = document.activeElement;
     const b = STEPS[step].actions.find((a) => a.keys?.includes(e.code));
+    if (e.repeat && !(b?.repeat && heldKeys.get(e.code)?.id === b.id)) continue;
     // preventDefault() above takes Space away from the focused button, so a menu gives it back.
     if ((!b || b.alias === 'choose') && e.code === 'Space' && STEPS[step].focus && at instanceof HTMLButtonElement) { at.click(); continue; }
     if (!b || (b.id === 'photo' && !plain)) continue;
     const id = b.id as ActionId;
-    const ev: ActionEvent = { id, down: true, device: 'keys', index: b.keys!.indexOf(e.code), repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() };
+    const ev: ActionEvent = { id, down: true, device: 'keys', index: b.keys!.indexOf(e.code), repeat: e.repeat, shift: e.shiftKey, stamp: e.timeStamp, prevent: () => e.preventDefault() };
+    if (e.repeat) { to(ev); continue; }
     if (first(ev)) return;
     heldKeys.set(e.code, { id, to });
     to(ev);
@@ -148,14 +158,21 @@ function keyDown(e: KeyboardEvent): void {
 function keyUp(e: KeyboardEvent): void {
   const h = heldKeys.get(e.code);
   heldKeys.delete(e.code);
-  h?.to({ id: h.id, down: false, device: 'keys', index: 0, repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() });
+  if (h) letGo(h.to, { id: h.id, down: false, device: 'keys', index: 0, repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() });
 }
 
 const first = (e: ActionEvent): boolean => [...firsts].some((fn) => fn(e));
 
+/** A release goes where its press went. The game under an exclusive sheet hears it once the sheet is closed. */
+function letGo(to: Heard, e: ActionEvent): void {
+  const i = sheets.findIndex((s) => s.exclusive);
+  if (i >= 0 && !sheets.slice(i).some((s) => s.on === to)) sheets[i].late.push(() => to(e));
+  else to(e);
+}
+
 /** Let go of everything, as when the window loses the keyboard or the pad is unplugged. */
 function releaseAll(which: Device): void {
-  const up = (id: ActionId, to: Heard) => to({ id, down: false, device: which, index: 0, repeat: false, stamp: performance.now(), prevent: () => undefined });
+  const up = (id: ActionId, to: Heard) => letGo(to, { id, down: false, device: which, index: 0, repeat: false, stamp: performance.now(), prevent: () => undefined });
   if (which === 'keys') { const was = [...heldKeys.values()]; heldKeys.clear(); for (const h of was) up(h.id, h.to); return; }
   router.releaseAll();
   const was = [...heldPad]; heldPad.clear();
@@ -179,7 +196,7 @@ export function pollPads(now = performance.now(), pads = readPads()): void {
 
 function send(a: { id: ActionId; step: StepId; down: boolean; repeat: boolean }, now: number): void {
   const ev: ActionEvent = { ...a, device: 'pad', index: 0, stamp: now, prevent: () => undefined };
-  if (!a.down) { const to = heldPad.get(a.id); heldPad.delete(a.id); to?.(ev); return; }
+  if (!a.down) { const to = heldPad.get(a.id); heldPad.delete(a.id); if (to) letGo(to, ev); return; }
   if (first(ev)) return;
   const [t] = targets();
   if (!t || t.step !== a.step) return;

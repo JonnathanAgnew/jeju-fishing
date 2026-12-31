@@ -38,12 +38,8 @@ export function captionBox(words: string, done: (words: string) => void): HTMLIn
     const cut = cutCaption(box.value);
     if (cut !== box.value) box.value = cut;
   });
+  // Phaser and every scene listen on the window; what is typed here is for the words alone.
+  for (const type of ['keydown', 'keyup', 'keypress'] as const) box.addEventListener(type, (e) => { e.stopPropagation(); if (type === 'keydown' && !e.isComposing && (e.key === 'Enter' || e.key === 'Escape')) box.blur(); });
   box.addEventListener('change', () => { box.value = cutCaption(box.value); done(box.value); });
   return box;
-}
-
-/** Is this key press meant for a text field? */
-export function isTyping(target: EventTarget | null): boolean {
-  if (target instanceof HTMLInputElement) return !/^(range|checkbox|radio|button)$/.test(target.type);
-  return target instanceof HTMLTextAreaElement || (target instanceof HTMLElement && target.isContentEditable);
 }

@@ -1,4 +1,4 @@
-// Polaroid Photo Mode. One key listener for the whole game (C) and one button in the pause menu: freeze whatever is on
+// Polaroid Photo Mode. One listener for the whole game (C, or View held down) and one button in the pause menu: freeze whatever is on
 // screen, frame it, take it, and hand the game back on the same frame. No scene knows about it.
 import type Phaser from 'phaser';
 import { state } from '../../state/GameState';
@@ -7,6 +7,8 @@ import { SaveSystem } from '../../state/SaveSystem';
 import { albumFor, allowsPhotos, cutCaption, defaultCaption, groupFor, mustReplace, nthOfDay, photoFileName } from '../../systems/PhotoFrame';
 import { countToward } from '../../systems/Trophies';
 import { audio } from '../../systems/AudioManager';
+import type { StepId } from '../../config/controlsData';
+import { beforeActions, openSheet, type ActionEvent } from '../actions';
 import { loadPenFont } from '../dom/penFont';
 import { h, uiRoot } from '../dom/UiOverlay';
 import { hideHud } from '../hud';
@@ -15,7 +17,7 @@ import { Developed, TAKEN } from './developed';
 import { freezeGame } from './freeze';
 import { InputGate } from './inputGate';
 import { catchFrame, savePng, toPng, type Still } from './picture';
-import { fitWords, isTyping } from './polaroid';
+import { fitWords } from './polaroid';
 import { askReplace } from './replaceSheet';
 import { freshAim, Viewfinder } from './viewfinder';
 import './photo.css';
@@ -30,23 +32,16 @@ export function onPhotosTaken(fn: () => void): () => void { changed.add(fn); ret
 const tell = (): void => { for (const fn of changed) fn(); };
 
 export class PhotoMode {
-  private readonly gate: InputGate;
+  private readonly gate = new InputGate();
   private layer: HTMLElement | null = null;
-  private onPress: ((e: KeyboardEvent) => void) | null = null;
+  private step: StepId = 'photo.frame';
+  private onPress: ((e: ActionEvent) => void) | null = null;
   private leave: () => void = () => undefined;
   /** Photos the album doesn't show, by day, so two saved on one day still get two names. */
   private loose = new Map<number, number>();
 
   constructor(private readonly game: Phaser.Game, private readonly store: PhotoStore = photoStore) {
-    this.gate = new InputGate((e, shut) => {
-      if (shut) { this.press(e); return true; }
-      return e.code === 'KeyC' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target) && this.open();
-    });
-  }
-
-  private press(e: KeyboardEvent): void {
-    if (isTyping(e.target)) { if (e.key === 'Enter' || e.key === 'Escape') (e.target as HTMLElement).blur(); return; }
-    this.onPress?.(e);
+    beforeActions((e) => { if (e.id !== 'photo') return false; this.open(); return true; });
   }
 
   /** Freeze what is on screen and frame it. False when there is nothing to photograph right now. */
@@ -60,6 +55,8 @@ export class PhotoMode {
     let still: Still | null = null;
     const layer = this.layer = h('div', { class: 'ui-layer theme-nautical photo-ui is-in', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photo Mode', tabindex: '-1' });
     this.gate.shut(layer);
+    this.step = 'photo.frame';
+    const giveBack = openSheet({ step: () => this.step, el: layer, exclusive: true, on: (e) => { if (e.down) this.onPress?.(e); } });
     audio.hold(true);
     loadPenFont();
     this.leave = () => {
@@ -69,6 +66,7 @@ export class PhotoMode {
       showHud();
       audio.hold(false);
       thaw();
+      giveBack();
       this.gate.lift(this.game.canvas);
       if (focus?.isConnected) focus.focus({ preventScroll: true });
     };
@@ -91,9 +89,8 @@ export class PhotoMode {
       take: (picture) => { finder.stop(); audio.shutter(); if (from === state) countToward(state, 'photos'); this.keep(layer, picture, words, run, () => this.frame(layer, still, key, aim)); },
       leave: () => { finder.stop(); this.leave(); },
     });
-    this.onPress = (e) => {
-      if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)) { finder.stop(); this.leave(); } else finder.key(e);
-    };
+    this.step = 'photo.frame';
+    this.onPress = (e) => { if (e.id === 'back') { finder.stop(); this.leave(); } else finder.act(e); };
     layer.replaceChildren(finder.el);
   }
 
@@ -120,6 +117,7 @@ export class PhotoMode {
     const stay = (why: string) => { answered = true; next = null; view.say(why); };
     const wait = () => setTimeout(() => stay(REFUSED), ALBUM_WAIT);
     let clock = wait();
+    const save = () => { view.commit(); void nth().then((n) => savePng(picture, words, photoFileName(day, n))); };
     const view = new Developed(picture, words, {
       reword: (w) => {
         const now = cutCaption(w);
@@ -127,15 +125,17 @@ export class PhotoMode {
         words = now;
         if (kept) { const was = kept; kept = { ...was, caption: now }; void this.store.reword(was, now).then(tell); }
       },
-      save: () => { view.commit(); void nth().then((n) => savePng(picture, words, photoFileName(day, n))); },
+      save,
       again: () => go(retake),
       leave: () => go(this.leave),
     });
     layer.replaceChildren(view.el);
     layer.focus({ preventScroll: true });
+    this.step = 'photo.print';
     this.onPress = (e) => {
-      if (e.code === 'Escape' && asking) asking();
-      else if (e.code === 'Escape' || (e.code === 'KeyC' && !e.repeat)) go(this.leave);
+      if (e.id === 'back') { if (asking) asking(); else go(this.leave); }
+      else if (e.id === 'savePng') save();
+      else if (e.id === 'caption') view.write();
     };
 
     void (async () => {
@@ -144,13 +144,13 @@ export class PhotoMode {
       if (!view.el.isConnected) { this.unkept(day); return; }
       if (all && mustReplace(all, oldBox)) {
         const ask = askReplace(albumFor(all, oldBox));
-        asking = ask.cancel;
+        asking = ask.cancel; this.step = 'sheet.open';
         next = null;
         clearTimeout(clock);
         layer.append(ask.el);
         ask.el.querySelectorAll<HTMLElement>('.polaroid').forEach(fitWords);
         const gone = await ask.answer;
-        ask.el.remove(); asking = null;
+        ask.el.remove(); asking = null; this.step = 'photo.print';
         layer.focus({ preventScroll: true });
         if (!gone) { this.unkept(day); stay(`Your album still has all ${albumFor(all, oldBox).length} photos. Save as PNG keeps this one.`); return; }
         instead = gone.id;
@@ -173,6 +173,6 @@ export class PhotoMode {
 }
 
 let mode: PhotoMode | null = null;
-/** Call once, before the first scene starts, so its keys are heard ahead of every scene's. */
+/** Call once, before the first scene starts, so it freezes the pointer ahead of every scene. */
 export function initPhotoMode(game: Phaser.Game): void { mode = new PhotoMode(game); }
 export const openPhotoMode = (): void => { mode?.open(); };

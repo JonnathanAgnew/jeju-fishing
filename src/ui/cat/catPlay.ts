@@ -8,7 +8,7 @@ import { catLookOf, collarOn, feedFish, feedTreat, isFull, petCat, playedWithCat
 import { aimDot, CatChase, type CatAct, type PlayTally, type Strip } from '../../systems/CatChase';
 import { countPet } from '../../systems/Trophies';
 import { uiRoot } from '../dom/UiOverlay';
-import { padStick } from '../actions';
+import { device, padStick } from '../actions';
 import type { Pen } from '../shop/catStyle';
 import { type Heart, paintPlay } from './catActs';
 
@@ -39,7 +39,7 @@ let tally: PlayTally & { day: number } = { day: 0, pounces: 0, rolls: 0 };
 const PURR_GAP = 1.1;
 /** World px per second at full stick. */
 const PAD_DOT_SPEED = 170;
-const CARDS = '.glass, .ui-interactive, button, [role="dialog"]';
+const CARDS = '.glass, .ui-interactive, button:not(.world-spot), [role="dialog"]';
 /** Whether a card or a button covers a point of the game's 480x270 screen. */
 function cardAt(x: number, y: number, canvas: DOMRect): boolean {
   const cx = canvas.left + (x / GAME_WIDTH) * canvas.width, cy = canvas.top + (y / GAME_HEIGHT) * canvas.height;
@@ -83,6 +83,7 @@ export class CatPlay {
 
   setLaser(on: boolean): void {
     this.laser = on;
+    if (on && device.now === 'pad') this.pointer = this.onFloor(this.chase.x);
     if (!on) this.chase.setDot(null);
   }
 
@@ -124,9 +125,17 @@ export class CatPlay {
   private padAim(dt: number): void {
     const { x, y } = padStick(this.scene, 'R');
     if (!x && !y) return;
-    const { toScreen, floor } = this.spot, home = toScreen ? toScreen(this.chase.x, floor) : { x: this.chase.x, y: floor }, at = this.pointer ?? home;
-    // Only sideways counts for the dot, so its height stays on the floor he chases along.
-    this.pointer = { x: Math.max(0, Math.min(GAME_WIDTH, at.x + x * PAD_DOT_SPEED * dt)), y: home.y };
+    const home = this.onFloor(this.chase.x), at = this.pointer ?? home;
+    // It stops at the ends of his strip, where a mouse would take the dot away. Only sideways counts, so its height stays on
+    // the floor he chases along.
+    const { strip } = this.spot, ends = [this.onFloor(strip.x0 + 1).x, this.onFloor(strip.x1 - 1).x];
+    this.pointer = { x: Math.max(Math.min(...ends), Math.min(Math.max(...ends), at.x + x * PAD_DOT_SPEED * dt)), y: home.y };
+  }
+
+  /** Where a point of his floor is on the screen. */
+  private onFloor(x: number): { x: number; y: number } {
+    const { toScreen, floor } = this.spot;
+    return toScreen ? toScreen(x, floor) : { x, y: floor };
   }
 
   private aim(): number | null {

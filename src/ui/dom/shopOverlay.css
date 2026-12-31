@@ -16,7 +16,8 @@
   display: flex;
   flex-direction: column;
   gap: 0.5em;
-  padding: calc(10px * var(--k, 1)) var(--edge) calc(12px * var(--k, 1));
+  /* The bottom keeps a row free for the gamepad's buttons, so no card moves when they show. */
+  padding: calc(10px * var(--k, 1)) var(--edge) calc(29px * var(--k, 1));
   container-type: size;
   container-name: shop;
 }
@@ -394,6 +395,9 @@
 .shop-ui .shop-nav .head-out { font-size: 1em; padding: 0.62em 1.15em 0.62em 1.35em; gap: 0.6em; }
 .shop-ui .head-out__arrow { display: inline-block; transition: transform 160ms ease; }
 .shop-ui .head-out:hover .head-out__arrow { transform: translateX(0.2em); }
+
+/* ---------- Gamepad buttons ---------------------------------------------------------------------------- */
+.shop-ui .shop-keys { left: var(--edge); right: var(--edge); bottom: calc(2px * var(--k, 1)); height: calc(24px * var(--k, 1)); justify-content: center; }
 
 /* ---------- Motion ---------------------------------------------------------------------------------- */
 @keyframes shop-lantern-glow {
