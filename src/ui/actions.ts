@@ -34,7 +34,7 @@ export interface SheetOptions {
   on: Heard;
   /** Nothing else on the page hears a key while it's open, not even plain listeners. */
   exclusive?: boolean;
-  /** The scene it belongs to. While that one is paused for another on top of it, such as the Logbook, the sheet is out of play. */
+  /** The scene it belongs to. While that one is paused for another on top of it, such as the Fish Journal, the sheet is out of play. */
   scene?: Phaser.Scene;
 }
 interface Sheet extends SheetOptions {

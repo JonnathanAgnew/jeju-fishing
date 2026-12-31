@@ -13,13 +13,12 @@
 .smoothie-ui .sm-scrim { position: absolute; inset: 0; background: rgba(4, 10, 16, 0.55); }
 .smoothie-ui .sm-sheet {
   position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%);
-  width: min(36em, calc(900px * var(--k, 1))); max-height: calc(500px * var(--k, 1));
+  width: min(41em, calc(900px * var(--k, 1))); max-height: calc(500px * var(--k, 1));
   padding: 0.8em 1em 1em; border-radius: 1.2em; outline: none; user-select: none;
   display: flex; flex-direction: column; gap: 0.6em;
 }
-.smoothie-ui .sm-head { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
 .smoothie-ui .sm-title { margin: 0; font: 700 1.35em 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; color: #c8fff0; }
-.smoothie-ui .sm-close { font-size: max(0.84em, var(--tiny)); padding: 0.45em 0.9em; }
+.smoothie-ui .sm-close { padding: 0.45em 1.1em; }
 .smoothie-ui kbd { margin-left: 0.5em; font: inherit; font-size: max(0.8em, var(--tiny)); font-weight: 700; opacity: 0.7; }
 .smoothie-ui .sm-body { display: flex; gap: 1em; align-items: stretch; }
 
@@ -28,7 +27,7 @@
 .smoothie-ui .sm-picked { margin: 0; max-width: 10em; text-align: center; font-weight: 700; font-size: max(0.86em, var(--tiny)); color: var(--glass-text-soft); }
 
 .smoothie-ui .sm-side { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.5em; }
-.smoothie-ui .sm-fruits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.3em; }
+.smoothie-ui .sm-fruits { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.3em; }
 .smoothie-ui .sm-fruit {
   display: flex; flex-direction: column; align-items: center; gap: 0.15em; padding: 0.3em 0.1em 0.35em;
   font: inherit; font-size: max(0.78em, var(--tiny)); font-weight: 700; color: var(--glass-text); cursor: pointer;
@@ -40,7 +39,6 @@
 .smoothie-ui .sm-fruit[aria-pressed='true'] { color: #062a24; background: linear-gradient(180deg, #c8fff0, #7ff0d4); border-color: #f0fffa; }
 .smoothie-ui .sm-fruit:disabled { opacity: 0.35; cursor: default; }
 .smoothie-ui .sm-hint { margin: 0; min-height: 1.4em; font-weight: 700; color: #fff4ea; }
-.smoothie-ui .sm-actions { margin-top: auto; display: flex; justify-content: flex-end; }
 .smoothie-ui .sm-blend, .smoothie-ui .sm-done { min-width: 11em; padding: 0.75em 1.4em; font-size: 1.05em; touch-action: none; }
 .smoothie-ui .sm-blend:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
 .smoothie-ui .sm-blend:active:not(:disabled) { transform: translateY(1px); }

@@ -26,6 +26,7 @@ import { forecast, trendingLine } from '../../systems/Gazette';
 import { portraitCanvas } from '../regulars/regularArt';
 import { gazetteCard } from './gazette';
 import { padTag, prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './fishingHud.css';
 
@@ -243,8 +244,8 @@ export class FishingHud {
           ['Steer with ', padKey('fishing.sea/stick'), ', then release to reel up and snag a fish.'])),
         step(3, 'Reel & Tug', 'Keep the marker inside the green bar to pull the fish up. Pop glowing ', h('b', { class: 'fh-tut__bubble' }, 'Tug Bubbles'),
           ' as the ring tightens for huge ', h('b', { class: 'fh-tut__mult' }, '2\u00d7'), ', ', h('b', { class: 'fh-tut__mult' }, '2.5\u00d7'), ' and ', h('b', { class: 'fh-tut__mult' }, '3\u00d7'), ' pull boosts!')),
-      go,
-      h('p', { class: 'fh-brief__gear fh-tut__gear' }, `${state.boat.name} \u00b7 ${state.capacity}-slot ${state.boat.cooler} \u00b7 ${state.rod.name}`));
+      h('p', { class: 'fh-brief__gear fh-tut__gear' }, `${state.boat.name} \u00b7 ${state.capacity}-slot ${state.boat.cooler} \u00b7 ${state.rod.name}`),
+      sheetFoot(null, go));
     const scrim = h('div', { class: 'fh-scrim fh-scrim--tut ui-interactive' }, card);
     this.layer.append(scrim);
     this.briefing = scrim;

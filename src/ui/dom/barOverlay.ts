@@ -9,6 +9,7 @@ import { audio } from '../../systems/AudioManager';
 import { BAR_ART, GLASS_AT, garnishIcon, paintGlass } from '../sushi/barArt';
 import { device, type ActionEvent } from '../actions';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './barOverlay.css';
 
@@ -98,8 +99,8 @@ export class BarOverlay {
     this.backBtn = glassButton(['Back to the counter', prompt('sushi.bar/back')], () => this.close(), { class: 'bar-back', ariaLabel: 'Back to the counter' });
 
     this.sheet = h('div', { class: 'bar-sheet', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, this.canvas,
-      h('div', { class: 'bar-head' }, h('div', { class: 'bar-order' }, this.title, this.zero), this.backBtn),
-      h('div', { class: 'glass bar-panel' }, this.parts, this.hint, h('div', { class: 'bar-actions' }, this.pourBtn, this.mixRow, this.doneRow), this.tray));
+      h('div', { class: 'bar-head' }, h('div', { class: 'bar-order' }, this.title, this.zero)),
+      h('div', { class: 'glass bar-panel' }, this.parts, this.hint, h('div', { class: 'bar-actions' }, this.pourBtn, this.mixRow, this.doneRow), this.tray), sheetFoot(this.backBtn));
     this.layer.append(h('div', { class: 'bar-scrim' }), this.sheet);
 
     // Losing the window or pausing swallows the release, and a pour never carries on by itself.

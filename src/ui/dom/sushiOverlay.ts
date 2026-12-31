@@ -11,6 +11,7 @@ import { onUiScale } from '../uiScale';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { platterChips } from './platterChips';
 import { prompt, swap, type Prompt } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import type { PlatterChip } from '../festival/festivalNight';
 import './sushiOverlay.css';
 
@@ -376,7 +377,7 @@ export function mountSushiEmptyNight(scene: Phaser.Scene, onClose: () => void): 
   layer.append(h('div', { class: 'sushi-empty', role: 'dialog', 'aria-label': 'The cooler is empty' },
     h('h2', {}, 'The cooler is empty'),
     h('p', {}, 'No fish to slice tonight. The guests watch the sunset and head home. Catch more tomorrow and they will be back.'),
-    btn));
+    sheetFoot(null, btn)));
   requestAnimationFrame(() => btn.focus({ preventScroll: true }));
   return layer;
 }

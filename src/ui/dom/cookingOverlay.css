@@ -28,6 +28,7 @@
 }
 .cook-ui .cook-top__group { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
 .cook-ui .cook-top__group--end { flex: none; }
+.cook-ui .cook-top .g-btn { min-width: var(--tap); min-height: var(--tap); }
 .cook-ui .cook-top .glass-pill { padding: 0.34em 0.8em; font-size: max(0.9em, var(--tiny)); }
 .cook-ui .cook-night { display: inline-flex; align-items: baseline; gap: 0.45em; }
 .cook-ui .cook-night__n { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.08em; color: var(--edison); }
@@ -69,6 +70,8 @@
   color: #3b1a04; background: #ffd59a; border-color: #fff0d0;
 }
 .cook-ui .cook-stand[hidden] { display: none; }
+/* A thumb's worth of room around a label that has to stay on its plank. */
+.cook-ui .cook-stand::after { content: ''; position: absolute; inset: calc((100% - var(--tap)) / 2) 0; }
 .cook-ui .cook-stand:hover { background: #ffe6bc; }
 .cook-ui .cook-stand kbd { font: inherit; font-size: max(0.88em, var(--tiny)); padding: 0 0.4em; border-radius: 0.35em; background: rgba(59, 26, 4, 0.14); }
 .cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
@@ -222,7 +225,7 @@
   font-size: 1.75em; color: var(--edison);
   text-shadow: 0 0 0.45em rgba(255, 150, 70, 0.55);
 }
-.cook-ui .cook-heat .g-btn { width: 100%; justify-content: flex-start; gap: 0.45em; padding: 0.5em 0.75em; font-size: max(0.86em, var(--tiny)); }
+.cook-ui .cook-heat .g-btn { width: 100%; min-height: var(--tap); justify-content: flex-start; gap: 0.45em; padding: 0.5em 0.75em; font-size: max(0.86em, var(--tiny)); }
 .cook-ui .cook-heat .g-btn svg { width: 1.25em; height: 1.25em; flex: none; }
 .cook-ui .cook-heat .prompt { margin-left: auto; }
 .cook-ui .cook-heat kbd {
@@ -256,6 +259,8 @@
 .cook-ui .cook-tray__row { display: flex; align-items: center; gap: 0.3em; }
 .cook-ui .cook-tray__label { min-width: calc(5.5em + 26px * var(--k, 1)); padding-right: 0.4em; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.3em; font-size: max(0.74em, var(--tiny)); color: var(--glass-text-soft); padding-left: 0.3em; }
 .cook-ui .cook-chip {
+  /* As tall as a thumb wants, as far as three rows and the hint stay below the grill. */
+  min-height: min(var(--tap), (128px * var(--k, 1) - 6em) / 3);
   font-size: max(0.8em, var(--tiny)); padding: 0.42em 0.75em 0.42em 0.5em; gap: 0.4em;
   background: rgba(255, 255, 255, 0.07);
   box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.19);

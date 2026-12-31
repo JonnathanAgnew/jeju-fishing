@@ -15,6 +15,7 @@ import { paintJug } from '../fruit/standArt';
 import { Px, hash } from '../hallabong/px';
 import { device, padStick, type ActionEvent } from '../actions';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './juicerOverlay.css';
 
@@ -138,8 +139,8 @@ export class JuicerOverlay {
     this.banner = h('p', { class: 'jc-banner', role: 'status' });
     this.layer.append(h('div', { class: 'jc-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Fruit squeezing stand', tabindex: '-1' },
       cv, h('h2', { class: 'jc-title' }, 'Fruit squeezing stand'),
-      glassButton(['Back to the grill', prompt('grill.juicer/back')], () => this.close(), { class: 'jc-close' }),
-      this.shelf, this.hint, this.banner));
+      this.shelf, this.hint,
+      sheetFoot(glassButton(['Back to the grill', prompt('grill.juicer/back')], () => this.close(), { class: 'jc-close', ariaLabel: 'Back to the grill' })), this.banner));
 
     const at = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
     cv.addEventListener('pointerdown', (e) => {

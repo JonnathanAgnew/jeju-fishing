@@ -120,6 +120,7 @@
 
 /* ---------- Actions ---------- */
 .cooler-ui .cl-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.4em; }
+.cooler-ui .g-btn { min-height: var(--tap); }
 .cooler-ui .cl-actions .g-btn { padding: 0.56em 0.7em; min-width: 0; }
 .cooler-ui .cl-auto__icon { color: var(--amber); font-size: 0.95em; }
 .cooler-ui .cl-clear { color: var(--glass-text-soft); font-size: max(0.88em, var(--tiny)); }
