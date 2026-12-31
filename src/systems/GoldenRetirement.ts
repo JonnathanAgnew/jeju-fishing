@@ -1,6 +1,7 @@
 // Life after sailing home. The rules only: every word and price a player sees lives with the ending's own files.
 import { ALL_FISH, LEGENDARY, speciesById, type FishTier } from '../config/fishData';
 import { CARDS, cardById, QUIET_LEGENDARY, SLOW_TIDE, type Card, type Wish } from '../config/quietData';
+import { SMALL_PLATE_ID } from '../config/sushiData';
 import type { GameState } from '../state/GameState';
 import { careToday } from './CatCare';
 import { daySeed, seeded } from './Weather';
@@ -89,7 +90,7 @@ export function wishAtNight(s: GameState): boolean {
   const w = openWish(s), dishes = s.served.filter((p) => p.payout > 0), fish = dishes.filter((p) => ALL_FISH.some((f) => f.id === p.species));
   const ok = w?.kind === 'cook' ? fish.some((p) => p.tier === w.tier)
     : w?.kind === 'serve' ? dishes.length >= w.count
-      : w?.kind === 'perfect' ? fish.some((p) => p.accuracy >= 1)
+      : w?.kind === 'perfect' ? dishes.some((p) => p.accuracy >= 1 && p.species !== SMALL_PLATE_ID)
         : w?.kind === 'place' ? dishes.length > 0 && s.tonightLocation === w.at
           : w?.kind === 'pet' && careToday(s).pet;
   return ok && grant(s);

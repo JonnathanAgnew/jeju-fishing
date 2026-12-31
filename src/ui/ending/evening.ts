@@ -35,7 +35,8 @@ function room(w: number, h: number): HTMLCanvasElement {
 }
 
 /** The end of the boathouse, between the cards, in the dock's own pixels at double density. */
-const WALL = { x: 180, right: 230, top: 96, foot: 176 }, PANE = { x: 202, y: 109, w: 22, h: 17 };
+const WALL = { x: 180, right: 230, top: 96, foot: 176 };
+export const PANE = { x: 202, y: 109, w: 22, h: 17 };
 
 function paintHouse(ctx: Ctx): void {
   const px = (x: number, y: number, w: number, h: number, c: string) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };

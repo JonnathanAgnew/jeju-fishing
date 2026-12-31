@@ -45,7 +45,7 @@ const FRAMES = {
 // front edge, so every pose, heart, note and the fishing line match the 2D dock exactly.
 const CATS = { x: 216, y: 116, w: 130, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
-const CUP_COUNTER = { x: 2.2, z: 0.2, scale: 0.75 }, CUP_BANNER = { y: 3.9, z: -1.2, scale: 0.62 };
+const CUP_COUNTER = { x: 2.2, z: 0.2, scale: 0.75 }, CUP_BANNER = { y: 3.9, /** Clear of the boathouse window. */ low: 2.35, z: -1.2, scale: 0.62 };
 /** The old box, on a crate at the back of the pier between the fisher and the surfboard rack. */
 const OLD_BOX = { x: -0.55, z: -0.8, crate: 0.86 };
 
@@ -394,7 +394,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
       this.stand(counterCanvas(cup.titles, COUNTER_TALL), x, z, DECK_Y, scale, 0.4);
       this.scene.add(contactShadow(1.3, 0.6, x, DECK_Y + 0.02, z, 0.5));
     }
-    if (cup.banner) this.stand(bannerCanvas(), 0, CUP_BANNER.z, CUP_BANNER.y, CUP_BANNER.scale, 0.5);
+    if (cup.banner) this.stand(bannerCanvas(), 0, CUP_BANNER.z, cup.low ? CUP_BANNER.low : CUP_BANNER.y, CUP_BANNER.scale, 0.5);
   }
   // ---------- festival ----------
   /** The morning of a festival, in the column between the cards: strings overhead, and a stall going up behind the pier. */

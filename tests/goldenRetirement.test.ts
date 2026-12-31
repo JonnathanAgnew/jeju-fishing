@@ -20,7 +20,9 @@ import { goAshore } from '../src/systems/TackleBox';
 import { gazetteCard } from '../src/ui/dom/gazette';
 import { dressPaper } from '../src/ui/ending/paper';
 import { withOldBox } from '../src/ui/oldBox';
-import { WeatherDay, weatherForDay } from '../src/systems/Weather';
+import { BANNER_AT } from '../src/ui/volleyball/harborCup';
+import { PANE } from '../src/ui/ending/evening';
+import { seeded, WeatherDay, weatherForDay } from '../src/systems/Weather';
 
 const { CARDS, SLOW_TIDE } = quietData;
 const DONE = { truckOwned: true, sushiOwned: true, boatLevel: 6, rodLevel: 6, rivalsPassed: [0, 1, 2, 3], rating: 4.8, day: 60, money: 9000 };
@@ -126,8 +128,9 @@ describe('slow tide', () => {
 describe('Legendaries', () => {
   it('swim on 30% of days after sailing and 15% before, with a Content cat', () => {
     const share = () => {
+      const rng = seeded(7);
       let days = 0;
-      for (let i = 0; i < 2000; i++) { state.day = LEGENDARY.minDay + i; expect(mood(state)).toBe('content'); if (legendaryToday(state.day, moodPerks(state).legendary, Math.random, golden.legendaryChance(state))) days++; }
+      for (let i = 0; i < 2000; i++) { state.day = LEGENDARY.minDay + i; expect(mood(state)).toBe('content'); if (legendaryToday(state.day, moodPerks(state).legendary, rng, golden.legendaryChance(state))) days++; }
       return days / 2000;
     };
     Object.assign(state, DONE);
@@ -243,6 +246,21 @@ describe('postcards', () => {
       expect(regularById(c.from)).toBeTruthy();
     }
   });
+});
+
+it('a perfect plate of anything grants its wish, but a small plate, always 100%, does not', () => {
+  const served = (species: string, accuracy: number) => {
+    sailHome();
+    state.postcards = { day: state.day, wish: 'baek-perfect', granted: false, album: [] };
+    state.served = [{ tier: 1, species, accuracy, payout: 20, craving: false, doneness: 'Medium', targetDoneness: 'Medium', streak: 0 }];
+    return golden.wishAtNight(state);
+  };
+  expect([served('sea-bream', 1), served('shrimp', 1), served('sea-bream', 0.9), served('small-plate', 1)]).toEqual([true, true, false, false]);
+});
+
+it('the tournament banner hangs clear of the boathouse window', () => {
+  // The window's sill reaches 4 below its glass.
+  expect(BANNER_AT.low).toBeGreaterThan(PANE.y + PANE.h + 4);
 });
 
 describe('the Gazette', () => {

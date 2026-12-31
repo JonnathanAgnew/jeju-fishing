@@ -211,7 +211,7 @@ describe('buying the restaurant', () => {
     expect([sushiNeeds(state), buySushi(state)]).toEqual(['truck', false]);
     Object.assign(state, { truckOwned: true, rating: 3.9 });
     expect([sushiNeeds(state), buySushi(state)]).toEqual(['rating', false]);
-    Object.assign(state, { rating: 4, money: 5999 });
+    Object.assign(state, { rating: 4, money: 6999 });
     expect([sushiNeeds(state), buySushi(state)]).toEqual(['money', false]);
     state.money = 7000;
     expect([sushiNeeds(state), buySushi(state)]).toEqual([null, true]);

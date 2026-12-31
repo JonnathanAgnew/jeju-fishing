@@ -45,8 +45,8 @@ const SURF_DAY = 20;
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
 /** Home from the voyage with money for the keepsakes, and Ha-neul's card asking for tonight at the Beach Grill. */
 const SAVE_SAILED = JSON.stringify({
-  ...SAVE_V12, version: 20, day: 61, money: 12400, boatLevel: 6, rodLevel: 6, rivalsPassed: [0, 1, 2, 3], truckOwned: true, sushiOwned: true, tonightLocation: 'grill', oldBox: 'sailed', resumeAt: 'harbor',
-  postcards: { day: 61, wish: 'haneul-grill', granted: false, album: [{ id: 'bora-cat', day: 58 }] },
+  ...SAVE_V12, version: 20, day: 64, money: 12400, boatLevel: 6, rodLevel: 6, rivalsPassed: [0, 1, 2, 3], truckOwned: true, sushiOwned: true, tonightLocation: 'grill', oldBox: 'sailed', resumeAt: 'harbor',
+  postcards: { day: 64, wish: 'haneul-grill', granted: false, album: [{ id: 'bora-cat', day: 58 }] },
 });
 /** Sora is one visit from Family and next in line, everything Sora loves is known, and the Food Truck is freshly painted Coral Red (0xe0503a). */
 const TRUCK_PIXELS = 128 * 64;
@@ -1418,6 +1418,12 @@ async function goldenJourney({ page, scene, shot, click, url }) {
     check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap in keepShop.css.`);
   }
   await page.waitForTimeout(600);
+  // Nothing in front of the window: the dock is drawn at 480 units across the canvas, and the cards are HTML over it.
+  const hidden = await page.evaluate(() => {
+    const c = globalThis.__game.canvas.getBoundingClientRect(), at = (x, y) => document.elementFromPoint(c.left + (x / 480) * c.width, c.top + (y / 270) * c.height);
+    return [[204, 111], [222, 111], [204, 124], [222, 124]].filter(([x, y]) => at(x, y)?.closest('.glass'));
+  });
+  check(!hidden.length, `A Harbor card covers the boathouse window at ${JSON.stringify(hidden)}. ROOT CAUSE: a card grew. FIX: keep the cat card above PANE in src/ui/ending/evening.ts.`);
   await shot('golden-harbor');
 
   await click(/^Head out/);
@@ -1476,7 +1482,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   await scene('NightSummary');
   await page.locator('.nt-fact').waitFor();
   const { postcards, day } = await saved();
-  check(day === 62 && postcards.granted && postcards.album.length === 2, `After a night at the grill the save has day ${day} and ${JSON.stringify(postcards)}, expected day 62 and Ha-neul's card in the album.`);
+  check(day === 65 && postcards.granted && postcards.album.length === 2, `After a night at the grill the save has day ${day} and ${JSON.stringify(postcards)}, expected day 65 and Ha-neul's card in the album.`);
   await page.waitForTimeout(1000);
   await shot('golden-night');
   await click('Visit the shop');

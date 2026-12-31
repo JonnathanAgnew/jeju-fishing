@@ -59,3 +59,6 @@ export const FINISH_COLORS: Record<Finish, number> = { Soy: 0x5a2c18, Yuzu: 0xf4
 
 /** Accuracy = weighted sum, slices counted by their average. */
 export const SUSHI_ACCURACY = { slices: 0.5, style: 0.3, finish: 0.2 };
+
+/** What a small plate is served as, in place of one species. It always counts as 100% accurate. */
+export const SMALL_PLATE_ID = 'small-plate';
