@@ -104,15 +104,23 @@ describe('a match', () => {
   });
 
   it('has the partners and the locals standing where they hit', () => {
+    const far: string[] = [], was = { you: 0, nico: 0, front: 0, back: 0 };
+    let hits = 0;
     for (let seed = 0; seed < 300; seed++) {
-      let was: Record<string, number> = {}, ball = 0;
+      let ball = 0;
       play(new VolleyMatch(TEAMS[seed % TEAMS.length], seeded(seed)), -0.15, 1 / 60, (m, events) => {
-        for (const e of events) if (e.kind === 'hit' && e.shot !== 'serve') expect(Math.abs(was[e.who] - ball), `${e.who} ${e.shot} ${was[e.who]} for ${ball}`).toBeLessThanOrEqual(HIT.reach);
-        was = Object.fromEntries(Object.entries(m.players).map(([k, p]) => [k, p.x]));
+        for (const e of events) {
+          if (e.kind !== 'hit' || e.shot === 'serve') continue;
+          hits += 1;
+          if (!(Math.abs(was[e.who] - ball) <= HIT.reach)) far.push(`${e.who} ${e.shot} ${was[e.who]} for ${ball}`);
+        }
+        for (const who of ['you', 'nico', 'front', 'back'] as const) was[who] = m.players[who].x;
         ball = m.ball?.to.x ?? 0;
       });
     }
-  });
+    expect(far).toEqual([]);
+    expect(hits).toBeGreaterThan(10_000);
+  }, 60_000);
 
   it('plays out the same at 30, 60 and 144 frames a second', () => {
     for (let seed = 0; seed < 40; seed++) {
@@ -128,7 +136,7 @@ describe('a match', () => {
     expect(medium >= 0.65 && medium <= 0.8, all).toBe(true);
     expect(hard >= 0.36 && hard <= 0.52, all).toBe(true);
     expect(perfect, all).toBeGreaterThanOrEqual(0.9);
-  });
+  }, 60_000); // 20,000 matches
 
   it('waits as long as you like before a serve', () => {
     for (const server of ['us', 'them'] as const) {
