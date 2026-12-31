@@ -2,7 +2,7 @@
 import { ALL_FISH, CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FAVORITES, FISH, FISH_TIERS, LEGENDARIES, SPECIES, isFestivalFish, speciesById, type FishTier } from '../config/fishData';
 import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
 import { BOATS, GRILL_UPGRADES, RODS, type GrillLevel } from '../config/upgradeData';
-import { RIVALS } from '../config/rivalData';
+import { RIVALS, RIVAL_RANGE } from '../config/rivalData';
 import { SEA_CONDITIONS, seaById } from '../config/seaData';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
 import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
@@ -12,7 +12,7 @@ import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmet
 import type { FestivalId } from '../config/festivalData';
 import { SHRIMP, type BatchId, type NightLocation } from '../config/truckData';
 import { RIVAL_BOATS } from '../config/rivalBoatData';
-import { daySeed, seeded } from '../systems/Weather';
+import { daySeed, seeded, type Rng } from '../systems/Weather';
 import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
 import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCare';
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
@@ -420,12 +420,12 @@ export class GameState {
   }
 
   /** Starts a fresh run. The avatar is kept so the customize screen can start from the last look. */
-  newGame(): void {
+  newGame(rng: Rng = Math.random): void {
     const avatar = { ...this.avatar };
     Object.assign(this, new GameState());
     this.avatar = avatar;
-    this.rollCravings();
-    this.rollSea();
+    this.rollCravings(rng);
+    this.rollSea(rng);
   }
 
   startDay(): void {
@@ -447,14 +447,14 @@ export class GameState {
   /** True once Taste of the Day (2× cravings) is unlocked. */
   get cravingsUnlocked(): boolean { return this.day >= CRAVINGS_UNLOCK_DAY; }
 
-  rollCravings(): void {
+  rollCravings(rng: Rng = Math.random): void {
     // v0.4: new in town. No Taste of the Day until regulars spread the word on Day 6.
     if (this.day < CRAVINGS_UNLOCK_DAY) { this.cravings = []; return; }
     const pool = [...FISH_TIERS];
     const picks: FishTier[] = [];
     while (picks.length < CRAVINGS_PER_DAY && pool.length) {
       const total = pool.reduce((s, t) => s + CRAVING_WEIGHTS[t], 0);
-      let r = Math.random() * total;
+      let r = rng() * total;
       let idx = 0;
       for (; idx < pool.length; idx++) {
         r -= CRAVING_WEIGHTS[pool[idx]];
@@ -464,12 +464,12 @@ export class GameState {
       picks.push(pool[idx]);
       pool.splice(idx, 1);
     }
-    this.cravings = withReachable(picks, Math.random);
+    this.cravings = withReachable(picks, rng);
   }
 
-  rollSea(): void {
+  rollSea(rng: Rng = Math.random): void {
     const total = SEA_CONDITIONS.reduce((s, c) => s + c.weight, 0);
-    let r = Math.random() * total;
+    let r = rng() * total;
     for (const c of SEA_CONDITIONS) { r -= c.weight; if (r <= 0) { this.seaId = c.id; return; } }
     this.seaId = SEA_CONDITIONS[SEA_CONDITIONS.length - 1].id;
   }
@@ -536,19 +536,19 @@ export class GameState {
     return list.reduce((s, f) => s + FISH[f.tier].slots, 0);
   }
 
-  advanceDay(): void {
+  advanceDay(rng: Rng = Math.random): void {
     const beaten = this.rivalBeatenTonight;
     this.rivalBeatenTonight = -1;
     this.derbyRounds = 0;
     this.day += 1;
-    this.rollCravings();
-    this.rollSea();
-    // Rivals drift a little each day.
+    this.rollCravings(rng);
+    this.rollSea(rng);
+    // Rivals drift a little each day, but never far from where they started.
     this.rivalRatings = this.rivalRatings.map((r, i) => {
-      const roll = (Math.random() * 2 - 1) * RIVALS[i].drift;
+      const roll = (rng() * 2 - 1) * RIVALS[i].drift;
       // A rival you out-fished today doesn't climb tonight.
       const d = i === beaten ? Math.min(0, roll) : roll;
-      return Math.max(1, Math.min(5, Math.round((r + d) * 10) / 10));
+      return rivalInRange(i, r + d);
     });
   }
 
@@ -586,8 +586,8 @@ export class GameState {
     this.totalEarned = d.totalEarned ?? 0;
     this.cravings = Array.isArray(d.cravings) ? FISH_TIERS.filter((t) => d.cravings.includes(t)) : [];
     this.derbyRounds = 0;
-    this.rivalRatings = Array.isArray(d.rivalRatings) && d.rivalRatings.length === RIVALS.length
-      ? d.rivalRatings : RIVALS.map((r) => r.rating);
+    const theirs = Array.isArray(d.rivalRatings) && d.rivalRatings.length === RIVALS.length ? d.rivalRatings : [];
+    this.rivalRatings = RIVALS.map((_, i) => rivalInRange(i, theirs[i]));
     if (this.cravings.length !== this.cravingsWanted) this.rollCravings();
     else this.cravings = withReachable(this.cravings, seeded(daySeed(this.day, 3)));
     this.avatar = sanitizeAvatar(d.avatar);
@@ -633,6 +633,13 @@ export class GameState {
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }
+}
+
+/** A rival's rating to one decimal, inside its limits (RIVAL_RANGE). Anything that isn't a number becomes its starting rating. */
+function rivalInRange(i: number, rating: unknown): number {
+  const start = RIVALS[i].rating, r = typeof rating === 'number' && Number.isFinite(rating) ? rating : start;
+  const lo = start - RIVAL_RANGE.wander, hi = Math.min(RIVAL_RANGE.max, start + RIVAL_RANGE.wander);
+  return Math.round(Math.max(lo, Math.min(hi, r)) * 10) / 10;
 }
 
 /** Favorites with at least one in easy reach: two deep ones keep the first, and the second is picked again from the shallower tiers. */

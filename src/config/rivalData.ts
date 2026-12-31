@@ -8,6 +8,9 @@ export const RIVALS: RivalDef[] = [
   { name: 'Udo Peanut Fish Shack', rating: 3.2, drift: 0.25 },
 ];
 
+/** How far a rival's rating may wander from its starting one, and the most it can reach: three perfect nights from 4.0 beat it. */
+export const RIVAL_RANGE = { wander: 0.2, max: 4.7 };
+
 export const RATING = {
   // Tonight's stars = 1 + 4 * avg satisfaction; blended into the running rating.
   blendNew: 0.4,

@@ -58,6 +58,12 @@ export function matchCount(o: SpecialOrder, from: OrdersFrom): number {
 
 export const hasOrderMatch = (from: OrdersFrom): boolean => ensureOrders().some((o) => matchCount(o, from) > 0);
 
+/** What `count` more fish pay on this order. */
+export function orderPay(o: SpecialOrder, count: number): number {
+  const paid = (n: number) => Math.round((o.reward * n) / o.needed);
+  return paid(o.delivered + count) - paid(o.delivered);
+}
+
 /**
  * Hand in every matching fish you hold (up to what's still needed). Each fish pays its share of the
  * reward on the spot, so a part-filled order is never wasted. Saves. Returns what happened.
@@ -67,8 +73,7 @@ export function deliverOrder(o: SpecialOrder, from: OrdersFrom): { count: number
   if (!count) return { count: 0, cash: 0, completed: o.completed };
   const stock = orderStock(from);
   for (let i = 0; i < count; i++) stock.splice(stock.findIndex((f) => f.species === o.speciesId), 1);
-  const paid = (n: number) => Math.round((o.reward * n) / o.needed);
-  const cash = paid(o.delivered + count) - paid(o.delivered);
+  const cash = orderPay(o, count);
   o.delivered += count;
   o.completed = o.delivered >= o.needed;
   state.money += cash;

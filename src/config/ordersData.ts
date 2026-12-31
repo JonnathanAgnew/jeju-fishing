@@ -61,22 +61,21 @@ const LINES = new Map(CLIENTS.map((c) => [c.name, c.line]));
 /** The client's sentence for the note ('' if an old save names somebody who moved away). */
 export const clientLine = (client: string): string => LINES.get(client) ?? '';
 
-const int = (lo: number, hi: number) => lo + Math.floor(Math.random() * (hi - lo + 1));
-const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
-
 /** Tiers a note may ask for with this day and rod. */
 export const orderTiers = (day: number, rodLevel: number): FishTier[] =>
   ([1, 2, 3, 4, 5] as FishTier[]).filter((t) => day >= TIER_ACCESS[t].day && rodLevel >= TIER_ACCESS[t].rod);
 
 /**
  * Roll a fresh board for a day: one easy note, one middle note and one big note, in random order.
- * Pure apart from Math.random: reads nothing from the game state.
+ * Reads nothing from the game state.
  */
-export function rollOrders(day: number, rodLevel: number, boatLevel: number): SpecialOrder[] {
+export function rollOrders(day: number, rodLevel: number, boatLevel: number, rng: () => number = Math.random): SpecialOrder[] {
+  const int = (lo: number, hi: number) => lo + Math.floor(rng() * (hi - lo + 1));
+  const pick = <T>(list: T[]): T => list[Math.floor(rng() * list.length)];
   const top = Math.max(...orderTiers(day, rodLevel)) as FishTier;
   const below = (t: number) => Math.max(1, t) as FishTier;
-  const easy: FishTier = day >= EASY_TIER2.day && Math.random() < EASY_TIER2.chance ? 2 : 1;
-  const big = Math.random() < TOP_TIER_CHANCE ? top : below(top - 1);
+  const easy: FishTier = day >= EASY_TIER2.day && rng() < EASY_TIER2.chance ? 2 : 1;
+  const big = rng() < TOP_TIER_CHANCE ? top : below(top - 1);
   const mid = top <= 2 ? (int(1, 2) as FishTier) : below(int(2, Math.max(2, top - 2)));
 
   const species = new Set<string>();
