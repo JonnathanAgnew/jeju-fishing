@@ -1,5 +1,5 @@
 // Runtime game state: persistent progress + the current day's catch/cooler/night results.
-import { CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FAVORITES, FISH, FISH_TIERS, LEGENDARIES, SPECIES, speciesById, type FishTier } from '../config/fishData';
+import { ALL_FISH, CLASSIC_SPECIES, CRAVINGS_PER_DAY, CRAVING_WEIGHTS, FAVORITES, FISH, FISH_TIERS, LEGENDARIES, SPECIES, isFestivalFish, speciesById, type FishTier } from '../config/fishData';
 import { STARTING_MONEY, STARTING_RATING } from '../config/gameConfig';
 import { BOATS, GRILL_UPGRADES, RODS, type GrillLevel } from '../config/upgradeData';
 import { RIVALS } from '../config/rivalData';
@@ -9,6 +9,7 @@ import { DECALS, DECAL_COLORS, PAINTS } from '../config/boatCosmeticsData';
 import { TRAP_COSTS } from '../config/trapData';
 import { DEFAULT_FRUIT, isFruit } from '../config/fruitStandData';
 import { DEFAULT_CAT, sanitizeCat, type CatCosmetics } from '../config/catCosmeticsData';
+import type { FestivalId } from '../config/festivalData';
 import { SHRIMP, type BatchId, type NightLocation } from '../config/truckData';
 import { RIVAL_BOATS } from '../config/rivalBoatData';
 import { daySeed, seeded } from '../systems/Weather';
@@ -32,8 +33,9 @@ import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } 
  *  v14 added the story scenes seen, the Food Truck's paint, and 'newFisher' to `resumeAt`;
  *  v15 added the regulars' friendships, who is left in this round of visits, and the Gazette;
  *  v16 added `catCare`;
- *  v17 added the heaviest Legendaries, painted hulls and the cabin flag. */
-export const SAVE_VERSION = 17;
+ *  v17 added the heaviest Legendaries, painted hulls and the cabin flag;
+ *  v18 added the festivals played. */
+export const SAVE_VERSION = 18;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -199,12 +201,14 @@ export interface NightLedger {
   trendingTips: { count: number; tipEarned: number };
   /** Luxury Reef Garnish (+25%, v0.6): plates dressed with abalone or uni and what it added. */
   reefGarnish: { count: number; tipEarned: number };
+  /** Festival platters finished and their flat bonuses. */
+  platters: { count: number; tipEarned: number };
   /** Journal / rival bounties paid since this morning. */
   milestoneBounties: { title: string; cash: number }[];
 }
 export const emptyLedger = (): NightLedger => ({
   fishSold: [], accuracyAdjust: 0, missedPlates: 0, cravingBonus: 0, perfectTips: [], flipTips: { count: 0, tipEarned: 0 },
-  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, catTips: { count: 0, tipEarned: 0 }, regularTips: { count: 0, tipEarned: 0 }, trendingTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, milestoneBounties: [],
+  tightPackBonus: 0, juiceTips: { count: 0, tipEarned: 0 }, smoothieTips: { count: 0, tipEarned: 0 }, breadTips: { count: 0, tipEarned: 0 }, drinkTips: { count: 0, tipEarned: 0 }, fogTips: { count: 0, tipEarned: 0 }, catTips: { count: 0, tipEarned: 0 }, reefGarnish: { count: 0, tipEarned: 0 }, regularTips: { count: 0, tipEarned: 0 }, trendingTips: { count: 0, tipEarned: 0 }, platters: { count: 0, tipEarned: 0 }, milestoneBounties: [],
 });
 
 /** The heaviest catch of one Legendary. `day` is null when it was landed before days were kept. */
@@ -272,7 +276,13 @@ export interface SaveData {
   legendRecords?: Record<string, LegendRecord>;
   boatArt?: Record<number, string>;
   flag?: string | null;
+  // v18
+  festivals?: FestivalNights;
 }
+
+/** Festival nights played, by festival (config/festivalData.ts). */
+export type FestivalNights = Record<FestivalId, number>;
+export const emptyFestivals = (): FestivalNights => ({ market: 0, surf: 0 });
 
 let nextFishId = 1;
 
@@ -341,6 +351,7 @@ export class GameState {
   truckLook: TruckLook | null = null;
   /** Rules live in systems/CatCare.ts (saved). */
   catCare: CatCareState = newCatCare();
+  festivals: FestivalNights = emptyFestivals();
 
   // VIP regulars and the Gazette (saved). Rules live in systems/Regulars.ts and Gazette.ts.
   regulars: Partial<Record<RegularId, Friendship>> = {};
@@ -452,6 +463,9 @@ export class GameState {
 
   isCraving(tier: FishTier): boolean { return this.cravings.includes(tier); }
 
+  /** Taste of the Day doubles this fish. Festival fish are in a tier but never a favorite. */
+  craves(fish: { tier: FishTier; species: string }): boolean { return this.isCraving(fish.tier) && !isFestivalFish(fish.species); }
+
   addCatch(speciesId: string, bonus?: 'fog'): CaughtFish {
     const sp = speciesById(speciesId);
     const f: CaughtFish = { id: nextFishId++, tier: sp.tier, species: sp.id };
@@ -466,7 +480,7 @@ export class GameState {
   }
 
   /** Add one served plate's pieces to the receipt. The pieces always sum to the plate's payout. */
-  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; bread?: number; drink?: number; fog?: number; cat?: number; regular?: number; trending?: number; garnish?: number; perfect: boolean; missed: boolean }): void {
+  ledgerPlate(p: { species: string; name?: string; listPrice: number; accuracyAdjust: number; craving: number; streak: number; flip: number; tight: number; juice?: number; smoothie?: number; bread?: number; drink?: number; fog?: number; cat?: number; regular?: number; trending?: number; garnish?: number; platter?: number; perfect: boolean; missed: boolean }): void {
     const L = this.ledger;
     const name = p.name ?? speciesById(p.species).name;
     let sold = L.fishSold.find((f) => f.speciesId === p.species);
@@ -489,6 +503,7 @@ export class GameState {
     if (p.bread) { L.breadTips.count += 1; L.breadTips.tipEarned += p.bread; }
     if (p.drink) { L.drinkTips.count += 1; L.drinkTips.tipEarned += p.drink; }
     if (p.fog) { L.fogTips.count += 1; L.fogTips.tipEarned += p.fog; }
+    if (p.platter) { L.platters.count += 1; L.platters.tipEarned += p.platter; }
     if (p.cat) { L.catTips.count += 1; L.catTips.tipEarned += p.cat; }
     if (p.regular) { L.regularTips.count += 1; L.regularTips.tipEarned += p.regular; }
     if (p.trending) { L.trendingTips.count += 1; L.trendingTips.tipEarned += p.trending; }
@@ -528,6 +543,7 @@ export class GameState {
       truckOwned: this.truckOwned, tonightLocation: this.tonightLocation, shrimpStock: this.shrimpStock, hasSmoothieStation: this.hasSmoothieStation,
       rivalRaces: this.rivalRaces, bakedBefore: this.bakedBefore,
       sushiOwned: this.sushiOwned, hasFullBar: this.hasFullBar, oldBox: this.oldBox, scenesSeen: this.scenesSeen, truckLook: this.truckLook,
+      festivals: this.festivals,
       regulars: this.regulars, regularRound: this.regularRound, gazette: this.gazette,
       catCare: this.catCare,
       legendRecords: this.legendRecords, boatArt: this.boatArt, flag: this.flag,
@@ -557,6 +573,7 @@ export class GameState {
     this.oldBox = d.oldBox === 'open' || d.oldBox === 'sailed' ? d.oldBox : 'shut';
     this.scenesSeen = Array.isArray(d.scenesSeen) ? CUTSCENE_ORDER.filter((id) => d.scenesSeen!.includes(id)) : [];
     this.truckLook = sanitizeTruckLook(d.truckLook);
+    this.festivals = { market: whole(d.festivals?.market), surf: whole(d.festivals?.surf) };
     this.regulars = sanitizeRegulars(d.regulars);
     this.regularRound = Array.isArray(d.regularRound) ? [...new Set(d.regularRound.filter(isRegular))] : [];
     this.gazette = sanitizeGazette(d.gazette, this.day, this.cravings);
@@ -718,7 +735,7 @@ function sanitizeJournal(j: Partial<JournalData> | undefined): JournalData {
   out.perfectPlates = Math.max(0, Math.floor(Number(j.perfectPlates) || 0));
   const badges = Array.isArray(j.badges) ? j.badges.filter((b) => typeof b === 'string') : [];
   if (j.species && typeof j.species === 'object') {
-    for (const sp of [...SPECIES, ...LEGENDARIES]) {
+    for (const sp of ALL_FISH) {
       const n = Math.max(0, Math.floor(Number(j.species[sp.id]) || 0));
       if (n) out.species[sp.id] = n;
     }
@@ -733,7 +750,7 @@ function sanitizeJournal(j: Partial<JournalData> | undefined): JournalData {
   // v5 records: keep valid numbers; v0.4 saves get a count from their species tally and blank records.
   const num = (v: unknown) => Math.max(0, Number(v) || 0);
   const rawStats: Record<string, Partial<SpeciesStats>> = j.stats && typeof j.stats === 'object' ? j.stats : {};
-  for (const sp of [...SPECIES, ...LEGENDARIES]) {
+  for (const sp of ALL_FISH) {
     const r = rawStats[sp.id];
     const count = out.species[sp.id] ?? 0;
     if (!count && !r) continue;

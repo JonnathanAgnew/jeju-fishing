@@ -88,7 +88,7 @@ beforeAll(async () => {
   Object.assign(document, { fonts: { load: async () => [], ready: Promise.resolve() } });
   // The handwriting's stylesheet is already there, so nothing is fetched.
   document.head.innerHTML = `<link href="${/https:[^']+/.exec(penSource)![0]}">`;
-  HTMLCanvasElement.prototype.toBlob = function (done) { done(blob()); };
+  HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,iVBORw0KGgo=';
   Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => undefined });
   mode = undefined as never;
   game = new Phaser.Game({ type: Phaser.HEADLESS, width: 960, height: 540, scene: [], audio: { noAudio: true }, banner: false });

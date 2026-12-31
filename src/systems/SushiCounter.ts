@@ -12,12 +12,14 @@ import {
 } from '../config/sushiData';
 import type { CaughtFish, GameState } from '../state/GameState';
 import { DrinkMix, drinkName, rollDrink, type DrinkOrder } from './Bar';
+import { festivalOn } from './Festivals';
 import { trendingPay } from './Gazette';
 import { guestNames } from './GuestLine';
 import { noteNews } from './News';
+import { planTables, plateDish, seatTable, tableOrders, turnTo, unfed, type TableGuest } from './Platters';
 import { platePay, receiptPieces } from './RatingSystem';
 import { catTip } from './CatCare';
-import { recordVisit, seatRegular, servedLine, type Visit } from './Regulars';
+import { countPlate, seatRegular, type SpokenVisit } from './Regulars';
 import { fogTip } from './Weather';
 
 type Rng = () => number;
@@ -106,7 +108,7 @@ export interface SushiOrder { kind: 'sushi'; fish: CaughtFish; style: SushiStyle
 /** Tier 1 fish on one plate: nothing to slice or build. */
 export interface SmallOrder { kind: 'small'; fish: CaughtFish[]; }
 /** `regular` is set for tonight's VIP. */
-export interface SushiGuest { name: string; order: SushiOrder | SmallOrder; drink: DrinkOrder | null; regular?: RegularId; }
+export interface SushiGuest extends TableGuest<SushiOrder | SmallOrder, SushiPlate> { name: string; drink: DrinkOrder | null; regular?: RegularId; }
 const fishOn = (o: SushiOrder | SmallOrder): CaughtFish[] => (o.kind === 'sushi' ? [o.fish] : o.fish);
 
 /** A guest's plate so far. Nothing on it times out. */
@@ -120,8 +122,8 @@ export interface SushiPlate {
   parts: number;
   finish: Finish | null;
 }
-const plateFor = (g: SushiGuest | null): SushiPlate => ({
-  slices: g?.order.kind === 'sushi' ? guideLines(g.order.cut).map(() => null) : [], wiped: false, style: null, parts: 0, finish: null,
+const plateFor = (o: SushiOrder | SmallOrder | null): SushiPlate => ({
+  slices: o?.kind === 'sushi' ? guideLines(o.cut).map(() => null) : [], wiped: false, style: null, parts: 0, finish: null,
 });
 
 /** Slicing 50% (average of all slices), style 30%, finish 20%. A perfect plate counts as 1. */
@@ -147,15 +149,23 @@ function shuffled<T>(items: readonly T[], rng: Rng): T[] {
   return out;
 }
 
-/** Tonight's line: one guest per fish that can be sliced, and one per small plate of the rest. Drinks need the Full Bar. */
-export function planSushiGuests(cooler: readonly CaughtFish[], fullBar: boolean, rng: Rng = Math.random): SushiGuest[] {
+/**
+ * Tonight's line: one guest per fish that can be sliced, and one per small plate of the rest. On a festival night some order a
+ * platter first. Drinks need the Full Bar.
+ */
+export function planSushiGuests(cooler: readonly CaughtFish[], fullBar: boolean, rng: Rng = Math.random, festival = false): SushiGuest[] {
   const pick = <T,>(items: readonly T[]): T => items[Math.min(items.length - 1, Math.floor(rng() * items.length))];
-  const small = cooler.filter((f) => f.tier < SUSHI.minTier);
-  const orders: (SushiOrder | SmallOrder)[] = cooler.filter((f) => f.tier >= SUSHI.minTier)
-    .map((fish) => ({ kind: 'sushi', fish, style: pick(STYLES), cut: pick(CUTS), finish: pick(FINISHES) }));
+  const platters = festival ? planTables(cooler, true, rng).filter((t) => t.length > 1) : [], shared = new Set(platters.flat());
+  const singles = cooler.filter((f) => !shared.has(f)), small = singles.filter((f) => f.tier < SUSHI.minTier);
+  const slice = (fish: CaughtFish): SushiOrder => ({ kind: 'sushi', fish, style: pick(STYLES), cut: pick(CUTS), finish: pick(FINISHES) });
+  const orders: (SushiOrder | SmallOrder)[] = singles.filter((f) => f.tier >= SUSHI.minTier).map(slice);
   for (let i = 0; i < small.length; i += SMALL_PLATE.perPlate) orders.push({ kind: 'small', fish: small.slice(i, i + SMALL_PLATE.perPlate) });
   const names = guestNames(GUEST_NAMES.length, rng);
-  return shuffled(orders, rng).map((order, i) => ({ name: names[i % names.length], order, drink: fullBar ? rollDrink(rng) : null }));
+  const tables: TableGuest<SushiOrder | SmallOrder, SushiPlate>[] = [
+    ...orders.map((order) => ({ order, platter: null })),
+    ...platters.map((t) => seatTable(t, (f) => (f.tier < SUSHI.minTier ? { kind: 'small' as const, fish: [f] } : slice(f)), plateFor)),
+  ];
+  return shuffled(tables, rng).map((t, i) => ({ name: names[i % names.length], ...t, drink: fullBar ? rollDrink(rng) : null }));
 }
 
 export type SushiStep = 'slice' | 'build' | 'finish' | 'drink' | 'serve';
@@ -174,11 +184,15 @@ export interface ServedSushi {
   fog: number;
   /** An admirer's tip for the cat. */
   cat: number;
+  /** Flat bonus for the platter this plate finished. */
+  platter: number;
+  /** The guest waits for the rest of their platter. */
+  more: boolean;
   /** Flat tip from a regular. */
   regular: number;
   /** What a Trending Fish adds. */
   trending: number;
-  visit: (Visit & { says: string }) | null;
+  visit: SpokenVisit | null;
   /** What the guest pays in all. */
   total: number;
 }
@@ -190,16 +204,17 @@ export class SushiNight {
   readonly plates: SushiPlate[] = Array.from({ length: MAX_SEATED_CUSTOMERS }, () => plateFor(null));
   /** Each seat's drink, null when they didn't order one. */
   readonly drinks: (DrinkMix | null)[] = Array(MAX_SEATED_CUSTOMERS).fill(null);
+  /** Plates to serve tonight. */
   readonly total: number;
   streak = 0;
   earnings = 0;
 
   constructor(private readonly s: GameState, rng: Rng = Math.random) {
-    this.queue = planSushiGuests(s.cooler, s.hasFullBar, rng);
-    const vip = seatRegular(s, this.queue, (g) => fishOn(g.order).map((f) => f.species), rng);
+    this.queue = planSushiGuests(s.cooler, s.hasFullBar, rng, !!festivalOn(s.day));
+    const vip = seatRegular(s, this.queue, (g) => tableOrders(g).flatMap(fishOn).map((f) => f.species), rng);
     // A regular always asks for their own drink.
     if (vip && s.hasFullBar) this.queue.find((g) => g.regular)!.drink = { ...regularById(vip).drink };
-    this.total = this.queue.length;
+    this.total = this.queue.reduce((n, g) => n + (g.platter?.dishes.length ?? 1), 0);
   }
 
   /** Seat the next guest in line at stool i. */
@@ -207,9 +222,17 @@ export class SushiNight {
     if (this.seats[i]) return this.seats[i];
     const g = this.queue.shift() ?? null;
     this.seats[i] = g;
-    this.plates[i] = plateFor(g);
+    this.plates[i] = g?.platter?.now.work ?? plateFor(g?.order ?? null);
     this.drinks[i] = g?.drink ? new DrinkMix(g.drink) : null;
     return g;
+  }
+
+  /** Turn to dish i of the platter at `seat`. What has been cut and built stays with its own dish. */
+  pickDish(seat: number, i: number): boolean {
+    const g = this.seats[seat];
+    if (!g || !turnTo(g, i)) return false;
+    this.plates[seat] = g.platter!.now.work;
+    return true;
   }
 
   /** Only a drink in the player's hands moves with time. */
@@ -223,7 +246,7 @@ export class SushiNight {
     return o?.kind === 'sushi' ? o : null;
   }
 
-  /** What seat's order needs next, or null at an empty stool. */
+  /** What seat's order needs next, or null at an empty stool. A platter's drink can go out with its last dish. */
   step(seat: number): SushiStep | null {
     if (!this.seats[seat]) return null;
     const p = this.plates[seat];
@@ -233,8 +256,10 @@ export class SushiNight {
       if (!p.finish) return 'finish';
     }
     const drink = this.drinks[seat];
-    return drink && !drink.done ? 'drink' : 'serve';
+    return drink && !drink.done && this.lastPlate(seat) ? 'drink' : 'serve';
   }
+
+  private lastPlate(seat: number): boolean { return (this.seats[seat]?.platter?.left ?? 1) === 1; }
 
   /**
    * Cut the fillet along `slash`. It counts for the nearest guide line; returns that line's index and the slice. Null, with
@@ -260,7 +285,7 @@ export class SushiNight {
   /** Wipe the board and start over on a fresh fillet. Once per plate. */
   wipe(seat: number): boolean {
     if (!this.canWipe(seat)) return false;
-    this.plates[seat] = { ...plateFor(this.seats[seat]), wiped: true };
+    Object.assign(this.plates[seat], plateFor(this.seats[seat]!.order), { wiped: true });
     return true;
   }
 
@@ -293,7 +318,7 @@ export class SushiNight {
   /** Hand over the plate and its drink. The drink and fog tips are flat, after every multiplier. Null when not ready. */
   serve(seat: number, opts: { tightPack: boolean }): ServedSushi | null {
     if (!this.ready(seat)) return null;
-    const guest = this.seats[seat]!, { order } = guest, p = this.plates[seat];
+    const at = this.seats[seat]!, guest = { ...at }, { order } = guest, p = this.plates[seat];
     const { acc, perfect } = order.kind === 'sushi'
       ? sushiAccuracy(p.slices.map((s) => s?.score ?? 0), p.style === order.style, p.finish === order.finish)
       : { acc: 1, perfect: false };
@@ -301,36 +326,46 @@ export class SushiNight {
     if (order.kind === 'sushi') this.streak = perfect ? this.streak + 1 : 0;
     const streak = order.kind === 'sushi' ? this.streak : 0;
     const fish = fishOn(order);
-    const tier = fish[0].tier, craving = this.s.isCraving(tier), list = sushiListPrice(order);
+    const tier = fish[0].tier, craving = this.s.craves(fish[0]), list = sushiListPrice(order);
     const species = order.kind === 'sushi' ? order.fish.species : 'small-plate';
     const { base, pay, streakBonus } = platePay({ species, listPrice: list, acc, craving, streak, tightPack: opts.tightPack, crispy: false });
-    const drink = pay > 0 ? this.drinks[seat]?.tip ?? 0 : 0;
+    const drink = pay > 0 && this.lastPlate(seat) ? this.drinks[seat]?.tip ?? 0 : 0;
     const listOf = (f: CaughtFish) => speciesById(f.species).price * (order.kind === 'sushi' ? SUSHI.priceFactor : 1);
     const fog = fish.filter((f) => f.bonus === 'fog').reduce((sum, f) => sum + fogTip(listOf(f), pay), 0);
     const cat = catTip(this.s, pay, this.s.served.length);
     const trending = trendingPay(this.s, pay, fish.map((f) => ({ species: f.species, list: listOf(f) })), acc);
     const facts = { species: fish.map((f) => f.species), fruits: [], drink: guest.drink, perfect, burnt: false, pay };
-    const visit = guest.regular ? { ...recordVisit(this.s, guest.regular, facts), says: servedLine(guest.regular, facts) } : null;
-    const regular = visit?.tip ?? 0, total = pay + drink + fog + cat + trending + regular;
+    const { bonus: platter, more } = plateDish(at, acc, SUSHI.priceFactor);
+    const visit = countPlate(this.s, at, facts, more), regular = visit?.tip ?? 0;
+    const total = pay + drink + fog + cat + platter + trending + regular;
 
     this.s.served.push({ tier, species, accuracy: acc, payout: total, craving, doneness: 'Fresh', targetDoneness: 'Fresh', streak });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
     this.s.ledgerPlate({
-      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, cat, trending, regular, perfect, missed: acc < 1,
+      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, cat, platter, trending, regular, perfect, missed: acc < 1,
     });
 
     this.earnings += total;
-    this.seats[seat] = null;
-    this.plates[seat] = plateFor(null);
-    this.drinks[seat] = null;
-    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, cat, trending, regular, visit, total };
+    this.plates[seat] = more ? at.platter!.now.work : plateFor(null);
+    if (!more) { this.seats[seat] = null; this.drinks[seat] = null; }
+    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, cat, platter, more, trending, regular, visit, total };
   }
 
   /** Fish nobody has put a knife to, for the Harbor's Special Orders board after closing. */
   leftovers(): CaughtFish[] {
-    const waiting = this.seats.filter((g, i): g is SushiGuest => !!g && !this.plates[i].wiped && !this.plates[i].slices.some(Boolean));
-    return [...waiting, ...this.queue].flatMap((g) => fishOn(g.order));
+    const whole = (p: SushiPlate) => !p.wiped && !p.slices.some(Boolean);
+    const orders = [
+      ...this.seats.flatMap((g, i) => (!g ? [] : g.platter ? g.platter.dishes.filter((d) => d.acc === null && whole(d.work)).map((d) => d.order) : whole(this.plates[i]) ? [g.order] : [])),
+      ...this.queue.flatMap((g) => g.platter?.dishes.map((d) => d.order) ?? [g.order]),
+    ];
+    return orders.flatMap(fishOn);
   }
+
+  /** Guests at the counter and in line, for the top bar. */
+  get guestsLeft(): number { return this.queue.length + this.seats.filter(Boolean).length; }
+
+  /** Guests who go home with nothing if the restaurant closes now. */
+  get hungry(): number { return [...this.seats, ...this.queue].filter((g) => g && unfed(g)).length; }
 }
 
 /** What a guest asked for, in words, for screen readers. */

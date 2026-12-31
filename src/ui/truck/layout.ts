@@ -8,6 +8,7 @@ import type { CatStage } from '../cat/nightCat';
 import type { FruitId } from '../../config/fruitStandData';
 import type { WallItem } from '../../config/regularsData';
 import type { TruckLook } from '../../systems/TruckLook';
+import type { FestivalDress } from '../festival/state';
 
 /** The serving window's opening. Guests and the night outside show through it. */
 export const WINDOW = { x: 12, y: 16, w: 456, h: 92 };
@@ -48,6 +49,8 @@ export interface TruckSetState {
   truck: TruckLook | null;
   /** The Smoothie Station's jug, or null without the station. `level` is 0-1. */
   smoothie: { fruit: FruitId; mix: FruitId | null; level: number } | null;
+  /** Tonight's festival out on the promenade, or null on an ordinary night. */
+  festival: FestivalDress | null;
   /** What the regulars gave you, in the order it hangs. */
   wall: WallItem[];
 }

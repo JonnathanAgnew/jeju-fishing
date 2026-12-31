@@ -10,11 +10,13 @@ import type { CatCosmetics } from '../config/catCosmeticsData';
 import { OLD_BOX as OLD_BOX_RATTLE } from '../config/oldBoxData';
 import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../state/GameState';
 import type { BoatLook } from '../ui/boatArt';
+import type { FestivalDress } from '../ui/festival/state';
 import type { CatKind, HarborCats } from '../ui/shop/harborArt';
 import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops';
 import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
+import { Festival3D } from './festival3d';
 import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
 import { paintOldBox } from '../ui/shop/oldBoxArt';
 import { disposeTree } from './RenderCore';
@@ -24,7 +26,7 @@ import { toPhaser } from './windowCamera';
 interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
 export type HarborState = Common & (
   /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
-  | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean }
+  | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean; /** Today's festival being set up, or null on an ordinary day. */ festival: FestivalDress | null }
   | { mode: 'title'; cat: CatCosmetics });
 
 const DECK_Y = 1.8;
@@ -102,6 +104,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   private titleCat: Billboard | null = null;
   private oldBox: Billboard | null = null;
   private shake = 0;
+  private festival: Festival3D | null = null;
 
   mount(s: HarborState): void {
     this.frame = FRAMES[s.mode];
@@ -116,7 +119,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     // Where the fisher and the cats stand.
     this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
-    if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); }
+    if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); if (s.festival) this.buildFestival(s.festival); }
     else {
       const cat = this.titleCat = new Billboard(playerCat(s.cat), 0.55, DECK_Y, 1.35, 0.45, 1.05 / CAT_DENSITY); this.scene.add(cat); this.faces.push(cat);
       for (const [name, c] of swish((i) => playerCat(s.cat, { t: i / 5 + 0.01 }))) cat.add2(name, c);
@@ -334,6 +337,19 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     // A tin body behind the painted front gives it a top and a side.
     this.scene.add(stand, box(w * 0.9, h * 0.82, 0.42, flat(0x46543f), x, y + h * 0.41, z), contactShadow(w * 1.2, 0.8, x, y + 0.01, z, 0.5));
   }
+  // ---------- festival ----------
+  /** The morning of a festival, in the column between the cards: strings overhead, and a stall going up behind the pier. */
+  private buildFestival(dress: FestivalDress): void {
+    const f = this.festival = new Festival3D(dress, { tint: 0xf0c8b0, power: 0.85, seed: 4 }), p = (x: number, z: number, y = DECK_Y) => new THREE.Vector3(x, y, z);
+    f.floor([-4.4, 4.4], [-6.4, -1.7], DECK_Y - 0.02);
+    f.stall(p(-2.3, -4), 0.95).heart(p(2.6, -5), 0.8).planter(p(3.4, -2.1), 0.8).boards(p(0.2, -5.2), 0.8);
+    f.crowd([{ at: p(2.95, -3), scale: 0.95 }]);
+    const poles = [f.mast(p(-4.2, -2.2), 7), f.mast(p(4.3, -2.2), 7), f.mast(p(-4.3, -6.1), 7.4), f.mast(p(4.3, -6.1), 7.4)];
+    f.string(poles[0], poles[1], { count: 9, sag: 0.8, scale: 0.8 }).string(poles[2], poles[3], { count: 9, sag: 0.9, scale: 0.8 });
+    f.petalsIn(p(0, -1, 6), new THREE.Vector3(12, 9, 8), 34);
+    this.scene.add(f.finish());
+  }
+
   rattleBox(): void { this.shake = OLD_BOX_RATTLE.rattleSec; }
   /** Whether a Phaser world point is on the old box. */
   boxAt(px: number, py: number): boolean {
@@ -379,6 +395,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.moor();
 
     for (let i = 0; i < this.lamps.length; i++) this.lamps[i].tick(t, i);
+    this.festival?.tick(t, v.reducedMotion);
     if (Math.random() < dt * 2.4) this.smoke.puff(0, 0, 0, 0.32, 0.6);
     this.smoke.tick(dt, t); this.bits.tick(dt);
     waterTime(this.water, t);

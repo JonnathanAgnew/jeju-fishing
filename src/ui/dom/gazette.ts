@@ -13,6 +13,8 @@ export interface GazetteView {
   headline: string;
   buzz: string;
   news: string | null;
+  /** Tonight's festival, or one that is coming. */
+  festival: { badge: HTMLElement; text: string } | null;
 }
 
 const story = (kind: string, title: string | null, ...body: HTMLElement[]) =>
@@ -53,6 +55,7 @@ export function gazetteCard(v: GazetteView, onGo: () => void): HTMLElement {
       h('h2', {}, 'Jeju Harbor Gazette'),
       h('span', { class: 'gz-day' }, `Day ${v.day}`)),
     h('div', { class: 'gz-lead' }, h('p', { class: 'gz-headline' }, v.headline), h('p', { class: 'gz-buzz' }, v.buzz)),
+    v.festival && h('p', { class: 'gz-festival' }, v.festival.badge, v.festival.text),
     h('div', { class: 'gz-cols' }, h('div', { class: 'gz-col' }, ...left), right.some(Boolean) && h('div', { class: 'gz-col' }, ...right)),
     h('footer', { class: 'gz-foot' }, go));
 }

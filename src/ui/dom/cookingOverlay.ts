@@ -13,6 +13,8 @@ import { JUICE_TIP, REEF_GARNISH_TIP } from '../../config/cookingData';
 import { SQUEEZE } from '../../config/fruitStandData';
 import { onUiScale } from '../uiScale';
 import type { TicketLight } from '../../systems/TicketLink';
+import { platterChips } from './platterChips';
+import type { PlatterChip } from '../festival/festivalNight';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -27,6 +29,7 @@ export interface CookingHandlers {
   season(i: number): void;
   topping(i: number): void;
   ticket(i: number): void;
+  dish(seat: number, i: number): void;
   garnish(): void;
   juicer(): void;
 }
@@ -45,6 +48,8 @@ export interface TicketView {
   status: string;
   state: 'waiting' | 'cooking' | 'ready';
   light: TicketLight;
+  /** A festival platter's dishes, or null for a single order. */
+  platter: PlatterChip[] | null;
 }
 
 export interface TopView { night: number; rating: number; earned: string; fishLeft: number; streak: number; streakPct: number; }
@@ -196,11 +201,13 @@ export class CookingOverlay {
     this.setTemp = textSlot(temp);
     this.lidBtn = glassButton('', () => this.on.toggleLid(), { class: 'cook-lid' });
     this.serveBtn = glassButton([h('span', {}, 'Serve'), h('kbd', {}, 'Enter')], () => this.on.serve(), { variant: 'primary', class: 'cook-serve' });
+    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
     const panel = h('div', { class: 'glass cook-heat' },
       this.gauge,
       h('div', { class: 'cook-heat__body' },
         h('div', { class: 'cook-temp' }, h('span', { class: 'cook-temp__label' }, 'Grill temp'), temp),
-        this.lidBtn, this.serveBtn));
+        this.lidBtn, this.serveBtn),
+      this.toast);
 
     // ---------- bottom-right: seasoning + topping trays ----------
     const row = (label: string, labels: readonly string[], colors: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
@@ -228,12 +235,10 @@ export class CookingOverlay {
       reefRow,
       h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'));
 
-    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
-
     // v0.8: label on the squeezing stand's front. The stand itself is a Phaser zone.
     if (juicer) this.standBtn = glassButton('', () => this.on.juicer(), { class: 'cook-stand' });
 
-    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, ...(this.standBtn ? [this.standBtn] : []), this.toast);
+    this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, ...(this.standBtn ? [this.standBtn] : []));
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
   }
 
@@ -270,6 +275,7 @@ export class CookingOverlay {
     el.paper.replaceChildren(
       h('div', { class: 'cook-ticket__head' },
         h('span', { class: 'cook-ticket__guest' }, t.guest),
+        t.platter && platterChips(t.platter, (d) => this.on.dish(i, d)),
         t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
       h('div', { class: 'cook-ticket__fish' }, t.fish),
       wants,

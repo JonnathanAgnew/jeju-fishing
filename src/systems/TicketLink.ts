@@ -12,5 +12,9 @@ export function litSeat(slots: readonly Pick<GrillSlot, 'fish' | 'seat'>[], sele
 /** How seat `seat`'s ticket looks while `lit` is lit. */
 export const ticketLight = (seat: number, lit: number | null): TicketLight => (lit === null ? 'plain' : seat === lit ? 'lit' : 'dim');
 
-/** The slot cooking for `seat`, or -1: what clicking that guest or their ticket selects. */
-export const slotForSeat = (slots: readonly Pick<GrillSlot, 'fish' | 'seat'>[], seat: number): number => slots.findIndex((s) => s.fish !== null && s.seat === seat);
+/**
+ * The slot cooking for `seat`, or -1: what clicking that guest or their ticket selects. A platter's guest can have several on
+ * the grill, so `fishId` names the one meant.
+ */
+export const slotForSeat = (slots: readonly Pick<GrillSlot, 'fish' | 'seat'>[], seat: number, fishId?: number): number =>
+  slots.findIndex((s) => s.fish !== null && s.seat === seat && (fishId === undefined || s.fish.id === fishId));

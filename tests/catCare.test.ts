@@ -180,7 +180,7 @@ describe('without any care', () => {
         for (let g = night.seatNext(0); g; g = night.seatNext(0)) {
           night.fill(0); night.sauce(0, g.order.sauce); night.garnish(0, rng() < 0.5 ? g.order.garnish : 'None');
           const p = night.serve(0, { tightPack: false, smoothie: rng() < 0.5, rng })!;
-          log.push(g.name, g.order.sauce, withCat ? p.total : p.pay + p.smoothie + p.bread + p.fog + p.trending + p.regular);
+          log.push(g.name, g.order.sauce, withCat ? p.total : p.pay + p.smoothie + p.bread + p.fog + p.platter + p.trending + p.regular);
         }
         state.day += 1;
       }
@@ -362,7 +362,7 @@ describe('the yarn ball', () => {
 });
 
 describe('saves', () => {
-  it('a save from the version before keeps its progress and cat, with 0 points and 3 treats', () => {
+  it('an older save keeps its progress and cat, with 0 points and 3 treats', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.5);
     load(saveBefore);
     expect([state.day, state.money, state.boatLevel, state.rodLevel, state.grillLevel]).toEqual([saveBefore.day, saveBefore.money, saveBefore.boatLevel, saveBefore.rodLevel, saveBefore.grillLevel]);

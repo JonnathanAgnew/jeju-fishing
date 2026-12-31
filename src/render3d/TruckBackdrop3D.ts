@@ -13,11 +13,13 @@ import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { BENCH, BOARD, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import { MIRROR, paintMirror } from '../ui/truck/mirrorArt';
 import { truckKey } from '../ui/truck/truckPixels';
+import type { FestivalDress } from '../ui/festival/state';
 import type { TruckLook } from '../systems/TruckLook';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { label, seongsan } from './art/backdrops';
 import { NOISE } from './art/glsl';
 import { type Canvas, hex, makeCanvas, rng, speckle } from './art/sprites';
+import { Festival3D } from './festival3d';
 import { Billboard, box, darkWood, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { CatLedge } from './catLedge';
@@ -383,11 +385,13 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   private wall: THREE.Group | null = null;
   private wallShown = '';
   private col = new THREE.Color();
+  private festival: Festival3D | null = null;
 
   mount(s: TruckSetState): void {
     const bulbs: { p: THREE.Vector3; r: number }[] = [];
     this.buildNight(bulbs);
     this.buildMirror(s.truck);
+    if (s.festival) this.buildFestival(s.festival);
     this.buildAwning(bulbs);
     this.buildKitchen();
     this.oven = buildOven(this.scene);
@@ -506,6 +510,22 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     this.scene.add(slab(x - 5, y + h / 2 - 5, x + 5, y + h / 2 + 5, z - 0.1, 0.8, flat(0xa84c1c, 0.6)));
   }
 
+  /** Along the promenade, in the gaps between the guests. Nothing stands or hangs before the road mirror. */
+  private buildFestival(dress: FestivalDress): void {
+    const f = this.festival = new Festival3D(dress, { tint: 0xb8acd4, power: 1.1, seed: 2 });
+    const spot = (px: number, py: number) => onLevel(px, py, PROMENADE);
+    for (const px of [38, 126, 440]) { const p = spot(px, 101); f.stall(p, 0.78 * depthScale(p.z)); }
+    const mid = spot(192, 101); f.heart(mid, 0.8 * depthScale(mid.z));
+    f.crowd([[262, 99, 1], [274, 101, 0], [364, 100, 0], [375, 98, 1], [415, 98, 0], [62, 98, 0], [160, 98, 0]].map(([px, py, stroll]) => { const at = spot(px, py); return { at, scale: 0.8 * depthScale(at.z), stroll: !!stroll }; }));
+    const rack = spot(222, 97); f.boards(rack, 0.62 * depthScale(rack.z));
+    const flowers = spot(266, 106); f.planter(flowers, 0.7 * depthScale(flowers.z), 3);
+    const z = SEAWALL + 6, k = depthScale(z), poles = [-12, 236, 492].map((px) => { const top = at(px, 30, z); return f.mast(top.clone().setY(PROMENADE), top.y - PROMENADE, k * 0.7); });
+    poles.slice(1).forEach((b, i) => f.string(poles[i], b, { count: 9, sag: 6 * U * k, scale: 0.6 * k }));
+    f.petalsIn(at(240, 60, SEAWALL + 12), new THREE.Vector3(34 * k, 7 * k, 10), 44, k);
+    f.lamp(at(170, 84, SEAWALL + 14), 90, 40).lamp(at(420, 84, SEAWALL + 14), 70, 36);
+    this.scene.add(f.finish());
+  }
+
   /** The striped awning outside, seen from under it: it slopes off the wall and ends in a scalloped valance. */
   private buildAwning(bulbs: { p: THREE.Vector3; r: number }[]): void {
     const zA = WALL - 2.2, kA = depthScale(zA), hem = 0.5;
@@ -617,6 +637,7 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
     this.cat.repaint();
     if (!still) this.palms.forEach((p, i) => { p.rotation.z = Math.sin(t * 0.5 + i * 1.7) * 0.025; });
     this.lamps.forEach((l, i) => l.tick(t, i));
+    this.festival?.tick(t, still);
     this.bulbBase.forEach((c, i) => this.bulbs.setColorAt(i, this.col.copy(c).multiplyScalar(0.86 + 0.14 * Math.sin(t * 2 + i * 1.9))));
     this.bulbs.instanceColor!.needsUpdate = true;
     const beat = t % 5;

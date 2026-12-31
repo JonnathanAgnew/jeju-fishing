@@ -29,7 +29,7 @@ const best = (id: RegularId): VisitFacts => facts({ species: [regularById(id).fi
 const line = (species: string[]) => species.map((s, i) => ({ name: `Guest ${i}`, fish: s, regular: undefined as RegularId | undefined }));
 const visitTonight = (guests: ReturnType<typeof line>, rng = seeded(state.day)) => seatRegular(state, guests, (g) => [g.fish], rng);
 
-beforeEach(() => { localStorage.clear(); state.newGame(); state.day = 20; });
+beforeEach(() => { localStorage.clear(); state.newGame(); state.day = 21; });
 
 describe('who visits', () => {
   it('nobody before Day 5, then one a night', () => {

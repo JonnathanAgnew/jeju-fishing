@@ -18,6 +18,8 @@ import type { GazetteState } from '../../config/gazetteData';
 import type { RegularId } from '../../config/regularsData';
 import { CRAVINGS_UNLOCK_DAY, state } from '../../state/GameState';
 import { longerDayNews } from '../../systems/DayClock';
+import { festivalBadge } from '../festival/badge';
+import { festivalNews } from '../../systems/Festivals';
 import { forecast, trendingLine } from '../../systems/Gazette';
 import { portraitCanvas } from '../regulars/regularArt';
 import { gazetteCard } from './gazette';
@@ -178,9 +180,10 @@ export class FishingHud {
         h('b', {}, `${FISH[tier].group} · Tier ${tier}`),
         h('span', {}, speciesOfTier(tier).map((sp) => sp.shortName).join(', '))),
       h('span', { class: 'fh-chip' }, `×${CRAVING_MULTIPLIER} pay`)));
-    const { sea, seaText, weather } = forecast(state), hot = paper.trending ? speciesById(paper.trending) : null;
+    const { sea, seaText, weather } = forecast(state), hot = paper.trending ? speciesById(paper.trending) : null, fest = festivalNews(state.day);
     const scrim = h('div', { class: 'fh-scrim ui-interactive' }, gazetteCard({
       day: paper.day, headline: paper.headline, buzz: paper.buzz, news: longerDayNews(state.day),
+      festival: fest && { badge: festivalBadge(fest.festival.def.id, fest.festival.season), text: fest.text },
       forecast: { sea: sea.name, color: hex(sea.color), seaText, weather },
       taste: this.tasteOfTheDay(rows),
       trending: hot && { name: hot.name, icon: this.scene.textures.getBase64(fishTexture(hot.id)), line: trendingLine(state).replace('{fish}', hot.name) },

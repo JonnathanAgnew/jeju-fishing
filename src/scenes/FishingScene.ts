@@ -1,6 +1,6 @@
 // Day cycle: morning briefing, then a day (dayLength) of dropping, steering and reeling.
 import Phaser from 'phaser';
-import { CRAVING_MULTIPLIER, FISH_TIERS, LEGENDARIES, LEGENDARY, MINIGAME, OCEAN, fishTexture, rollSpecies, rollWeightKg, speciesById, type FishTier } from '../config/fishData';
+import { CRAVING_MULTIPLIER, FISH_TIERS, LEGENDARIES, LEGENDARY, MINIGAME, OCEAN, fishTexture, isFestivalFish, rollSpecies, rollWeightKg, speciesById, type FishTier } from '../config/fishData';
 import { fishFrame } from '../ui/art';
 import { silhouette } from '../ui/dye';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
@@ -27,6 +27,7 @@ import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandl
 import { WEATHER, weatherById, type WeatherId } from '../config/weatherData';
 import { RIVAL_BOATS } from '../config/rivalBoatData';
 import { WeatherDay, weatherForDay } from '../systems/Weather';
+import { festivalFishFor } from '../systems/Festivals';
 import { catchValue, raceOnDay, RivalBoat, settleRace, type FishView } from '../systems/RivalBoat';
 import { FavoriteShimmer } from '../ui/fishing/favoriteShimmer';
 import { WeatherFx } from '../ui/fishing/weatherArt';
@@ -53,6 +54,7 @@ interface SwimFish {
   fogBite?: boolean; // hooked in Sea Fog: it lands as a fog catch
   fade: number; // 0-1, how far a fish that appeared in view has faded in
   shimmer?: FavoriteShimmer; // worn by today's favorites
+  festival?: boolean; // here for today's festival only, on top of the band's own fish
   legendary?: { aura: Phaser.GameObjects.Image; ping: number; color: number }; // v0.5 Pass 2 boss fish
 }
 
@@ -168,6 +170,7 @@ export class FishingScene extends Phaser.Scene {
     this.makePlankton();
     this.spawnAllFish();
     this.maybeSpawnLegendary();
+    for (const id of festivalFishFor(state.day)) this.spawnFish(speciesById(id).tier, 'anywhere', id);
 
     // The player's customized boat with their avatar seated in it (BoatView bobs and draws the rod).
     this.boat = new BoatView(this, GAME_WIDTH / 2 - 20, OCEAN.surfaceY, currentBoatLook()).setDepth(20);
@@ -266,7 +269,7 @@ export class FishingScene extends Phaser.Scene {
   /** What FishStock and the rival see. A fish is `away` while the hook can't catch it. */
   private fishViews(): FishView[] {
     return this.fish.map((f) => ({
-      id: f.id, tier: f.tier, species: f.species, hooked: f.hooked, legendary: !!f.legendary,
+      id: f.id, tier: f.tier, species: f.species, hooked: f.hooked, legendary: !!f.legendary, festival: f.festival,
       away: f.immuneUntil > this.elapsed || offSide(f.sprite.x),
     }));
   }
@@ -301,11 +304,13 @@ export class FishingScene extends Phaser.Scene {
     // Depth shading turns fish into silhouettes the deeper they swim.
     const shade = Phaser.Display.Color.Interpolate.ColorWithColor(
       Phaser.Display.Color.ValueToColor(0xffffff), Phaser.Display.Color.ValueToColor(0x3a4a8a), 4, (tier - 1) / state.sea.visibility);
-    sprite.setTint(Phaser.Display.Color.GetColor(shade.r, shade.g, shade.b));
+    // Festival fish carry their own light, so they stand out at any depth.
+    if (!isFestivalFish(sp.id)) sprite.setTint(Phaser.Display.Color.GetColor(shade.r, shade.g, shade.b));
     this.fish.push({
       id: this.nextFishId++, sprite, tier, species: sp.id, dir, speed: Phaser.Math.FloatBetween(...sp.swimSpeed) * state.sea.swimMult, baseY,
       phase: how === 'fade' ? 0 : Math.random() * 6, beat: Math.random() * 4, hooked: false, immuneUntil: 0, lift, fade: how === 'fade' ? 0 : 1,
-      shimmer: this.stock.isFavorite(tier) ? new FavoriteShimmer(this, sprite, this.nextFishId) : undefined,
+      festival: isFestivalFish(sp.id),
+      shimmer: this.stock.isFavorite(tier) && !isFestivalFish(sp.id) ? new FavoriteShimmer(this, sprite, this.nextFishId) : undefined,
     });
   }
 
@@ -363,7 +368,7 @@ export class FishingScene extends Phaser.Scene {
       if (f.hooked) continue;
       f.phase += dt;
       const at = { x: f.sprite.x, dir: f.dir };
-      swimAlong(at, f.speed * fx.swimMult * dt, !!f.shimmer);
+      swimAlong(at, f.speed * fx.swimMult * dt, !!f.shimmer || !!f.festival);
       if (Math.random() < 0.002) at.dir = at.dir === 1 ? -1 : 1;
       f.sprite.x = at.x;
       f.dir = at.dir;
@@ -561,7 +566,7 @@ export class FishingScene extends Phaser.Scene {
       const weightKg = rollWeightKg(f.species);
       showAwards(this, recordCatch(f.species, { weightKg, catchSec: catchSec ?? undefined }));
       this.mode = 'landing';
-      const craving = state.isCraving(f.tier);
+      const craving = state.craves(f);
       const kg = weightKg < 10 ? weightKg.toFixed(2) : weightKg.toFixed(1);
       this.popup(`${f.legendary ? 'LEGENDARY! ' : ''}${speciesById(f.species).name} · ${kg} kg${craving ? `  Craving ×${CRAVING_MULTIPLIER}` : ''}${fog ? '  Fog catch' : ''}`, craving || f.legendary ? 'craving' : 'catch');
       f.sprite.clearTint();
@@ -583,8 +588,8 @@ export class FishingScene extends Phaser.Scene {
           f.sprite.destroy();
           f.shimmer?.destroy();
           this.fish = this.fish.filter((o) => o !== f);
-          // A landed legendary isn't replaced: at most one a day.
-          if (!f.legendary) this.stock.taken(f.tier);
+          // A landed legendary or festival fish isn't replaced.
+          if (!f.legendary && !f.festival) this.stock.taken(f.tier);
           this.restock(0);
           this.mode = 'ready';
           this.hookX = this.tipX;

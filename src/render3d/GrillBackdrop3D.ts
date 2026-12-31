@@ -16,9 +16,11 @@ import { fruitIcon } from '../ui/fruit/fruitArt';
 import { paintStand } from '../ui/fruit/standArt';
 import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { drawBoard, shapeOf } from '../ui/surf/boardArt';
+import type { FestivalDress } from '../ui/festival/state';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { coals, WOOD } from './art/backdrops';
 import { type Canvas, fromRows, glow, makeCanvas, planks, puff, rng, speckle } from './art/sprites';
+import { Festival3D } from './festival3d';
 import { Billboard, box, columns, darkWood, Embers, flat, type Grade, halo, hexGrid, Lantern, makeWater, pixTex, setRim, skyDome, tex, U, voxels, waterTime, wire, wood } from './kit3d';
 import { disposeTree } from './RenderCore';
 import { CatLedge } from './catLedge';
@@ -38,6 +40,8 @@ export interface GrillSetState {
   /** The fruit squeezing stand and how full its jug is (0-1), or null without one. */
   juicer: { fruit: FruitId; level: number } | null;
   neon: HTMLCanvasElement | null;
+  /** Tonight's festival, set up along the back of the terrace, or null on an ordinary night. */
+  festival: FestivalDress | null;
   /** What the regulars gave you, in the order it hangs. */
   wall: WallItem[];
 }
@@ -470,12 +474,14 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
   private noteFrom = new THREE.Vector3();
   private m4 = new THREE.Matrix4();
   private col = new THREE.Color();
+  private festival: Festival3D | null = null;
 
   mount(s: GrillSetState): void {
     this.live.lidClosed = s.lidClosed || !s.lit;
     this.lit = s.lit;
     this.buildWorld();
     this.buildProps(s);
+    if (s.festival) this.buildFestival(s.festival);
     this.scene.add(this.coal, this.coalHalo, this.smoke);
     this.syncState(s);
     this.lidK = this.live.lidClosed ? 1 : 0;
@@ -589,6 +595,22 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
     // Thatched eave over the top edge, like the 2D shack.
     const straw = pixTex(makeCanvas(240, 14, (c) => { for (let x = 0; x < 240; x++) { const len = 6 + Math.floor(((Math.sin(x * 1.7) + Math.sin(x * 0.37)) * 0.5 + 1) * 3); c.fillStyle = ['#6a5024', '#544018', '#42300f'][x % 3]; c.fillRect(x, 0, 1, len); c.fillStyle = '#8a6a34'; if (x % 4 === 0) c.fillRect(x, 1, 1, len - 3); } }));
     const eave = new THREE.Mesh(new THREE.PlaneGeometry(31, 14 * 2 * U), new THREE.MeshLambertMaterial({ map: straw, alphaTest: 0.5, emissive: 0x302010 })); eave.position.copy(at(240, 6, 0)); s.add(eave);
+  }
+
+  /** Behind the guests and the cook, in the gaps between them. Sized in Phaser px, so the crowd is a little smaller than a guest. */
+  private buildFestival(dress: FestivalDress): void {
+    const f = this.festival = new Festival3D(dress, { tint: 0xc8b8d8, power: 1.25 });
+    const spot = (px: number, py: number) => onLevel(px, py, TERRACE), size = (p: THREE.Vector3, k: number) => (k * (EYE.back - p.z)) / EYE.back;
+    for (const [px, k] of [[30, 0.72], [290, 0.8], [452, 0.72]]) { const p = spot(px, 105); f.stall(p, size(p, k)); }
+    const mid = spot(123, 105); f.heart(mid, size(mid, 0.72));
+    f.crowd([[196, 102, 1], [210, 103, 0], [342, 102, 1], [356, 104, 0], [370, 102, 0], [62, 102, 0], [420, 102, 1]].map(([px, py, stroll]) => { const at = spot(px, py); return { at, scale: size(at, 0.78), stroll: !!stroll }; }));
+    const rack = spot(195, 101); f.boards(rack, size(rack, 0.62));
+    for (const px of [12, 468]) { const p = spot(px, 119); f.planter(p, size(p, 0.8)); }
+    const z = TERRACE_BACK - 3, poles = [-14, 206, 372, 494].map((px) => { const top = at(px, 64, z); return f.mast(top.clone().setY(SEA), top.y - SEA, 1.6); });
+    poles.slice(1).forEach((b, i) => f.string(poles[i], b, { count: [9, 7, 5][i], sag: 1.1, scale: size(b, 0.62) }));
+    f.petalsIn(v3(0, 3, -12), v3(56, 16, 14), 46);
+    f.lamp(at(290, 84, TERRACE_BACK + 4), 40, 18).lamp(at(123, 84, TERRACE_BACK + 5), 34, 16);
+    this.scene.add(f.finish());
   }
 
   private buildProps(st: GrillSetState): void {
@@ -741,6 +763,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
 
     this.cats.repaint();
     this.lamps.forEach((l, i) => l.tick(t, i));
+    this.festival?.tick(t, view.reducedMotion);
     this.tickExtras(dt);
     this.foam.offset.x = t * 0.004;
     const wash = this.scene.getObjectByName('wash')!; wash.position.z = onLevel(0, 92, SEA).z - 0.5 + Math.sin(t * 0.7) * 1.1;

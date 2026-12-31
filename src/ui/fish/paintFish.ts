@@ -1,4 +1,4 @@
-// Paints the 20 species as shaded sprites from fishSpecs.ts, their swimming frames, and how each one
+// Paints every species as shaded sprites from fishSpecs.ts, their swimming frames, and how each one
 // looks at every stage on the grill.
 import type { Doneness } from '../../config/cookingData';
 import { type Fin, type FishSpec, fishSpec, type Paddle } from './fishSpecs';
@@ -18,7 +18,7 @@ export function paintFish(id: string, frame = 0, size = 1): Raster {
   const root = s.body[0][0], nose = s.body[s.body.length - 1][0], len = nose - root;
   // A ribbon fish swims by a wave running down its whole body; the others beat their tails.
   const beat = ((frame % SWIM_FRAMES) * Math.PI) / 2;
-  const bend = (x: number) => !s.tail ? (Math.sin(x * 0.15 + beat) - Math.sin(x * 0.15)) * 1.7 * clamp(1.15 - (x - root) / len) : p.sway * Math.min(1.8, 0.7 + big * 0.7) * Math.pow(clamp(1 - (x - root) / (len * 0.75), 0, 1.4), 2);
+  const bend = (x: number) => !s.tail && !s.arms ? (Math.sin(x * 0.15 + beat) - Math.sin(x * 0.15)) * 1.7 * clamp(1.15 - (x - root) / len) : p.sway * Math.min(1.8, 0.7 + big * 0.7) * Math.pow(clamp(1 - (x - root) / (len * 0.75), 0, 1.4), 2);
   const top = (x: number) => curve(s.body, x, 1) + bend(x), bot = (x: number) => curve(s.body, x, 2) + bend(x);
   const inBody = (x: number, y: number) => x >= root && x <= nose + 0.4 && y > top(x) && y < bot(x);
   const part = new Uint8Array(s.w * s.h); // 1 fin, 2 body, 3 paired fin in front
@@ -39,16 +39,31 @@ export function paintFish(id: string, frame = 0, size = 1): Raster {
       put(x, y, tone(col, Math.round(st)), T.fork > 0.8 || s.slits ? 1 : ray ? 0.92 : 0.8, 1);
     });
   }
+  // ---- a squid's arms: the outer ones curl more, and all of them gather on the push stroke ----
+  if (s.arms) {
+    const A = s.arms, rx = root + 1.5, rh = (bot(root) - top(root)) / 2 - A.w * 0.5, ry = (top(root) + bot(root)) / 2;
+    const strand = (at: number, L: number, w: number, color: number, club: boolean, seed: number) => {
+      const reach = L * (1.12 - p.squash * 0.12);
+      for (let q = 0; q <= reach * 3; q++) {
+        const k = q / (reach * 3), x = rx - k * reach, wave = Math.sin(k * 5.2 + seed - beat) * k * (1 + big * 0.9);
+        const y = ry + at * rh + at * k * reach * 0.34 * p.squash + wave, W = club && k > 0.76 ? w * 1.7 * Math.sin(((k - 0.76) / 0.24) * Math.PI * 0.86 + 0.42) : w * (1 - k * 0.62);
+        for (let j = Math.floor(y - W); j <= Math.floor(y + W); j++) if (Math.abs(j + 0.5 - y) <= Math.max(0.55, W)) put(Math.floor(x), j, tone(color, j + 0.5 < y - W * 0.2 ? 1 : k > 0.9 ? -1 : j + 0.5 > y + W * 0.45 ? -1 : 0), 1, 1);
+      }
+    };
+    for (const e of [-1, 1]) strand(e * 0.35, A.long, A.w * 0.72, tone(A.color, 1), true, e);
+    for (let i = 0; i < A.n; i++) { const at = (i / (A.n - 1)) * 2 - 1; strand(at, A.len * (1 - 0.22 * Math.abs(at)), A.w, tone(A.color, i % 2 ? -1 : 0), false, i * 1.3); }
+  }
   // ---- fins along the back and belly ----
   const finAt = (f: Fin, up: boolean) => {
-    const col = f.color ?? s.fin, span = f.x1 - f.x0;
+    const col = f.color ?? s.fin, span = f.x1 - f.x0, limit = f.paint ? Math.max(...f.h) : 20;
     each((x, y, cx, cy) => {
-      const d = up ? top(cx) - cy : cy - bot(cx); if (d < -1 || d > 20) return;
+      const d = up ? top(cx) - cy : cy - bot(cx); if (d < -1 || d > limit) return;
       const sx = cx + f.rake * d, t = (sx - f.x0) / span; if (t < 0 || t > 1) return;
       const cell = f.spiny ? (s.w > 80 ? 4 : 3) : 2, fr = (sx - f.x0) / cell, saw = fr - Math.floor(fr);
       const hgt = steps(f.h, t) * (f.spiny ? 1 - 0.34 * saw : 1); if (d > hgt) return;
       const spine = !f.solid && saw < 1 / cell + 0.01, st = (spine ? 1 : 0) - (d > hgt - 1 ? 0.6 : 0) - (up ? 0 : 0.5) - (d < 0.8 ? 0.8 : 0) + (f.solid ? (t > 0.6 ? 0.8 : -0.4) : 0);
-      put(x, y, tone(col, Math.round(st)), f.solid ? 1 : spine ? 0.95 : 0.74, 1);
+      const patch = f.paint?.(t, clamp(d / hgt));
+      put(x, y, tone(patch ?? col, Math.round(st)), f.solid || patch != null ? 1 : spine ? 0.95 : f.paint ? 0.9 : 0.74, 1);
     });
   };
   for (const f of s.dorsal) finAt(f, true);
@@ -121,6 +136,14 @@ export function paintFish(id: string, frame = 0, size = 1): Raster {
     });
     put(Math.floor(E.x - R * 0.3), Math.floor(E.y - R * 0.45), 0xffffff, 1, 2);
     if (R > 2.7) put(Math.floor(E.x - R * 0.3) + 1, Math.floor(E.y - R * 0.45), 0xffffff, 1, 2);
+  }
+  for (const q of s.glow ?? []) {
+    const oy = q.y + bend(q.x), lit = 1 + p.flap * 0.12;
+    each((x, y, cx, cy) => {
+      if (part[y * s.w + x] !== 2) return;
+      const d = Math.hypot(cx - q.x, cy - oy) / (q.r * lit); if (d > 2) return;
+      put(x, y, d < 0.55 ? mix(q.color, 0xffffff, 0.8) : d < 1.1 ? mix(q.color, 0xffffff, 0.25) : q.color, d < 1.1 ? 1 : 0.5 * (2 - d), 2);
+    });
   }
   for (const f of s.paddles) if (!f.back) paddle(f);
   // Shade right under a front fin, so it lifts off the side.

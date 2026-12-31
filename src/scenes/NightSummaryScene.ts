@@ -20,6 +20,9 @@ import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { currentBoatLook } from '../ui/boatArt';
+import { FestivalDecor } from '../ui/festival/decor';
+import { FireworksView } from '../ui/festival/fireworksView';
+import { festivalDress, type FestivalDress } from '../ui/festival/state';
 import { NightOverlay, type ReceiptRow } from '../ui/screens/nightOverlay';
 import { lanternString, light, Shimmer, vignette } from '../ui/screens/shine';
 import { drawCatPose } from '../ui/shop/harborArt';
@@ -29,20 +32,25 @@ const NIGHT_3D = backdropModule<ShoreState>(() => import('../render3d/ScreenBack
 
 export class NightSummaryScene extends Phaser.Scene {
   private ticks: ((dt: number) => void)[] = [];
+  /** The festival's last fireworks, over either set. Null on an ordinary night. */
+  private fireworks: FireworksView | null = null;
 
   constructor() { super('NightSummary'); }
 
   create(): void {
     this.cameras.main.fadeIn(300, 23, 20, 28);
     this.ticks = [];
-    const art = captureArt(this, () => this.buildBeach()).objects;
+    const festival = festivalDress(state.day);
+    const art = captureArt(this, () => this.buildBeach(festival)).objects;
     attachBackdrop<ShoreState, ShoreSet>(this, {
       module: NIGHT_3D,
-      state: () => ({ mode: 'night', boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
+      state: () => ({ mode: 'night', festival, boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
       on3d: (on) => showArt(this, art, !on),
     });
     audio.setAmbient('night');
     audio.stopLoops();
+    this.fireworks = festival && new FireworksView(this, 'beach');
+    this.fireworks?.launch();
 
     const night = state.day;
     const prev = state.rating;
@@ -53,6 +61,7 @@ export class NightSummaryScene extends Phaser.Scene {
     state.totalEarned += res.earnings;
     state.rating = res.newRating;
     settleBake(state);
+    if (festival && state.served.length) state.festivals[festival.id] += 1;
     state.lastNight = { earnings: res.earnings, stars: res.stars, prevRating: prev };
     // Rival milestones: check against tonight's rivals before they drift for tomorrow.
     const rivalAwards = checkRivalMilestones();
@@ -82,16 +91,19 @@ export class NightSummaryScene extends Phaser.Scene {
   update(_t: number, dms: number): void {
     const dt = Math.min(dms, 100) / 1000;
     for (const f of this.ticks) f(dt);
+    this.fireworks?.update(dt);
   }
 
   /** 2D Lite: the moonlit beach after closing, lanterns still lit, you and the cat by the last coals. */
-  private buildBeach(): void {
-    this.add.image(0, 0, 'night').setOrigin(0);
+  private buildBeach(festival: FestivalDress | null): void {
+    // Fireworks go off between the sky and everything else.
+    this.add.image(0, 0, 'night').setOrigin(0).setDepth(-2);
     light(this, 444, 74, 60, 0xc8d4ff, 0.4);
     const sea = new Shimmer(this, { x: 444, top: 92, bottom: 119, color: 0xfff0c8, swell: 0x8aa8e8, k: 0.9 });
     this.ticks.push((dt) => sea.update(dt));
     light(this, 240, 226, 120, 0xff8a3a, 0.34, 0.4);
     lanternString(this, [150, 64], [330, 64], 6, 22, (fn) => this.ticks.push(fn));
+    if (festival) { const decor = new FestivalDecor(this, 'beach', festival); decor.cheer(); this.ticks.push((dt) => decor.update(dt)); }
     this.add.ellipse(214, 233, 44, 7, 0x0c0814, 0.5); this.add.ellipse(268, 236, 56, 7, 0x0c0814, 0.5);
     makeAvatar(this, 214, 233, { scale: 2 });
     const cat = this.add.graphics().setScale(2).setX(268), glow = light(this, 240, 214, 40, 0xff7a30, 0.3);
@@ -122,7 +134,7 @@ export class NightSummaryScene extends Phaser.Scene {
     // line, then bounties down to two lines, then fish sold down to two ("+N more").
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
-    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips, L.catTips, L.trendingTips, L.regularTips].filter((t) => t.count).length;
+    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips, L.catTips, L.platters, L.trendingTips, L.regularTips].filter((t) => t.count).length;
     const tipLines = () => (L.cravingBonus ? 1 : 0) + perfectCap + flatTips;
     const count = () => {
       const tips = tipLines();
@@ -159,6 +171,7 @@ export class NightSummaryScene extends Phaser.Scene {
       if (L.smoothieTips.count) rows.push(line(`Smoothie Tips (×${L.smoothieTips.count})`, L.smoothieTips.tipEarned, 'smoothie'));
       if (L.breadTips.count) rows.push(line(`Fresh bread tips (×${L.breadTips.count})`, L.breadTips.tipEarned, 'bread'));
       if (L.drinkTips.count) rows.push(line(`Drink tips (×${L.drinkTips.count})`, L.drinkTips.tipEarned, 'drink'));
+      if (L.platters.count) rows.push(line(`Festival platters (×${L.platters.count})`, L.platters.tipEarned, 'amber'));
       if (L.fogTips.count) rows.push(line(`Sea fog catches (×${L.fogTips.count})`, L.fogTips.tipEarned, 'fog'));
       if (L.catTips.count) rows.push(line(`Cat Charm (×${L.catTips.count})`, L.catTips.tipEarned, 'amber'));
       if (L.trendingTips.count) rows.push(line(`Trending ${speciesById(state.gazette.trending!).shortName} (×${L.trendingTips.count})`, L.trendingTips.tipEarned, 'amber'));

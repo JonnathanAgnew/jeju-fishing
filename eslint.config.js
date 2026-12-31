@@ -61,8 +61,13 @@ const flatTint = {
   message: "Silhouette made with setTintFill(). ROOT CAUSE: Phaser's Canvas renderer ignores tints, so without WebGL the hidden fish or face shows in full color. FIX: use the key from silhouette(scene, key, color) in src/ui/dye.ts.",
 };
 
+const idleBlob = {
+  selector: "CallExpression[callee.property.name='toBlob']",
+  message: "Canvas encoded with toBlob(). ROOT CAUSE: the browser runs it when it is idle, which takes seconds on a busy computer, so Photo Mode's Done waits and then gives up on the album. FIX: use toPng() from src/ui/photo/picture.ts.",
+};
+
 const only = (files, ...rules) => ({ files, rules: { 'no-restricted-syntax': ['error', ...rules.flat(2)] } });
-const everywhere = [camera, patience, flatTint];
+const everywhere = [camera, patience, flatTint, idleBlob];
 
 export default [
   { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },

@@ -6,6 +6,7 @@
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
 // Sora, one visit from Family, gets their favorite at the truck beside a Trending Fish, and the wall is read there and at the grill.
+// On the first festival day it lands a festival fish and serves a platter dish by dish, then checks platter tickets everywhere.
 // On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
@@ -27,9 +28,14 @@ const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 const SAVE_V14 = JSON.parse(readFileSync('tests/fixtures/save-v14.json', 'utf8'));
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
-const SAVE_DAY12 = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 12 });
+/** Day 13 has no festival, so four fish are four single guests. */
+const SAVE_QUIET_DAY = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 13 });
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
+/** The same game on the morning of the first festival, with the truck picked for tonight. With no shrimp to order, four fish are two platters or one and a single dish, all seated at once. */
+const SAVE_FESTIVAL = JSON.stringify({ ...SAVE_V12, day: 12, tonightLocation: 'truck', shrimpStock: 0, bakedBefore: true, resumeAt: 'harbor', journal: { ...SAVE_V12.journal, perfectPlates: 0 } });
+/** The first Summer Surf Festival. */
+const SURF_DAY = 20;
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
 /** Sora is one visit from Family and next in line, everything Sora loves is known, and the Food Truck is freshly painted Coral Red (0xe0503a). */
 const TRUCK_PIXELS = 128 * 64;
@@ -160,14 +166,14 @@ async function findCat(page, key) {
 }
 
 const EVERYDAY_FISH = ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail'];
-/** Pack four fish nobody ordered and end the day, so it goes straight to the cooler. */
-async function endDayWithFish({ page, click }, species = EVERYDAY_FISH) {
-  await page.evaluate((ids) => {
+/** Pack `count` fish nobody ordered and end the day, so it goes straight to the cooler. */
+async function endDayWithFish({ page, click }, species = EVERYDAY_FISH, count = 4) {
+  await page.evaluate(([ids, n]) => {
     const s = globalThis.__state;
     const ordered = s.specialOrders.orders.map((o) => o.speciesId);
     s.caught = [];
-    ids.filter((id) => !ordered.includes(id)).slice(0, 4).forEach((id) => s.addCatch(id));
-  }, species);
+    ids.filter((id) => !ordered.includes(id)).slice(0, n).forEach((id) => s.addCatch(id));
+  }, [species, count]);
   await click('End day early');
 }
 
@@ -259,7 +265,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await shot('03-fishing');
   await page.keyboard.up('Space');
   await weatherAndRival({ page, shot });
-  await endDayWithFish({ page, click });
+  await endDayWithFish({ page, click }, [...EVERYDAY_FISH, 'spanish-mackerel', 'black-rockfish'], 7); // Day 12 is a festival: seven fish always fill all three seats
 
   await scene('CoolerSelect');
   await click(/Auto-Pack/);
@@ -273,7 +279,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
   const waited = await page.evaluate((minutes) => {
     const s = globalThis.__game.scene.getScene('Cooking');
-    const seen = () => JSON.stringify([s.seats.map((g) => [g?.name, g?.order, g?.status]), s.queue.length, s.earnings, globalThis.__state.served.length, globalThis.__state.unserved]);
+    const seen = () => JSON.stringify([s.seats.map((g) => [g?.name, g?.order, g?.platter?.dishes]), s.queue.length, s.earnings, globalThis.__state.served.length, globalThis.__state.unserved]);
     const before = seen();
     let now = s.time.now;
     for (let i = 0; i < minutes * 60 * 20; i++) s.sys.step(now += 50, 50);
@@ -281,8 +287,8 @@ async function grillJourney({ page, scene, shot, click, url }) {
   }, GUEST_WAIT_MINUTES);
   check(waited.before === waited.after, `Guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.before} After: ${waited.after}`);
 
-  // Cook the first order exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
-  await page.locator('.cook-ticket').first().click();
+  // Cook a platter's first dish exactly as asked and serve it. Well-Blackened has the longest name, so it tests the ticket's width.
+  await page.locator('.cook-ticket:has(.platter)').first().click({ position: { x: 20, y: 40 } });
   const plate = await page.evaluate(() => {
     const s = globalThis.__game.scene.getScene('Cooking');
     const slot = s.grill.slots[0];
@@ -301,10 +307,26 @@ async function grillJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
     .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
+  // This save has no juicer, so its button is added by hand. A bubble can sit by any guest: count its whole band.
+  await page.evaluate(() => document.querySelector('.cook-heat').parentElement.insertAdjacentHTML('beforeend', '<button class="glass glass-pill cook-stand">Squeeze juice <kbd>J</kbd></button>'));
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const covered = await page.evaluate(() => {
+      const tip = document.querySelector('.cook-toast').getBoundingClientRect();
+      return ['.regular-bubble', '.cook-heat', '.cook-tray', '.cook-stand'].filter((q) => {
+        const b = document.querySelector(q).getBoundingClientRect(), across = q === '.regular-bubble' || (tip.left < b.right && tip.right > b.left);
+        return !tip.width || !b.height || (across && tip.top < b.bottom && tip.bottom > b.top);
+      });
+    });
+    const spill = await page.evaluate(() => { const t = document.querySelector('.cook-toast'); return t.scrollWidth > t.clientWidth ? t.textContent : ''; });
+    check(!spill, `The grill's message "${spill}" runs out of its pill at UI Scale step ${i}. ROOT CAUSE: it can't wrap. FIX: keep .cook-toast at white-space: normal in cookingOverlay.css.`);
+    check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a spot, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
+  }
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const served = await page.evaluate(() => globalThis.__state.served[0]);
   check(served.accuracy === 1 && served.payout > 0, `A perfect plate scored ${served.accuracy} and paid $${served.payout}.`);
+  check(served.targetDoneness === 'Well-Blackened', `A platter dish ordered Well-Blackened was recorded as ordered ${served.targetDoneness}. ROOT CAUSE: CookingScene.serve() read the order after plateDish() moved the guest on. FIX: read it before.`);
 }
 
 /** Stop the game with a story scene `sec` into itself, take its picture and carry on. */
@@ -749,11 +771,11 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await page.waitForTimeout(300);
   await shot('photo-viewfinder');
   await take();
-  await named('jeju-day-12.png');
+  await named('jeju-day-13.png');
   await click('Take another');
   await page.keyboard.press('2');
   await take();
-  await named('jeju-day-12-2.png');
+  await named('jeju-day-13-2.png');
   await click('Done');
   check(await page.evaluate(() => JSON.stringify(globalThis.__state.toSave())) === before, 'Taking photos changed the game.');
 
@@ -805,7 +827,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await click('Pause (Esc or P)');
   await click('Fish Journal');
   await scene('FishJournal');
-  await page.keyboard.press('5');
+  await page.keyboard.press('6');
   await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
   const captions = await page.locator('.album-photo').allInnerTexts();
   check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
@@ -813,7 +835,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
   check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
   const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
-  check(tabs.length === 5 && tabs.every((w) => w <= 38), `A Logbook tab's label fills its 42 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
+  check(tabs.length === 6 && tabs.every((w) => w <= 34), `A Logbook tab's label fills its 38 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
   await shot('photo-album');
   await page.locator('.album-photo').first().focus();
   await page.keyboard.press('Space');
@@ -1352,6 +1374,149 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** True once a plate has landed at the truck and its rating, tips and any award are off the screen. */
+const TRUCK_CLEAR = `!document.querySelector('.award') && !globalThis.__game.scene.getScene('FoodTruck').children.list.some((o) => o.type === 'Container' && o.visible && o.depth >= 30)`;
+
+/** The first festival: the Harbor, a festival fish on the line, one platter by real clicks at the truck, then its fireworks. */
+async function festivalJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const sign = await page.locator('.fest-sign').innerText();
+  check(sign.includes('Tonight: Jeju Night Market'), `The Harbor's festival sign reads "${sign}" on Day 12, expected "Tonight: Jeju Night Market".`);
+  await page.waitForTimeout(600);
+  await shot('festival-harbor');
+
+  // The day before has the fullest paper: the festival, the longer day and a Trending Fish.
+  for (const [day, text] of [[11, 'The Jeju Night Market comes tomorrow'], [12, 'Tonight: Jeju Night Market']]) {
+    await page.evaluate((d) => { const m = globalThis.__game.scene; globalThis.__state.day = d; for (const s of m.getScenes(true)) m.stop(s.scene.key); m.start('Fishing'); }, day);
+    await scene('Fishing');
+    await page.waitForTimeout(600); // the paper unfolds
+    const paper = await page.evaluate(() => {
+      const r = document.querySelector('.gazette').getBoundingClientRect(), c = globalThis.__game.canvas.getBoundingClientRect();
+      return { festival: document.querySelector('.gz-festival')?.textContent, fits: r.top >= c.top && r.bottom <= c.bottom };
+    });
+    check(paper.festival === text && paper.fits, `The Gazette on Day ${day} is ${JSON.stringify(paper)}, expected "${text}" on a page that fits. ROOT CAUSE: the festival line is missing, or makes the paper too tall. FIX: see gazetteCard() in gazette.ts.`);
+    if (day === 11) await shot('festival-gazette');
+  }
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'sinking');
+  const visitors = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing'), all = s.fish.filter((f) => f.festival), [first] = all;
+    s.weather.plan = null;
+    if (!first) return [];
+    // Everything else swims clear of the line, and one festival fish waits below the hook.
+    for (const f of s.fish) if (f !== first && Math.abs(f.sprite.x - s.hookX) < 90) f.sprite.x = s.hookX + 150;
+    first.sprite.x = s.hookX;
+    first.baseY = s.hookY + 120;
+    first.speed = 0;
+    return all.map((f) => f.species);
+  });
+  check(visitors.length >= 1 && visitors.length <= 3 && visitors.every((id) => ['moonlit-filefish', 'lantern-squid'].includes(id)), `Festival fish on a Night Market day: ${JSON.stringify(visitors)}, expected 1 to 3 of its own.`);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Fishing'); return s.mode === 'fighting' && s.minigame; });
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(500);
+  await shot('festival-fish');
+  const line = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('Fishing'), id = s.hooked?.species; s.minigame.result = 'caught'; return id; });
+  check(visitors.includes(line), `The fish on the line is ${line}, not a festival fish.`);
+  await page.waitForFunction((id) => globalThis.__state.caught.some((f) => f.species === id), line);
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click }, [line, ...EVERYDAY_FISH]);
+
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('FoodTruck');
+  await click(/Quick bake/);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('FoodTruck'); return s.serving && s.night.seats.some((g) => g?.platter); });
+  // The longest sauce and garnish names, so the ticket's width gets tested along with the dishes on it.
+  const seat = await page.evaluate(() => {
+    const { seats } = globalThis.__game.scene.getScene('FoodTruck').night, at = seats.findIndex((g) => g?.platter);
+    for (const d of seats[at].platter.dishes) Object.assign(d.order, { sauce: 'Gochujang Mayo', garnish: 'Pickles' });
+    return at;
+  });
+  const ticket = `.truck-ticket.seat-${seat}`;
+  await page.locator(ticket).click({ position: { x: 20, y: 40 } });
+  await platterFits(page, '.truck-ticket', 'truckOverlay');
+  const served = () => page.evaluate(() => globalThis.__state.served.length);
+  const build = async () => {
+    const n = await served();
+    await exact('Add filling');
+    await exact('Gochujang Mayo');
+    await exact('Pickles');
+    await exact('Serve');
+    await page.waitForFunction((was) => globalThis.__state.served.length === was + 1, n);
+  };
+  const records = () => page.evaluate(() => Object.fromEntries(Object.entries(globalThis.__state.journal.stats).map(([id, s]) => [id, s.bestPlatePayout ?? 0])));
+  const old = await records();
+  const dishes = await page.locator(`${ticket} .platter__dish`).count();
+  await page.locator(`${ticket} .platter__dish`).last().click(); // any order: start from the last one
+  await build();
+  const now = await records(), first = await page.evaluate(() => globalThis.__state.served[0].species);
+  const beaten = Object.keys(now).filter((id) => now[id] !== (old[id] ?? 0));
+  check(beaten.join() === first, `Serving a ${first} from a platter changed the best-plate record of ${JSON.stringify(beaten)}. ROOT CAUSE: the scene read the guest's order after it moved on to the next dish. FIX: read plate.guest.order in FoodTruckScene.serve().`);
+  await page.waitForFunction(TRUCK_CLEAR);
+  await shot('festival-platter');
+  check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
+  while (await served() < dishes) await build();
+  await page.waitForFunction((clear) => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return (0, eval)(clear) && live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, TRUCK_CLEAR, { polling: 'raf' });
+  await page.evaluate(() => globalThis.__game.loop.sleep());
+  await shot('festival-fireworks');
+  await page.evaluate(() => globalThis.__game.loop.wake());
+  const night = await page.evaluate(() => { const { served: plates, ledger } = globalThis.__state; return { served: plates, ledger }; }), paid = night.ledger.platters;
+  check(paid.count === 1 && paid.tipEarned > 0, `A perfect platter put ${JSON.stringify(paid)} on the receipt, expected one with a bonus.`);
+
+  // The same platters on the other two locations' tickets.
+  for (const [key, tag, file, day] of [['Cooking', '.cook-ticket', 'cookingOverlay', 12], ['Sushi', '.sushi-tag', 'sushiOverlay', SURF_DAY]]) {
+    await page.evaluate(([k, d]) => {
+      const g = globalThis.__game;
+      globalThis.__state.day = d;
+      for (const s of g.scene.getScenes(true)) if (s.scene.key !== k) g.scene.stop(s.scene.key);
+      g.scene.start(k);
+    }, [key, day]);
+    await scene(key);
+    await page.waitForFunction((k) => { const s = globalThis.__game.scene.getScene(k); return (s.night?.seats ?? s.seats).some((g) => g?.platter); }, key);
+    await page.waitForTimeout(600);
+    await platterFits(page, tag, file);
+    await shot(`festival-${key.toLowerCase()}`);
+  }
+
+  // Closing up after at least one plate ends the festival with a last show over the Night Summary.
+  await page.evaluate((truck) => { const m = globalThis.__game.scene; Object.assign(globalThis.__state, truck); m.stop('Sushi'); m.start('NightSummary'); }, night);
+  await scene('NightSummary');
+  // The panels are in and the total has counted up (0.9 s) before the picture.
+  await page.waitForFunction(() => {
+    const { sky } = globalThis.__game.scene.getScene('NightSummary').fireworks;
+    const moving = document.getAnimations().some((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity);
+    return sky.t > 1.1 && !moving && !document.querySelector('.award') && sky.live.length >= 2;
+  }, null, { polling: 'raf' });
+  await shot('festival-closing');
+  const festivals = await page.evaluate(() => globalThis.__state.festivals);
+  check(festivals.surf === 1, `A Surf Festival night with plates served was counted as ${JSON.stringify(festivals)}.`);
+}
+
+/** Every platter ticket keeps its text and dishes inside, at every UI Scale, in this computer's font and in a wider one. */
+async function platterFits(page, ticket, file) {
+  for (let i = 0; i < UI_SCALES * 2; i++) {
+    const wide = i >= UI_SCALES;
+    if (i === UI_SCALES) await page.addStyleTag({ content: `${ticket} { letter-spacing: 0.08em; }` });
+    await nextUiScale(page);
+    const bad = [...await cutOff(page, `${ticket}:not([hidden]) *`), ...await page.evaluate((sel) => [...document.querySelectorAll(`${sel}:not([hidden])`)].flatMap((t) => {
+      const box = t.getBoundingClientRect(), chips = [...t.querySelectorAll('.platter__dish')].map((c) => c.getBoundingClientRect());
+      return chips.some((c) => c.left < box.left || c.right > box.right || c.top < box.top || c.bottom > box.bottom) ? [`dishes outside "${t.innerText.replace(/\s+/g, ' ')}"`] : [];
+    }), ticket)];
+    check(!bad.length, `A platter ticket doesn't fit at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(bad)}. ROOT CAUSE: the dishes leave too little room on the ticket's top line. FIX: shorten that line for platters in ${file}.ts.`);
+  }
+  await page.addStyleTag({ content: `${ticket} { letter-spacing: normal !important; }` });
+}
+
 /** A truck the player painted: coral over canola, tea green and navy, with its rust sanded off. Only rows 11 to 55 are truck, so navy covers five of them. */
 const PAINTED_TRUCK = (() => {
   const to565 = (c) => (((c >> 19) & 31) << 11) | (((c >> 10) & 63) << 5) | ((c >> 3) & 31), art = Buffer.alloc(128 * 64 * 2);
@@ -1526,7 +1691,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY12, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

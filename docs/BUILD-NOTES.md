@@ -294,6 +294,20 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Save v15:** `regulars`, `regularRound` and `gazette`. A paper whose headline is missing prints again.
 - **Testing:** `npm run smoke -- regulars` plays only that journey. `__state.regularRound = ['sora']` picks who comes tonight.
 
+## Spec 08: seasonal festivals
+
+- **Dates** come from the day number alone (`systems/Festivals.ts`): `festivalOn(day)`, `festivalNotice(day)` and `festivalFishFor(day)`. The save
+  keeps only how many of each festival were played. A season belongs to a festival, not to a day, and moves on with each one.
+- **Festival fish** are in `FESTIVAL_FISH`, never in `SPECIES`, so anything that picks from `SPECIES` (orders, bands, Logbook medals) can't pick
+  one. Ask `state.craves(fish)`, not the tier, whether a caught fish is a craving.
+- **Platters** (`systems/Platters.ts`) are one guest with several dishes. Every location works on the current dish through the guest's own `order`, so
+  its rules don't know about platters; `plateDish()` moves to the next dish and returns the bonus with the last one.
+- **Regulars** with a platter count one visit, with its last dish: `countPlate()` in `systems/Regulars.ts` adds the dishes up.
+- **News:** `festivalNews(day)` is the line in the Gazette and on the Harbor's sign.
+- **Fireworks:** `systems/Fireworks.ts` times and sizes every burst, `ui/festival/fireworksView.ts` draws them. The first finished platter sends up a
+  show, and the closing one plays over the Night Summary.
+- **Decorations:** `ui/festival/decor.ts` in 2D and `render3d/festival3d.ts` in 3D, both placed by `ui/festival/place.ts`.
+
 ## Spec 09c (built): the interactive cat companion
 - **Rules:** `systems/CatCare.ts` (meals, bond, mood, perks, gifts) and `systems/CatChase.ts` (dot, chase, pounce, yarn, belly rub), both without
   Phaser. The chase runs in fixed 1/120 s steps inside the frame's delta, so the frame rate can't change it. Numbers are in `config/catCareData.ts`.

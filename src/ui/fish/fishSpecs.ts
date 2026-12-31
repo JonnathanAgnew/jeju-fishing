@@ -4,9 +4,15 @@ import { hash, noise } from './raster';
 
 export interface Tail { len: number; up: number; down: number; /** 0 = straight edge, 1 = cut to the root, below 0 = rounded. */ fork: number; /** Below 1 the lobes flare early (a tuna's crescent). */ flare?: number; }
 /** A fin along the back or belly: base from x0 to x1, height at even steps along it, `rake` px back per px out. */
-export interface Fin { x0: number; x1: number; h: number[]; rake: number; spiny?: boolean; color?: number; solid?: boolean; }
+export interface Fin { x0: number; x1: number; h: number[]; rake: number; spiny?: boolean; color?: number; solid?: boolean;
+  /** Colored patches: `t` along the base, `k` from the root (0) to the edge (1). They show solid, where plain fin is see-through. */
+  paint?: (t: number, k: number) => number | null; }
 /** A paired fin: root, angle in degrees (180 = straight back, 90 = down), length, half width. */
 export interface Paddle { x: number; y: number; angle: number; len: number; w: number; color?: number; back?: boolean; flap?: number; solid?: boolean; }
+/** A squid's arms, trailing where a fish has its tail. The two `long` ones end in clubs. */
+export interface Arms { n: number; len: number; long: number; w: number; color: number; }
+/** A light on the skin: a bright core of radius `r` with a soft halo around it. */
+export interface Glow { x: number; y: number; r: number; color: number; }
 export interface Mark { x: number; y: number; u: number; v: number; h: number; }
 
 export interface FishSpec {
@@ -17,6 +23,8 @@ export interface FishSpec {
   fin: number;
   tailColor?: number;
   tail: Tail | null;
+  arms?: Arms;
+  glow?: Glow[];
   dorsal: Fin[]; anal: Fin[];
   finlets?: { x0: number; x1: number; n: number; color: number };
   paddles: Paddle[];
@@ -42,6 +50,14 @@ const speckles = (color: number, size: number, density: number, seed: number, v0
   const cx = Math.floor(x / size), cy = Math.floor(y / size), ox = hash(cx, cy, seed), oy = hash(cx, cy, seed + 1);
   if (hash(cx, cy, seed + 2) > density) return null;
   return Math.hypot(x / size - cx - 0.3 - ox * 0.4, y / size - cy - 0.3 - oy * 0.4) < 0.36 ? [color, a] : null;
+};
+
+/** Festival colors on the sailfish's sail: big uneven patches that keep the sail's own blue between them. */
+const SAIL_PAINT = [0xff5a72, 0xffc93c, 0x38dcc4, 0xff8a3a, 0xf07ad8];
+const sailPatches = (t: number, k: number): number | null => {
+  const u = t * 6.5 + k * 0.5, row = k > 0.5 ? 1 : 0, i = Math.floor(u + row * 0.5);
+  const du = u + row * 0.5 - i - 0.5, dk = (k - 0.27 - row * 0.46) / 0.44;
+  return du * du * 1.15 + dk * dk < 0.24 ? SAIL_PAINT[(i * 2 + row * 3) % SAIL_PAINT.length] : null;
 };
 
 export const FISH_SPECS: Record<string, FishSpec> = {
@@ -182,6 +198,36 @@ export const FISH_SPECS: Record<string, FishSpec> = {
     paddles: [{ x: 46, y: 27, angle: 135, len: 7, w: 2.2, back: true, solid: true }, { x: 75, y: 28, angle: 138, len: 15.4, w: 4, solid: true }], eye: { x: 96.4, y: 17.8, r: 1.9, iris: 0xd8e0b0 }, gill: 0, scales: 0, sheen: 0.6, slits: true, mouth: { len: 12, dy: 3.4, x: 101, teeth: true, open: true },
     mark: ({ x, y, v }) => (v < 0.14 && x < 88 && Math.sin(x * 0.72 + Math.sin(y * 0.5) * 0.8) > 0.42 + Math.max(0, v + 0.3) ? [0x26342e, 0.7] : null),
   },
+  // Festival fish: brighter than anything that swims on a plain day.
+  'moonlit-filefish': {
+    w: 54, h: 46, body: [[11, 21, 26], [16, 18.6, 28.6], [23, 13.6, 35], [30, 10.4, 39], [36, 11, 36.4], [42, 15.4, 31], [47, 20, 27], [50.6, 22.4, 25.4]],
+    coat: [[-1, 0x7f9ae0], [-0.5, 0xb4c8f4], [-0.05, 0xe6eeff], [0.4, 0xf8f8ff], [1, 0xc8d2f6]], fin: 0x8fb8ff, tailColor: 0x6f9cf4,
+    tail: { len: 9, up: 8.4, down: 8.4, fork: -0.3 }, dorsal: [{ x0: 35, x1: 38.4, h: [9.6, 8.6, 4], rake: 0.3, color: 0xdce8ff, solid: true }, { x0: 13, x1: 28, h: [2.4, 5, 6.4, 3.4], rake: 0.45 }], anal: [{ x0: 13, x1: 27, h: [2.4, 5, 6.4, 3], rake: 0.45 }],
+    paddles: [{ x: 38, y: 26, angle: 172, len: 6.6, w: 2.4 }], eye: { x: 40.6, y: 19, r: 2.4, iris: 0xffe9a0 }, gill: 0, scales: 0, sheen: 0.7, mouth: { len: 2, dy: 0.4 },
+    glow: [{ x: 28, y: 20.6, r: 2.2, color: 0x2ea6ff }, { x: 20.6, y: 23, r: 1.5, color: 0x2ea6ff }, { x: 33, y: 30.6, r: 1.6, color: 0x2ea6ff }, { x: 25.4, y: 29.4, r: 1.5, color: 0x2ea6ff }, { x: 34.4, y: 16, r: 1.1, color: 0x2ea6ff }],
+  },
+  'lantern-squid': {
+    w: 78, h: 34, body: [[27, 13.4, 20.6], [31, 11.6, 22.4], [34.6, 12, 22], [37, 10.4, 23.6], [46, 9, 25], [56, 10, 24], [65, 12.8, 21.2], [72, 15.4, 18.6], [75, 16.6, 17.4]],
+    coat: [[-1, 0xd83a5a], [-0.5, 0xf4645c], [0, 0xff9470], [0.45, 0xffbe94], [1, 0xffdcc0]], fin: 0xff7a78,
+    tail: null, arms: { n: 6, len: 17, long: 25, w: 1.5, color: 0xf46c64 }, dorsal: [{ x0: 53, x1: 74, h: [1, 6, 8, 5.4, 0.6], rake: 0.3 }], anal: [{ x0: 53, x1: 74, h: [1, 6, 8, 5.4, 0.6], rake: 0.3 }],
+    paddles: [], eye: { x: 31.4, y: 16.2, r: 2.8, iris: 0xfff0a0 }, gill: 0, scales: 0, sheen: 0.8, mouth: { len: 0, dy: 0 },
+    mark: (m) => (m.x > 35.6 && m.x < 37 ? [0x9c1e44, 0.6] : m.x > 38 ? speckles(0xb42450, 3.6, 0.5, 6, -0.95, 0.2, 0.55)(m) : null),
+    glow: [{ x: 41.6, y: 19.4, r: 2, color: 0xffc22e }, { x: 48.4, y: 20.4, r: 2.3, color: 0xffc22e }, { x: 55.4, y: 19.8, r: 2, color: 0xffc22e }, { x: 61.6, y: 18.6, r: 1.6, color: 0xffc22e }, { x: 67, y: 17.6, r: 1.2, color: 0xffc22e }],
+  },
+  'sunray-dorado': {
+    w: 70, h: 36, body: [[13, 17, 20], [22, 14, 22.4], [33, 10.6, 25.4], [44, 8, 27.6], [53, 6.8, 28.6], [59, 7.8, 28.4], [62.6, 11, 27.2], [64.4, 16, 25], [65, 20, 23.4]],
+    coat: [[-1, 0x1487b4], [-0.55, 0x1fc09a], [-0.15, 0x9ce04c], [0.15, 0xffdc34], [0.6, 0xffc81e], [1, 0xffe886]], fin: 0x2a8ce0, tailColor: 0xffce2c,
+    tail: { len: 11.4, up: 12.4, down: 12.4, fork: 0.84, flare: 0.75 }, dorsal: [{ x0: 17, x1: 59, h: [1.8, 2.6, 3.6, 4.8, 5.6, 3], rake: 0.35 }], anal: [{ x0: 17, x1: 38, h: [1.4, 2.4, 3.4], rake: 0.4, color: 0xffd23a }],
+    paddles: [{ x: 46, y: 27, angle: 146, len: 7, w: 1.6, color: 0x2a8ce0, back: true }, { x: 50, y: 20.4, angle: 168, len: 9, w: 2, color: 0xf0f06a }], eye: { x: 58.4, y: 17.6, r: 2.1, iris: 0xfff6c0 }, gill: 52, scales: 0, sheen: 1.2, mouth: { len: 5, dy: 1.4 },
+    mark: speckles(0x1488d8, 3.4, 0.5, 9, -0.35, 0.7, 0.9),
+  },
+  'painted-sailfish': {
+    w: 98, h: 48, body: [[14, 31.4, 34], [22, 29.6, 35.4], [34, 26.8, 38.2], [47, 25.4, 40], [57, 25.6, 39.6], [65, 28, 37.4], [70, 30.4, 35.4], [74, 31.6, 34.2], [84, 32.2, 33.8], [96.4, 32.6, 33.6]],
+    coat: [[-1, 0x1c3cb4], [-0.45, 0x2f74e4], [-0.08, 0x58c0f4], [0.25, 0xdcf2fc], [1, 0xfffaf0]], fin: 0x2c56d4,
+    tail: { len: 12.4, up: 14, down: 12.6, fork: 0.86, flare: 0.62 }, dorsal: [{ x0: 27, x1: 62, h: [5, 13, 18, 19.4, 19, 16, 8], rake: 0.42, paint: sailPatches }, { x0: 18, x1: 22, h: [0.8, 2.6], rake: 0.6 }], anal: [{ x0: 27, x1: 34, h: [0.8, 2.4, 5], rake: 0.8 }],
+    paddles: [{ x: 56, y: 38.4, angle: 160, len: 15, w: 1, color: 0xff8a3a }, { x: 59, y: 35, angle: 168, len: 8.6, w: 1.7 }], eye: { x: 65, y: 32, r: 2.3, iris: 0xffe27a }, gill: 60, scales: 0, sheen: 1.1, mouth: { len: 6, dy: 1.6, x: 74 },
+    mark: ({ x, v }) => (v > -0.7 && v < 0.35 && x > 20 && x < 57 && Math.floor(x) % 5 < 1 ? [0xbfeaff, 0.75] : null),
+  },
 };
 
 /** A species' build, redrawn `k` times as big (more pixels, not bigger ones). */
@@ -193,6 +239,7 @@ export function fishSpec(id: string, k = 1): FishSpec {
   return {
     ...s, w: Math.round(s.w * k), h: Math.round(s.h * k), body: s.body.map((p) => p.map((v) => v * k)),
     tail: s.tail && { ...s.tail, len: s.tail.len * k, up: s.tail.up * k, down: s.tail.down * k }, dorsal: s.dorsal.map(fin), anal: s.anal.map(fin),
+    arms: s.arms && { ...s.arms, len: s.arms.len * k, long: s.arms.long * k, w: s.arms.w * k }, glow: s.glow?.map((q) => ({ ...q, x: q.x * k, y: q.y * k, r: q.r * k })),
     finlets: s.finlets && { ...s.finlets, x0: s.finlets.x0 * k, x1: s.finlets.x1 * k },
     paddles: s.paddles.map((p) => ({ ...p, x: p.x * k, y: p.y * k, len: p.len * k, w: p.w * k })),
     eye: { ...s.eye, x: s.eye.x * k, y: s.eye.y * k, r: s.eye.r * k }, gill: s.gill * k, scales: s.scales * Math.sqrt(k),
