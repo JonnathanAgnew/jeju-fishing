@@ -8,14 +8,19 @@
 //   bottom   hint in the center, End day early on the right; the left is kept clear for
 //            PauseMenu's round pause button.
 //
-// Plus the screen-fixed moments: the morning briefing card, the Day 1 controls card, catch / snap
-// toasts and the end-of-day card. Only real controls (End day early, the briefing scrim) take the
+// Plus the screen-fixed moments: the morning's Gazette, the Day 1 controls card, catch / snap
+// toasts and the end-of-day card. Only real controls (End day early, the morning card) take the
 // pointer, so canvas fishing passes straight through everything else. The scene owns the logic;
 // this file only shows what it is told, and touches the DOM only when a value changes.
 import type Phaser from 'phaser';
-import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, speciesOfTier, type FishTier } from '../../config/fishData';
+import { CRAVING_MULTIPLIER, FISH, FISH_TIERS, fishTexture, speciesById, speciesOfTier, type FishTier } from '../../config/fishData';
+import type { GazetteState } from '../../config/gazetteData';
+import type { RegularId } from '../../config/regularsData';
 import { CRAVINGS_UNLOCK_DAY, state } from '../../state/GameState';
 import { longerDayNews } from '../../systems/DayClock';
+import { forecast, trendingLine } from '../../systems/Gazette';
+import { portraitCanvas } from '../regulars/regularArt';
+import { gazetteCard } from './gazette';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './fishingHud.css';
 
@@ -164,28 +169,23 @@ export class FishingHud {
   }
 
   // ---------- briefing ----------
-  /** Morning briefing card; any click on it (or Space, handled by the scene) heads out. */
-  showBriefing(onGo: () => void): void {
-    if (state.day === 1) { this.showTutorial(onGo); return; }
-    const sea = state.sea;
-    const dot = h('span', { class: 'fh-dot' });
-    dot.style.setProperty('--dot', hex(sea.color));
+  /** The morning card: the Gazette, or How to Fish on Day 1. Its button (or Space, handled by the scene) heads out. */
+  showBriefing(paper: GazetteState | null, rumor: { id: RegularId; text: string } | null, onGo: () => void): void {
+    if (!paper) { this.showTutorial(onGo); return; }
     const rows = state.cravings.map((tier) => h('li', { class: 'fh-brief__crave' },
       h('span', { class: 'fh-brief__fishwell' }, h('img', { class: `fh-fish fh-fish--t${tier}`, src: this.fishIcon(tier), alt: '' })),
       h('span', { class: 'fh-brief__cravetext' },
         h('b', {}, `${FISH[tier].group} · Tier ${tier}`),
         h('span', {}, speciesOfTier(tier).map((sp) => sp.shortName).join(', '))),
       h('span', { class: 'fh-chip' }, `×${CRAVING_MULTIPLIER} pay`)));
-    const news = longerDayNews(state.day);
-    const card = h('div', { class: 'glass fh-brief', role: 'dialog', 'aria-label': `Day ${state.day} morning` },
-      h('h2', {}, `Day ${state.day} morning`),
-      h('p', { class: 'fh-brief__gear' }, `${state.boat.name} with a ${state.capacity}-slot ${state.boat.cooler}. ${state.rod.name}, level ${state.rod.level}.`),
-      h('div', { class: 'fh-brief__sea' }, h('b', {}, dot, sea.name), h('span', {}, sea.blurb)),
-      ...(news ? [h('p', { class: 'fh-brief__news' }, news)] : []),
-      ...this.tasteOfTheDay(rows),
-      h('p', { class: 'fh-brief__go' }, 'Press ', h('b', {}, 'Space'), ' or click to head out'));
-    const scrim = h('div', { class: 'fh-scrim ui-interactive' }, card);
-    scrim.addEventListener('pointerdown', (ev) => { if (ev.button === 0) onGo(); });
+    const { sea, seaText, weather } = forecast(state), hot = paper.trending ? speciesById(paper.trending) : null;
+    const scrim = h('div', { class: 'fh-scrim ui-interactive' }, gazetteCard({
+      day: paper.day, headline: paper.headline, buzz: paper.buzz, news: longerDayNews(state.day),
+      forecast: { sea: sea.name, color: hex(sea.color), seaText, weather },
+      taste: this.tasteOfTheDay(rows),
+      trending: hot && { name: hot.name, icon: this.scene.textures.getBase64(fishTexture(hot.id)), line: trendingLine(state).replace('{fish}', hot.name) },
+      regular: rumor && { portrait: portraitCanvas(rumor.id).toDataURL(), rumor: rumor.text },
+    }, onGo));
     this.layer.append(scrim);
     this.briefing = scrim;
   }

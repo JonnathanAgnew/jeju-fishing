@@ -1,6 +1,6 @@
 // Spec 09c: caring for the cat, the bond, and what a happy cat is worth. Skipping him never costs anything.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import saveBefore from './fixtures/save-v14.json';
+import saveBefore from './fixtures/save-v15.json';
 import { BOND_RANKS, CARE_POINTS, GIFT, LUCKY_TIER, MOODS, SHELLS, TREAT, YARN, type CatMood } from '../src/config/catCareData';
 import { DEFAULT_CAT, EXPRESSIONS } from '../src/config/catCosmeticsData';
 import { FISH_TIERS, LEGENDARY, rollSpecies, speciesOfTier } from '../src/config/fishData';
@@ -180,7 +180,7 @@ describe('without any care', () => {
         for (let g = night.seatNext(0); g; g = night.seatNext(0)) {
           night.fill(0); night.sauce(0, g.order.sauce); night.garnish(0, rng() < 0.5 ? g.order.garnish : 'None');
           const p = night.serve(0, { tightPack: false, smoothie: rng() < 0.5, rng })!;
-          log.push(g.name, g.order.sauce, withCat ? p.total : p.pay + p.smoothie + p.bread + p.fog);
+          log.push(g.name, g.order.sauce, withCat ? p.total : p.pay + p.smoothie + p.bread + p.fog + p.trending + p.regular);
         }
         state.day += 1;
       }
@@ -368,6 +368,7 @@ describe('saves', () => {
     expect([state.day, state.money, state.boatLevel, state.rodLevel, state.grillLevel]).toEqual([saveBefore.day, saveBefore.money, saveBefore.boatLevel, saveBefore.rodLevel, saveBefore.grillLevel]);
     expect(state.catCosmetics).toEqual(saveBefore.catCosmetics);
     expect(state.truckLook).toEqual(saveBefore.truckLook);
+    expect(state.regulars).toEqual(saveBefore.regulars);
     expect(state.catCare).toMatchObject({ bond: 0, treats: 3, yarn: false, shells: [], gift: null });
     vi.restoreAllMocks();
   });

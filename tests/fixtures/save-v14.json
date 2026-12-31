@@ -130,8 +130,7 @@
   "oldBox": "open",
   "scenesSeen": [
     "intro",
-    "truck",
-    "ribbon"
+    "truck"
   ],
   "truckLook": null
 }

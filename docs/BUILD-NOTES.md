@@ -275,6 +275,25 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   and keyboard strokes) and `ui/dom/paintTray.ts`. The truck's shape, factory colors, rust and decals are in `config/truckStudioData.ts`.
 - **Sound** for the scenes goes through `ui/story/sceneSound.ts` and nowhere else.
 
+## Spec 07 (built): VIP regulars and the Jeju Harbor Gazette
+- **Who comes:** `systems/Regulars.ts`. `nextRegular()` is tonight's regular all day, from the saved `regularRound`, so the paper's rumor is
+  always right. `seatRegular()` runs once per night, in `FoodTruckNight`, `SushiNight` and `CookingScene.create()`. It gives a guest already in line
+  to the regular, preferring one whose dish has their favorite fish, so the line and the orders never change size. At the restaurant they ask for
+  their own drink once there is a Full Bar.
+- **Friendship:** `recordVisit()` counts the four points once a visit and returns the tip, the new rank and what was found out. The tip uses the
+  rank after the visit. A Burnt plate still earns the point for being served, and nothing else.
+- **What they say:** words are in `config/regularsText.ts`. The truck line goes by the hull paint nearest to the color most of the truck wears.
+  From rank 1, half of arrivals are a hint while something is still unknown.
+- **The wall:** `wallOf(state)` is the one list all three locations draw, in 2D through `WallView` and in 3D through each set's `wall` state.
+  Placement for both is `WALL_AT` in `ui/regulars/wallArt.ts`. `ui/regulars/regularNight.ts` holds everything the three night scenes share:
+  speech, extra tips, the reader (N or a click) and Ha-neul's guitar. The kitchen waits while the reader is open.
+- **The Gazette:** `systems/Gazette.ts` prints one paper a day into the save, and `FishingScene.showBriefing()` saves it at once. Day 1 keeps How to
+  Fish. Anything newsworthy calls `noteNews()` in `systems/News.ts`; the most important news with a rested headline leads, and the rest is dropped.
+- **Trending Fish:** `trendingPay()` is a flat extra on top of the plate, like the regulars' tips. Both have their own receipt line, and plate
+  records leave them out.
+- **Save v15:** `regulars`, `regularRound` and `gazette`. A paper whose headline is missing prints again.
+- **Testing:** `npm run smoke -- regulars` plays only that journey. `__state.regularRound = ['sora']` picks who comes tonight.
+
 ## Spec 09c (built): the interactive cat companion
 - **Rules:** `systems/CatCare.ts` (meals, bond, mood, perks, gifts) and `systems/CatChase.ts` (dot, chase, pounce, yarn, belly rub), both without
   Phaser. The chase runs in fixed 1/120 s steps inside the frame's delta, so the frame rate can't change it. Numbers are in `config/catCareData.ts`.
@@ -286,7 +305,7 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Morning gift:** rolled, handed over and saved in `TransitionScene.create()`, then shown. Skipping the scene can't lose it.
 - **2D and 3D:** the same painter draws both. At night the 3D sets paint him on `render3d/catLedge.ts`, over the same pixels. The Harbor's 3D set has its own strip
   (`HARBOR_STRIP_3D`), so `CatSpot.toSpot` and `toScreen` map the pointer there.
-- **Save format v15:** `catCare`. Older saves start at 0 points with 3 treats.
+- **Save format v16:** `catCare`. Older saves start at 0 points with 3 treats.
 
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).

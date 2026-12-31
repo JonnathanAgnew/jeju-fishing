@@ -18,8 +18,10 @@ import { audio } from '../systems/AudioManager';
 import { quickBakeOffered } from '../systems/BatchBake';
 import { FoodTruckNight, fillingName, type TruckGuest, type TruckPlate } from '../systems/FoodTruck';
 import { recordPlate } from '../systems/JournalSystem';
+import { wallOf } from '../systems/Regulars';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
+import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { glassPanel, goTo, money, onKey, onKeyUp, text } from '../ui/widgets';
 import { fillJug, jugFull, jugLevel, newJug, type Jug } from '../ui/cooking/juicerStand';
 import { BOARD, BREAD_RACK, GUEST_FEET_Y, SEAT_X, SMOOTHIE_AT, type TruckLive, type TruckSetState } from '../ui/truck/layout';
@@ -91,6 +93,10 @@ export class FoodTruckScene extends Phaser.Scene {
   private ui: TruckOverlay | null = null;
   private blender: SmoothieOverlay | null = null;
   private pause: PauseMenu | null = null;
+  private wall!: WallView;
+  private regulars: RegularNight | null = null;
+  /** Where the last plate landed. */
+  private tipX = 0;
   /** False on an empty night: no guests, no bread and a cold oven. */
   private lit = false;
   private ending = false;
@@ -126,6 +132,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.ui = null;
     this.blender = null;
     this.pause = null;
+    this.regulars = null;
     this.lit = false;
     this.ending = false;
     this.finished = false;
@@ -142,6 +149,7 @@ export class FoodTruckScene extends Phaser.Scene {
     ensureBreadTextures(this);
     this.puffs = new Puffs(this);
     this.art = this.scenery(() => new TruckArt(this));
+    this.wall = this.scenery(() => new WallView(this, 'truck'));
     const jug = this.jug;
     if (jug) this.station = this.scenery(() => new SmoothieStationArt(this, jug));
 
@@ -179,7 +187,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.set3d = attachBackdrop<TruckSetState, TruckBackdrop3D>(this, {
       module: TRUCK_3D,
       state: () => ({
-        live: this.live(), cat: this.cat.stage, truck: state.truckLook,
+        live: this.live(), cat: this.cat.stage, truck: state.truckLook, wall: wallOf(state),
         smoothie: this.jug && { fruit: this.jug.fruit, mix: this.jug.mix ?? null, level: jugLevel(this.jug) },
       }),
       on3d: (on) => { this.cat.set3d(on); showArt(this, this.flatArt, !on); },
@@ -210,7 +218,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.cat = new NightCat(this, {
       floor: SILL_Y, depth: 4,
       food: () => SEAT_X.map((x) => ({ x: x - BOARD.w / 2, y: BOARD.y, w: BOARD.w, h: BOARD.h })),
-      live: () => this.lit && !this.finished && !this.pause?.paused && !this.blender?.open,
+      live: () => this.lit && !this.finished && !this.pause?.paused && !this.blender?.open && !this.regulars?.reading,
       // During the Batch Bake a press anywhere works the dough.
       grab: () => !this.busy(),
     });
@@ -255,7 +263,16 @@ export class FoodTruckScene extends Phaser.Scene {
       this.showJug();
     }
 
+    this.regulars = new RegularNight(this, 'truck', this.wall, {
+      free: () => !this.busy() && !this.ending && !this.drag,
+      opened: () => {},
+      closed: () => {},
+      hung: () => this.set3d?.sync(),
+      popTip: (tip, key) => this.popTip(this.tipX, tip, key, 107),
+    });
+
     onKey(this, (e) => {
+      if (this.regulars?.reading) { this.regulars.key(e.code); return; }
       if (this.blender?.open) { this.blender.key(e.code, true); return; }
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
       if (this.pause?.paused || this.ending) return;
@@ -264,6 +281,7 @@ export class FoodTruckScene extends Phaser.Scene {
         case 'KeyF': this.fillSelected(); break;
         case 'Enter': this.serve(); break;
         case 'KeyS': this.openStation(); break;
+        case 'KeyN': this.regulars!.key(e.code); break;
         case 'ArrowLeft': this.cycle(-1); break;
         case 'ArrowRight': this.cycle(1); break;
       }
@@ -285,7 +303,7 @@ export class FoodTruckScene extends Phaser.Scene {
       quick: quickBakeOffered(state) ? () => this.quickBake() : null,
     });
     // The first guests wait at the glass; their orders come once it opens.
-    this.seatSprites.slice(0, this.night.queue.length).forEach((s) => this.dress(s).setVisible(true));
+    this.seatSprites.slice(0, this.night.queue.length).forEach((s, i) => this.dress(s, this.night.queue[i]).setVisible(true));
     for (const o of this.boardImgs) o.setAlpha(0);
 
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (ptr: Phaser.Input.Pointer) => { if (ptr.leftButtonDown()) this.pressBake(ptr.event.timeStamp, 'pointer'); });
@@ -362,7 +380,7 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   // ---------- guests ----------
-  private dress(s: Phaser.GameObjects.Image): Phaser.GameObjects.Image { return s.setTexture(`cust-${Phaser.Math.Between(0, 5)}`); }
+  private dress(s: Phaser.GameObjects.Image, g: TruckGuest): Phaser.GameObjects.Image { return s.setTexture(guestTexture(this, g.regular, `cust-${Phaser.Math.Between(0, 5)}`)); }
 
   /** A cheerful little jump. */
   private hop(s: Phaser.GameObjects.Image, delay = 0): void {
@@ -370,11 +388,13 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   private seatNext(i: number): void {
-    if (this.finished || !this.night.seatNext(i)) return;
+    const guest = this.finished ? null : this.night.seatNext(i);
+    if (!guest) return;
+    this.regulars!.arrived(i, guest.regular);
     const s = this.seatSprites[i];
     if (s.visible) this.hop(s);
     else {
-      this.dress(s).setVisible(true).setAlpha(0).setPosition(SEAT_X[i], GUEST_FEET_Y + 10);
+      this.dress(s, guest).setVisible(true).setAlpha(0).setPosition(SEAT_X[i], GUEST_FEET_Y + 10);
       this.tweens.add({ targets: s, alpha: 1, y: GUEST_FEET_Y, duration: 300, ease: 'Back.easeOut' });
     }
     // Their roll hops over from the cooling rack.
@@ -385,7 +405,7 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   /** Can the player act on the kitchen right now? */
-  private busy(): boolean { return !this.serving || this.finished || !!this.pause?.paused || !!this.blender?.open; }
+  private busy(): boolean { return !this.serving || this.finished || !!this.pause?.paused || !!this.blender?.open || !!this.regulars?.reading; }
 
   private select(i: number): void {
     if (this.busy() || !this.night.seats[i]) return;
@@ -505,7 +525,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (!this.night.ready(seat)) { this.flash(this.missing(seat), 'warn'); return; }
     const guest = this.night.seats[seat]!;
     const fly = this.boards[seat].snapshot().setDepth(35);
-    const plate = this.night.serve(seat, { tightPack: state.tightPack, smoothie: !!this.jug && jugFull(this.jug), bread: this.night.bake?.batch?.tip });
+    const plate = this.night.serve(seat, { tightPack: state.tightPack, smoothie: !!this.jug && jugFull(this.jug), fruits: this.jug ? [this.jug.fruit, this.jug.mix ?? this.jug.fruit] : [], bread: this.night.bake?.batch?.tip });
     if (!plate) { fly.destroy(); return; }
     const species = guest.order.filling.kind === 'fish' ? guest.order.filling.fish.species : undefined;
     const awards = recordPlate(plate.pay, plate.perfect, species);
@@ -525,10 +545,12 @@ export class FoodTruckScene extends Phaser.Scene {
       onComplete: () => {
         fly.destroy();
         this.ratePlate(seat, plate);
+        this.tipX = tx;
+        const ranks = this.regulars!.served(seat, plate, plate.bread > 0 || plate.smoothie > 0); // first, so the tips keep clear of what they say
         if (plate.bread > 0) this.popTip(tx, plate.bread, dyed(this, ROLL_KEY, this.bread!.tint), 107);
         if (plate.smoothie > 0 && this.jug) this.popTip(tx, plate.smoothie, smoothieCupTexture(this, this.jug.fruit, this.jug.mix), 88);
         if (plate.cat > 0) { const { x, y } = this.cat.tipAt; this.popTip(x, plate.cat, pawTexture(this), y); this.cat.admire(v); }
-        showAwards(this, awards);
+        showAwards(this, [...awards, ...ranks]);
       },
     });
   }
@@ -560,7 +582,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (icon.height > 18) icon.setScale(18 / icon.height);
     const label = text(this, icon.displayWidth + 3, 0, `+${money(tip)}`, { origin: [0, 0.5], color: GLASS.amber, bold: true, scale: 1.2 });
     const w = icon.displayWidth + 3 + label.width;
-    const pop = this.add.container(Math.round(x - w / 2), y).setDepth(47);
+    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y).setDepth(47);
     const bg = this.add.graphics();
     glassPanel(bg, -6, -9, w + 13, 18, { tone: 'night', radius: 9, alpha: 1.2 });
     pop.add([bg, icon, label]);
@@ -632,6 +654,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.ending = true;
     this.ui?.setCloseEnabled(false);
     this.blender?.close();
+    this.regulars?.close();
     audio.stopLoops();
     const { seats, boards, queue } = this.night;
     state.unserved = queue.length + seats.filter(Boolean).length;
@@ -654,6 +677,7 @@ export class FoodTruckScene extends Phaser.Scene {
     if (!this.lit) return;
     if (frozen) { if (this.heldBy) this.letGo(this.heldBy); return; }
     if (this.blender?.open) { this.blender.update(dt); return; }
+    if (this.regulars?.reading) return;
     this.puffs.update(dt);
     this.sash!.shut(this.setup.k);
     if (!this.serving) { this.updateBake(dt); this.updateTop(); return; }

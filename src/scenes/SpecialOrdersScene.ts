@@ -11,6 +11,7 @@ import { state, type SpecialOrder } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { deliverOrder, ensureOrders, matchCount, orderStock, type OrdersFrom } from '../systems/PierActivities';
+import { silhouette } from '../ui/dye';
 import { OrdersOverlay, type NoteView } from '../ui/dom/ordersOverlay';
 import { ensureBoard, ensureNotes, ensureSky, ensureStamp, FISH_V, notePoint, NOTES, STAMP_INK, STAMP_V } from '../ui/orders/boardArt';
 import { goTo, money, onKey } from '../ui/widgets';
@@ -85,7 +86,7 @@ export class SpecialOrdersScene extends Phaser.Scene {
       const s = Phaser.Math.Clamp(Math.floor(Math.min(FISH_BOX.w / w, FISH_BOX.h / h)), 1, FISH_BOX.max);
       const at = notePoint(NOTES[i], NOTES[i].w / 2, FISH_V);
       const x = Math.round(at.x - (w * s) / 2), y = Math.round(at.y - (h * s) / 2);
-      const shade = this.add.image(x + 2, y + 2, key).setOrigin(0).setScale(s).setTintFill(0x2c5a68).setAlpha(0.35);
+      const shade = this.add.image(x + 2, y + 2, silhouette(this, key, 0x2c5a68)).setOrigin(0).setScale(s).setAlpha(0.35);
       const fish = this.add.image(x, y, key).setOrigin(0).setScale(s).setData('y', y);
       this.board.add([shade, fish]);
       this.fish.push(fish);

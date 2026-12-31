@@ -6,7 +6,9 @@
 //  - the shelf and the work counter are two planes tipped a little toward the eye. Everything lying on them is solved
 //    from the pixels it has to cover, so the cutting board is exactly the rectangle the scene cuts on.
 import * as THREE from 'three';
+import type { WallItem } from '../config/regularsData';
 import { FINISH_COLORS } from '../config/sushiData';
+import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { BAR_AT, BOARD, HORIZON_Y, HUD_Y, OPENING, SHELF, SUN, TRAYS, type SushiLive, type SushiSetState } from '../ui/sushi/layout';
 import { paintLane, SIDE_LANE, SIDE_WINDOW } from '../ui/sushi/sideWindowArt';
 import type { TruckLook } from '../systems/TruckLook';
@@ -16,6 +18,7 @@ import { NOISE } from './art/glsl';
 import { type Canvas, type Ctx, makeCanvas, rng, speckle } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { box, contactShadow, deck, flat, type Grade, halo, pixTex, setRim, tex, U } from './kit3d';
+import { disposeTree } from './RenderCore';
 import { CatLedge } from './catLedge';
 import { WindowCamera } from './windowCamera';
 
@@ -308,6 +311,8 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
   private bar: THREE.Group | null = null;
   private tea: THREE.Group | null = null;
   private cat!: CatLedge;
+  private wall: THREE.Group | null = null;
+  private wallShown = '';
   private readonly dayLight = new THREE.Color(0xffd2a4);
   private readonly duskLight = new THREE.Color(0xe88a9a);
   private readonly dayHaze = new THREE.Color(1, 1, 1);
@@ -331,10 +336,24 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     if (!s.fullBar && !this.tea) this.scene.add(this.tea = this.buildTea());
     if (this.bar) this.bar.visible = s.fullBar;
     if (this.tea) this.tea.visible = !s.fullBar;
+    this.setWall(s.wall);
     this.sun.shadow.needsUpdate = true;
   }
 
   setLive(live: SushiLive): void { this.live = live; }
+
+  /** Little frames standing along the foot of the shelf, behind the cutting board. */
+  private setWall(items: WallItem[]): void {
+    const key = wallKey('sushi', items);
+    if (key === this.wallShown) return;
+    this.wallShown = key;
+    if (this.wall) { this.scene.remove(this.wall); disposeTree(this.wall); }
+    const { x, y, w, h } = WALL_AT.sushi, z = counterTop.at(OX, WALL_AT.sushi.y + WALL_AT.sushi.h).z, map = pixTex(wallCanvas('sushi', items)); map.name = key;
+    const k = U * depthScale(z), face = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, transparent: true, alphaTest: 0.05 }));
+    face.position.copy(at(x + w / 2, y + h / 2, z));
+    this.wall = new THREE.Group().add(face);
+    this.scene.add(this.wall);
+  }
 
   private buildLights(): void {
     const s = this.scene;

@@ -6,8 +6,10 @@
 // follow the 2D Lite truck (ui/truck/truckArt), so a graphics switch keeps the same room.
 import * as THREE from 'three';
 import { fruitById, type FruitId } from '../config/fruitStandData';
+import type { WallItem } from '../config/regularsData';
 import { GARNISH_COLORS, GARNISHES, SAUCE_COLORS, SAUCES } from '../config/truckData';
 import { fruitIcon } from '../ui/fruit/fruitArt';
+import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { BENCH, BOARD, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import { MIRROR, paintMirror } from '../ui/truck/mirrorArt';
 import { truckKey } from '../ui/truck/truckPixels';
@@ -17,6 +19,7 @@ import { label, seongsan } from './art/backdrops';
 import { NOISE } from './art/glsl';
 import { type Canvas, hex, makeCanvas, rng, speckle } from './art/sprites';
 import { Billboard, box, darkWood, Embers, flat, type Grade, halo, Lantern, pixTex, setRim, skyDome, tex, U, wood } from './kit3d';
+import { disposeTree } from './RenderCore';
 import { CatLedge } from './catLedge';
 import { WindowCamera } from './windowCamera';
 
@@ -377,6 +380,8 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   private beacon!: THREE.Sprite;
   private boats: THREE.Sprite[] = [];
   private flies!: Embers;
+  private wall: THREE.Group | null = null;
+  private wallShown = '';
   private col = new THREE.Color();
 
   mount(s: TruckSetState): void {
@@ -402,10 +407,24 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
       this.station.visible = true;
       this.station.set(s.smoothie);
     } else if (this.station) this.station.visible = false;
+    this.setWall(s.wall);
   }
 
   /** Everything that changes from frame to frame. */
   setLive(l: TruckLive): void { this.live = l; }
+
+  /** Magnets on the steel under the window ledge. */
+  private setWall(items: WallItem[]): void {
+    const key = wallKey('truck', items);
+    if (key === this.wallShown) return;
+    this.wallShown = key;
+    if (this.wall) { this.scene.remove(this.wall); disposeTree(this.wall); }
+    const { x, y, w, h } = WALL_AT.truck, z = WALL + 0.06, map = pixTex(wallCanvas('truck', items)); map.name = key;
+    const k = U * depthScale(z), face = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, transparent: true, alphaTest: 0.05 }));
+    face.position.copy(at(x + w / 2, y + h / 2, z));
+    this.wall = new THREE.Group().add(face);
+    this.scene.add(this.wall);
+  }
 
   private buildNight(bulbs: { p: THREE.Vector3; r: number }[]): void {
     const s = this.scene;
