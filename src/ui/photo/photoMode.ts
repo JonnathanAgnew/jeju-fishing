@@ -5,6 +5,7 @@ import { state } from '../../state/GameState';
 import { photoStore, type Photo, type PhotoStore } from '../../state/PhotoStore';
 import { SaveSystem } from '../../state/SaveSystem';
 import { albumFor, allowsPhotos, cutCaption, defaultCaption, groupFor, mustReplace, nthOfDay, photoFileName } from '../../systems/PhotoFrame';
+import { countToward } from '../../systems/Trophies';
 import { audio } from '../../systems/AudioManager';
 import { loadPenFont } from '../dom/penFont';
 import { h, uiRoot } from '../dom/UiOverlay';
@@ -87,7 +88,7 @@ export class PhotoMode {
     const run = { oldBox: from.oldBox, day: key === 'NightSummary' ? from.day - 1 : from.day };
     const words = defaultCaption(key, run.day);
     const finder = new Viewfinder(still, aim, words, {
-      take: (picture) => { finder.stop(); audio.shutter(); this.keep(layer, picture, words, run, () => this.frame(layer, still, key, aim)); },
+      take: (picture) => { finder.stop(); audio.shutter(); if (from === state) countToward(state, 'photos'); this.keep(layer, picture, words, run, () => this.frame(layer, still, key, aim)); },
       leave: () => { finder.stop(); this.leave(); },
     });
     this.onPress = (e) => {

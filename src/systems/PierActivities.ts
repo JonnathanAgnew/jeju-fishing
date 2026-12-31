@@ -189,16 +189,18 @@ export interface PierActivity {
   action: string; // button label
   note?: string; // a second line under the blurb
 }
+/** A side game on the Pier Activities sheet. `game` keeps its last day played, which the "Odd jobs" trophy counts. */
+export interface PierGame extends PierActivity { game: DailyGame; }
 
 /** Before its day, an activity shows as a locked card that names the day it opens. */
-function gate(a: PierActivity): PierActivity {
+function gate<A extends PierActivity>(a: A): A {
   if (isUnlocked(a.id)) return a;
   return { ...a, blurb: `Opens on Day ${unlockDay(a.id)}.`, status: `DAY ${unlockDay(a.id)}`, tone: 'locked', canOpen: false };
 }
 
-function daily(id: PierUnlockId, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierActivity {
+function daily(id: PierUnlockId, scene: string, game: DailyGame, name: string, todo: string, done: string, action: string): PierGame {
   const played = playedToday(game);
-  return { id, scene, name, blurb: played ? done : todo, status: played ? 'DONE TODAY' : 'PLAY', tone: played ? 'done' : 'play', canOpen: !played, action };
+  return { id, game, scene, name, blurb: played ? done : todo, status: played ? 'DONE TODAY' : 'PLAY', tone: played ? 'done' : 'play', canOpen: !played, action };
 }
 
 /** Special Orders: its own button on the Harbor (v0.8). */
@@ -228,12 +230,12 @@ export function potsActivity(): PierActivity {
 }
 
 /** The Pier Activities sheet: the four side games, in unlock order. */
-export function pierActivities(): PierActivity[] {
+export function pierActivities(): PierGame[] {
   const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
-  const derby: PierActivity = derbyOpen()
-    ? { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Three rings, three casts each. Win up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
-    : { id: 'derby', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
+  const derby: PierGame = derbyOpen()
+    ? { id: 'derby', game: 'derbyDay', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Three rings, three casts each. Win up to $300.${best}`, status: 'DERBY DAY!', tone: 'derby', canOpen: true, action: 'Enter' }
+    : { id: 'derby', game: 'derbyDay', scene: 'CastingDerby', name: 'Casting Derby', blurb: `Next derby on Day ${nextDerby}.${best}`, status: isDerbyDay() ? 'DONE TODAY' : 'OPEN', tone: isDerbyDay() ? 'done' : 'wait', canOpen: true, action: 'Cast' };
   return [
     daily('detector', 'MetalDetector', 'metalDetectorDay', 'Beach Metal Detector', 'Roam the beach and dig up coins, rings and relics.', 'Beach combed. The tide buries more by tomorrow.', 'Sweep'),
     derby,

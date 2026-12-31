@@ -29,6 +29,8 @@ import { RIVAL_BOATS } from '../config/rivalBoatData';
 import { WeatherDay, weatherForDay } from '../systems/Weather';
 import { festivalFishFor } from '../systems/Festivals';
 import { catchValue, raceOnDay, RivalBoat, settleRace, type FishView } from '../systems/RivalBoat';
+import { countWeather } from '../systems/Trophies';
+import { showTrophyNote } from '../ui/trophies/trophyNotes';
 import { FavoriteShimmer } from '../ui/fishing/favoriteShimmer';
 import { WeatherFx } from '../ui/fishing/weatherArt';
 import { RivalBoatView } from '../ui/fishing/rivalBoatArt';
@@ -51,6 +53,7 @@ interface SwimFish {
   hooked: boolean;
   immuneUntil: number; // scene seconds; a fish that just escaped can't bite again until then
   lift: number; // px a Whale Swell has raised it
+  eventBite?: string; // the weather event it was hooked in
   fogBite?: boolean; // hooked in Sea Fog: it lands as a fog catch
   fade: number; // 0-1, how far a fish that appeared in view has faded in
   shimmer?: FavoriteShimmer; // worn by today's favorites
@@ -417,6 +420,9 @@ export class FishingScene extends Phaser.Scene {
     });
   }
 
+  /** The weather event under way, if any. */
+  private get weatherNow(): string | undefined { return this.weather.phase === 'active' ? this.weather.def?.id : undefined; }
+
   /** The weather pill: counting down to an event, then its time left. */
   private weatherPill(): { name: string; color: number; label: string } | null {
     const def = this.weather.def;
@@ -429,6 +435,7 @@ export class FishingScene extends Phaser.Scene {
 
   private showBriefing() {
     const paper = todaysPaper(state), rumor = rumorFor(state);
+    showTrophyNote(this);
     // Today's paper and tonight's regular are settled: reloading can't change them.
     if (paper) SaveSystem.save();
     this.hud.showBriefing(paper, rumor, () => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
@@ -500,6 +507,7 @@ export class FishingScene extends Phaser.Scene {
     }
     this.hideDay1Hint();
     f.fogBite = this.weather.effects.fogCatch;
+    f.eventBite = this.weatherNow;
     this.minigame = new CatchMinigame(this, f.species, state.rod, state.sea.chaosMult);
     this.minigame.layout(uiScale());
     this.restock(0);
@@ -563,6 +571,7 @@ export class FishingScene extends Phaser.Scene {
       // Fog never starts mid-fight, so a fog catch is one hooked in the fog.
       const fog = f.fogBite === true;
       state.addCatch(f.species, fog ? 'fog' : undefined);
+      for (const id of [f.eventBite, this.weatherNow]) if (id) countWeather(state, id);
       const weightKg = rollWeightKg(f.species);
       showAwards(this, recordCatch(f.species, { weightKg, catchSec: catchSec ?? undefined }));
       this.mode = 'landing';

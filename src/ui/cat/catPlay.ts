@@ -6,6 +6,7 @@ import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { collarOn, feedFish, feedTreat, isFull, petCat, playedWithCat } from '../../systems/CatCare';
 import { aimDot, CatChase, type CatAct, type PlayTally, type Strip } from '../../systems/CatChase';
+import { countPet } from '../../systems/Trophies';
 import { uiRoot } from '../dom/UiOverlay';
 import type { Pen } from '../shop/catStyle';
 import { type Heart, paintPlay } from './catActs';
@@ -60,7 +61,7 @@ export class CatPlay {
       purr: () => { if (this.t - this.purrAt > PURR_GAP) { audio.purr('tom'); this.purrAt = this.t; } },
       crunch: () => audio.crunch(),
       played: () => { if (playedWithCat(state)) { this.puff(2); spot.changed?.(); } },
-      petted: () => { if (petCat(state)) spot.changed?.(); },
+      petted: () => { if (petCat(state)) { countPet(state); spot.changed?.(); } },
     }, tally);
     const move = (e: PointerEvent) => {
       const r = this.canvas();

@@ -163,6 +163,8 @@ export class TitleScene extends Phaser.Scene {
   /** Continue picks up where you left: making your fisher, the cove or the Harbor if you quit from there, else the next morning. */
   private continueGame(): void {
     if (!SaveSystem.load()) return;
+    // An older save keeps the trophies it was just given, so they are news only once.
+    if (state.trophyNote) SaveSystem.save();
     if (state.resumeAt === 'shore') {
       const go = (key: string) => { if (this.sys.isActive()) goTo(this, key); };
       openOldBox(this).then((box) => go(box.SHORE), () => go('UpgradeShop'));

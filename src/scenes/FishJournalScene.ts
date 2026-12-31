@@ -9,6 +9,7 @@
 //   Rivals       the rival restaurants, their stickers and how far you are from passing each
 //   Festivals    left: the two festivals, nights played and the two fish each brings
 //                right: the picked fish's entry, with the festival it follows where a species has its seals
+//   Trophies     28 carved plaques across both pages, bare wood until won and brass after, with a line on the picked one
 //   Album        your Polaroids, six a spread (HTML on the pages, from ui/photo/albumPage.ts)
 // As an overlay (overlay: true) it runs over a paused scene: close with stop() then resume(returnTo).
 import Phaser from 'phaser';
@@ -19,6 +20,7 @@ import {
   DEPTH_HINT, EXTRA_BADGES, JOURNAL_BADGES, SPECIES_FLAVOR, SPECIES_RANKS, SPECIES_THRESHOLDS, legendId, speciesId, type BadgeDef,
 } from '../config/journalData';
 import { fruitById } from '../config/fruitStandData';
+import { TROPHIES, TROPHY_GROUPS } from '../config/trophyData';
 import { REGULARS, type FavoriteKind } from '../config/regularsData';
 import { RIVALS } from '../config/rivalData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
@@ -27,6 +29,7 @@ import { state } from '../state/GameState';
 import { caughtOf, statsOf, totalCaught } from '../systems/JournalSystem';
 import { drinkName } from '../systems/Bar';
 import { rankName, rankOf } from '../systems/Regulars';
+import { checkTrophies, isWon, trophyLine } from '../systems/Trophies';
 import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
 import { silhouette } from '../ui/dye';
@@ -38,14 +41,15 @@ import { AlbumPage } from '../ui/photo/albumPage';
 import { portraitCanvas } from '../ui/regulars/regularArt';
 import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
+import { PLAQUE, plaqueTexture } from '../ui/trophies/plaqueArt';
 import { TEXT_RESOLUTION, goTo, money, onKey } from '../ui/widgets';
 
 const DESK_3D = backdropModule<DeskState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DeskSet));
 
 export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
-type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'festival' | 'album';
-const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['festival', 'Festivals'], ['album', 'Album']];
+type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'festival' | 'trophies' | 'album';
+const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['festival', 'Festivals'], ['trophies', 'Trophies'], ['album', 'Album']];
 
 // Inks on parchment.
 const INK = 0x3a2614;
@@ -72,6 +76,8 @@ const FESTIVAL_INK: Record<FestivalId, { band: number; string: number[] }> = {
 
 function hash(n: number): number { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); }
 const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+/** Shrink a line that a wide font has made too long for `room`. */
+const fit = (t: Phaser.GameObjects.Text, room: number): Phaser.GameObjects.Text => t.setScale(1).setScale(Math.min(1, room / t.width));
 const kgText = (kg: number) => (kg <= 0 ? '—' : kg < 10 ? `${kg.toFixed(2)} kg` : `${kg.toFixed(1)} kg`);
 const secText = (s: number) => (s <= 0 ? '—' : `${s.toFixed(1)} s`);
 
@@ -83,6 +89,10 @@ export class FishJournalScene extends Phaser.Scene {
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
   private festPick = FESTIVAL_FISH[0].id;
+  /** TROPHIES index of the plaque being read. */
+  private trophyPick = 0;
+  private plaques: { x: number; y: number }[] = [];
+  private showTrophy: (i: number) => void = () => undefined;
   /** The Records tab's left page shows the regulars instead of the tallies. */
   private showRegulars = false;
   private page: Phaser.GameObjects.GameObject[] = [];
@@ -106,6 +116,7 @@ export class FishJournalScene extends Phaser.Scene {
   }
 
   create(): void {
+    checkTrophies(state);
     const overlay = !!this.data0.overlay;
     const under: Phaser.GameObjects.GameObject[] = []; // what the 3D desk replaces
     if (overlay) {
@@ -130,15 +141,16 @@ export class FishJournalScene extends Phaser.Scene {
     const b = close.getBounds();
     this.brassPlate(plate, b.x - 6, b.y - 2, b.width + 12, b.height + 4);
     close.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.close());
-    const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-6 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
+    const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-7 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
     hint.setShadow(0, 1, '#000', 2, false, true);
 
     onKey(this, (e) => {
       if (this.replays) { if (e.code === 'Escape') { e.stopImmediatePropagation(); this.closeReplays(); } return; }
       if (this.album?.key(e)) { e.stopImmediatePropagation(); return; }
       if (e.code === 'Escape' || e.code === 'KeyJ') { e.stopImmediatePropagation(); this.close(); return; }
-      const d = /^Digit([1-6])$/.exec(e.code);
+      const d = /^Digit([1-7])$/.exec(e.code);
       if (d) { this.setTab(TABS[Number(d[1]) - 1][0]); return; }
+      if (this.tab === 'trophies') { this.moveTrophy(e.code); return; }
       const list: SpeciesDef[] = this.tab === 'species' ? SPECIES : this.tab === 'festival' ? FESTIVAL_FISH : [], row = this.tab === 'species' ? 4 : 2;
       if (!list.length) return;
       const i = list.findIndex((s) => s.id === this.picked);
@@ -241,6 +253,7 @@ export class FishJournalScene extends Phaser.Scene {
     else if (this.tab === 'records') this.recordsSpread();
     else if (this.tab === 'rivals') this.rivalsSpread();
     else if (this.tab === 'festival') { this.festivalPage(); this.fieldEntry(); }
+    else if (this.tab === 'trophies') this.trophySpread();
     else this.albumSpread();
   }
 
@@ -649,6 +662,65 @@ export class FishJournalScene extends Phaser.Scene {
     });
   }
 
+  // ------------------------------------------------------------------ Trophies spread
+
+  private trophySpread(): void {
+    const g = this.P(this.add.graphics().setDepth(2)), frame = this.P(this.add.graphics().setDepth(4)), x0 = RP.x + 6, w = RP.w - 12;
+    const won = TROPHIES.filter((t) => isWon(state, t.id)).length;
+    this.ink(LP.x + 8, LP.y + 5, 'Trophy shelf', 10, INK, { bold: true });
+    this.inkRule(g, LP.x + 6, LP.y + 20, LP.w - 12);
+    this.ink(RP.x + RP.w - 8, RP.y + 8, `${won} of ${TROPHIES.length} won`, 6.5, INK_RED, { origin: [1, 0], italic: true });
+    this.inkRule(g, x0, RP.y + 20, w);
+
+    const row = PLAQUE.h + 1.5, foot = RP.y + RP.h - 24;
+    this.plaques = [];
+    for (const [page, groups] of [[LP, ['kitchen', 'sea']], [RP, ['places', 'harbor', 'friends']]] as const) {
+      let y = page.y + 23;
+      for (const id of groups) {
+        this.ink(page.x + 8, y, TROPHY_GROUPS.find((t) => t.id === id)!.name, 6.5, INK_SOFT, { italic: true });
+        y += 9;
+        const shelf = TROPHIES.filter((t) => t.group === id);
+        shelf.forEach((t, k) => this.plaque(t, page.x + 6 + (k % 2) * (PLAQUE.w + 2), y + Math.floor(k / 2) * row));
+        y += Math.ceil(shelf.length / 2) * row;
+      }
+    }
+
+    this.inkRule(g, x0, foot - 2, w);
+    const name = this.ink(x0 + 2, foot + 1.5, '', 7.5, INK, { bold: true }), how = this.ink(x0 + 2, foot + 12, '', 6.5, INK_SOFT, { italic: true });
+    const line = this.ink(x0 + w - 2, foot + 2, '', 6.5, INK_RED, { origin: [1, 0], bold: true });
+    this.showTrophy = (i) => {
+      this.trophyPick = i;
+      const t = TROPHIES[i], { x, y } = this.plaques[i];
+      frame.clear().lineStyle(1.5, INK_RED, 1).strokeRect(x - 0.75, y - 0.75, PLAQUE.w + 1.5, PLAQUE.h + 1.5);
+      fit(name.setText(t.name), 110); fit(how.setText(t.how), w - 4); line.setText(trophyLine(state, t));
+    };
+    this.showTrophy(this.trophyPick);
+  }
+
+  private plaque(t: (typeof TROPHIES)[number], x: number, y: number): void {
+    const i = this.plaques.length, won = isWon(state, t.id), room = PLAQUE.w - 22;
+    this.plaques.push({ x, y });
+    this.P(this.add.image(x, y, plaqueTexture(this, t.group, won, i)).setOrigin(0).setDepth(2));
+    const name = fit(this.ink(x + 18, y + 1.5, t.name, 7, won ? 0x3c2406 : 0xf6e2bc, { bold: true }), room);
+    const line = fit(this.ink(x + 18, y + 10.5, trophyLine(state, t), 6, won ? 0x4e3208 : 0xe6c898), room);
+    if (!won) for (const o of [name, line]) o.setShadow(0, 1, '#3a2010', 0, false, true);
+    const hit = this.P(this.add.zone(x, y, PLAQUE.w, PLAQUE.h).setOrigin(0).setInteractive({ useHandCursor: true }).setDepth(5));
+    hit.on('pointerover', () => this.showTrophy(i));
+    hit.on('pointerdown', () => this.showTrophy(i));
+  }
+
+  /** To the nearest plaque that way, across the spine too. */
+  private moveTrophy(code: string): void {
+    const dir = { ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1] }[code];
+    if (!dir) return;
+    const from = this.plaques[this.trophyPick], [dx, dy] = dir;
+    const near = this.plaques.map((p, i) => ({ i, on: (p.x - from.x) * dx + (p.y - from.y) * dy, off: Math.abs((p.x - from.x) * dy) + Math.abs((p.y - from.y) * dx) }))
+      .filter((p) => p.on > 1).sort((a, b) => a.on + a.off * 4 - b.on - b.off * 4)[0];
+    if (!near) return;
+    audio.click();
+    this.showTrophy(near.i);
+  }
+
   // ------------------------------------------------------------------ Album spread
 
   private albumSpread(): void {
@@ -729,17 +801,17 @@ export class FishJournalScene extends Phaser.Scene {
     this.tabObjs = [];
     const g = this.add.graphics().setDepth(1);
     this.tabObjs.push(g);
-    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a, 0x8a5416, 0x5c3a56];
+    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a, 0x8a5416, 0x2c5a56, 0x5c3a56];
     TABS.forEach(([t, label], i) => {
       const on = t === this.tab;
-      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 7 + i * 39, w = on ? 26 : 22, h = 38;
+      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 7 + i * 33.5, w = on ? 26 : 22, h = 32.5;
       const c = leathers[i];
       g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 1.5, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
       g.fillStyle(c, 1).fillRoundedRect(x, y, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
       g.fillStyle(0xffffff, on ? 0.18 : 0.08).fillRect(x, y + 1, w - 3, 2);
       // Stitching.
       for (let k = 3; k < h - 2; k += 3) g.fillStyle(0xe8c890, on ? 0.9 : 0.55).fillRect(x + w - 4, y + k, 0.75, 1.5);
-      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 5.2 : label.length > 8 ? 5.8 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
+      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 4.8 : label.length > 8 ? 5.2 : label.length > 7 ? 5.6 : 6.6, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
         .setOrigin(0.5).setAngle(90).setDepth(2);
       this.tabObjs.push(txt);
       const z = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(2);

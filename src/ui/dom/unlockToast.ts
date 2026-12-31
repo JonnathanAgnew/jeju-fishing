@@ -7,10 +7,10 @@ import './awards.css';
 
 const HOLD_MS = 4200;
 
-/** Announce today's unlock, once per day. Safe to call every time the Harbor opens. */
-export function showUnlockNews(scene: Phaser.Scene): void {
+/** Announce today's unlock, once per day. True when there was one. Safe to call every time the Harbor opens. */
+export function showUnlockNews(scene: Phaser.Scene): boolean {
   const news = takeUnlockNews();
-  if (!news) return;
+  if (!news) return false;
   const layer = mountSceneUi(scene, 'boathouse', 'award-ui unlock-ui');
   const el = h('div', { class: 'glass award award--unlock', role: 'status' },
     h('div', { class: 'award-well unlock-day' }, h('span', {}, 'Day'), h('b', {}, String(news.day))),
@@ -26,4 +26,5 @@ export function showUnlockNews(scene: Phaser.Scene): void {
       scene.time.delayedCall(240, () => layer.remove());
     });
   });
+  return true;
 }

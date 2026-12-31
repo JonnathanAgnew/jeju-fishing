@@ -24,6 +24,7 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { showUnlockNews } from '../ui/dom/unlockToast';
+import { showTrophyNote } from '../ui/trophies/trophyNotes';
 import { showLine } from '../ui/dom/dockLine';
 import { openOldBox } from '../ui/oldBox';
 import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
@@ -127,7 +128,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     const { activities, pots } = this.ui.pier;
     if (data?.pots) pots.open();
     else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
-    showUnlockNews(this);
+    if (!showUnlockNews(this)) showTrophyNote(this);
     onKey(this, (e) => {
       // Esc closes whatever is open first; with nothing open it pauses.
       if (e.code === 'Escape' && !this.pause.paused && (this.closeBox?.() || boards.close() || activities.close() || pots.close())) return;

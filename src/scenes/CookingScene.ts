@@ -30,6 +30,7 @@ import { countPlate, seatRegular, wallOf } from '../systems/Regulars';
 import { litSeat, slotForSeat, ticketLight } from '../systems/TicketLink';
 import { fogTip } from '../systems/Weather';
 import { catTip } from '../systems/CatCare';
+import { countToward } from '../systems/Trophies';
 import { PauseMenu } from '../ui/PauseMenu';
 import { asHud } from '../ui/hud';
 import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
@@ -831,6 +832,7 @@ export class CookingScene extends Phaser.Scene {
     const grade: FlipGrade | null = this.grill.flip(i);
     if (!grade) return;
     const crispy = grade === 'crispy';
+    if (crispy) countToward(state, 'flips');
     this.dressing[i].flipT = FLIP.arcMs / 1000;
     audio.flip(crispy);
     this.time.delayedCall(FLIP.arcMs * 0.85, () => {

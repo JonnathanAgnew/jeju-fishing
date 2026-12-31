@@ -10,6 +10,7 @@
 // On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
+// On a v17 save it gets the trophies that save proves in one note, reads the shelf, and wins more on a five-star night.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -27,6 +28,7 @@ const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
 const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 const SAVE_V14 = JSON.parse(readFileSync('tests/fixtures/save-v14.json', 'utf8'));
+const SAVE_V17 = JSON.parse(readFileSync('tests/fixtures/save-v17.json', 'utf8'));
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
 /** Day 13 has no festival, so four fish are four single guests. */
 const SAVE_QUIET_DAY = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 13 });
@@ -827,7 +829,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await click('Pause (Esc or P)');
   await click('Fish Journal');
   await scene('FishJournal');
-  await page.keyboard.press('6');
+  await page.keyboard.press('7');
   await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
   const captions = await page.locator('.album-photo').allInnerTexts();
   check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
@@ -835,7 +837,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
   check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
   const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
-  check(tabs.length === 6 && tabs.every((w) => w <= 34), `A Logbook tab's label fills its 38 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
+  check(tabs.length === 7 && tabs.every((w) => w <= 30), `A Logbook tab's label fills its 32 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
   await shot('photo-album');
   await page.locator('.album-photo').first().focus();
   await page.keyboard.press('Space');
@@ -1678,6 +1680,74 @@ async function catJourney({ page, scene, shot, click, url }) {
   await doing('Cooking', ['chase'], 0.35, 'cat-laser-grill');
 }
 
+/** Spec 10, part 2: an older save's one note, the Trophies tab, and a trophy's note at the Night Summary. */
+async function trophyJourney({ page, scene, shot, click, url }) {
+  const notes = page.locator('.award--trophy');
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await notes.waitFor();
+  check(/\d+ trophies already earned/.test(await notes.innerText()) && await notes.count() === 1, `The older save's note says ${JSON.stringify(await notes.allInnerTexts())}.`);
+  await notes.waitFor({ state: 'detached' });
+  check(await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('jeju-fishing-save-v1')); return s.version === 20 && Object.keys(s.trophies).length > 0; }), 'The trophies an older save was given are not in the save, so the note would come again. FIX: save in continueGame() in TitleScene.ts.');
+
+  await page.evaluate(() => {
+    const s = globalThis.__state;
+    Object.assign(s.trophyCounts, { flips: 11, packedNights: 6, pours: 25, petDays: 4, weather: ['fog', 'squall'], trending: 7, photos: 9 });
+    s.starStreak = s.bestStarStreak = 2;
+  });
+  await page.keyboard.press('j');
+  await scene('FishJournal');
+  await page.keyboard.press('6');
+  await page.waitForTimeout(300);
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown']) await page.keyboard.press(key);
+  // Every line keeps to its plaque however wide the device's serif font is.
+  const wide = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('FishJournal');
+    return s.plaques.flatMap(({ x, y }) => s.page.filter((o) => o.type === 'Text' && o.x > x && o.x < x + 93 && o.y > y && o.y < y + 20 && o.x + o.displayWidth > x + 91).map((o) => o.text));
+  });
+  check(!wide.length, `Words run off their plaques: ${JSON.stringify(wide)}. FIX: fit() in FishJournalScene.ts.`);
+  await page.mouse.move(640, 715);
+  await shot('logbook-trophies');
+  await page.keyboard.press('Escape');
+  await scene('UpgradeShop');
+
+  await page.evaluate(() => {
+    const s = globalThis.__state, plate = (species, tier, payout) => ({ species, tier, payout, accuracy: 1, craving: false, doneness: 'Medium', targetDoneness: 'Medium', streak: 1 });
+    s.startDay();
+    s.served = [plate('sardine', 1, 9), plate('red-tilefish', 2, 24), plate('sea-bream', 3, 60)];
+    globalThis.__game.scene.getScene('UpgradeShop').scene.start('NightSummary');
+  });
+  await scene('NightSummary');
+  await notes.waitFor();
+  await page.waitForTimeout(350);
+  check(await notes.count() === 1, 'Two trophy notes are up at once.');
+  // At every UI Scale, and again in a font as wide as the ones on GitHub's runner. The scene stands still, so the note stays up.
+  const over = await page.evaluate(() => {
+    globalThis.__game.scene.getScene('NightSummary').time.paused = true;
+    const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale'), out = [], wideFont = document.createElement('style');
+    wideFont.textContent = '.award-ui *, .night-ui * { letter-spacing: 0.08em; }';
+    for (const wider of [false, true]) {
+      if (wider) document.head.append(wideFont);
+      for (const k of [0.425, 0.85, 1.02, 1.275]) {
+        ui.style.setProperty('--ui-scale', String(k));
+        const el = document.querySelector('.award--trophy'), n = el.getBoundingClientRect();
+        if (el.scrollWidth > el.clientWidth + 1) out.push(`words cut at ${k}${wider ? ' wide' : ''}`);
+        for (const card of document.querySelectorAll('.nt-card')) { const c = card.getBoundingClientRect(); if (n.left < c.right && n.right > c.left && n.top < c.bottom && n.bottom > c.top) out.push(`${card.className} at ${k}${wider ? ' wide' : ''}`); }
+      }
+    }
+    wideFont.remove();
+    ui.style.setProperty('--ui-scale', was);
+    return out;
+  });
+  check(!over.length, `The trophy note covers a card at the Night Summary: ${JSON.stringify(over)}. FIX: its width in awards.css.`);
+  await shot('trophy-toast');
+  await page.evaluate(() => { globalThis.__game.scene.getScene('NightSummary').time.paused = false; });
+  const first = await notes.innerText();
+  await page.waitForFunction((was) => { const all = document.querySelectorAll('.award--trophy'); return all.length === 1 && all[0].innerText !== was; }, first);
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1691,7 +1761,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

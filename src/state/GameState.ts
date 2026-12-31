@@ -16,7 +16,7 @@ import { daySeed, seeded } from '../systems/Weather';
 import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
 import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCare';
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
-import { emptyTrophyCounts, type TrophyCounts } from '../systems/Trophies';
+import { creditOldSave, emptyTrophyCounts, sanitizeStreak, sanitizeTrophies, sanitizeTrophyCounts, type TrophyCounts } from '../systems/Trophies';
 import { emptyKeepsakes, emptyPostcards, type Keepsakes, type PostcardState } from '../systems/GoldenRetirement';
 import { sanitizeBoatArt, sanitizeFlag } from '../systems/BoatPaint';
 import { emptyGazette, GAZETTE, NEWS_KINDS, type GazetteState, type News } from '../config/gazetteData';
@@ -376,7 +376,7 @@ export class GameState {
   boatArt: Record<number, string> = {};
   flag: string | null = null;
 
-  /** Trophies won, by id (config/trophyData.ts), with the day. Rules live in systems/Trophies.ts (saved). */
+  /** Trophies won, by id (config/trophyData.ts), with the day, 0 for one an older save had already earned. Rules live in systems/Trophies.ts (saved). */
   trophies: Record<string, number> = {};
   trophyCounts: TrophyCounts = emptyTrophyCounts();
   /** Five-star nights in a row, now and at best (saved). */
@@ -386,6 +386,9 @@ export class GameState {
   slowTide = false;
   postcards: PostcardState = emptyPostcards();
   keepsakes: Keepsakes = emptyKeepsakes();
+
+  /** Trophies this load gave an older save, until their one note is shown. Not saved. */
+  trophyNote = 0;
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -630,6 +633,11 @@ export class GameState {
     this.bakedBefore = d.bakedBefore === true;
     const races = d.rivalRaces;
     this.rivalRaces = { wins: RIVAL_BOATS.map((_, i) => whole(Array.isArray(races?.wins) ? races.wins[i] : 0)), lastDay: whole(races?.lastDay, this.day) };
+    const won = sanitizeTrophies(d.trophies, this.day);
+    this.trophies = won ?? {};
+    this.trophyCounts = sanitizeTrophyCounts(d.trophyCounts, this.day, this.trophies);
+    [this.starStreak, this.bestStarStreak] = sanitizeStreak(d.starStreak, d.bestStarStreak, this.day);
+    this.trophyNote = won ? 0 : creditOldSave(this);
     if (typeof d.sea === 'string' && SEA_CONDITIONS.some((c) => c.id === d.sea)) this.seaId = d.sea;
     else this.rollSea();
   }

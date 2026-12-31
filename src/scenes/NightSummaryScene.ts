@@ -18,6 +18,8 @@ import { nightNews, noteNews } from '../systems/News';
 import { showAwards } from '../ui/milestonePopup';
 import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
+import { settleTrophyNight } from '../systems/Trophies';
+import { showTrophies } from '../ui/trophies/trophyNotes';
 import { makeAvatar } from '../ui/avatarArt';
 import { currentBoatLook } from '../ui/boatArt';
 import { FestivalDecor } from '../ui/festival/decor';
@@ -66,6 +68,7 @@ export class NightSummaryScene extends Phaser.Scene {
     // Rival milestones: check against tonight's rivals before they drift for tomorrow.
     const rivalAwards = checkRivalMilestones();
     noteNews(state, nightNews(res.stars, state.served.length));
+    settleTrophyNight(state, res.stars);
     state.advanceDay();
     SaveSystem.save();
 
@@ -86,6 +89,7 @@ export class NightSummaryScene extends Phaser.Scene {
     }, () => goTo(this, 'UpgradeShop'));
     this.tweens.addCounter({ from: 0, to: total, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => ui.setTotal(`+${money(tw.getValue() ?? 0)}`) });
     showAwards(this, rivalAwards);
+    showTrophies(this);
   }
 
   update(_t: number, dms: number): void {
