@@ -138,7 +138,7 @@ describe('the laser at night', () => {
   it('has a key of its own', () => {
     const files = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.ts') && !f.startsWith('demo'));
     const users = files.filter((f) => /['"]KeyV['"]|key(?:\.toLowerCase\(\))? === ['"]v['"]/.test(readFileSync(`src/${f}`, 'utf8')));
-    expect(users.map((f) => f.replace(/\\/g, '/'))).toEqual(['ui/dom/catOverlay.ts']);
+    expect(users.map((f) => f.replace(/\\/g, '/'))).toEqual(['config/controlsData.ts']);
   });
 });
 

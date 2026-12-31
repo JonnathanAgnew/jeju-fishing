@@ -24,7 +24,9 @@ import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
 import { fisherClock, giftLine, giftOpen, type Morning, morningLength, paintMorning, WALK } from '../ui/cat/morningCat';
 import { frostBehind, light, Shimmer, uiFont, warmCard } from '../ui/screens/shine';
 import { asHud } from '../ui/hud';
-import { goTo, onKey, text } from '../ui/widgets';
+import { device, onAction, setSteps } from '../ui/actions';
+import { onPrompts, promptWord } from '../ui/dom/prompts';
+import { goTo, text } from '../ui/widgets';
 import {
   DECK_Y, DOCK_END, DOCK_X, EVENING_PAN, HZ, PAN, SKY_W, STALL, SUSHI_DECK_Y, SUSHI_HOUSE, SUSHI_LANTERNS, SUSHI_ROOMS, SUSHI_STAND_X, VH, VW, WATER, ensureVignetteArt, shoreX,
 } from '../ui/vignette/vignetteArt';
@@ -126,7 +128,8 @@ export class TransitionScene extends Phaser.Scene {
 
     // Skip: any click, Space or Enter (ignoring the first instant so the press that opened us can't).
     this.input.on('pointerdown', () => this.skip());
-    onKey(this, (e) => { if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') this.skip(); });
+    setSteps(this, () => (this.leaving ? null : 'transition.play'));
+    onAction(this, (e) => { if (e.down) this.skip(); });
   }
 
   // ------------------------------------------------------------------ shared
@@ -174,7 +177,7 @@ export class TransitionScene extends Phaser.Scene {
     this.progress = asHud(this.add.rectangle(20, cardY + CARD_H - 6, 0, 1.5, kind === 'morning' ? 0xffd27a : 0xff9a4a).setOrigin(0));
 
     // Skip hint: a small navy glass pill, bottom right.
-    const skip = uiFont(text(this, 0, 0, 'Click or Space to skip', { origin: [1, 0.5], color: 0xf4e2cc, scale: 0.9 }));
+    const skip = uiFont(text(this, 0, 0, 'Click or Space to skip', { origin: [0.5, 0.5], color: 0xf4e2cc, scale: 0.9 }));
     const pw = Math.round(skip.width + 18), ph = 15, px = GAME_WIDTH - 8 - pw, py = y0 + GAME_HEIGHT - 8 - ph;
     warmCard(this, px, py, pw, ph, ph / 2, 'rgba(22,20,40,0.62)').setDepth(-1);
     this.frost = frostBehind(this, [[8, cardY - y0, cardW, CARD_H, 11], [px, py - y0, pw, ph, ph / 2]]);
@@ -185,7 +188,8 @@ export class TransitionScene extends Phaser.Scene {
       line.setPosition(18, cardY - h / 2 - 5);
       this.present = this.add.container(0, 0, [card, line]).setAlpha(0);
     }
-    skip.setPosition(px + pw - 8, py + ph / 2);
+    skip.setPosition(px + pw / 2 + 1, py + ph / 2);
+    onPrompts(this, () => skip.setText(device.now === 'pad' ? `${promptWord('transition.play/skip')} to skip` : 'Click or Space to skip'));
   }
 
   /** The gift is his to give as the scene opens and is saved at once, so skipping or closing can't lose it or double it. */

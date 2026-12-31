@@ -14,7 +14,8 @@ import { deliverOrder, ensureOrders, matchCount, orderStock, type OrdersFrom } f
 import { silhouette } from '../ui/dye';
 import { OrdersOverlay, type NoteView } from '../ui/dom/ordersOverlay';
 import { ensureBoard, ensureNotes, ensureSky, ensureStamp, FISH_V, notePoint, NOTES, STAMP_INK, STAMP_V } from '../ui/orders/boardArt';
-import { goTo, money, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { goTo, money } from '../ui/widgets';
 
 const SLAM_S = 0.15; // stamp fall
 const SHAKE_S = 0.26;
@@ -99,10 +100,12 @@ export class SpecialOrdersScene extends Phaser.Scene {
       hand: (i) => this.handIn(i),
       leave: () => this.leave(),
     });
-    onKey(this, (e) => {
-      if (e.code === 'Escape') this.leave();
-      const n = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
-      if (n) this.handIn(Number(n[1]) - 1);
+    setSteps(this, () => (this.input.enabled ? 'orders.board' : null));
+    onAction(this, (e) => {
+      if (!e.down) return;
+      if (e.id === 'leave') this.leave();
+      // The top row's 1 to 3 come first, then the number pad's.
+      else if (e.id === 'order') this.handIn(e.index % 3);
     });
     this.refresh();
   }

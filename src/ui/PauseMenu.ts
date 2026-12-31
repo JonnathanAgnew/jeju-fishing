@@ -10,6 +10,10 @@ import { goTo } from './widgets';
 import { replayList } from './dom/replayList';
 import { graphicsRow } from './dom/graphicsRow';
 import { openPhotoMode } from './photo/photoMode';
+import { openControlsGuide } from './dom/controlsGuide';
+import { padRows } from './dom/padRows';
+import { swap, prompt } from './dom/prompts';
+import { device, openSheet, stepOf } from './actions';
 import { glassButton, glassSwitch, h, mountSceneUi, uiRoot, type GlassTheme } from './dom/UiOverlay';
 
 const THEMES: Record<string, GlassTheme> = { Cooking: 'ember', UpgradeShop: 'boathouse' };
@@ -33,6 +37,8 @@ export class PauseMenu {
   private listing = false;
   private layer: HTMLElement;
   private scrim: HTMLElement | null = null;
+  private giveBack: (() => void) | null = null;
+  private replaysBtn: HTMLButtonElement | null = null;
 
   /**
    * canPause: return false to ignore the toggle (e.g. during the briefing or a scene transition).
@@ -45,7 +51,7 @@ export class PauseMenu {
   }
 
   toggle(): void {
-    if (this.listing) this.build();
+    if (this.listing) this.closeReplays();
     else if (this.paused) this.resume();
     else if (this.canPause()) this.pause();
   }
@@ -56,6 +62,11 @@ export class PauseMenu {
     s.time.paused = true;
     s.tweens.pauseAll();
     audio.stopLoops();
+    this.giveBack = openSheet({
+      scene: s,
+      step: () => (this.listing ? 'replays.list' : 'pause.menu'), el: this.layer,
+      on: (e) => { if (e.id === 'back' && e.down) this.toggle(); },
+    });
     this.build();
     this.cover(true);
   }
@@ -75,20 +86,22 @@ export class PauseMenu {
       setUiScaleIndex(uiScaleIndex() + 1);
       scaleBtn.textContent = uiScaleLabel();
     });
+    this.replaysBtn = glassButton('Replay cutscenes', () => this.openReplays());
     const resumeBtn = glassButton('Resume', () => this.resume(), { variant: 'primary' });
     const sheet = h('div', { class: 'glass sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Paused' },
       h('h2', {}, 'Paused'),
       resumeBtn,
       h('div', { class: 'pair' }, glassButton('Fish Journal', () => this.openJournal()), glassButton('Photo Mode', () => openPhotoMode())),
-      glassButton('Replay cutscenes', () => this.openReplays()),
+      h('div', { class: 'pair' }, glassButton('Controls', () => openControlsGuide(this.layer, stepOf(this.scene))), this.replaysBtn),
       h('div', { class: 'g-divider' }),
       glassSwitch('Sound', () => !audio.sfxMuted, (on) => audio.setSfxMuted(!on)),
       glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
       graphicsRow(),
+      ...padRows(),
       h('div', { class: 'g-divider' }),
       glassButton('Return to Title', () => { this.resume(); audio.stopLoops(); goTo(this.scene, 'Title'); }, { variant: 'danger' }),
-      h('div', { class: 'foot' }, h('b', {}, 'Esc'), ' or ', h('b', {}, 'P'), ' to resume'));
+      h('div', { class: 'foot' }, swap([prompt('pause.menu/back', { read: true }), ' or ', prompt('pause.menu/back', { key: 'P', read: true })], [prompt('pause.menu/back', { read: true })]), ' to resume'));
     // The scrim swallows clicks so nothing in the paused scene underneath can be pressed.
     this.scrim = h('div', { class: 'scrim' }, sheet);
     this.layer.append(this.scrim);
@@ -104,15 +117,22 @@ export class PauseMenu {
 
   private openReplays(): void {
     this.listing = true;
-    const list = replayList(this.scene, () => this.build());
+    const list = replayList(this.scene, () => this.closeReplays());
     this.scrim!.replaceChildren(list);
     list.querySelector('button')!.focus({ preventScroll: true });
+  }
+
+  /** Back to the menu. The pad's ring goes back to the button that opened the list. */
+  private closeReplays(): void {
+    this.build();
+    if (device.now === 'pad') this.replaysBtn?.focus({ preventScroll: true });
   }
 
   resume(): void {
     if (!this.paused) return;
     this.paused = this.listing = false;
     this.cover(false);
+    this.giveBack?.(); this.giveBack = null;
     this.scene.time.paused = false;
     this.scene.tweens.resumeAll();
     if (this.scrim?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();

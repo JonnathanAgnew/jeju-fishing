@@ -34,4 +34,5 @@ export const fruitById = (id: string): FruitDef => FRUITS.find((f) => f.id === i
 export const SQUEEZE = {
   fruits: 7, // fruits to cut and press for one jug
   jugsPerNight: 1,
+  knifeSpeed: 190, // px of the stall's own 320x180 art per second, stick at full tilt
 };

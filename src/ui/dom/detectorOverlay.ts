@@ -6,6 +6,8 @@ import { FIND_KINDS, FINDS, HUNT, RELICS } from '../../config/detectorData';
 import type { Find } from '../../systems/DetectorHunt';
 import { findImage } from '../detector/lootArt';
 import { money } from '../widgets';
+import { badgedButton, sayIn, type Words } from './pierPad';
+import { prompt } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './detectorOverlay.css';
 
@@ -24,6 +26,7 @@ export class DetectorOverlay {
   private cells: HTMLElement[] = [];
   private secs: HTMLElement;
   private leaveBtn: HTMLButtonElement;
+  private leaveWords: ReturnType<typeof badgedButton>;
   private digBtn: HTMLButtonElement;
   private slots: HTMLElement[];
   private cashEl: HTMLElement;
@@ -46,7 +49,8 @@ export class DetectorOverlay {
     this.meter = h('div', { class: 'md-meter', role: 'meter', 'aria-label': 'Signal strength', 'aria-valuemin': '0', 'aria-valuemax': '100' },
       h('div', { class: 'md-leds' }, ...this.cols));
     this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'md-leave' });
-    this.digBtn = glassButton(['Dig', h('kbd', {}, 'Space')], hooks.onDig, { variant: 'primary', class: 'md-dig' });
+    this.leaveWords = badgedButton(this.leaveBtn, 'beach.sweep/leave', 'right');
+    this.digBtn = glassButton(['Dig', prompt('beach.sweep/dig')], hooks.onDig, { variant: 'primary', class: 'md-dig' });
     this.slots = Array.from({ length: targets }, () => h('span', { class: 'md-slot' }));
     this.cashEl = h('b', { class: 'md-cash' }, money(0));
     this.msg = h('p', { class: 'glass md-msg', 'aria-live': 'polite' });
@@ -66,7 +70,7 @@ export class DetectorOverlay {
     return img;
   }
 
-  setStarted(): void { this.leaveBtn.textContent = 'Stop here'; }
+  setStarted(): void { this.leaveWords.say('Stop here'); }
 
   signal(v: number): void {
     const lit = v < 0.03 ? 0 : Math.max(1, Math.round(v * COLS));
@@ -114,10 +118,11 @@ export class DetectorOverlay {
     if (busy !== this.last.busy) { this.last.busy = busy; this.digBtn.classList.toggle('is-busy', busy); }
   }
 
-  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void {
+  /** `pad` is the same hint for a gamepad. */
+  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint', pad?: Words): void {
     if (text === this.last.msg) return;
     this.last.msg = text;
-    if (text) { this.msg.textContent = text; this.msg.dataset.tone = tone; }
+    if (text) { sayIn(this.msg, text, pad); this.msg.dataset.tone = tone; }
     this.msg.classList.toggle('is-off', !text);
   }
 

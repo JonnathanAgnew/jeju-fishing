@@ -5,7 +5,10 @@ import { TRAP_COSTS } from '../../config/trapData';
 import { state } from '../../state/GameState';
 import { buyTrap, nextTrapCost, ordersActivity, pierActivities, pierHighlights, potsActivity, recallPots, trapsReady, type PierActivity } from '../../systems/PierActivities';
 import { audio } from '../../systems/AudioManager';
+import type Phaser from 'phaser';
+import { openSheet } from '../actions';
 import { lockIcon } from './icons';
+import { padBadge } from './padHints';
 import { money } from '../widgets';
 import { glassButton, h } from './UiOverlay';
 import './pierHub.css';
@@ -40,16 +43,17 @@ function pierButton(name: string, onClick: () => void): { el: HTMLButtonElement;
 }
 
 /** A glass dialog over the Harbor. Rebuilt on every refresh; keyboard focus stays on the same control. */
-function createSheet(layer: HTMLElement, title: string, className: string, rows: () => HTMLElement[]): Sheet {
+function createSheet(scene: Phaser.Scene, layer: HTMLElement, title: string, className: string, rows: () => HTMLElement[]): Sheet {
   const body = h('div', { class: 'pier-list' });
   const scrim = h('div', { class: 'pier-scrim ui-interactive', hidden: true },
     h('section', { class: `glass pier-sheet ${className}`.trim(), role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('header', { class: 'pier-head' },
         h('h2', {}, title),
-        glassButton('Close', () => { audio.click(); close(); }, { class: 'pier-close' })),
+        glassButton(['Close', padBadge('sheet.open/back')], () => { audio.click(); close(); }, { class: 'pier-close', ariaLabel: 'Close' })),
       body));
   scrim.addEventListener('click', (e) => { if (e.target === scrim) close(); });
   layer.append(scrim);
+  let giveBack: (() => void) | null = null;
 
   const refresh = () => {
     if (scrim.hidden) return;
@@ -62,12 +66,17 @@ function createSheet(layer: HTMLElement, title: string, className: string, rows:
     if (scrim.hidden) return false;
     if (scrim.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     scrim.hidden = true;
+    giveBack?.(); giveBack = null;
     return true;
   };
-  return { get isOpen() { return !scrim.hidden; }, open() { scrim.hidden = false; refresh(); }, close, refresh };
+  return { get isOpen() { return !scrim.hidden; }, open() {
+    scrim.hidden = false;
+    giveBack ??= openSheet({ step: 'sheet.open', el: scrim, scene, on: (e) => { if (e.id === 'back' && e.down) close(); } });
+    refresh();
+  }, close, refresh };
 }
 
-export function createPierHub(layer: HTMLElement, act: { play(scene: string): void; bought(): void }): PierHub {
+export function createPierHub(scene: Phaser.Scene, layer: HTMLElement, act: { play(scene: string): void; bought(): void }): PierHub {
   const orders = pierButton('Special Orders', () => act.play(ordersActivity().scene));
   const potsBtn = pierButton('Crab & Shrimp Pots', () => pots.open());
   const games = pierButton('Pier Activities', () => activities.open());
@@ -101,8 +110,8 @@ export function createPierHub(layer: HTMLElement, act: { play(scene: string): vo
       h('p', {}, a.blurb)),
     a.canOpen ? glassButton(a.action, () => act.play(a.scene), { variant: 'primary', class: 'pier-go' }) : null);
 
-  const activities = createSheet(layer, 'Pier Activities', '', () => pierActivities().map(row));
-  const pots = createSheet(layer, 'Crab & Shrimp Pots', 'pier-sheet--pots', () => {
+  const activities = createSheet(scene, layer, 'Pier Activities', '', () => pierActivities().map(row));
+  const pots = createSheet(scene, layer, 'Crab & Shrimp Pots', 'pier-sheet--pots', () => {
     const a = potsActivity();
     return [
       h('div', { class: 'pier-row__top' }, h('span', { class: `pier-pill pier-pill--${a.tone}` }, a.status), h('p', {}, a.blurb)),

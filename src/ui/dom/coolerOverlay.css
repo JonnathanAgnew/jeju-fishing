@@ -26,7 +26,7 @@
 /* ---------- Header ---------- */
 .cooler-ui .cl-head { display: flex; flex-direction: column; gap: 0.12em; }
 .cooler-ui .cl-eyebrow {
-  font-size: 0.72em; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: max(0.72em, var(--tiny)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
   color: var(--accent);
 }
 .cooler-ui .cl-title {
@@ -37,10 +37,10 @@
   text-shadow: 0 0.06em 0 rgba(0, 40, 60, 0.6), 0 0 0.7em rgba(120, 230, 240, 0.28);
   white-space: nowrap;
 }
-.cooler-ui .cl-sub { font-size: 0.82em; color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cooler-ui .cl-sub { font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .cooler-ui .cl-label {
-  font-size: 0.72em; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: max(0.72em, var(--tiny)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--glass-text-soft);
 }
 
@@ -59,13 +59,13 @@
   text-shadow: 0 0 0.6em rgba(255, 200, 90, 0.35);
   font-variant-numeric: tabular-nums;
 }
-.cooler-ui .cl-value__sub { font-size: 0.8em; color: var(--glass-text-soft); }
+.cooler-ui .cl-value__sub { font-size: max(0.8em, var(--tiny)); color: var(--glass-text-soft); }
 
 /* ---------- Cravings ---------- */
 .cooler-ui .cl-cravings { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3em; }
-.cooler-ui .cl-cravings__label { font-size: 0.72em; font-weight: 700; color: var(--amber); margin-right: 0.15em; }
+.cooler-ui .cl-cravings__label { font-size: max(0.72em, var(--tiny)); font-weight: 700; color: var(--amber); margin-right: 0.15em; }
 .cooler-ui .cl-chip {
-  font-size: 0.75em; font-weight: 800; color: #3a2606;
+  font-size: max(0.75em, var(--tiny)); font-weight: 800; color: #3a2606;
   padding: 0.18em 0.6em; border-radius: 999px;
   background: linear-gradient(180deg, #ffe7a8, #f0b848);
   border: 1px solid rgba(255, 246, 220, 0.85);
@@ -91,13 +91,13 @@
 .cooler-ui .cl-meter.is-full .cl-meter__fill { background: linear-gradient(180deg, #a6ffd2, #2ec486); box-shadow: 0 0 0.8em rgba(94, 232, 166, 0.65); }
 
 .cooler-ui .cl-tight { min-height: 2.1em; display: flex; align-items: center; }
-.cooler-ui .cl-tight__hint { font-size: 0.78em; color: var(--glass-text-soft); }
+.cooler-ui .cl-tight__hint { font-size: max(0.78em, var(--tiny)); color: var(--glass-text-soft); }
 .cooler-ui .cl-tight__hint b { color: var(--mint); font-weight: 800; white-space: nowrap; }
 .cooler-ui .cl-badge {
   display: inline-flex; align-items: center; gap: 0.45em;
   padding: 0.3em 0.75em 0.3em 0.35em;
   border-radius: 999px;
-  color: #06331f; font-size: 0.82em; white-space: nowrap;
+  color: #06331f; font-size: max(0.82em, var(--tiny)); white-space: nowrap;
   background: linear-gradient(180deg, #d4fff0 0%, #7cf0bc 55%, #34c88a 100%);
   border: 1px solid rgba(230, 255, 245, 0.9);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 0 1em rgba(94, 232, 166, 0.55);
@@ -122,15 +122,15 @@
 .cooler-ui .cl-actions { display: grid; grid-template-columns: 1.35fr 1fr; gap: 0.4em; }
 .cooler-ui .cl-actions .g-btn { padding: 0.56em 0.7em; min-width: 0; }
 .cooler-ui .cl-auto__icon { color: var(--amber); font-size: 0.95em; }
-.cooler-ui .cl-clear { color: var(--glass-text-soft); font-size: 0.88em; }
-.cooler-ui .cl-toggle .g-switch { width: 100%; justify-content: space-between; font-size: 0.9em; }
+.cooler-ui .cl-clear { color: var(--glass-text-soft); font-size: max(0.88em, var(--tiny)); }
+.cooler-ui .cl-toggle .g-switch { width: 100%; justify-content: space-between; font-size: max(0.9em, var(--tiny)); }
 .cooler-ui .cl-spacer { flex: 1 1 0; min-height: 0; }
 .cooler-ui .cl-leave { width: 100%; font-size: 1.02em; padding: 0.72em 1em; }
 .cooler-ui .cl-leave.is-warn {
   background: linear-gradient(180deg, #ffb070, #d9703a);
   border-color: rgba(255, 226, 200, 0.7);
 }
-.cooler-ui .cl-note { margin: 0; font-size: 0.72em; text-align: center; color: var(--glass-text-soft); }
+.cooler-ui .cl-note { margin: 0; font-size: max(0.72em, var(--tiny)); text-align: center; color: var(--glass-text-soft); }
 .cooler-ui .cl-note--lock { text-align: left; opacity: 0.85; }
 
 /* ---------- Short canvases / Large UI Scale: tighten so Head to Beach Grill always fits ---------- */
@@ -149,8 +149,25 @@
   .cooler-ui .cl-note--lock { display: none; }
 }
 @container cooler (max-height: 29em) {
-  .cooler-ui .cl-panel { font-size: 0.86em; }
+  .cooler-ui .cl-panel { font-size: max(0.86em, var(--tiny)); }
   .cooler-ui .cl-sub { display: none; }
-  .cooler-ui .cl-value__sub { font-size: 0.74em; }
+  .cooler-ui .cl-value__sub { font-size: max(0.74em, var(--tiny)); }
   .cooler-ui .cl-toggle .g-switch { padding-top: 0.2em; padding-bottom: 0.2em; }
 }
+
+/* Both versions are centered, so the longer one never shoves the other aside. */
+.cooler-ui .cl-note .swap > *, .cooler-ui .cl-auto__swap > * { justify-self: center; }
+
+/* The button's own padding makes room for the glyph, so the words keep their place. */
+.cooler-ui .cl-auto__swap { margin-inline: calc(-5px * var(--k, 1)); }
+
+/* ---------- The gamepad's hand ---------- */
+.cooler-ui .cl-hand { position: absolute; z-index: 2; visibility: hidden; pointer-events: none; }
+.pad-mode .cooler-ui .cl-hand { visibility: inherit; }
+/* Its fingertip is on the exact point. Closed, it holds the fish by a corner, so the fish still shows. */
+.cooler-ui .cl-hand canvas {
+  position: absolute; width: calc(42px * var(--k, 1)); height: calc(48px * var(--k, 1)); left: calc(-12px * var(--k, 1)); top: calc(-3px * var(--k, 1));
+  image-rendering: pixelated; filter: drop-shadow(0 calc(3px * var(--k, 1)) 0 rgba(20, 10, 4, 0.35));
+}
+.cooler-ui .cl-hand canvas:last-child { left: calc(-6px * var(--k, 1)); top: calc(-9px * var(--k, 1)); }
+.cooler-ui .cl-hand:not(.is-holding) canvas:last-child, .cooler-ui .cl-hand.is-holding canvas:first-child { display: none; }

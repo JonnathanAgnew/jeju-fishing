@@ -18,7 +18,9 @@ import { drawTool } from '../ui/surf/bayArt';
 import { paintStudio, STUDIO_TRUCK } from '../ui/truck/studioArt';
 import { truckPixels } from '../ui/truck/truckPixels';
 import { asHud } from '../ui/hud';
-import { goTo, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { studioAction } from '../ui/paint/studioControls';
+import { goTo } from '../ui/widgets';
 
 const { w: W, h: H } = TRUCK_PIC, Z = STUDIO_ZOOM, TRUCK_KEY = 'truck-studio-truck', ROOM_KEY = 'truck-studio-room';
 /** How far the hand may go: the truck and a little around it, above the tray. */
@@ -80,12 +82,13 @@ export class TruckStudioScene extends Phaser.Scene {
     const t = this.truck;
     this.hand = new PaintHand(this, {
       target: {
-        local: (x, y) => this.local(x, y), over: (p) => { const q = this.local(p.x, p.y); return t.over(q.x, q.y); }, begin: () => t.begin(this.ink),
+        local: (x, y) => this.local(x, y), over: (p) => { const q = this.local(p.x, p.y); return t.over(q.x, q.y); }, begin: () => t.begin(this.ink), flow: (k) => { t.layer.flow = k; },
         drag: (ax, ay, bx, by, r) => t.drag(ax, ay, bx, by, r), mist: (ax, ay, bx, by, r, n) => t.mist(ax, ay, bx, by, r, n),
       },
       home: { x: STUDIO_TRUCK.x + 60, y: STUDIO_TRUCK.y + 36 }, bounds: REACH, live: () => this.canPaint,
     });
-    onKey(this, (e) => this.keyDown(e));
+    setSteps(this, () => (this.leaving ? null : 'studio.paint'));
+    onAction(this, (e) => studioAction(e, this.hand, this.ui, { live: () => this.canPaint, undo: () => this.undo(), leave: () => this.leave() }));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
     this.changed();
   }
@@ -93,20 +96,6 @@ export class TruckStudioScene extends Phaser.Scene {
   private local(x: number, y: number): Pt { return { x: x - STUDIO_TRUCK.x, y: y - STUDIO_TRUCK.y }; }
   private get canPaint(): boolean { return !this.asking && !this.leaving; }
   private get ink(): Ink { return { paint: this.mode === 'paint' ? this.paint : -1, opacity: this.mode === 'sand' ? 1 : this.opacity / 100, sand: this.mode === 'sand' }; }
-
-  private keyDown(e: KeyboardEvent): void {
-    if (this.leaving || (e.code === 'Space' && this.ui.pressFocused())) return;
-    if (e.code === 'Escape') { if (this.asking) this.stay(); else this.leave(); return; }
-    if (!this.canPaint) return;
-    if (e.code === 'KeyZ') { e.preventDefault(); this.undo(); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (this.hand.key(e)) { this.ui.dropFocus(); return; }
-    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-    if (digit) this.ui.pressBrush(Number(digit[1]) - 1);
-    else if (e.code === 'KeyE') this.ui.pressEraser();
-    else if (e.code === 'KeyQ') this.ui.pressSanding();
-    else if (e.code === 'BracketLeft' || e.code === 'BracketRight') this.ui.stepOpacity(e.code === 'BracketLeft' ? -1 : 1);
-  }
 
   // ---------- tools ----------
 

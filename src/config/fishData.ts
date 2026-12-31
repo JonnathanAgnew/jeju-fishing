@@ -175,6 +175,7 @@ export const LEGENDARY = {
   rhythmShrink: 1.05, // s for the approach ring to close
   rhythmGap: [0.25, 0.55] as [number, number], // s between bubbles
   rhythmHit: { good: 0.12, great: 0.17, perfect: 0.24 }, // stamina chunked off by a pop
+  growlEvery: 0.9, // s between the pad's low growls while it dives
   // Phase B: tired. Calm, wide zone and a boosted reel for a few seconds.
   tiredTime: 3.8,
   tiredZoneWidth: 0.46, // fraction of the bar

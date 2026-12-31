@@ -1,10 +1,12 @@
 // The restaurant's trophy wall in HTML: a clear button over each mount, and the picked one up close on a card with its brass
 // plate, over a row of all four. The wall itself is scenery (ui/sushi/trophyWallArt.ts, render3d/SushiBackdrop3D.ts), so it stays in photos.
 import type Phaser from 'phaser';
+import { device, openSheet } from '../actions';
 import { mountWords, type LegendMount } from '../../systems/LegendWall';
 import { audio } from '../../systems/AudioManager';
 import { mountAt } from '../sushi/layout';
 import { CLOSE_UP, paintCloseUp } from '../sushi/trophyWallArt';
+import { prompt } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './trophyWallOverlay.css';
 
@@ -35,8 +37,11 @@ export class TrophyWallOverlay {
   /** The whole wall in a row under the big one: every plate at a readable size, and a way from one to the next. */
   private row: HTMLButtonElement[];
   private opener: HTMLElement | null = null;
+  /** The mount up close, or the one that was last. */
+  private at = 0;
+  private giveBack: (() => void) | null = null;
 
-  constructor(scene: Phaser.Scene, mounts: (LegendMount | null)[], private on: TrophyWallHandlers) {
+  constructor(private readonly scene: Phaser.Scene, mounts: (LegendMount | null)[], private on: TrophyWallHandlers) {
     this.mounts = mounts;
     this.layer = mountSceneUi(scene, 'ember', 'trophy-ui');
     this.spots = h('div', { role: 'group', 'aria-label': 'Trophy wall' }, ...mounts.map((m, i) => {
@@ -53,7 +58,7 @@ export class TrophyWallOverlay {
       b.addEventListener('click', (e) => { e.stopPropagation(); audio.click(); this.pick(i); });
       return b;
     });
-    this.closeBtn = glassButton(['Close', h('kbd', { 'aria-hidden': 'true' }, 'Esc')], () => this.close(), { class: 'trophy-close', ariaLabel: 'Close' });
+    this.closeBtn = glassButton(['Close', prompt('wall.trophies/back')], () => this.close(), { class: 'trophy-close', ariaLabel: 'Close' });
     this.card = h('div', { class: 'glass trophy-card', role: 'dialog', 'aria-modal': 'true' }, this.art, this.plate, h('div', { class: 'trophy-row', role: 'group', 'aria-label': 'The whole wall' }, ...this.row), this.closeBtn);
     this.veil = h('div', { class: 'trophy-veil ui-interactive', hidden: true }, this.card);
     this.veil.addEventListener('click', () => this.close());
@@ -65,6 +70,15 @@ export class TrophyWallOverlay {
   /** Off while something else has the screen. */
   setEnabled(on: boolean): void { this.spots.toggleAttribute('inert', !on); }
 
+  /** The mount with the keyboard's focus, if any: Space and Enter are its own. */
+  get focused(): HTMLButtonElement | null {
+    const el = document.activeElement;
+    return el instanceof HTMLButtonElement && this.spots.contains(el) ? el : null;
+  }
+
+  /** Open the wall where it was left. */
+  view(): void { this.show(this.at, null); }
+
   private show(i: number, opener: HTMLElement | null): void {
     if (this.open || !this.on.canOpen()) return;
     this.open = true;
@@ -74,12 +88,14 @@ export class TrophyWallOverlay {
     this.layer.classList.add('is-open');
     this.setEnabled(false);
     this.on.shown(true);
-    this.closeBtn.focus({ preventScroll: true });
+    this.giveBack = openSheet({ step: 'wall.trophies', el: this.veil, scene: this.scene, on: (e) => { if (e.id === 'back' && e.down) this.close(); } });
+    (device.now === 'pad' ? this.row[i] : this.closeBtn).focus({ preventScroll: true });
     audio.click();
   }
 
   /** Put mount `i` up close. */
   private pick(i: number): void {
+    this.at = i;
     const m = this.mounts[i], { title, lines } = mountWords(m);
     this.art.replaceChildren(pictureOf(m));
     this.plate.classList.toggle('is-bare', !m);
@@ -91,21 +107,12 @@ export class TrophyWallOverlay {
   close(): void {
     if (!this.open) return;
     this.open = false;
-    this.closeBtn.blur();
+    if (this.card.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.veil.hidden = true;
     this.layer.classList.remove('is-open');
     this.setEnabled(true);
     this.on.shown(false);
+    this.giveBack?.(); this.giveBack = null;
     this.opener?.focus({ preventScroll: true });
-  }
-
-  /** A key from the scene's onKey(). True when the wall took it, so the counter must not. */
-  key(code: string): boolean {
-    const el = document.activeElement, mine = el instanceof HTMLButtonElement && this.layer.contains(el);
-    if (this.open && code === 'Escape') { this.close(); return true; }
-    if (!this.open && !(mine && (code === 'Space' || code === 'Enter'))) return false;
-    // onKey() cancels Space, so a focused button never gets its own click from it. Enter still does.
-    if (mine && code === 'Space') el.click();
-    return true;
   }
 }

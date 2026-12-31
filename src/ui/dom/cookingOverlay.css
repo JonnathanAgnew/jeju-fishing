@@ -28,7 +28,7 @@
 }
 .cook-ui .cook-top__group { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
 .cook-ui .cook-top__group--end { flex: none; }
-.cook-ui .cook-top .glass-pill { padding: 0.34em 0.8em; font-size: 0.9em; }
+.cook-ui .cook-top .glass-pill { padding: 0.34em 0.8em; font-size: max(0.9em, var(--tiny)); }
 .cook-ui .cook-night { display: inline-flex; align-items: baseline; gap: 0.45em; }
 .cook-ui .cook-night__n { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.08em; color: var(--edison); }
 .cook-ui .cook-night__place { color: var(--glass-text-soft); font-weight: 600; }
@@ -41,6 +41,11 @@
 /* Fresh juice: pixel glass icon at whole canvas pixels, golden tip range. */
 .cook-ui .cook-juice { align-items: center; }
 .cook-ui .cook-juice[hidden] { display: none; }
+/* The drink's name gives way when the bar runs out of room. The pill's title still tells what it does. */
+.cook-ui .cook-top__group > * { flex: none; }
+.cook-ui .cook-top__group > .cook-juice { flex: 0 1 auto; min-width: 0; }
+.cook-ui .cook-juice > * { flex: none; }
+.cook-ui .cook-juice .cook-unit { flex: 0 1 auto; min-width: 0; font-size: max(0.8em, var(--tiny)); line-height: 1.05; text-wrap: balance; }
 .cook-ui .cook-juice__icon { height: calc(34px * var(--k, 1)); width: auto; margin: calc(-9px * var(--k, 1)) 0; image-rendering: pixelated; }
 .cook-ui .cook-juice .cook-num { color: #ffc04a; }
 /* Large UI Scales: a long streak needs the room, so the juice pill keeps only its icon and tip. */
@@ -51,8 +56,11 @@
 }
 @container cook-top (max-width: 60em) {
   .cook-ui .cook-juice .cook-unit, .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) .cook-night__place { display: none; }
-  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) { font-size: 0.94em; gap: 0.3em; }
-  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) .cook-stat--earned .cook-unit, .cook-ui .cook-cat .cat-btn__key { display: none; }
+  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) { font-size: max(0.9em, var(--tiny)); gap: 0.25em; }
+  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) .cook-stat--earned .cook-unit, .cook-ui .cook-cat .cat-btn .swap__keys, .cook-ui .cook-head:has(.cook-streak.is-on) .cook-close .swap__hold { display: none; }
+  /* No room for the gamepad's button inside the laser button, so it hangs on its edge. */
+  .cook-ui .cook-cat .cat-btn { position: relative; }
+  .cook-ui .cook-cat .cat-btn .prompt { position: absolute; left: calc(-12px * var(--k, 1)); top: 50%; translate: 0 -50%; }
 }
 /* Label on the front planks of the squeezing stand (centre at world 440, 191). */
 .cook-ui .cook-stand {
@@ -62,12 +70,13 @@
 }
 .cook-ui .cook-stand[hidden] { display: none; }
 .cook-ui .cook-stand:hover { background: #ffe6bc; }
-.cook-ui .cook-stand kbd { font: inherit; font-size: 0.88em; padding: 0 0.4em; border-radius: 0.35em; background: rgba(59, 26, 4, 0.14); }
+.cook-ui .cook-stand kbd { font: inherit; font-size: max(0.88em, var(--tiny)); padding: 0 0.4em; border-radius: 0.35em; background: rgba(59, 26, 4, 0.14); }
 .cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
 .cook-ui .cook-streak.is-on { display: inline-flex; }
-.cook-ui .cook-cat { display: flex; gap: 0.35em; font-size: 0.88em; }
+.cook-ui .cook-cat { display: flex; gap: 0.35em; font-size: max(0.88em, var(--tiny)); }
 .cook-ui .cook-cat .cat-btn { font-size: 1em; padding: 0.5em 0.7em; }
-.cook-ui .cook-close { font-size: 0.88em; padding: 0.5em 1.1em; }
+.cook-ui .cook-close .swap { justify-items: center; }
+.cook-ui .cook-close { font-size: max(0.88em, var(--tiny)); padding: 0.5em 1.1em; }
 .cook-ui .cook-close:disabled { opacity: 0.5; cursor: default; }
 .cook-ui .cook-pause { width: 2.15em; height: 2.15em; }
 
@@ -78,7 +87,7 @@
   --lift: 0px;
   position: absolute; top: 0;
   /* Guests stand 312 canvas px apart, so 304 leaves a gap between tickets at every UI Scale. */
-  width: min(20em, 304px * var(--k, 1));
+  width: min(max(20em, 215px * var(--k, 1)), 304px * var(--k, 1));
   /* Capped so the tallest ticket still ends above the marker over a guest's head (world y 70). */
   font-size: min(1em, 15.8px * var(--k, 1));
   line-height: 1.2;
@@ -123,12 +132,14 @@
   box-shadow: 0 0 0.5em var(--seat);
 }
 .cook-ui .cook-ticket:hover { --lift: -1px; }
-.cook-ui .cook-ticket.is-lit { --lift: -0.3em; z-index: 1; }
+.cook-ui .cook-ticket.is-lit { z-index: 1; }
+/* Only a guest whose fish is cooking stands out by height: taking up a pad picks a waiting one, and that may not move anything. */
+.cook-ui .cook-ticket.is-up { --lift: -0.3em; }
 .cook-ui .cook-ticket.is-lit::after { opacity: 1; }
 .cook-ui .cook-ticket.is-lit .cook-ticket__paper { border-color: var(--seat); box-shadow: inset 0 0 0 0.1em var(--seat), inset 0 0 1.1em -0.3em var(--seat); }
 .cook-ui .cook-ticket.is-dim .cook-ticket__paper { border-color: rgba(255, 210, 160, 0.2); }
 .cook-ui .cook-ticket.is-dim .cook-ticket__paper > *, .cook-ui .cook-ticket.is-dim .cook-ticket__paper::before { opacity: 0.68; }
-.cook-ui .cook-ticket__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; font-size: 0.78em; }
+.cook-ui .cook-ticket__head { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; font-size: max(0.78em, var(--tiny)); }
 .cook-ui .cook-ticket__guest { color: var(--glass-text-soft); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cook-ui .cook-ticket__tier { color: var(--glass-text-soft); font-weight: 700; }
 .cook-ui .cook-ticket__crave {
@@ -145,7 +156,7 @@
 /* Three equal pills. The type stops growing where "Well-Blackened" fills its third of the widest ticket. */
 .cook-ui .cook-ticket__wants {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.3em; margin-top: 0.35em;
-  font-size: min(0.68em, 10.2px * var(--k, 1));
+  font-size: max(min(0.68em, 10.2px * var(--k, 1)), var(--tiny));
 }
 .cook-ui .cook-ticket__pill {
   display: flex; align-items: center; justify-content: safe center; gap: 0.3em; white-space: nowrap;
@@ -159,8 +170,9 @@
 .cook-ui .cook-ticket__status {
   margin-top: 0.36em; padding-top: 0.28em;
   border-top: 1px dashed rgba(255, 220, 180, 0.28);
-  font-size: 0.74em; font-weight: 600; color: var(--glass-text-soft);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: max(0.74em, var(--tiny)); font-weight: 600; color: var(--glass-text-soft);
+  /* A button's picture is taller than the line. */
+  white-space: nowrap; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis;
 }
 .cook-ui .cook-ticket__status.is-cooking { color: var(--ember); }
 .cook-ui .cook-ticket__status.is-ready { color: #9cf0b0; }
@@ -204,16 +216,17 @@
 
 .cook-ui .cook-heat__body { display: flex; flex-direction: column; gap: 0.42em; min-width: 7.6em; }
 .cook-ui .cook-temp { display: flex; flex-direction: column; line-height: 1.05; padding-left: 0.1em; }
-.cook-ui .cook-temp__label { font-size: 0.76em; color: var(--glass-text-soft); }
+.cook-ui .cook-temp__label { font-size: max(0.76em, var(--tiny)); color: var(--glass-text-soft); }
 .cook-ui .cook-temp__v {
   font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700;
   font-size: 1.75em; color: var(--edison);
   text-shadow: 0 0 0.45em rgba(255, 150, 70, 0.55);
 }
-.cook-ui .cook-heat .g-btn { width: 100%; justify-content: flex-start; gap: 0.45em; padding: 0.5em 0.75em; font-size: 0.86em; }
+.cook-ui .cook-heat .g-btn { width: 100%; justify-content: flex-start; gap: 0.45em; padding: 0.5em 0.75em; font-size: max(0.86em, var(--tiny)); }
 .cook-ui .cook-heat .g-btn svg { width: 1.25em; height: 1.25em; flex: none; }
+.cook-ui .cook-heat .prompt { margin-left: auto; }
 .cook-ui .cook-heat kbd {
-  margin-left: auto; font: inherit; font-size: 0.72em; font-weight: 700;
+  font: inherit; font-size: max(0.72em, var(--tiny)); font-weight: 700;
   padding: 0.05em 0.45em; border-radius: 0.4em;
   background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 230, 200, 0.25);
   color: inherit; opacity: 0.8;
@@ -241,9 +254,9 @@
   display: flex; flex-direction: column; gap: 0.3em;
 }
 .cook-ui .cook-tray__row { display: flex; align-items: center; gap: 0.3em; }
-.cook-ui .cook-tray__label { min-width: 5.6em; padding-right: 0.4em; flex: none; font-size: 0.74em; color: var(--glass-text-soft); padding-left: 0.3em; }
+.cook-ui .cook-tray__label { min-width: calc(5.5em + 26px * var(--k, 1)); padding-right: 0.4em; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.3em; font-size: max(0.74em, var(--tiny)); color: var(--glass-text-soft); padding-left: 0.3em; }
 .cook-ui .cook-chip {
-  font-size: 0.8em; padding: 0.42em 0.75em 0.42em 0.5em; gap: 0.4em;
+  font-size: max(0.8em, var(--tiny)); padding: 0.42em 0.75em 0.42em 0.5em; gap: 0.4em;
   background: rgba(255, 255, 255, 0.07);
   box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.19);
 }
@@ -254,14 +267,15 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 0.9em -0.2em rgba(255, 160, 70, 0.7);
 }
 .cook-ui .cook-tray.is-idle .cook-chip { opacity: 0.55; }
-.cook-ui .cook-tray__hint { font-size: 0.72em; color: var(--glass-text-soft); text-align: right; padding: 0 0.4em; }
+.cook-ui .cook-tray:has(.cook-reef) .cook-tray__hint { margin-top: calc(6px * var(--k, 1)); }
+.cook-ui .cook-tray__hint { font-size: max(0.72em, var(--tiny)); color: var(--glass-text-soft); text-align: right; padding: 0 0.4em; }
 .cook-ui .cook-tray__hint::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.45em; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0.45em var(--ember); vertical-align: 0.08em; }
 
 /* ---------- toast + empty night -------------------------------------------------------------------- */
 .cook-ui .cook-toast {
   /* Above the heat panel: a regular's speech bubble fills the band under the tickets, and the juicer's button sits above the tray. */
   position: absolute; left: 0; bottom: calc(100% + 0.6em); width: max-content; max-width: min(26em, 440px * var(--k, 1));
-  font-size: 0.86em; white-space: normal; text-wrap: balance;
+  font-size: max(0.86em, var(--tiny)); white-space: normal; text-wrap: balance;
   transform: translateY(0.3em);
   opacity: 0; pointer-events: none;
   transition: opacity 180ms ease, transform 180ms ease;
@@ -287,17 +301,17 @@
 /* v0.5: the trophy cutting board is up on the canvas, so the HUD steps back. */
 .cook-ui.is-prepping > * { opacity: 0.3; transition: opacity 140ms ease; }
 .cook-ui.is-prepping button, .cook-ui.is-prepping .ui-interactive { pointer-events: none !important; }
-.cook-ui .cook-tray__hint b { color: #ffd27a; font-weight: 800; }
+.cook-ui .cook-tray__hint .cook-key { font: inherit; color: #ffd27a; font-weight: 800; }
 
 /* v0.6: Luxury Reef Garnish switch, only on nights with abalone or uni in the pantry. */
 .cook-ui .cook-tray.is-idle .cook-reef__toggle { opacity: 1; }
 .cook-ui .cook-reef__toggle:disabled { opacity: 0.5; cursor: default; }
-.cook-ui .cook-reef__toggle kbd { font: inherit; font-size: 0.85em; opacity: 0.7; }
+.cook-ui .cook-reef__toggle kbd { font: inherit; font-size: max(0.85em, var(--tiny)); opacity: 0.7; }
 .cook-ui .cook-reef__switch { position: relative; width: 1.9em; height: 1.05em; border-radius: 1em; background: rgba(0, 0, 0, 0.4); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25); }
 .cook-ui .cook-reef__switch::after { content: ''; position: absolute; top: 0.17em; left: 0.17em; width: 0.71em; height: 0.71em; border-radius: 50%; background: #fff; transition: transform 140ms ease; }
 .cook-ui [aria-pressed='true'] > .cook-reef__switch { background: rgba(60, 24, 6, 0.75); }
 .cook-ui [aria-pressed='true'] > .cook-reef__switch::after { transform: translateX(0.85em); }
-.cook-ui .cook-reef__n { display: inline-flex; align-items: center; gap: 0.35em; margin-left: 0.5em; font-size: 0.8em; color: var(--glass-text-soft); }
+.cook-ui .cook-reef__n { display: inline-flex; align-items: center; gap: 0.35em; margin-left: 0.5em; font-size: max(0.8em, var(--tiny)); color: var(--glass-text-soft); }
 .cook-ui .cook-reef__n b { color: var(--glass-text); font-variant-numeric: tabular-nums; }
 .cook-ui .cook-reef__n img { height: 1.5em; width: auto; margin: -0.3em 0; image-rendering: pixelated; }
 .cook-ui .cook-reef__n.is-out { opacity: 0.5; }

@@ -18,11 +18,12 @@ import {
   albumFor, albumPage, albumPages, allowsPhotos, clampFrame, clampSwing, cutCaption, defaultCaption, frameSize, FULL_FRAME, groupFor, moveFrame, mustReplace, nthOfDay,
   photoFileName, zoomFrame, type AlbumEntry, type Frame,
 } from '../src/systems/PhotoFrame';
-import { isTyping, photoCard } from '../src/ui/photo/polaroid';
+import { photoCard } from '../src/ui/photo/polaroid';
 import { applyLook } from '../src/ui/photo/picture';
 import { onPhotosTaken, PhotoMode, REFUSED } from '../src/ui/photo/photoMode';
 import { asHud, hideHud } from '../src/ui/hud';
-import { onKey, onKeyUp } from '../src/ui/widgets';
+import { device, initActions, isTyping, onAction, setSteps } from '../src/ui/actions';
+import { PAD } from '../src/config/controlsData';
 import { secretsIn, stringsIn } from './secretWords';
 
 // ---------- a shelf that lives in memory ----------
@@ -56,8 +57,11 @@ class Busy extends Phaser.Scene {
     this.grill.slots[0].cook = 40;
     this.tweens.add({ targets: this.boat, x: 500, duration: 20_000 });
     this.time.delayedCall(60_000, () => undefined);
-    onKey(this, (e) => { this.heard.push(e.code); if (e.code === 'Space') this.held = true; });
-    onKeyUp(this, (e) => { if (e.code === 'Space') this.held = false; });
+    setSteps(this, () => 'fishing.sea');
+    onAction(this, (e) => {
+      if (e.down) this.heard.push(e.id);
+      if (e.id === 'drop') this.held = e.down;
+    });
   }
   update(_t: number, ms: number) {
     const dt = ms / 1000;
@@ -72,6 +76,8 @@ class Busy extends Phaser.Scene {
     return JSON.stringify({ fight, grill: this.grill, ring: this.grill.flipRing(0), derby: this.derby, at: this.derby.rings.map((r) => r.at(this.derby.clock)), boat: this.boat, fuse: this.fuse, held: this.held, clock, save: state.toSave() });
   }
 }
+/** Keys a plain listener on the window got to hear. */
+const leaked: string[] = [];
 let game: Phaser.Game, shelf: Shelf, mode: PhotoMode, now = 0;
 const busy = () => game.scene.getScene('Fishing') as Busy;
 /** Run the game for `n` frames, as the browser would. */
@@ -95,6 +101,8 @@ beforeAll(async () => {
   shelf = new Shelf();
   // One listener for good, as in the game: each test swaps what is behind it.
   mode = new PhotoMode(game, new PhotoStore(async () => shelf));
+  initActions({ padLost: () => undefined, padPressed: () => undefined });
+  for (const type of ['keydown', 'keyup'] as const) window.addEventListener(type, (e) => { leaked.push(e.code); });
   await vi.waitFor(() => { if (!game.isRunning) throw new Error('booting'); });
   game.loop.stop();
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -190,6 +198,7 @@ describe('the frozen moment', () => {
   it('opening, taking a photo and leaving during a fight, a flip and a derby changes no timer, position, money or save field but the photo count', async () => {
     const before = busy().snapshot(), again = JSON.parse(before) as { fuse: number };
     await openCamera();
+    leaked.length = 0;
     run(200);
     press('Digit3', '3'); press('Equal', '+'); press('ArrowRight', 'ArrowRight');
     press('Space', ' '); release('Space'); await settle();
@@ -202,6 +211,7 @@ describe('the frozen moment', () => {
     state.trophyCounts.photos = 0;
     expect(busy().snapshot()).toBe(before);
     expect(busy().heard).toEqual([]);
+    expect(leaked, 'ROOT CAUSE: a key pressed in Photo Mode reached the game. FIX: open its sheet with exclusive: true.').toEqual([]);
     // One frame later exactly one frame has passed, tweens included.
     const x = busy().boat.x;
     run();
@@ -218,7 +228,7 @@ describe('the frozen moment', () => {
     expect(busy().held).toBe(true);
   });
   it('over a paused scene, only what was running starts again', async () => {
-    class Book extends Phaser.Scene { constructor() { super('FishJournal'); } }
+    class Book extends Phaser.Scene { constructor() { super('FishJournal'); } create() { setSteps(this, () => 'logbook.pages'); } }
     busy().scene.pause();
     game.scene.add('FishJournal', Book, true); run(2);
     await openCamera();
@@ -234,6 +244,49 @@ describe('the frozen moment', () => {
     expect([mark, meter].some((o) => o.willRender(cam))).toBe(false);
     back();
     expect([mark.cameraFilter, meter.cameraFilter, meter.willRender(cam)]).toEqual([6, 0, true]);
+  });
+});
+
+describe('with a gamepad', () => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })), pad = { index: 0, connected: true, buttons, axes: [0, 0, 0, 0] };
+  const VIEW = 8, A = 0, B = 1, RT = 7, X = 2;
+  const wait = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+  const hold = async (b: number, ms: number) => { buttons[b] = { pressed: true, value: 1 }; await wait(ms); buttons[b] = { pressed: false, value: 0 }; await wait(60); if (busy().sys.isPaused()) run(); await settle(); };
+  const frame = () => (document.querySelector('.ph-zoom__at')!.textContent);
+  beforeEach(() => { Object.assign(navigator, { getGamepads: () => [pad] }); });
+  afterEach(async () => { pad.axes = [0, 0, 0, 0]; device.key(); await wait(40); });
+
+  it('View opens it when held, never when tapped, and the way out leaves the game untouched', async () => {
+    await hold(VIEW, 120);
+    expect(isOpen()).toBe(false);
+    const before = busy().snapshot();
+    await hold(VIEW, PAD.holdSec * 1000 + 150);
+    expect(isOpen()).toBe(true);
+    await hold(RT, 60);
+    expect(frame()).toBe('2x');
+    await hold(B, 60);
+    expect([isOpen(), busy().heard]).toEqual([false, []]);
+    expect(busy().snapshot()).toBe(before);
+  });
+  it('A takes the photo, X saves it and B puts it in the album', async () => {
+    const names: string[] = [], click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+    await hold(VIEW, PAD.holdSec * 1000 + 150);
+    await hold(A, 60);
+    expect([shelf.rows.size, note()]).toEqual([1, 'Photo taken. Y changes the words.']);
+    await hold(X, 60);
+    await vi.waitFor(() => expect(names).toEqual(['jeju-day-12.png']));
+    await hold(B, 60);
+    expect([isOpen(), busy().heard]).toEqual([false, []]);
+    click.mockRestore();
+  });
+  it('a button held when it opened and let go inside is let go for the game afterwards', async () => {
+    buttons[A] = { pressed: true, value: 1 }; await wait(60);
+    expect(busy().held).toBe(true);
+    await hold(VIEW, PAD.holdSec * 1000 + 150);
+    buttons[A] = { pressed: false, value: 0 }; await wait(60);
+    expect([isOpen(), busy().held]).toEqual([true, true]);
+    await hold(B, 60);
+    expect(busy().held).toBe(false);
   });
 });
 

@@ -7,6 +7,8 @@ import { catLookOf } from '../../systems/CatCare';
 import { buyKeepsake, type Keepsakes } from '../../systems/GoldenRetirement';
 import { boatDims, boatLayers, currentBoatLook } from '../boatArt';
 import { CAT_H, CAT_W, paintCanvas, playerCat } from '../cat/catCanvas';
+import { openSheet } from '../actions';
+import { padBadge } from '../dom/padHints';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import { paintPierLights } from '../pierLights';
 import { money } from '../widgets';
@@ -38,12 +40,13 @@ const PICTURES: Record<keyof Keepsakes, () => HTMLCanvasElement> = {
 /** Adds the button to `row`. `bought` runs after each buy, to save and to redraw the dock. */
 export function openKeepsakes(scene: Phaser.Scene, row: HTMLElement, bought: () => void): KeepSheet {
   const layer = mountSceneUi(scene, 'boathouse', 'keepshop-ui'), list = h('div', { class: 'ks-list' }), jar = h('span', { class: 'ks-jar' });
-  const done = glassButton(KEEP_UI.done, () => { audio.click(); close(); }, { class: 'ks-done' });
+  const done = glassButton([KEEP_UI.done, padBadge('sheet.open/back')], () => { audio.click(); close(); }, { class: 'ks-done', ariaLabel: KEEP_UI.done });
   const sheet = h('section', { class: 'glass ks-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': KEEP_UI.open, tabindex: '-1' },
     h('header', {}, h('h2', {}, KEEP_UI.title), jar), list, done);
   const scrim = h('div', { class: 'ks-scrim ui-interactive', hidden: true }, sheet);
   scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(); });
   layer.append(scrim);
+  let giveBack: (() => void) | null = null;
 
   function refresh(): void {
     jar.textContent = money(state.money);
@@ -63,10 +66,15 @@ export function openKeepsakes(scene: Phaser.Scene, row: HTMLElement, bought: () 
   function close(): boolean {
     if (scrim.hidden) return false;
     scrim.hidden = true;
+    giveBack?.(); giveBack = null;
     opener.focus({ preventScroll: true });
     return true;
   }
-  const opener = glassButton(KEEP_UI.open, () => { audio.click(); refresh(); scrim.hidden = false; sheet.focus(); }, { class: 'ks-open' });
+  const opener = glassButton(KEEP_UI.open, () => {
+    audio.click(); refresh(); scrim.hidden = false;
+    giveBack ??= openSheet({ step: 'sheet.open', el: scrim, scene, on: (e) => { if (e.id === 'back' && e.down) close(); } });
+    sheet.focus();
+  }, { class: 'ks-open' });
   row.append(opener);
   return { get isOpen() { return !scrim.hidden; }, close };
 }

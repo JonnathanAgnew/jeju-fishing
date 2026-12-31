@@ -415,12 +415,16 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   }
 
   rattleBox(): void { this.shake = OLD_BOX_RATTLE.rattleSec; }
-  /** Whether a Phaser world point is on the old box. */
-  boxAt(px: number, py: number): boolean {
-    if (!this.oldBox || !this.view) return false;
+  /** Where the old box is on the screen, in Phaser's world. */
+  boxRect(): { x: number; y: number; w: number; h: number } | null {
+    if (!this.oldBox || !this.view) return null;
     const g = this.oldBox.geometry.parameters, at = (x: number, y: number) => toPhaser(this.oldBox!.localToWorld(new THREE.Vector3(x, y, 0)), this.camera, this.view!);
     const a = at(-g.width / 2, g.height), b = at(g.width / 2, 0);
-    return px >= a.x - 1 && px <= b.x + 1 && py >= a.y - 1 && py <= b.y + 1;
+    return { x: a.x - 1, y: a.y - 1, w: b.x - a.x + 2, h: b.y - a.y + 2 };
+  }
+  boxAt(px: number, py: number): boolean {
+    const r = this.boxRect();
+    return !!r && px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h;
   }
 
   // ---------- every frame ----------

@@ -1,6 +1,7 @@
 // The cove's HTML: one quiet button for whatever is in reach, the photo held up to the view, and the credits.
 import type Phaser from 'phaser';
 import { AFTER_CREDITS, CREDITS, PHOTO, PHOTO_VIEW } from '../../config/endingData';
+import { prompt, swap } from '../dom/prompts';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import { polaroid } from './keepsakes';
 import { clamp01, smooth } from '../paint/pixels';
@@ -9,8 +10,8 @@ import './ending.css';
 export interface CoveOverlay {
   /** The action in reach, or null for none. */
   offer(label: string | null): void;
-  /** A line at the foot of the screen, or null. */
-  say(line: string | null): void;
+  /** A line at the foot of the screen, or null. `pad` is the same line for a gamepad. */
+  say(line: string | null, pad?: string): void;
   /** The photo in your hand: 0..1 raised, 0..1 melted into the real view behind it. */
   photo(raised: number, melted: number): void;
   /** The credits, 0..1 rolled. Null puts them away. */
@@ -22,7 +23,7 @@ export interface CoveOverlay {
 
 export function mountCove(scene: Phaser.Scene, hooks: { act(): void; stay(): void; home(): void }): CoveOverlay {
   const layer = mountSceneUi(scene, 'nautical', 'cove-ui');
-  const label = h('span', {}), action = glassButton([label, h('kbd', {}, 'E')], hooks.act, { class: 'cove-act' });
+  const label = h('span', {}), action = glassButton([label, prompt('far.shore/use')], hooks.act, { class: 'cove-act' });
   const line = h('p', { class: 'cove-line', role: 'status' });
   action.hidden = line.hidden = true;
 
@@ -45,7 +46,12 @@ export function mountCove(scene: Phaser.Scene, hooks: { act(): void; stay(): voi
       if (action.hidden !== gone) { if (gone && document.activeElement === action) action.blur(); action.hidden = gone; }
       if (text !== null && label.textContent !== text) label.textContent = text;
     },
-    say(text) { line.hidden = text === null; if (text !== null && line.textContent !== text) line.textContent = text; },
+    say(text, pad = text ?? '') {
+      line.hidden = text === null;
+      if (text === null || line.dataset.says === text) return;
+      line.dataset.says = text;
+      line.replaceChildren(pad === text ? text : swap([text], [pad]));
+    },
     photo(raised, melted) {
       hand.hidden = raised <= 0;
       hand.style.transform = `translateY(${((1 - smooth(raised)) * 112).toFixed(2)}%) rotate(${((1 - smooth(raised)) * 7).toFixed(2)}deg)`;

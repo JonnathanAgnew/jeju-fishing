@@ -13,6 +13,8 @@ import { jugFull, type Jug } from '../cooking/juicerStand';
 import { FRUIT_PX, fruitHalf, fruitIcon } from '../fruit/fruitArt';
 import { paintJug } from '../fruit/standArt';
 import { Px, hash } from '../hallabong/px';
+import { device, padStick, type ActionEvent } from '../actions';
+import { prompt, swap } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './juicerOverlay.css';
 
@@ -32,6 +34,8 @@ const SPOTS = Array.from({ length: N }, (_, i) => {
   const top = Math.ceil(N / 2), row = i < top ? 0 : 1, k = row ? i - top : i, n = row ? N - top : top;
   return { x: Math.round(BOARD.x + BOARD.w / 2 + (k - (n - 1) / 2) * 32), y: BOARD.y + 23 + row * 39 };
 });
+/** Where the knife waits: left of the first row, so one push to the right cuts it. */
+const KNIFE_REST = { x: BOARD.x + 4, y: SPOTS[0].y };
 const CUP = { x: 187, y: 68 }; // where a cut fruit sits in the press
 const PIVOT = { x: 207, y: 57 }, ARM = 46;
 const SPOUT = { x: 252, y: 91 };
@@ -113,7 +117,11 @@ export class JuicerOverlay {
   private peels = 0;
   private fullT = 0;
 
-  constructor(scene: Phaser.Scene, private hooks: JuicerHooks) {
+  /** The pad's knife, and whether its trigger is down. */
+  private knife = { ...KNIFE_REST };
+  private holding = false;
+
+  constructor(private scene: Phaser.Scene, private hooks: JuicerHooks) {
     this.layer = mountSceneUi(scene, 'ember', 'juicer-ui');
     const cv = h('canvas', { class: 'jc-stage', width: String(W), height: String(H), 'aria-hidden': 'true' });
     this.c = cv.getContext('2d')!;
@@ -130,7 +138,7 @@ export class JuicerOverlay {
     this.banner = h('p', { class: 'jc-banner', role: 'status' });
     this.layer.append(h('div', { class: 'jc-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Fruit squeezing stand', tabindex: '-1' },
       cv, h('h2', { class: 'jc-title' }, 'Fruit squeezing stand'),
-      glassButton(['Back to the grill', h('kbd', {}, 'Esc')], () => this.close(), { class: 'jc-close' }),
+      glassButton(['Back to the grill', prompt('grill.juicer/back')], () => this.close(), { class: 'jc-close' }),
       this.shelf, this.hint, this.banner));
 
     const at = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H }; };
@@ -164,6 +172,7 @@ export class JuicerOverlay {
     this.peels = jug.pressed;
     this.step = 'load'; this.stepT = 0; this.again = false;
     this.pour = 0; this.fullT = 0; this.peel = null; this.swipe = null;
+    this.knife = { ...KNIFE_REST }; this.holding = false;
     this.drops = []; this.trail = []; this.flash.fill(0);
     this.banner.classList.remove('is-on');
     this.banner.textContent = '';
@@ -182,21 +191,46 @@ export class JuicerOverlay {
     this.hooks.closed();
   }
 
-  /** Keys while the stand is open. */
-  key(code: string): void {
-    if (code === 'Escape' || code === 'KeyP' || code === 'KeyJ') this.close();
-    else if (code === 'Space') {
-      if (jugFull(this.jug)) this.close();
-      else if (this.sliced()) this.press();
-      else {
-        const i = this.jug.cut.indexOf(false), s = SPOTS[i];
-        if (!this.still) for (let k = 0; k <= 6; k++) this.trail.push({ x: s.x - 16 + k * 5.3, y: s.y + 9 - k * 3, t: 0.1 + k * 0.012 });
-        this.cutFruit(i);
-      }
-    } else if (code === 'ArrowLeft' || code === 'ArrowRight') {
-      const i = FRUITS.findIndex((f) => f.id === this.jug.fruit) + (code === 'ArrowLeft' ? -1 : 1);
+  /** The stand's controls while it is open. */
+  act(e: ActionEvent): void {
+    if (e.id === 'press') { if (e.device === 'pad') this.padPress(e.down); else if (e.down) this.spacePress(); return; }
+    if (!e.down) return;
+    if (e.id === 'back') this.close();
+    else if (e.id === 'fruitPrev' || e.id === 'fruitNext') {
+      const i = FRUITS.findIndex((f) => f.id === this.jug.fruit) + (e.id === 'fruitPrev' ? -1 : 1);
       this.pick(FRUITS[(i + FRUITS.length) % FRUITS.length].id);
     }
+  }
+
+  /** Space needs no aim: every press cuts the next fruit, then works the lever. */
+  private spacePress(): void {
+    if (jugFull(this.jug)) this.close();
+    else if (this.sliced()) this.press();
+    else {
+      const i = this.jug.cut.indexOf(false), s = SPOTS[i];
+      if (!this.still) for (let k = 0; k <= 6; k++) this.trail.push({ x: s.x - 16 + k * 5.3, y: s.y + 9 - k * 3, t: 0.1 + k * 0.012 });
+      this.cutFruit(i);
+    }
+  }
+
+  /** The trigger puts the knife down until it is let go. Once everything is cut, holding it keeps the lever going. */
+  private padPress(down: boolean): void {
+    if (down && jugFull(this.jug)) { if (this.fullT > 0.4) this.close(); return; }
+    this.holding = down;
+    if (!down || this.sliced()) return;
+    this.trail.push({ ...this.knife, t: 0.16 });
+    this.sweep(this.knife, this.knife, R + 1);
+  }
+
+  private moveKnife(dt: number): void {
+    const s = padStick(this.scene, 'L');
+    if (this.sliced() || (!s.x && !s.y)) return;
+    const to = {
+      x: Phaser.Math.Clamp(this.knife.x + s.x * SQUEEZE.knifeSpeed * dt, BOARD.x, BOARD.x + BOARD.w),
+      y: Phaser.Math.Clamp(this.knife.y + s.y * SQUEEZE.knifeSpeed * dt, BOARD.y, BOARD.y + BOARD.h),
+    };
+    if (this.holding) { this.trail.push({ ...to, t: 0.16 }); this.sweep(this.knife, to, R - 3); }
+    this.knife = to;
   }
 
   private started(): boolean { return this.jug.cut.some(Boolean); }
@@ -216,7 +250,10 @@ export class JuicerOverlay {
     this.shelf.classList.toggle('is-locked', locked);
     this.tiles.forEach((b, i) => { b.setAttribute('aria-pressed', String(FRUITS[i].id === this.jug.fruit)); b.disabled = locked; });
     this.layer.dataset.phase = this.sliced() ? 'press' : 'cut';
-    this.hint.textContent = jugFull(this.jug) ? '' : this.sliced() ? 'Click or press Space to pull the lever' : locked ? 'Cut the rest' : `Pick a fruit, then swipe across all ${N}`;
+    const cut = () => prompt('grill.juicer/press', { key: '', read: true }), arrows = [prompt('grill.juicer/fruitPrev', { key: '', read: true }), prompt('grill.juicer/fruitNext', { key: '', read: true })];
+    this.hint.replaceChildren(...(jugFull(this.jug) ? [] : [this.sliced() ? swap(['Click or press Space to pull the lever'], ['Hold ', cut(), ' to work the lever'])
+      : locked ? swap(['Cut the rest'], ['Hold ', cut(), ' and cut the rest'])
+        : swap([`Pick a fruit, then swipe across all ${N}`], [...arrows, ` picks a fruit, `, cut(), ` cuts. Slice all ${N}`])]));
   }
 
   // ---------- cutting ----------
@@ -283,6 +320,8 @@ export class JuicerOverlay {
   update(dt: number): void {
     if (!this.shown) return;
     this.t += dt;
+    this.moveKnife(dt);
+    if (this.holding && this.step === 'ready' && this.sliced()) this.press();
     if (this.sliced()) this.tickPress(dt);
     // Each press raises the jug by one seventh, while its juice runs.
     this.pour = Math.max(0, this.pour - dt);
@@ -345,7 +384,15 @@ export class JuicerOverlay {
       const a = this.trail[k - 1], b = this.trail[k], w = Math.max(1, Math.round((b.t / 0.16) * 3)), n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y));
       if (n < 60) for (let q = 0; q <= n; q++) box(c, Math.round(a.x + ((b.x - a.x) * q) / n), Math.round(a.y + ((b.y - a.y) * q) / n) - (w >> 1), 1, w, 0xffffff, 0.9);
     }
+    if (device.now === 'pad' && !this.sliced()) this.drawKnife(c);
     for (const d of this.drops) { c.fillStyle = d.c; c.fillRect(Math.round(d.x), Math.round(d.y), d.s, d.s); }
+  }
+
+  /** Point down on the board, handle toward the player. */
+  private drawKnife(c: Ctx): void {
+    const x = Math.round(this.knife.x), y = Math.round(this.knife.y) + (this.holding ? 1 : -2);
+    for (let k = 0; k < 17; k++) { const w = Math.min(6, 1 + k); box(c, x - 1, y + k, w + 2, 1, 0x20131c); if (k) { box(c, x, y + k, w, 1, 0xb9c4d2); box(c, x, y + k, 1, 1, 0xffffff); } }
+    box(c, x, y + 17, 6, 12, 0x20131c); box(c, x + 1, y + 17, 4, 11, 0x7a3b22); box(c, x + 1, y + 17, 1, 11, 0xa85a34);
   }
 
   private drawPress(c: Ctx, lever: number, inPress: boolean): void {

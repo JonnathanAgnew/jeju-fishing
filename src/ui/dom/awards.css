@@ -17,9 +17,9 @@
 }
 .award-ui .award-ico { width: 2em; height: 2em; object-fit: contain; image-rendering: pixelated; }
 .award-ui .award-text { flex: 1; min-width: 0; }
-.award-ui .award-label { font-size: 0.72em; color: var(--glass-text-soft); }
+.award-ui .award-label { font-size: max(0.72em, var(--tiny)); color: var(--glass-text-soft); }
 .award-ui .award-title { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.05em; }
-.award-ui .award-detail { font-size: 0.8em; color: var(--glass-text-soft); }
+.award-ui .award-detail { font-size: max(0.8em, var(--tiny)); color: var(--glass-text-soft); }
 .award-ui .award-cash { font-weight: 700; color: #7ee0a6; }
 .award-ui .award::after {
   content: ''; position: absolute; right: 0.35em; top: 22%; bottom: 22%; width: 3px; border-radius: 2px;
@@ -31,7 +31,7 @@
 @media (prefers-reduced-motion: reduce) { .award-ui .award, .award-ui .award.is-leaving { animation: none; } }
 .award-ui .award--unlock::after { background: #ffb84a; }
 .award-ui .unlock-day { align-content: center; line-height: 1; }
-.award-ui .unlock-day span { font-size: 0.62em; color: var(--glass-text-soft); }
+.award-ui .unlock-day span { font-size: max(0.62em, var(--tiny)); color: var(--glass-text-soft); }
 .award-ui .unlock-day b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.25em; }
 
 .award-ui .award--trophy .award-ico { width: 2.1em; height: 2.1em; }

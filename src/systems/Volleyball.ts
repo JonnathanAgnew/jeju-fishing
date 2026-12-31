@@ -76,7 +76,7 @@ export class VolleyMatch {
   perfects = 0;
   /** Seconds in this phase. */
   clock = 0;
-  private stick: -1 | 0 | 1 = 0;
+  private stick = 0;
   private pointAt: number | null = null;
   private localServer: 'front' | 'back' = 'back';
 
@@ -96,8 +96,8 @@ export class VolleyMatch {
   /** A press now would hit the ball, well or badly. */
   get inTime(): boolean { const b = this.ball; return !!b && this.yours && b.t >= HIT.guard && gradeHit(-this.closing, this.players.you.x - b.to.x) !== 'miss'; }
 
-  /** Hold a direction, or let go with 0. */
-  steer(dir: -1 | 0 | 1): void { this.stick = dir; if (dir) this.pointAt = null; }
+  /** Hold a direction, -1 to 1, or let go with 0. A stick tilted halfway walks at half the pace. */
+  steer(dir: number): void { this.stick = Math.max(-1, Math.min(1, dir)); if (dir) this.pointAt = null; }
   /** Walk to a spot on the court (pixels from the net), or stop with null. */
   walkTo(x: number | null): void { this.pointAt = x === null ? null : clampWalk(x); }
 
@@ -198,12 +198,14 @@ export class VolleyMatch {
   }
 
   private walk(dt: number): void {
+    let pace = 1;
     for (const [who, p] of Object.entries(this.players) as [Who, Player][]) {
       if (who === 'you') {
         const mine = this.phase === 'rally' || (this.phase === 'serve' && this.server === 'them');
+        if (mine && this.stick) pace = Math.abs(this.stick);
         if (mine) p.goal = this.stick ? clampWalk(p.x + this.stick * 1e3) : this.pointAt ?? p.x;
       }
-      const gap = p.goal - p.x, move = Math.min(Math.abs(gap), p.speed * dt);
+      const gap = p.goal - p.x, move = Math.min(Math.abs(gap), p.speed * dt * (who === 'you' ? pace : 1));
       p.going = Math.abs(gap) < 0.5 ? 0 : gap < 0 ? -1 : 1;
       p.x += Math.sign(gap) * move;
     }

@@ -2,6 +2,8 @@
 // wall. Both draw only what they are handed.
 import { bubbleSpan, type Seat } from '../regulars/bubbleSpot';
 import { loadPenFont } from './penFont';
+import type Phaser from 'phaser';
+import { openSheet } from '../actions';
 import { glassButton, h } from './UiOverlay';
 import './regularsUi.css';
 
@@ -49,9 +51,9 @@ export class WallNews {
     layer.append(this.host);
   }
 
-  show(msg: string): void {
+  show(...msg: (Node | string)[]): void {
     window.clearTimeout(this.timer);
-    this.host.textContent = msg;
+    this.host.replaceChildren(...msg);
     this.host.hidden = false;
     this.timer = window.setTimeout(() => this.hide(), NEWS_MS);
   }
@@ -75,8 +77,9 @@ export class WallReader {
   private readonly scrim = h('div', { class: 'wall-reader ui-interactive' }, this.dialog);
   private cards: WallCard[] = [];
   private at = 0;
+  private giveBack: (() => void) | null = null;
 
-  constructor(private readonly layer: HTMLElement, private readonly on: { opened(): void; closed(): void }) { loadPenFont(); }
+  constructor(private readonly scene: Phaser.Scene, private readonly layer: HTMLElement, private readonly on: { opened(): void; closed(): void }) { loadPenFont(); }
 
   get open(): boolean { return this.scrim.isConnected; }
 
@@ -84,7 +87,13 @@ export class WallReader {
     const wasOpen = this.open;
     this.cards = cards;
     this.at = Math.max(0, Math.min(at, cards.length - 1));
-    if (!wasOpen) this.layer.append(this.scrim);
+    if (!wasOpen) {
+      this.layer.append(this.scrim);
+      this.giveBack = openSheet({
+        step: 'wall.notes', el: this.scrim, scene: this.scene,
+        on: (e) => { if (!e.down) return; if (e.id === 'left') this.step(-1); else if (e.id === 'right') this.next(); else if (e.id === 'back') this.close(); },
+      });
+    }
     this.draw();
     if (!wasOpen) this.on.opened();
   }
@@ -96,21 +105,12 @@ export class WallReader {
     else this.step(1);
   }
 
-  /** Takes a KeyboardEvent.code. True when the reader used it. */
-  key(code: string): boolean {
-    if (!this.open) return false;
-    if (code === 'KeyN' || code === 'ArrowRight') this.next();
-    else if (code === 'ArrowLeft') this.step(-1);
-    else if (code === 'Escape') this.close();
-    else return false;
-    return true;
-  }
-
   close(): void {
     if (!this.open) return;
     // Focus left on a removed button would swallow the next Space meant for the kitchen.
     if (this.scrim.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     this.scrim.remove();
+    this.giveBack?.(); this.giveBack = null;
     this.on.closed();
   }
 

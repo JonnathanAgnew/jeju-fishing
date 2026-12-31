@@ -8,6 +8,7 @@ import { speciesById } from '../../config/fishData';
 import { paintCanvas } from '../cat/catCanvas';
 import type { CatPlay } from '../cat/catPlay';
 import { paintShell } from '../cat/catProps';
+import { onAction } from '../actions';
 import { onUiScale } from '../uiScale';
 import { money } from '../widgets';
 import { catButtons } from './catOverlay';
@@ -27,6 +28,8 @@ function shellImage(i: number): string {
 
 export function mountCatCard(scene: Phaser.Scene, area: HTMLElement, o: { play: CatPlay; live: () => boolean; spent: () => void }): { refresh(): void } {
   const { play, live } = o;
+  // Ahead of the jar's own button, which may empty the jar.
+  onAction(scene, (e) => { if (e.down && e.id === 'treat' && state.catCare.treats < 1 && !isFull(state)) fish.click(); });
   const buttons = catButtons(scene, play, live);
   const rankName = h('b', { class: 'cat-card__rank' }), mood = h('span', { class: 'cat-card__mood' });
   const fill = h('i'), bar = h('span', { class: 'cat-card__bar', 'aria-hidden': 'true' }, fill), next = h('span', { class: 'cat-card__next' });

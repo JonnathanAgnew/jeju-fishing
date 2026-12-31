@@ -5,9 +5,10 @@ import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { isFull } from '../../systems/CatCare';
 import type { CatPlay } from '../cat/catPlay';
-import { onKey } from '../widgets';
+import { onAction } from '../actions';
 import './catOverlay.css';
 import { laserIcon, treatIcon } from './icons';
+import { prompt } from './prompts';
 import { glassButton, h } from './UiOverlay';
 
 export interface CatButtons { treat: HTMLButtonElement; laser: HTMLButtonElement; refresh(): void; }
@@ -17,8 +18,15 @@ export function catButtons(scene: Phaser.Scene, play: CatPlay, live: () => boole
   const count = h('span', { class: 'cat-btn__count' });
   const treat = glassButton([treatIcon(), count], () => { if (live()) { play.treat(); refresh(); } }, { class: 'cat-btn cat-btn--treat' });
   const toggle = () => { if (!live()) return; audio.click(); play.setLaser(!play.laser); refresh(); };
-  const laser = glassButton([laserIcon(), h('kbd', { class: 'cat-btn__key' }, 'V')], toggle, { class: 'cat-btn cat-btn--laser', ariaLabel: 'Laser pointer' });
-  onKey(scene, (e) => { if (e.code === 'KeyV') toggle(); });
+  const laser = glassButton([laserIcon(), prompt('grill.cook/laser', { class: 'cat-btn__key' })], toggle, { class: 'cat-btn cat-btn--laser', ariaLabel: 'Laser pointer' });
+  onAction(scene, (e) => {
+    if (e.id === 'rubCat') { if (!e.down) play.letGo(); else if (live()) play.press(); return; }
+    if (!e.down) return;
+    if (e.id === 'laser') toggle();
+    else if (e.id === 'treat') treat.click();
+    else if (e.id === 'petCat' && live()) { play.press(); play.letGo(); }
+    else if (e.id === 'yarn' && live()) play.roll();
+  });
   function refresh(): void {
     const { treats } = state.catCare, full = isFull(state);
     count.textContent = String(treats);

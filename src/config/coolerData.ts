@@ -69,6 +69,13 @@ export const COOLER_TUNING = {
   cascadeStep: 55, // ms between fish in the Auto-Pack cascade
   solverBudgetMs: 6, // Auto-Pack search time cap
   solverNodeCap: 60000,
+  hand: {
+    speed: 260, // world px/s at full tilt
+    curve: 1.7, // above 1, a gentle push moves it more slowly for lining up
+    padSpeed: 170, // world px/s while the D-pad is held
+    padHold: 0.22, // s held before it glides; a tap moves it one ice tile
+    reach: 7, // world px it may miss a fish by and still pick it up
+  },
   tightPackScore: 1.1, // Auto-Pack weighs a 100% fill like the +10% Fresh-Packed tip it earns
 };
 

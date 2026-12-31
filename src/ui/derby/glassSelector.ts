@@ -1,6 +1,7 @@
 // The derby's glass selector: a thick tube that fills with tangerine for the power, and a curved tube with a glass
 // bead for the angle, on one frosted panel. It shows what the scene tells it and decides nothing.
 import { CAST } from '../../config/derbyData';
+import { sayIn, type Words } from '../dom/pierPad';
 import { h } from '../dom/UiOverlay';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -94,10 +95,10 @@ export class GlassSelector {
     this.needle.setAttribute('transform', `translate(${PIVOT.x} ${PIVOT.y}) rotate(${-deg})`);
     this.bead.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)})`);
   }
-  message(text: string, tone: 'hint' | 'good' | 'warn'): void {
+  message(text: string, tone: 'hint' | 'good' | 'warn', pad?: Words): void {
     if (text === this.said) return;
     this.said = text;
-    this.msg.textContent = text || '\u00a0';
+    sayIn(this.msg, text || '\u00a0', pad);
     this.msg.dataset.tone = tone;
   }
 

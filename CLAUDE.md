@@ -13,6 +13,8 @@ It runs the type check, lint and repo rules, Vitest, the build, then a headless 
 to `artifacts/verify/`. Nothing is done, and no pull request opens, until it passes. GitHub runs it again on every
 pull request: merge only when its `verify` check is green. While working, run just the part you need:
 `npm run typecheck`, `npm run lint`, `npm run test`, `npm run smoke` (needs a fresh `npm run build`; `-- truck` plays one journey).
+Run `npm run verify:parity` (every screen, 3D against 2D Lite, all UI Scales; about 10 minutes) before a release and whenever a scene is
+added; `node scripts/verify-parity.mjs harbor` checks one view.
 On a new computer, run `npx playwright install chromium` once.
 
 ## How we work
@@ -60,7 +62,7 @@ src/
   render3d/      Three.js sets drawn behind Phaser, loaded lazily through backdrop.ts
   demo/          The /demo.html style showcase, separate from the game
 tests/           invariants (locked), pitfalls (lint rules), fixtures/ (old saves)
-scripts/         verify-smoke.mjs (headless playthrough), check-repo.mjs (repo rules)
+scripts/         verify-smoke.mjs (headless playthrough), verify-parity.mjs (every screen, both modes), check-repo.mjs (repo rules)
 docs/            QUEUE.md, specs/, BUILD-NOTES.md (how each scene was built, by version)
 ```
 
@@ -79,7 +81,9 @@ The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It load
 - **Time:** use the frame's `delta` for every timer, movement, heat and minigame.
 - **Units:** the world is 480x270, drawn at 2x on a 960x540 canvas. `pointer.x / y` are canvas pixels: divide by
   `RENDER_ZOOM` or use `worldX / worldY`. No camera `setBounds`, and never hide a camera with `setVisible(false)`.
-- **Keys:** `onKey()` from `ui/widgets.ts`. Phaser's own key events misfire when two keys land in one frame.
+- **Controls:** every key, pad button and hint is a row in `config/controlsData.ts`. A scene names its step with `setSteps()`, listens with
+  `onAction()` from `ui/actions.ts`, and shows keys with `prompt()` from `ui/dom/prompts.ts`. A new screen needs a step there and a place in `GUIDE`.
+- **Sheets:** open one with `openSheet()`, so it takes the controls and gives the focus back when it closes.
 - **UI:** HTML glass through `mountSceneUi()`, sized in `em` so it follows UI Scale. Scope CSS under the scene's layer class.
 - **Photos:** Photo Mode works in every scene by itself. Mark HUD that Phaser draws with `asHud()` from `ui/hud.ts`, or it shows up in them.
 - **3D:** Phaser keeps every rule, hitbox and gameplay sprite; a 3D set only draws scenery. Every scene must also look

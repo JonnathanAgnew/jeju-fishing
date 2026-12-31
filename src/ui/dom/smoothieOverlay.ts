@@ -8,6 +8,8 @@ import { audio } from '../../systems/AudioManager';
 import { blendStep, blendStop } from '../../systems/FoodTruck';
 import { fruitIcon } from '../fruit/fruitArt';
 import { BLENDER_H, BLENDER_W, drawBlender } from '../truck/smoothieArt';
+import { device, rumble, type ActionEvent } from '../actions';
+import { prompt, swap } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './smoothieOverlay.css';
 
@@ -18,6 +20,9 @@ export interface SmoothieHooks {
   blended(first: FruitId, second: FruitId, stop: 'perfect' | 'over'): void;
   closed(): void;
 }
+
+/** Fruits in a row, as in smoothieOverlay.css. */
+const COLUMNS = 5;
 
 export class SmoothieOverlay {
   private layer: HTMLElement;
@@ -34,6 +39,8 @@ export class SmoothieOverlay {
   private holding = false;
   private result: 'perfect' | 'over' | null = null;
   private t = 0;
+  /** The fruit last highlighted, for when the focus was somewhere else. */
+  private at = 0;
 
   constructor(scene: Phaser.Scene, private hooks: SmoothieHooks) {
     this.layer = mountSceneUi(scene, 'ember', 'smoothie-ui');
@@ -51,7 +58,7 @@ export class SmoothieOverlay {
     this.picked = h('p', { class: 'sm-picked' });
     this.hint = h('p', { class: 'sm-hint', 'aria-live': 'polite' });
     this.banner = h('p', { class: 'sm-banner', role: 'status' });
-    this.blendBtn = glassButton([h('span', {}, 'Hold to blend'), h('kbd', { 'aria-hidden': 'true' }, 'Space')], () => undefined, { variant: 'primary', class: 'sm-blend', ariaLabel: 'Blend' });
+    this.blendBtn = glassButton([h('span', {}, 'Hold to blend'), prompt('truck.smoothie/blend')], () => undefined, { variant: 'primary', class: 'sm-blend', ariaLabel: 'Blend' });
     this.blendBtn.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -59,12 +66,12 @@ export class SmoothieOverlay {
       this.start();
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) this.blendBtn.addEventListener(type, () => this.stop());
-    this.doneBtn = glassButton('Done', () => this.close(), { variant: 'primary', class: 'sm-done' });
+    this.doneBtn = glassButton(swap(['Done'], ['Done', prompt('truck.smoothie/fruit', { key: '' })]), () => this.close(), { variant: 'primary', class: 'sm-done' });
     this.doneBtn.hidden = true;
     this.layer.append(h('div', { class: 'sm-scrim' }), h('div', { class: 'glass sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Smoothie station', tabindex: '-1' },
       h('div', { class: 'sm-head' },
         h('h2', { class: 'sm-title' }, 'Smoothie station'),
-        glassButton(['Back to the truck', h('kbd', { 'aria-hidden': 'true' }, 'Esc')], () => this.close(), { class: 'sm-close', ariaLabel: 'Back to the truck' })),
+        glassButton(['Back to the truck', prompt('truck.smoothie/back')], () => this.close(), { class: 'sm-close', ariaLabel: 'Back to the truck' })),
       h('div', { class: 'sm-body' },
         h('div', { class: 'sm-blender' }, cv, this.picked),
         h('div', { class: 'sm-side' }, grid, this.hint, h('div', { class: 'sm-actions' }, this.blendBtn, this.doneBtn))),
@@ -79,6 +86,7 @@ export class SmoothieOverlay {
     this.level = 0;
     this.holding = false;
     this.result = null;
+    this.at = 0;
     this.banner.classList.remove('is-on');
     this.banner.replaceChildren();
     this.blendBtn.hidden = false;
@@ -99,12 +107,32 @@ export class SmoothieOverlay {
     this.hooks.closed();
   }
 
-  /** Keys while the station is open: Space held blends, Esc, P or S goes back to the truck. */
-  key(code: string, down: boolean): void {
-    if (code === 'Space') { if (down) this.start(); else this.stop(); return; }
-    if (!down) return;
-    if (code === 'Escape' || code === 'KeyP' || code === 'KeyS') this.close();
-    else if (code === 'Enter' && this.result) this.close();
+  /** The station's controls while it is open. */
+  act(e: ActionEvent): void {
+    if (e.id === 'blend') { if (e.down) this.start(); else this.stop(); return; }
+    if (!e.down) return;
+    if (e.id === 'back') this.close();
+    else if (e.id === 'fruit') this.choose(e);
+    else if (e.id === 'fruitPrev') this.walk(-1, 0);
+    else if (e.id === 'fruitNext') this.walk(1, 0);
+    else if (e.id === 'fruitUp') this.walk(0, -1);
+    else if (e.id === 'fruitDown') this.walk(0, 1);
+  }
+
+  /** The highlight is the browser's own focus, so Tab, the arrows and the D-pad all move the same one. */
+  private focused(): number { return this.tiles.findIndex((b) => b === document.activeElement); }
+
+  private walk(dx: number, dy: number): void {
+    if (this.level > 0 || this.result) return;
+    const n = this.tiles.length, at = this.focused();
+    this.at = at < 0 ? this.at : dy ? (at + dy * COLUMNS + n) % n : (at + dx + n) % n;
+    this.tiles[this.at].focus({ preventScroll: true });
+  }
+
+  private choose(e: ActionEvent): void {
+    if (this.result) { e.prevent(); this.close(); return; }
+    // Enter already clicks the focused button by itself.
+    if (e.device === 'pad') this.tiles[this.focused()]?.click();
   }
 
   private pick(id: FruitId): void {
@@ -124,9 +152,13 @@ export class SmoothieOverlay {
     this.tiles.forEach((b, i) => { b.setAttribute('aria-pressed', String(this.picks.includes(FRUITS[i].id))); b.disabled = locked && !this.picks.includes(FRUITS[i].id); });
     this.picked.textContent = this.picks.length ? this.picks.map((id) => fruitById(id).name).join(' and ') : 'Pick two fruits';
     this.blendBtn.disabled = this.picks.length < SMOOTHIE_STATION.fruits;
-    if (this.result) this.hint.textContent = '';
-    else if (this.picks.length < SMOOTHIE_STATION.fruits) this.hint.textContent = `Pick ${SMOOTHIE_STATION.fruits - this.picks.length === 2 ? 'two fruits' : 'one more fruit'}`;
-    else if (!this.level) this.hint.textContent = 'Hold Blend and let go on the line';
+    const fruit = () => prompt('truck.smoothie/fruit', { key: '', read: true }), blend = () => prompt('truck.smoothie/blend', { key: '', read: true });
+    if (this.result) this.hint.replaceChildren();
+    else if (this.picks.length < SMOOTHIE_STATION.fruits) {
+      const want = `Pick ${SMOOTHIE_STATION.fruits - this.picks.length === 2 ? 'two fruits' : 'one more fruit'}`;
+      this.hint.replaceChildren(swap([want], [`${want} with `, fruit()]));
+    }
+    else if (!this.level) this.hint.replaceChildren(swap(['Hold Blend and let go on the line'], ['Hold ', blend(), ' and let go on the line']));
   }
 
   private start(): void {
@@ -148,7 +180,7 @@ export class SmoothieOverlay {
     }
     this.result = stop;
     this.hooks.blended(this.picks[0], this.picks[1], stop);
-    if (stop === 'perfect') audio.perfect(); else audio.pour(1);
+    if (stop === 'perfect') { audio.perfect(); rumble('perfect'); } else audio.pour(1);
     audio.clink();
     this.banner.replaceChildren(h('b', {}, stop === 'perfect' ? 'Right on the line' : 'Jug full'),
       h('span', {}, `Every paid plate goes out with a smoothie and a $${SMOOTHIE_STATION.tip.min} to $${SMOOTHIE_STATION.tip.max} tip`));
@@ -163,6 +195,8 @@ export class SmoothieOverlay {
   update(dt: number): void {
     if (!this.shown) return;
     this.t += dt;
+    // A pad has no pointer, so one fruit is always highlighted while there is one to pick.
+    if (device.now === 'pad' && !this.level && !this.holding && !this.result && this.focused() < 0) this.walk(0, 0);
     if (this.holding) {
       this.level = blendStep(this.level, dt);
       if (this.level >= 1) this.stop();

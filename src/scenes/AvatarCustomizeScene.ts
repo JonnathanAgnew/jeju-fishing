@@ -16,7 +16,10 @@ import { avatarId, ensureAvatar, makeAvatar, playAvatar } from '../ui/avatarArt'
 import { harborBackdrop, windowFrame } from '../ui/gearPreview';
 import { frostBehind, light, Shimmer, uiFont, vignette, warmCard } from '../ui/screens/shine';
 import { asHud } from '../ui/hud';
-import { button, glassPanel, goTo, onKey, text, type Button } from '../ui/widgets';
+import { device, onAction, setSteps, type ActionEvent } from '../ui/actions';
+import { padSpots } from '../ui/dom/padHints';
+import { onPrompts, promptWord } from '../ui/dom/prompts';
+import { button, glassPanel, goTo, text, type Button } from '../ui/widgets';
 
 const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
 
@@ -45,6 +48,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
   private preexisting = new Set<string>();
   private backdrop: BackdropHandle<PierState, PierSet> | null = null;
   private shimmer: Shimmer | null = null;
+  private signs!: ReturnType<typeof padSpots>;
 
   constructor() { super('AvatarCustomize'); }
 
@@ -89,11 +93,14 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     // Bottom bar.
     button(this, STAGE.x, 244, 72, 18, 'Randomize', () => this.randomize(), { variant: 'glass' });
     if (!newGame) button(this, STAGE.x + 80, 244, 72, 18, 'Back', () => this.cancel(), { variant: 'glass' });
-    text(this, PANEL.x + 4, 248, 'Arrows change, 1-3 switch tabs', { color: GLASS.white });
+    const hint = text(this, PANEL.x + 4, 248, '', { color: GLASS.white });
     button(this, PANEL.x + PANEL.w - 104, 244, 104, 18, newGame ? 'Set sail' : 'Save look', () => this.confirm(), { variant: 'primary' });
 
-    onKey(this, (e) => this.key(e));
+    this.signs = padSpots(this, 'nautical');
+    setSteps(this, () => (this.input.enabled ? 'avatar.look' : null));
+    onAction(this, (e) => { if (e.down) this.act(e); });
     this.children.list.forEach((o) => uiFont(o, o.name === 'title'));
+    onPrompts(this, () => hint.setText(device.now === 'pad' ? 'The D-pad changes your look' : `Arrows change, ${promptWord('avatar.look/tab')} switch tabs`));
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D,
@@ -196,6 +203,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     else if (this.tab === 'hair') this.buildHair();
     else this.buildOutfit();
     uiFont(this.content);
+    this.showSigns();
   }
 
   private randomize(): void {
@@ -217,26 +225,38 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     goTo(this, this.data0.returnTo ?? 'Title', this.data0.returnData);
   }
 
-  private key(e: KeyboardEvent): void {
+  /** The gamepad's buttons, on the corners of what they press. */
+  private showSigns(): void {
+    this.signs.show([
+      ['avatar.look/tabPrev', CX - 1, PANEL.y + 6], ['avatar.look/tabNext', CX + 2 * 70 + 65, PANEL.y + 6],
+      ['avatar.look/random', STAGE.x + 1, 246], ['avatar.look/done', PANEL.x + PANEL.w - 103, 246],
+      ...(this.data0.newGame ? [] : [['avatar.look/back', STAGE.x + 81, 246] as const]),
+      ...(this.tab === 'outfit' ? [['avatar.look/bottom', PANEL.x + PANEL.w - 8, PANEL.y + 34 + 134] as const] : []),
+    ] as Parameters<typeof this.signs.show>[0]);
+  }
+
+  private act(e: ActionEvent): void {
+    // Held arrow keys take one step each, as a tap does.
+    if (e.repeat && e.device === 'keys') return;
     const cycle = (v: number, n: number, d: number) => (v + d + n) % n;
-    const k = e.key;
-    if (k === '1' || k === '2' || k === '3') { audio.click(); this.setTab(TABS[Number(k) - 1].id); return; }
-    if (k === 'Tab') {
-      e.preventDefault();
+    if (e.id === 'tab') { audio.click(); this.setTab(TABS[e.index % TABS.length].id); return; }
+    if (e.id === 'tabNext' || e.id === 'tabPrev') {
+      e.prevent();
       audio.click();
       const i = TABS.findIndex((t) => t.id === this.tab);
-      this.setTab(TABS[cycle(i, TABS.length, e.shiftKey ? -1 : 1)].id);
+      this.setTab(TABS[cycle(i, TABS.length, e.id === 'tabPrev' || e.shift ? -1 : 1)].id);
       return;
     }
-    if (k === 'Enter') { this.confirm(); return; }
-    if (k === 'Escape' && !this.data0.newGame) { this.cancel(); return; }
-    if (k === 'r' || k === 'R') { audio.click(); this.randomize(); return; }
-    const dx = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0;
-    const dy = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
-    if (!dx && !dy) return;
-    e.preventDefault();
-    audio.click();
+    if (e.id === 'done') { this.confirm(); return; }
+    if (e.id === 'back') { if (!this.data0.newGame) this.cancel(); return; }
+    if (e.id === 'random') { audio.click(); this.randomize(); return; }
     const a = this.edit;
+    if (e.id === 'bottom') { if (this.tab === 'outfit') { audio.click(); this.set({ bottom: cycle(a.bottom, CLOTH_COLORS.length, 1) }); } return; }
+    const dx = e.id === 'right' ? 1 : e.id === 'left' ? -1 : 0;
+    const dy = e.id === 'down' ? 1 : e.id === 'up' ? -1 : 0;
+    if (!dx && !dy) return;
+    e.prevent();
+    audio.click();
     if (this.tab === 'body') {
       if (dx) this.set({ body: a.body === 'male' ? 'female' : 'male' });
       else this.set({ skin: cycle(a.skin, SKIN_TONES.length, dy) });

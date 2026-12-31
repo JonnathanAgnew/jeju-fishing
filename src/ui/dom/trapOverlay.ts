@@ -8,6 +8,7 @@ import { SHRIMP } from '../../config/truckData';
 import type { Loot } from '../../systems/TrapHaul';
 import { money } from '../widgets';
 import { critterImage } from '../traps/critters';
+import { badgedButton, sayIn, type Words } from './pierPad';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './trapOverlay.css';
 
@@ -33,7 +34,7 @@ export class TrapOverlay {
   private layer: HTMLElement;
   private hud: HTMLElement;
   private potEl: HTMLElement;
-  private leaveBtn: HTMLButtonElement;
+  private leaveBtn: ReturnType<typeof badgedButton>;
   private gauge: HTMLElement;
   private needle: HTMLElement;
   private fill: HTMLElement;
@@ -48,7 +49,8 @@ export class TrapOverlay {
   constructor(private scene: Phaser.Scene, private hooks: TrapUiHooks) {
     this.layer = mountSceneUi(scene, 'nautical', 'trap-ui');
     this.potEl = h('span', { class: 'glass glass-pill tr-pot' });
-    this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'tr-leave' });
+    const leave = glassButton('Back to the harbor', hooks.onLeave, { class: 'tr-leave' });
+    this.leaveBtn = badgedButton(leave, 'pots.haul/leave', 'right');
 
     this.needle = h('span', { class: 'tr-needle' });
     this.fill = h('span', { class: 'tr-fill' });
@@ -72,7 +74,7 @@ export class TrapOverlay {
     });
     this.msg = h('p', { class: 'glass tr-msg', 'aria-live': 'polite' });
     this.hud = h('div', { class: 'tr-hud' },
-      h('div', { class: 'tr-top' }, this.potEl, this.leaveBtn),
+      h('div', { class: 'tr-top' }, this.potEl, leave),
       this.gauge,
       h('div', { class: 'tr-bottom' },
         h('div', { class: 'glass tr-haul', 'aria-label': 'Haul so far' }, ...chips, this.cashEl),
@@ -90,7 +92,7 @@ export class TrapOverlay {
   }
 
   setPot(i: number, total: number): void { this.potEl.textContent = total > 1 ? `Pot ${i + 1} of ${total}` : 'Your pot'; }
-  setStarted(): void { this.leaveBtn.textContent = 'Stop here'; }
+  setStarted(): void { this.leaveBtn.say('Stop here'); }
 
   tension(v: number, state: 'slack' | 'sweet' | 'high' | 'danger' | 'idle', swell: boolean): void {
     const y = Math.round(v * 200) / 200;
@@ -109,10 +111,11 @@ export class TrapOverlay {
     }
   }
 
-  message(text: string, tone: MessageTone = 'hint'): void {
+  /** `pad` is the same hint for a gamepad. */
+  message(text: string, tone: MessageTone = 'hint', pad?: Words): void {
     if (text === this.last.msg) return;
     this.last.msg = text;
-    this.msg.textContent = text;
+    sayIn(this.msg, text, pad);
     this.msg.dataset.tone = tone;
     this.msg.classList.toggle('is-off', !text);
   }

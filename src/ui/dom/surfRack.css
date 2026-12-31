@@ -18,15 +18,15 @@
 }
 .surf-rack-ui .srk-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6em; }
 .surf-rack-ui .srk-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
-.surf-rack-ui .srk-close { font-size: 0.86em; padding: 0.5em 1.1em; }
+.surf-rack-ui .srk-close { font-size: max(0.86em, var(--tiny)); padding: 0.5em 1.1em; }
 
 /* One rack across the sheet; each place's details sit right under its board. */
 .surf-rack-ui .srk-stage { height: 15em; display: flex; justify-content: center; overflow: hidden; }
 .surf-rack-ui .srk-stage canvas { flex: none; display: block; image-rendering: pixelated; filter: drop-shadow(0 0.4em 0.7em rgba(var(--shadow-tint), 0.5)); }
 .surf-rack-ui .srk-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; padding: 0.7em 0.4em 0; }
 .surf-rack-ui .srk-place { display: flex; flex-direction: column; align-items: center; gap: 0.32em; min-width: 0; text-align: center; }
-.surf-rack-ui .srk-place p { margin: 0; font-size: 0.88em; }
-.surf-rack-ui .srk-place .srk-soft { font-size: 0.82em; color: var(--glass-text-soft); }
+.surf-rack-ui .srk-place p { margin: 0; font-size: max(0.88em, var(--tiny)); }
+.surf-rack-ui .srk-place .srk-soft { font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); }
 
 .surf-rack-ui .srk-name, .surf-rack-ui .srk-input, .surf-rack-ui .srk-place h3 {
   font: 600 1.12em/1.2 'Fredoka', system-ui, sans-serif; color: var(--glass-text);
@@ -51,15 +51,15 @@
 }
 .surf-rack-ui .srk-name:focus-visible, .surf-rack-ui .srk-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.surf-rack-ui .srk-colors { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; min-height: 2.35em; font-size: 0.84em; }
+.surf-rack-ui .srk-colors { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.15em; min-height: 2.35em; font-size: max(0.84em, var(--tiny)); }
 .surf-rack-ui .srk-color { display: inline-flex; align-items: center; gap: 0.45em; white-space: nowrap; }
 .surf-rack-ui .srk-color i { width: 0.85em; height: 0.85em; border-radius: 0.25em; border: 1px solid rgba(255, 255, 255, 0.45); }
 
-.surf-rack-ui .srk-act { margin-top: auto; font-size: 0.88em; min-width: 9em; text-align: center; padding: 0.5em 1.2em; line-height: 1.25; }
+.surf-rack-ui .srk-act { margin-top: auto; font-size: max(0.88em, var(--tiny)); min-width: 9em; text-align: center; padding: 0.5em 1.2em; line-height: 1.25; }
 .surf-rack-ui .srk-shown {
   font-weight: 800; border-radius: 999px; border: 1px solid rgba(255, 246, 220, 0.7); outline: none;
   color: var(--accent-ink); background: linear-gradient(180deg, #ffe3a2, #f0c060);
 }
-.surf-rack-ui .srk-note { margin: 0.8em 0 0; text-align: center; font-size: 0.82em; color: var(--glass-text-soft); }
+.surf-rack-ui .srk-note { margin: 0.8em 0 0; text-align: center; font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); }
 
 @media (prefers-reduced-motion: reduce) { .surf-rack-ui .srk-sheet { animation: none; } }

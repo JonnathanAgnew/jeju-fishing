@@ -15,7 +15,7 @@
 .shop-ui .pier-pill {
   flex: none;
   display: inline-flex; align-items: center; gap: 0.35em;
-  font-size: max(0.72em, 8.5px); font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
+  font-size: max(0.72em, var(--tiny)); font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
   padding: 0.42em 0.8em; border-radius: 999px;
   text-shadow: none;
 }
@@ -51,7 +51,7 @@
 }
 .shop-ui .pier-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6em; }
 .shop-ui .pier-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
-.shop-ui .pier-close { font-size: 0.86em; padding: 0.5em 1.1em; }
+.shop-ui .pier-close { font-size: max(0.86em, var(--tiny)); padding: 0.5em 1.1em; }
 .shop-ui .pier-list { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.8em; }
 .shop-ui .pier-row {
   display: flex; align-items: flex-start; justify-content: space-between; gap: 0.9em;
@@ -60,18 +60,18 @@
 .shop-ui .pier-row__main { flex: 1 1 auto; min-width: 0; }
 .shop-ui .pier-row__top { display: flex; align-items: center; gap: 0.7em; }
 .shop-ui .pier-row h3 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.15em; white-space: nowrap; }
-.shop-ui .pier-row p { margin: 0.25em 0 0; font-size: 0.86em; color: var(--glass-text-soft); }
-.shop-ui .pier-go { flex: none; font-size: 0.86em; padding: 0.55em 1.1em; }
+.shop-ui .pier-row p { margin: 0.25em 0 0; font-size: max(0.86em, var(--tiny)); color: var(--glass-text-soft); }
+.shop-ui .pier-go { flex: none; font-size: max(0.86em, var(--tiny)); padding: 0.55em 1.1em; }
 .shop-ui .pier-row--locked { opacity: 0.62; }
 /* Crab & shrimp pots: one narrow column */
 .shop-ui .pier-sheet--pots { width: 30em; }
 .shop-ui .pier-sheet--pots .pier-list { display: flex; flex-direction: column; gap: 0.8em; }
-.shop-ui .pier-sheet--pots p { margin: 0; font-size: 0.9em; color: var(--glass-text-soft); }
+.shop-ui .pier-sheet--pots p { margin: 0; font-size: max(0.9em, var(--tiny)); color: var(--glass-text-soft); }
 .shop-ui .pier-sheet--pots .pier-note { color: var(--brass-2); font-weight: 600; }
 .shop-ui .pier-haul { font-size: 1em; }
 .shop-ui .pier-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em 0.9em; }
-.shop-ui .pier-tools .g-switch { width: auto; gap: 0.7em; font-size: 0.86em; padding: 0.2em; }
-.shop-ui .pier-buy { font-size: 0.84em; padding: 0.5em 1.1em; }
+.shop-ui .pier-tools .g-switch { width: auto; gap: 0.7em; font-size: max(0.86em, var(--tiny)); padding: 0.2em; }
+.shop-ui .pier-buy { font-size: max(0.84em, var(--tiny)); padding: 0.5em 1.1em; }
 .shop-ui .pier-buy:disabled { cursor: default; transform: none; filter: none; color: var(--glass-text-soft); background: rgba(255, 255, 255, 0.06); }
 .shop-ui .pier-pots { display: inline-flex; gap: 0.3em; }
 .shop-ui .pier-pots i { width: 1em; height: 0.75em; border-radius: 0.2em; border: 1px solid rgba(255, 220, 160, 0.45); }

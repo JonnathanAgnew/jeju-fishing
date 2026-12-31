@@ -13,11 +13,12 @@ import { loadPenFont, onPenFont } from '../ui/dom/penFont';
 import { glassButton, mountSceneUi } from '../ui/dom/UiOverlay';
 import { beatSound, playSceneSound } from '../ui/story/sceneSound';
 import { StoryStage } from '../ui/story/storyStage';
-import { goTo, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { prompt } from '../ui/dom/prompts';
+import { goTo } from '../ui/widgets';
 import '../ui/dom/cutscene.css';
 
 const STORY_3D = backdropModule<StoryState>(() => import('../render3d/screens/story').then((m) => m.StorySet));
-const SKIP_KEYS: ReadonlySet<string> = new Set(['Space', 'Enter', 'NumpadEnter', 'Escape']);
 
 /** `over` is the paused scene a replay runs on top of. */
 export interface CutsceneData { id: CutsceneId; over?: string }
@@ -62,8 +63,9 @@ export class CutsceneScene extends Phaser.Scene {
     }
 
     const layer = mountSceneUi(this, 'nautical', 'story-ui');
-    layer.append(glassButton('Skip', () => this.press(), { class: 'story-skip' }));
-    onKey(this, (e) => { if (SKIP_KEYS.has(e.code)) { e.preventDefault(); this.press(); } });
+    layer.append(glassButton(['Skip', prompt('cutscene.play/skip', { key: '' })], () => this.press(), { class: 'story-skip' }));
+    setSteps(this, () => (this.leaving ? null : 'cutscene.play'));
+    onAction(this, (e) => { if (e.down) { e.prevent(); this.press(); } });
     this.show();
   }
 

@@ -66,19 +66,38 @@ const idleBlob = {
   message: "Canvas encoded with toBlob(). ROOT CAUSE: the browser runs it when it is idle, which takes seconds on a busy computer, so Photo Mode's Done waits and then gives up on the album. FIX: use toPng() from src/ui/photo/picture.ts.",
 };
 
+const rawPads = {
+  selector: "MemberExpression[property.name='getGamepads']",
+  message: 'Gamepads read outside GamepadInput. ROOT CAUSE: only its dead zones, trigger thresholds and tap-or-hold timing keep a resting stick or a fluttering trigger from pressing things. FIX: bind the button in src/config/controlsData.ts and hear it with onAction(), or read a stick with padStick(), from src/ui/actions.ts.',
+};
+const rawKeys = {
+  selector: "MemberExpression[property.name='code'], ObjectPattern > Property[key.name='code'], CallExpression[callee.property.name=/^addKeys?$/]",
+  message: 'A key read directly. ROOT CAUSE: whatever it does has no gamepad button, prompt or line in the Controls guide, and it still fires under open sheets. FIX: add an action to src/config/controlsData.ts and hear it with onAction() from src/ui/actions.ts.',
+};
+const rawKbd = {
+  selector: "CallExpression[callee.name=/^(h|el)$/][arguments.0.value='kbd'], CallExpression[callee.property.name='createElement'][arguments.0.value='kbd']",
+  message: "A hand-made <kbd>. ROOT CAUSE: it keeps showing a key to a player holding a gamepad, and nobody notices when the binding changes. FIX: prompt('step/action') from src/ui/dom/prompts.ts.",
+};
+
 const only = (files, ...rules) => ({ files, rules: { 'no-restricted-syntax': ['error', ...rules.flat(2)] } });
 const everywhere = [camera, patience, flatTint, idleBlob];
+const controls = [rawPads, rawKeys, rawKbd];
 
 export default [
   { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },
   // Later entries replace earlier ones for the same file, so each lists everything that applies to it.
-  only(['src/**/*.ts'], photos, storage, three, set3d, secretSets, sceneStart, deadClick, everywhere),
-  only(['src/scenes/{Voyage,Cove}Scene.ts'], photos, storage, three, set3d, sceneStart, deadClick, everywhere),
-  only(['src/render3d/**/*.ts', 'src/demo/**/*.ts'], photos, storage, everywhere),
-  only(['src/render3d/{backdrop,graphicsMode}.ts'], photos, storage, three, everywhere),
-  only(['src/state/PhotoStore.ts'], storage, three, set3d, sceneStart, everywhere),
-  only(['src/state/SaveSystem.ts'], photos, three, set3d, sceneStart, everywhere),
-  only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], photos, storage, three, set3d, everywhere),
-  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/sushi/**/*.ts', 'src/scenes/SushiScene.ts', 'src/ui/cooking/guestSpotlight.ts'], photos, storage, three, set3d, sceneStart, deadClick, deadTint, everywhere),
+  only(['src/**/*.ts'], photos, storage, three, set3d, secretSets, sceneStart, deadClick, everywhere, controls),
+  only(['src/scenes/{Voyage,Cove}Scene.ts'], photos, storage, three, set3d, sceneStart, deadClick, everywhere, controls),
+  only(['src/render3d/**/*.ts'], photos, storage, everywhere, controls),
+  // The showcase is a page of its own, with none of the game's controls.
+  only(['src/demo/**/*.ts'], photos, storage, everywhere, rawPads, rawKbd),
+  only(['src/render3d/{backdrop,graphicsMode}.ts'], photos, storage, three, everywhere, controls),
+  only(['src/state/PhotoStore.ts'], storage, three, set3d, sceneStart, everywhere, controls),
+  only(['src/state/SaveSystem.ts'], photos, three, set3d, sceneStart, everywhere, controls),
+  only(['src/ui/widgets.ts', 'src/scenes/BootScene.ts'], photos, storage, three, set3d, everywhere, controls),
+  only(['src/ui/truck/**/*.ts', 'src/scenes/FoodTruckScene.ts', 'src/ui/sushi/**/*.ts', 'src/scenes/SushiScene.ts', 'src/ui/cooking/guestSpotlight.ts'], photos, storage, three, set3d, sceneStart, deadClick, deadTint, everywhere, controls),
+  only(['src/systems/GamepadInput.ts'], photos, storage, three, set3d, sceneStart, everywhere, rawKeys, rawKbd),
+  only(['src/ui/actions.ts'], photos, storage, three, set3d, sceneStart, everywhere, rawPads, rawKbd),
+  only(['src/ui/dom/prompts.ts'], photos, storage, three, set3d, sceneStart, deadClick, everywhere, rawPads, rawKeys),
   only(['tests/**/*.ts'], skipped),
 ];

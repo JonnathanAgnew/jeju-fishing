@@ -24,7 +24,8 @@ import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
 import { asHud } from '../ui/hud';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
-import { glassPanel, goTo, money, onKey, onKeyUp, text } from '../ui/widgets';
+import { glassPanel, goTo, money, text } from '../ui/widgets';
+import { onAction, rumble, setSteps, type ActionEvent } from '../ui/actions';
 import { fillJug, jugFull, jugLevel, newJug, type Jug } from '../ui/cooking/juicerStand';
 import { BOARD, BREAD_RACK, GUEST_FEET_Y, SEAT_X, SMOOTHIE_AT, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import { COLD_RAIL, TruckArt } from '../ui/truck/truckArt';
@@ -70,7 +71,7 @@ export class FoodTruckScene extends Phaser.Scene {
   private bakeCard: BakeCard | null = null;
   private sash: WindowSash | null = null;
   /** What is holding the bake's button down. */
-  private heldBy: 'key' | 'pointer' | null = null;
+  private heldBy: 'button' | 'pointer' | null = null;
   /** When the last frame was drawn, in ms: a press between frames counts from here. */
   private frameAt = 0;
   /** Seconds the finished batch has been on show. */
@@ -150,6 +151,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
+    setSteps(this, () => (this.finished ? null : !this.lit ? 'night.closed' : this.blender?.open ? 'truck.smoothie' : this.serving ? 'truck.window' : 'truck.bake'));
     ensureBreadTextures(this);
     this.puffs = new Puffs(this);
     this.art = this.scenery(() => new TruckArt(this));
@@ -277,26 +279,47 @@ export class FoodTruckScene extends Phaser.Scene {
       popTip: (tip, key) => this.popTip(this.tipX, tip, key, 107),
     });
 
-    onKey(this, (e) => {
-      if (this.regulars?.reading) { this.regulars.key(e.code); return; }
-      if (this.blender?.open) { this.blender.key(e.code, true); return; }
-      if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
-      if (this.pause?.paused || this.ending) return;
-      switch (e.code) {
-        case 'Space': this.pressBake(e.timeStamp, 'key'); break;
-        case 'KeyQ': this.nextDish(); break;
-        case 'KeyF': this.fillSelected(); break;
-        case 'Enter': this.serve(); break;
-        case 'KeyS': this.openStation(); break;
-        case 'KeyN': this.regulars!.key(e.code); break;
-        case 'ArrowLeft': this.cycle(-1); break;
-        case 'ArrowRight': this.cycle(1); break;
-      }
-    });
-    onKeyUp(this, (e) => {
-      if (this.blender?.open) this.blender.key(e.code, false);
-      else if (e.code === 'Space') this.letGo('key');
-    });
+    onAction(this, (e) => this.act(e));
+  }
+
+  private act(e: ActionEvent): void {
+    if (this.blender?.open) { this.blender.act(e); return; }
+    if (e.id === 'bake' && !e.down) { this.letGo('button'); return; }
+    if (!e.down) return;
+    if (e.id === 'pause') { this.pause?.toggle(); return; }
+    if (e.id === 'closeUp') { this.finish(); return; }
+    if (this.ending) return;
+    switch (e.id) {
+      case 'bake': this.pressBake(e.stamp, 'button'); break;
+      case 'quickBake': if (quickBakeOffered(state)) this.quickBake(); break;
+      case 'nextDish': this.nextDish(); break;
+      case 'fill': this.fillSelected(); break;
+      case 'sauce': this.sauce(this.next(SAUCES, 'sauce')); break;
+      case 'garnish': this.garnish(this.next(GARNISHES, 'garnish')); break;
+      case 'serve': this.serve(); break;
+      case 'smoothies': this.openStation(); break;
+      case 'guestPrev': this.step(-1, e); break;
+      case 'guestNext': this.step(1, e); break;
+    }
+  }
+
+  /** The one after what is on the picked roll now, around and around. */
+  private next(all: readonly string[], what: 'sauce' | 'garnish'): number {
+    const seat = this.seat();
+    return (all.indexOf((seat >= 0 && this.night.boards[seat][what]) || '') + 1) % all.length;
+  }
+
+  /** Arrow keys go from guest to guest and leave a platter's dishes to Q. The D-pad has no such button, so it stops at each dish. */
+  private step(dir: 1 | -1, e: ActionEvent): void {
+    if (e.device === 'keys') { this.cycle(dir); return; }
+    if (this.busy()) return;
+    const stops = this.night.seats.flatMap((g, seat) => (!g ? [] : g.platter ? g.platter.dishes.flatMap((d, dish) => (d.acc === null ? [{ seat, dish }] : [])) : [{ seat, dish: 0 }]));
+    const at = stops.findIndex((s) => s.seat === this.selected && s.dish === (this.night.seats[s.seat]!.platter?.current ?? 0));
+    if (!stops.length || (stops.length === 1 && at === 0)) return;
+    const to = stops[at < 0 ? 0 : (at + dir + stops.length) % stops.length];
+    audio.click();
+    this.selected = to.seat;
+    this.night.pickDish(to.seat, to.dish);
   }
 
   // ---------- the Batch Bake ----------
@@ -322,17 +345,17 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   /** The one button. `stamp` is the event's own time, so a press between frames is graded for when it happened. */
-  private pressBake(stamp: number, by: 'key' | 'pointer'): void {
+  private pressBake(stamp: number, by: 'button' | 'pointer'): void {
     const { bake } = this.night;
     if (!bake || this.night.open || this.finished || this.pause?.paused) return;
     this.heldBy = by;
     const { step, marker } = bake;
     const grade = bake.press(Phaser.Math.Clamp((stamp - this.frameAt) / 1000, 0, MAX_DT));
     this.bakeView!.pressed(step, marker, grade, bake);
-    if (grade === 'perfect') this.seatSprites.forEach((s, i) => this.hop(s, i * 70));
+    if (grade === 'perfect') { rumble('perfect'); this.seatSprites.forEach((s, i) => this.hop(s, i * 70)); }
   }
 
-  private letGo(by: 'key' | 'pointer'): void {
+  private letGo(by: 'button' | 'pointer'): void {
     if (this.heldBy !== by) return;
     this.heldBy = null;
     this.night.bake?.release();
@@ -625,6 +648,7 @@ export class FoodTruckScene extends Phaser.Scene {
   /** "Perfect!" stamp slams onto the screen with a coin burst from the guest. */
   private perfectStamp(x: number, y: number): void {
     audio.perfect();
+    rumble('perfect');
     this.coinFx.explode(16, x, y);
     // `scale: 3` is the font size, so the slam tweens object scale 2 -> 1.
     const stamp = asHud(this.add.container(240, 86).setDepth(45));

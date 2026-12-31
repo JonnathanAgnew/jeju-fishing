@@ -10,12 +10,15 @@ import { trendingTonight } from '../../systems/Gazette';
 import type { Award } from '../../systems/JournalSystem';
 import { arrivalLine, rankAward, rankName, rankOf, wallOf, type Visit } from '../../systems/Regulars';
 import { RegularBubble, WallNews, WallReader, type WallCard } from '../dom/regularsUi';
+import { onAction } from '../actions';
+import { prompt } from '../dom/prompts';
 import { mountSceneUi } from '../dom/UiOverlay';
 import { besideBubble, type Seat } from './bubbleSpot';
 import { keepsakeCanvas, polaroidCanvas, portraitCanvas, regularTexture } from './regularArt';
 import { WALL_AT, wallItemAt, wallTexture, type WallPlace } from './wallArt';
 
 const WALL_DEPTH: Record<WallPlace, number> = { grill: -10, truck: 4.5, sushi: 4.5 };
+const WALL_STEP = { grill: 'grill.cook', truck: 'truck.window', sushi: 'sushi.counter' } as const;
 /** A second flat tip waits this long, so the first can be read. */
 const TIP_GAP_MS = 1250;
 /** Ha-neul's tune: string pitches in Hz, one note a beat, 0 for a rest. */
@@ -74,9 +77,10 @@ export class RegularNight {
     const layer = mountSceneUi(scene, 'ember', 'regulars-ui');
     this.bubble = new RegularBubble(layer);
     this.news = new WallNews(layer, place);
-    this.reader = new WallReader(layer, host);
+    this.reader = new WallReader(scene, layer, host);
     const { x, y, w, h } = WALL_AT[place];
     scene.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', (_: Phaser.Input.Pointer, atX: number, atY: number) => this.read(atX, atY));
+    onAction(scene, (e) => { if (e.id === 'wall' && e.down) this.read(); });
     scene.events.once('shutdown', () => { this.bubble.hide(); this.news.hide(); });
   }
 
@@ -89,15 +93,6 @@ export class RegularNight {
     const items = wallOf(state);
     audio.click();
     this.reader.show(items.map(cardFor), x === undefined || y === undefined ? 0 : wallItemAt(this.place, items, x, y));
-  }
-
-  /** Takes a KeyboardEvent.code. True when the kitchen should ignore it. */
-  key(code: string): boolean {
-    if (!this.reading) { if (code === 'KeyN') this.read(); return code === 'KeyN'; }
-    // The scene's onKey() stops Space, so a focused button is pressed here.
-    if (code === 'Space') (document.activeElement as HTMLElement | null)?.click();
-    else this.reader.key(code);
-    return true;
   }
 
   private say(seat: number, id: RegularId, text: string, ms?: number): void {
@@ -125,7 +120,7 @@ export class RegularNight {
     if (visit.hung.length) {
       this.wall.refresh();
       this.host.hung();
-      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => this.news.show('Something new hangs on your wall. Press N to read it.'));
+      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => this.news.show('Something new hangs on your wall. Press ', prompt(`${WALL_STEP[this.place]}/wall`, { read: true }), ' to read it.'));
     }
     return rankAward(visit);
   }

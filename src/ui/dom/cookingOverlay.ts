@@ -15,6 +15,7 @@ import { onUiScale } from '../uiScale';
 import type { TicketLight } from '../../systems/TicketLink';
 import { platterChips } from './platterChips';
 import type { PlatterChip } from '../festival/festivalNight';
+import { prompt, swap } from './prompts';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -44,8 +45,10 @@ export interface TicketView {
   toppingIdx: number;
   seasonColor: string;
   toppingColor: string;
-  /** Footer line, e.g. "Click to start grilling". Never shows exact progress while the lid is closed. */
+  /** The footer while the fish cooks. It never shows exact progress under a closed lid. The other states write their own. */
   status: string;
+  /** The ticket the gamepad's buttons act on. */
+  picked: boolean;
   state: 'waiting' | 'cooking' | 'ready';
   light: TicketLight;
   /** A festival platter's dishes, or null for a single order. */
@@ -56,6 +59,13 @@ export interface TopView { night: number; rating: number; earned: string; fishLe
 
 const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 export { hexCss };
+
+/** What to do next, for the hands the player is using. On a pad only the picked ticket names a button. */
+function footer(t: TicketView): Node | string {
+  if (t.state === 'cooking') return t.status;
+  if (t.state === 'ready') return swap(['Ready · double-click to serve'], t.picked ? ['Ready · ', prompt('grill.cook/serve', { key: '', read: true }), ' to serve'] : ['Ready to serve']);
+  return swap(['Click to start grilling'], t.picked ? [prompt('grill.cook/start', { key: '', read: true }), ' to start grilling'] : ['Waiting for their fish']);
+}
 
 function svgIcon(paths: string[], fill = false): SVGSVGElement {
   const ns = 'http://www.w3.org/2000/svg';
@@ -158,8 +168,10 @@ export class CookingOverlay {
     this.juiceName = h('span', { class: 'cook-unit' });
     this.juicePill = h('div', { class: 'glass glass-pill cook-stat cook-juice', title: 'Fresh juice goes out with every plate you serve', hidden: true },
       this.juiceIcon, h('span', { class: 'cook-num' }, `+$${JUICE_TIP.min}-${JUICE_TIP.max}`), this.juiceName);
-    this.closeBtn = glassButton('Close up', () => this.on.closeUp(), { class: 'cook-close' });
-    this.setClose = textSlot(this.closeBtn);
+    const words = [h('span'), h('span')], [setKeys, setPad] = words.map(textSlot);
+    this.closeBtn = glassButton(swap([words[0]], [words[1], prompt('grill.cook/closeUp', { key: '' })]), () => this.on.closeUp(), { class: 'cook-close' });
+    this.setClose = (s) => { setKeys(s); setPad(s); };
+    this.setClose('Close up');
     const pauseBtn = glassButton(pauseIcon(), () => this.on.pause(), { variant: 'icon', class: 'cook-pause', ariaLabel: 'Pause (Esc or P)' });
     const top = h('div', { class: 'cook-top' },
       h('div', { class: 'cook-top__group' },
@@ -200,7 +212,7 @@ export class CookingOverlay {
     const temp = h('span', { class: 'cook-temp__v' });
     this.setTemp = textSlot(temp);
     this.lidBtn = glassButton('', () => this.on.toggleLid(), { class: 'cook-lid' });
-    this.serveBtn = glassButton([h('span', {}, 'Serve'), h('kbd', {}, 'Enter')], () => this.on.serve(), { variant: 'primary', class: 'cook-serve' });
+    this.serveBtn = glassButton([h('span', {}, 'Serve'), prompt('grill.cook/serve')], () => this.on.serve(), { variant: 'primary', class: 'cook-serve' });
     this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
     const panel = h('div', { class: 'glass cook-heat' },
       this.gauge,
@@ -210,30 +222,32 @@ export class CookingOverlay {
       this.toast);
 
     // ---------- bottom-right: seasoning + topping trays ----------
-    const row = (label: string, labels: readonly string[], colors: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
+    const row = (label: string, button: 'season' | 'topping', labels: readonly string[], colors: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
       const pills = labels.map((l, i) => {
         const b = glassButton([h('span', { class: 'cook-swatch', style: `--sw:${colors[i]}` }), h('span', {}, l)], () => fn(i), { class: 'cook-chip' });
         b.setAttribute('aria-pressed', 'false');
         into.push(b);
         return b;
       });
-      return h('div', { class: 'cook-tray__row', role: 'group', 'aria-label': label }, h('span', { class: 'cook-tray__label' }, label), ...pills);
+      return h('div', { class: 'cook-tray__row', role: 'group', 'aria-label': label }, h('span', { class: 'cook-tray__label' }, label, prompt(`grill.cook/${button}`, { key: '' })), ...pills);
     };
     // v0.6: only on nights that start with abalone or uni in the pantry.
     let reefRow: HTMLElement | null = null;
     if (reefIcons) {
       const count = (kind: 'abalone' | 'uni') => h('span', { class: 'cook-reef__n', 'data-kind': kind },
         h('img', { src: reefIcons[kind], alt: '', draggable: 'false' }), h('b', {}, '0'), ` ${kind}`);
-      this.garnishBtn = glassButton([h('span', { class: 'cook-reef__switch', 'aria-hidden': 'true' }), h('span', {}, `Luxury Reef Garnish (+${Math.round(REEF_GARNISH_TIP * 100)}%)`), h('kbd', {}, 'G')],
+      this.garnishBtn = glassButton([h('span', { class: 'cook-reef__switch', 'aria-hidden': 'true' }), h('span', {}, `Luxury Reef Garnish (+${Math.round(REEF_GARNISH_TIP * 100)}%)`), prompt('grill.cook/garnish')],
         () => this.on.garnish(), { class: 'cook-chip cook-reef__toggle' });
       this.garnishBtn.setAttribute('aria-pressed', 'false');
       reefRow = h('div', { class: 'cook-tray__row cook-reef' }, h('span', { class: 'cook-tray__label' }, 'Extra'), this.garnishBtn, count('abalone'), count('uni'));
     }
     const tray = h('div', { class: 'glass cook-tray' },
-      row('Seasoning', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
-      row('Topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
+      row('Seasoning', 'season', SEASON_LABELS, seasonColors, this.seasonBtns, (i) => this.on.season(i)),
+      row('Topping', 'topping', TOPPING_LABELS, toppingColors, this.toppingBtns, (i) => this.on.topping(i)),
       reefRow,
-      h('div', { class: 'cook-tray__hint' }, 'Double-click a fish to serve · ', h('b', {}, 'F'), ' or click flips at the gold ring · fan the coals for +25°C'));
+      h('div', { class: 'cook-tray__hint' }, swap(
+        ['Double-click a fish to serve · ', prompt('grill.cook/flip', { class: 'cook-key', read: true }), ' or click flips at the gold ring · fan the coals for +25°C'],
+        [prompt('grill.cook/flip', { key: '', read: true }), ' flips at the gold ring · ', prompt('grill.cook/fan', { key: '', read: true }), ' fans the coals for +25°C'])));
 
     // v0.8: label on the squeezing stand's front. The stand itself is a Phaser zone.
     if (juicer) this.standBtn = glassButton('', () => this.on.juicer(), { class: 'cook-stand' });
@@ -253,8 +267,11 @@ export class CookingOverlay {
 
   setCloseLabel(s: string): void { this.setClose(s); }
 
-  /** v0.5: while the trophy cutting board is up, the HUD dims and stops taking clicks. */
-  setPrepping(on: boolean): void { this.layer.classList.toggle('is-prepping', on); }
+  /** While the cutting board or the juicer is up, the HUD dims, takes no clicks and keeps Tab and Enter off its buttons. */
+  setPrepping(on: boolean): void {
+    this.layer.classList.toggle('is-prepping', on);
+    for (const el of this.layer.children) el.toggleAttribute('inert', on);
+  }
   setCloseEnabled(on: boolean): void { this.closeBtn.disabled = !on; }
 
   setTicket(i: number, t: TicketView | null): void {
@@ -265,6 +282,7 @@ export class CookingOverlay {
     if (!t) { el.root.hidden = true; el.paper.replaceChildren(); return; }
     el.root.hidden = false;
     el.root.classList.toggle('is-lit', t.light === 'lit');
+    el.root.classList.toggle('is-up', t.light === 'lit' && t.state !== 'waiting');
     el.root.classList.toggle('is-dim', t.light === 'dim');
     el.root.setAttribute('aria-label', `${t.guest} wants ${t.fish}, ${t.doneness}, ${SEASON_LABELS[t.seasonIdx]}, ${TOPPING_LABELS[t.toppingIdx]}`);
     const extra = (color: string, label: string) => h('span', { class: 'cook-ticket__pill' }, h('span', { class: 'cook-swatch', style: `--sw:${color}` }), label);
@@ -279,7 +297,7 @@ export class CookingOverlay {
         t.craving ? h('span', { class: 'cook-ticket__crave', title: 'Taste of the Day pays double' }, `T${t.tier} ×2`) : h('span', { class: 'cook-ticket__tier' }, `T${t.tier}`)),
       h('div', { class: 'cook-ticket__fish' }, t.fish),
       wants,
-      h('div', { class: `cook-ticket__status is-${t.state}` }, t.status));
+      h('div', { class: `cook-ticket__status is-${t.state}` }, footer(t)));
     fitPills(wants);
   }
 
@@ -295,7 +313,7 @@ export class CookingOverlay {
     }
     if (lidClosed !== this.lastLid) {
       this.lastLid = lidClosed;
-      this.lidBtn.replaceChildren(lidClosed ? lidOpenIcon() : lidClosedIcon(), h('span', {}, lidClosed ? 'Open Lid' : 'Close Lid'), h('kbd', {}, 'Space'));
+      this.lidBtn.replaceChildren(lidClosed ? lidOpenIcon() : lidClosedIcon(), h('span', {}, lidClosed ? 'Open Lid' : 'Close Lid'), prompt('grill.cook/lid'));
       this.lidBtn.setAttribute('aria-pressed', String(lidClosed));
       this.lidBtn.classList.toggle('is-closed', lidClosed);
     }
@@ -320,7 +338,7 @@ export class CookingOverlay {
     this.juicePill.hidden = !flowing;
     if (flowing) { this.juiceIcon.src = flowing.icon; this.juiceName.textContent = flowing.name.toLowerCase(); }
     this.standBtn!.hidden = !!flowing;
-    this.standBtn!.replaceChildren(h('span', {}, done ? `Squeeze juice ${done}/${SQUEEZE.fruits}` : 'Squeeze juice'), h('kbd', {}, 'J'));
+    this.standBtn!.replaceChildren(h('span', {}, done ? `Squeeze juice ${done}/${SQUEEZE.fruits}` : 'Squeeze juice'), prompt('grill.cook/juicer'));
   }
 
   /** Luxury Reef Garnish switch and what is left in the pantry. */

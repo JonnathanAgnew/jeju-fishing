@@ -2,6 +2,7 @@
 // the arrow keys or pointing at the sand to move; Space or a click to hit as the ring closes, holding toward the near or
 // far court to aim. Rules: systems/Volleyball.ts and VolleyballCup.ts. Tuning: config/volleyballData.ts.
 import Phaser from 'phaser';
+import { PAD } from '../config/controlsData';
 import { GAME_WIDTH } from '../config/gameConfig';
 import { BALLS, COURT, ROUND_NAMES, type TeamDef } from '../config/volleyballData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
@@ -15,11 +16,13 @@ import { BallView } from '../ui/volleyball/ballArt';
 import { VolleyBeach } from '../ui/volleyball/beach';
 import { NET_X, toWorld, upTo } from '../ui/volleyball/court';
 import { Players } from '../ui/volleyball/players';
-import { goTo, onKey, onKeyUp } from '../ui/widgets';
+import { onAction, rumble, setSteps } from '../ui/actions';
+import { guardCard, LeaveCard, padCap } from '../ui/dom/pierPad';
+import { Steering } from '../ui/steering';
+import { goTo } from '../ui/widgets';
 
 const BEACH_3D = backdropModule<void>(() => import('../render3d/screens/volley').then((m) => m.VolleySet));
 const CARD_AFTER = 1.5; // seconds between the last point and the match card
-const LEFT = ['KeyA', 'ArrowLeft'], RIGHT = ['KeyD', 'ArrowRight'];
 
 type Phase = 'menu' | 'play' | 'done' | 'result';
 
@@ -40,7 +43,8 @@ export class VolleyballScene extends Phaser.Scene {
   private card: ResultCard | null = null;
   private leaving = false;
   private still = false;
-  private keys = new Set<string>();
+  private steering!: Steering;
+  private leaveCard!: LeaveCard;
   /** Where the mouse or a finger points, in pixels from the net. Keys put it away until it moves again. */
   private point: number | null = null;
 
@@ -48,7 +52,7 @@ export class VolleyballScene extends Phaser.Scene {
 
   create(): void {
     this.input.enabled = true;
-    this.t = 0; this.go = 0; this.leaving = false; this.keys.clear(); this.point = null;
+    this.t = 0; this.go = 0; this.leaving = false; this.steering = new Steering(this); this.leaveCard = new LeaveCard(this); this.point = null;
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.cameras.main.fadeIn(300, 255, 214, 190);
     audio.setAmbient('day');
@@ -99,7 +103,7 @@ export class VolleyballScene extends Phaser.Scene {
     this.setPhase('play');
     this.ui.start(team, mode, mode === 'cup' ? ROUND_NAMES[bracketToday(state)?.won ?? 0] : null);
     this.showScore();
-    this.ui.message('Press Space or click to serve');
+    this.ui.message('Press Space or click to serve', 'hint', ['Press', padCap('volley.play/hit'), 'to serve']);
   }
 
   private pickBall(i: number): void {
@@ -171,6 +175,13 @@ export class VolleyballScene extends Phaser.Scene {
     this.menu();
   }
 
+  private askLeave(): void {
+    audio.click();
+    const text = !this.begun ? 'The match has not started, so nothing is lost.'
+      : { paid: "It counts as losing today's match.", cup: 'This match starts over when you come back.', friendly: 'It is only a friendly, so nothing is lost.' }[this.mode];
+    this.leaveCard.ask({ title: 'Leave the match?', text, stay: 'Keep playing', leave: 'Leave match' }, () => this.leave());
+  }
+
   private exit(): void {
     if (this.leaving) return;
     this.leaving = true;
@@ -191,24 +202,21 @@ export class VolleyballScene extends Phaser.Scene {
       // A finger moves and hits with the same touch, so one that can't hit yet only moves.
       if (e.pointerType === 'mouse' || this.match.phase === 'serve' || this.match.inTime) this.press();
     };
-    const release = () => { this.keys.clear(); this.point = null; };
+    const release = () => { this.steering.clear(); this.point = null; };
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerdown', down);
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', release);
     window.addEventListener('pagehide', pageHide);
-    onKey(this, (e) => {
-      if (e.code === 'Escape') { this.leave(); return; }
-      if (e.code === 'Space') { if (this.ui.cardOpen) { if (this.u > 0.35) this.ui.pressMain(); } else { e.preventDefault(); if (!e.repeat) this.press(); } return; }
-      if (![...LEFT, ...RIGHT].includes(e.code) || this.ui.cardOpen) return;
-      e.preventDefault();
-      this.keys.add(e.code);
-      this.point = null;
-    });
-    onKeyUp(this, (e) => {
-      this.keys.delete(e.code);
-      if (e.code === 'Space' && this.phase === 'play') e.preventDefault(); // the press was handled; don't also click a focused button
+    setSteps(this, () => (this.leaving ? null : this.ui.cardOpen ? 'pier.card' : 'volley.play'));
+    guardCard(this, () => this.ui.cardOpen && this.u <= PAD.cardGuardSec);
+    onAction(this, (e) => {
+      if (this.steering.hear(e)) { if (e.down) { e.prevent(); this.point = null; } return; }
+      if (!e.down) { if (e.id === 'hit' && this.phase === 'play') e.prevent(); return; } // the press was handled; don't also click a focused button
+      if (e.id === 'hit') this.press();
+      else if (e.id === 'main') this.ui.pressMain();
+      else if (e.id === 'leave') { if (e.device === 'pad' && this.phase === 'play') this.askLeave(); else this.leave(); }
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('pointermove', move);
@@ -221,10 +229,10 @@ export class VolleyballScene extends Phaser.Scene {
     });
   }
 
-  private get dir(): -1 | 0 | 1 { return (Number(RIGHT.some((k) => this.keys.has(k))) - Number(LEFT.some((k) => this.keys.has(k)))) as -1 | 0 | 1; }
-  /** Toward the far court or the near one: the held key, or which part of their half you point at. */
+  /** Toward the far court or the near one: the held key or stick, or which part of their half you point at. */
   private get aim(): Aim {
-    if (this.dir) return this.dir > 0 ? 'far' : 'near';
+    const { x } = this.steering.push;
+    if (Math.abs(x) >= PAD.aimTilt) return x > 0 ? 'far' : 'near';
     if (this.point === null || this.point < COURT.walk.near) return null;
     return this.point > (COURT.land.near + COURT.land.far) / 2 ? 'far' : 'near';
   }
@@ -244,13 +252,15 @@ export class VolleyballScene extends Phaser.Scene {
   // ------------------------------------------------------------------ loop
 
   update(_t: number, ms: number): void {
-    if (!this.match || !this.ui || !this.players) return;
+    if (!this.match || !this.ui || !this.players || this.leaveCard.open) return;
     const dt = Math.min(ms / 1000, 0.05);
     this.t += dt;
     this.u += dt;
     if (this.phase === 'play') {
-      this.match.steer(this.dir);
-      if (!this.dir) this.match.walkTo(this.point);
+      const { x } = this.steering.push;
+      if (x) this.point = null;
+      this.match.steer(x);
+      if (!x) this.match.walkTo(this.point);
       this.tell(this.match.update(dt));
     } else if (this.phase === 'done' && this.u > CARD_AFTER) this.result();
     this.beach.update(this.t, dt);
@@ -274,7 +284,7 @@ export class VolleyballScene extends Phaser.Scene {
     audio.thump(e.shot === 'spike' ? 1 : 0.5);
     if (e.who === 'you' && e.shot !== 'serve') {
       this.ui.pop(toWorld(e.x), upTo(e.up) - 14, e.grade);
-      if (e.grade === 'perfect') audio.perfect();
+      if (e.grade === 'perfect') { audio.perfect(); rumble('perfect'); }
     }
     const next = this.match.ball?.next;
     this.ui.message(next?.who === 'you' ? { dig: 'Yours! Get to the shadow', set: 'Set it up for Nico', spike: 'Spike it! Hold near or far to aim', serve: '' }[next.shot]

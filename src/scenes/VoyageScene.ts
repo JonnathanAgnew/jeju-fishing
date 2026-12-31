@@ -19,7 +19,8 @@ import { addHiResTexture } from '../ui/hires';
 import { PauseMenu } from '../ui/PauseMenu';
 import { light } from '../ui/screens/shine';
 import { drawCat, idle } from '../ui/shop/catStyle';
-import { goTo, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { goTo } from '../ui/widgets';
 
 const CROSSING_3D = backdropModule<CrossingState>(() => import('../render3d/Extras3D').then((m) => m.CrossingSet));
 
@@ -70,7 +71,8 @@ export class VoyageScene extends Phaser.Scene {
     // Pausing works as everywhere else, without a button sitting in the picture.
     this.pause = new PauseMenu(this, () => !this.leaving, document.createElement('div'));
     this.skip = new SkipHint(this, () => !this.pause.paused && !this.leaving);
-    onKey(this, (e) => { if (e.code === 'Escape' || e.code === 'KeyP') this.pause.toggle(); });
+    setSteps(this, () => (this.leaving ? null : 'far.crossing'));
+    onAction(this, (e) => { if (e.id === 'pause' && e.down) this.pause.toggle(); });
     this.show(voyageAt(0));
   }
 

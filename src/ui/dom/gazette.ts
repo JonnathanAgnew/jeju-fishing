@@ -1,6 +1,7 @@
 // The Jeju Harbor Gazette: the folded paper that opens each morning over the fishing HUD's scrim. It prints what it is
-// handed; the scene handles Space.
+// handed; the scene handles its key and button.
 import { glassButton, h } from './UiOverlay';
+import { prompt } from './prompts';
 import './gazette.css';
 
 export interface GazetteView {
@@ -48,7 +49,7 @@ export function gazetteCard(v: GazetteView, onGo: () => void): HTMLElement {
   const [left, right] = v.trending
     ? [[forecast, taste], [trending, regular, news]]
     : [[forecast, regular], [taste, news]];
-  const go = glassButton(['Go fishing', h('kbd', { class: 'gz-key', 'aria-hidden': 'true' }, 'Space')], onGo, { variant: 'primary', class: 'gz-go' });
+  const go = glassButton(['Go fishing', prompt('fishing.paper/go', { class: 'gz-key' })], onGo, { variant: 'primary', class: 'gz-go' });
   requestAnimationFrame(() => go.focus({ preventScroll: true }));
 
   return h('div', { class: 'gazette', role: 'dialog', 'aria-label': `Jeju Harbor Gazette, day ${v.day}` },

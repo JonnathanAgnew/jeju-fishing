@@ -1,6 +1,6 @@
 /* A festival platter's dishes, at the end of a ticket's top line. Sized by the ticket's own type. */
-/* The dishes narrow before the guest's name is cut. */
-.platter { display: inline-flex; flex: 0 1000 auto; min-width: min-content; gap: 0.15em; margin-left: auto; }
+/* The dishes narrow before the guest's name does. Even a hundredth of a pixel off the name would cut it with an ellipsis. */
+.platter { display: inline-flex; flex: 0 1000000 auto; min-width: min-content; gap: 0.15em; margin-left: auto; }
 .platter__dish {
   position: relative; display: inline-flex; align-items: center; justify-content: center;
   flex: 0 1 2.9em; min-width: 1.2em; height: 1.65em; padding: 0.1em; font: inherit; cursor: pointer;

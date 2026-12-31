@@ -60,6 +60,10 @@ export const BRUSHES: { id: BrushId; name: string; r: number }[] = [
 ];
 /** Specks per second while the can is held down, and how much paint one speck adds to its pixel. */
 export const SPRAY = { rate: 950, load: 0.45 };
+/** The brush moved by keys or the left stick, in world px per second. `ease` above 1 makes a small push of the stick finer. */
+export const HAND = { keys: 120, stick: 190, ease: 1.6 };
+/** How much of the chosen opacity the lightest pull of the trigger lays down. */
+export const LIGHT_PULL = 0.25;
 export const OPACITIES = [25, 50, 75, 100] as const;
 export const UNDO_STEPS = 24;
 

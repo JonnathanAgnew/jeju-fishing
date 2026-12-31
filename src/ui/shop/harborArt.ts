@@ -768,8 +768,11 @@ export interface HarborDock {
   syncBoards(): void;
   /** Whether a world point is on the old box at the end of the dock (2D only: the 3D set has its own). */
   boxAt(x: number, y: number): boolean;
+  boxRect: Rect;
   rattleBox(): void;
 }
+
+const BOX_RECT: Rect = { x: OLD_BOX_AT.x - 1, y: OLD_BOX_AT.y - OLD_BOX_PX.h / SPRITE_DENSITY - 1, w: OLD_BOX_PX.w / SPRITE_DENSITY + 2, h: OLD_BOX_PX.h / SPRITE_DENSITY + 3 };
 
 /** Another hour for the dock, brought by a screen that has one. `house` paints behind the pier, over the water, in dock pixels. */
 export interface DockEvening { sky: string[]; sea: string[]; warm: string; house(ctx: CanvasRenderingContext2D): void }
@@ -943,7 +946,8 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
     },
     perkCat() { cats.perk(); draw(); },
     syncBoards,
-    boxAt: (x, y) => x >= OLD_BOX_AT.x - 1 && x <= OLD_BOX_AT.x + OLD_BOX_PX.w / SPRITE_DENSITY + 1 && y <= OLD_BOX_AT.y + 2 && y >= OLD_BOX_AT.y - OLD_BOX_PX.h / SPRITE_DENSITY - 1,
+    boxRect: BOX_RECT,
+    boxAt: (x, y) => x >= BOX_RECT.x && x <= BOX_RECT.x + BOX_RECT.w && y >= BOX_RECT.y && y <= BOX_RECT.y + BOX_RECT.h,
     rattleBox() { shake = OLD_BOX.rattleSec; },
   };
 }

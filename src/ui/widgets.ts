@@ -227,13 +227,6 @@ export function stars(scene: Phaser.Scene, x: number, y: number, r: number,
   return c;
 }
 
-/** Key-up listener paired with onKey, removed when the scene shuts down. */
-export function onKeyUp(scene: Phaser.Scene, fn: (e: KeyboardEvent) => void): void {
-  const h = (e: KeyboardEvent) => { if (scene.sys.isActive()) fn(e); };
-  window.addEventListener('keyup', h);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('keyup', h));
-}
-
 /**
  * Keep a container fixed on screen in a scrolling scene. Phaser's input hit test misplaces
  * children of a scrollFactor-0 container once the camera scrolls, so instead the container stays
@@ -281,15 +274,4 @@ export function goTo(scene: Phaser.Scene, key: string, data?: object): void {
 export function stopOverlays(scene: Phaser.Scene): void {
   const mgr = scene.scene;
   for (const key of ['Cutscene', 'FishJournal']) if (scene.scene.key !== key && (mgr.isActive(key) || mgr.isPaused(key))) mgr.stop(key);
-}
-
-/** One DOM keydown listener per scene (non-repeating), removed when the scene shuts down. */
-export function onKey(scene: Phaser.Scene, fn: (e: KeyboardEvent) => void): void {
-  const h = (e: KeyboardEvent) => {
-    if (e.repeat || !scene.sys.isActive()) return;
-    if (e.code === 'Space') e.preventDefault();
-    fn(e);
-  };
-  window.addEventListener('keydown', h);
-  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('keydown', h));
 }

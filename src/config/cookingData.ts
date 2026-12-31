@@ -101,4 +101,5 @@ export const FAN = {
 export const PREP = {
   minTier: 4 as FishTier, // Tier 4-5 trophies get filleted first; Tier 1-3 go straight on the grill
   cuts: 3, // dotted knife lines to slice
+  knifeSpeed: 170, // world px per second with the stick or arrow keys, at full tilt
 };

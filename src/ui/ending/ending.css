@@ -88,7 +88,7 @@
 .cove-ui .cove-act { position: absolute; left: 50%; bottom: 1.1em; transform: translateX(-50%); }
 .cove-ui .cove-act:hover { transform: translateX(-50%) translateY(-1px); }
 .cove-ui .cove-act kbd {
-  font: inherit; font-size: 0.82em; line-height: 1; padding: 0.26em 0.5em;
+  font: inherit; font-size: max(0.82em, var(--tiny)); line-height: 1; padding: 0.26em 0.5em;
   border-radius: 0.4em; background: rgba(238, 252, 255, 0.16); color: var(--glass-text-soft);
 }
 .cove-ui .cove-line {
@@ -96,6 +96,8 @@
   padding: 0.35em 0.9em; border-radius: 0.4em;
   color: #fffaf0; background: rgba(20, 28, 40, 0.6); white-space: nowrap;
 }
+
+.cove-ui .cove-line .swap { justify-items: center; }
 
 .cove-photo {
   position: absolute;

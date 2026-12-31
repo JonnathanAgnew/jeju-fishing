@@ -31,6 +31,7 @@ import { festivalDress, type FestivalDress } from '../ui/festival/state';
 import { NightOverlay, type ReceiptRow } from '../ui/screens/nightOverlay';
 import { lanternString, light, Shimmer, vignette } from '../ui/screens/shine';
 import { drawCatPose } from '../ui/shop/harborArt';
+import { padStick, setSteps } from '../ui/actions';
 import { goTo, money } from '../ui/widgets';
 
 const NIGHT_3D = backdropModule<ShoreState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.ShoreSet));
@@ -39,6 +40,7 @@ export class NightSummaryScene extends Phaser.Scene {
   private ticks: ((dt: number) => void)[] = [];
   /** The festival's last fireworks, over either set. Null on an ordinary night. */
   private fireworks: FireworksView | null = null;
+  private ui!: NightOverlay;
 
   constructor() { super('NightSummary'); }
 
@@ -81,7 +83,8 @@ export class NightSummaryScene extends Phaser.Scene {
     const delta = res.newRating - prev, flat = Math.abs(delta) < 0.05;
     const waved = state.regularTonight?.served === false ? state.regularTonight : null;
     const total = res.earnings + state.ledger.milestoneBounties.reduce((a, b) => a + b.cash, 0);
-    const ui = new NightOverlay(this, {
+    setSteps(this, () => (this.input.enabled ? 'night.receipt' : null));
+    const ui = this.ui = new NightOverlay(this, {
       title: `Night ${night} receipt`, rows: this.receiptRows(), jar: money(state.money),
       tonight: res.stars, overall: res.newRating,
       delta: { tone: flat ? 'flat' : delta > 0 ? 'up' : 'down', text: flat ? `Holding at ${prev.toFixed(1)}` : `${delta > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(delta).toFixed(1)} from ${prev.toFixed(1)}` },
@@ -101,6 +104,7 @@ export class NightSummaryScene extends Phaser.Scene {
     const dt = Math.min(dms, 100) / 1000;
     for (const f of this.ticks) f(dt);
     this.fireworks?.update(dt);
+    this.ui.scroll(padStick(this, 'R').y * dt);
   }
 
   /** 2D Lite: the moonlit beach after closing, lanterns still lit, you and the cat by the last coals. */

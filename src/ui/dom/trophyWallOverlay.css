@@ -36,13 +36,13 @@
 .trophy-ui .trophy-plate p { margin: 0.1em 0 0; display: flex; justify-content: center; gap: 1.2em; font-weight: 700; }
 .trophy-ui .trophy-plate.is-bare { margin-top: 0.2em; color: var(--glass-text); border-color: transparent; background: none; box-shadow: none; }
 .trophy-ui .trophy-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6em; margin-top: 0.9em; }
-.trophy-ui .trophy-mini { display: flex; flex-direction: column; font: inherit; font-size: 0.8em; line-height: 1.25; padding: 0.45em; border: 0.12em solid transparent; border-radius: 0.6em; background: rgba(255, 236, 200, 0.08); color: var(--glass-text); cursor: pointer; }
+.trophy-ui .trophy-mini { display: flex; flex-direction: column; font: inherit; font-size: max(0.8em, var(--tiny)); line-height: 1.25; padding: 0.45em; border: 0.12em solid transparent; border-radius: 0.6em; background: rgba(255, 236, 200, 0.08); color: var(--glass-text); cursor: pointer; }
 .trophy-ui .trophy-mini b { margin-top: 0.4em; }
 .trophy-ui .trophy-mini span { color: var(--glass-text-soft); }
 .trophy-ui .trophy-mini:hover { background: rgba(255, 236, 200, 0.16); }
 .trophy-ui .trophy-mini[aria-pressed='true'] { border-color: #f6cf52; }
 .trophy-ui .trophy-mini:focus-visible { outline: 2px solid #f6cf52; outline-offset: 2px; }
-.trophy-ui .trophy-close { align-self: center; margin-top: 0.8em; font-size: 0.9em; padding: 0.45em 1.1em; }
-.trophy-ui kbd { margin-left: 0.5em; font: inherit; font-size: 0.8em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.3em; border: 1px solid currentColor; opacity: 0.7; }
+.trophy-ui .trophy-close { align-self: center; margin-top: 0.8em; font-size: max(0.9em, var(--tiny)); padding: 0.45em 1.1em; }
+.trophy-ui kbd { margin-left: 0.5em; font: inherit; font-size: max(0.8em, var(--tiny)); font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.3em; border: 1px solid currentColor; opacity: 0.7; }
 @keyframes trophy-up { from { opacity: 0; transform: translateY(0.5em); } }
 @media (prefers-reduced-motion: reduce) { .trophy-ui * { animation: none !important; } }

@@ -11,7 +11,10 @@ import Phaser from 'phaser';
 import { LEGENDARY, MINIGAME, fightStats, speciesById, type FightStats, type FishTier } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS } from '../config/gameConfig';
 import type { RodDef } from '../config/upgradeData';
+import { device } from '../ui/actions';
+import { promptWord } from '../ui/dom/prompts';
 import { asHud } from '../ui/hud';
+import { padTexture } from '../ui/padTexture';
 import { glassPanel, glassPill, text } from '../ui/widgets';
 import { stepNeedle, type Needle } from './FightNeedle';
 import { audio } from './AudioManager';
@@ -26,8 +29,8 @@ interface TugBubble { offset: number; age: number; done: null | 'popped' | 'miss
 interface Ripple { x: number; y: number; age: number; color: number; max: number; width?: number; life?: number; }
 interface Drop { x: number; y: number; vx: number; vy: number; age: number; color?: number; size?: number; }
 
-/** pointerX: screen X of the mouse when it is steering (null while the keyboard has control). */
-export interface CatchInput { left: boolean; right: boolean; pointerX: number | null; }
+/** pointerX: screen X of the mouse when it is steering (null while the keyboard or gamepad has control). stick: -1 to 1. */
+export interface CatchInput { left: boolean; right: boolean; pointerX: number | null; stick?: number; }
 
 export class CatchMinigame {
   progress = MINIGAME.startProgress;
@@ -64,6 +67,9 @@ export class CatchMinigame {
   private readonly callout: Phaser.GameObjects.Text;
   private calloutT = 0;
   private readonly prompt: Phaser.GameObjects.Text; // "POP" inside a live bubble's core
+  private readonly hint: Phaser.GameObjects.Text;
+  /** The pad's button, beside a live bubble. */
+  private readonly button: Phaser.GameObjects.Image;
   private lastBanner: Phaser.GameObjects.Text | null = null;
   private flashT = 0; // s left on the Perfect flash over the panel
   /** Popped bubbles this fight, by grade (read by the scene for juice / stats). */
@@ -118,14 +124,13 @@ export class CatchMinigame {
     glassPill(bg, chipX, 4, chipW, 11, { tone: 'deep', shadow: false });
     const chip = text(scene, chipX + chipW / 2, 9.5, sp.isLegendary ? 'Legendary' : `Tier ${sp.tier}`, { color: GLASS.white, origin: [0.5, 0.5], shadow: false });
     this.status = text(scene, panelW - 10, 4, '', { origin: [1, 0], bold: true, shadow: false });
-    const hint = text(scene, panelW / 2, 59, this.legendary
-      ? 'Diving: dodge the red, pop bubbles · Tired: reel it in!'
-      : 'Mouse or A/D to stay in the green · Space / click pops tug bubbles', { color: GLASS.inkSoft, origin: [0.5, 0.5], shadow: false });
+    this.hint = text(scene, panelW / 2, 59, this.hintWords(), { color: GLASS.inkSoft, origin: [0.5, 0.5], shadow: false });
     const lineLbl = text(scene, this.barX, 41, 'Line strength', { color: GLASS.inkSoft, shadow: false });
     const reelLbl = text(scene, this.barX + bw, 41, 'Reeled to surface', { color: GLASS.inkSoft, origin: [1, 0], shadow: false });
     this.callout = text(scene, panelW / 2, 4, '', { origin: [0.5, 0], bold: true, shadow: false }).setAlpha(0);
     this.prompt = text(scene, 0, 0, 'POP', { color: 0x4a2a06, origin: [0.5, 0.5], bold: true, shadow: false, scale: 0.85 }).setAlpha(0);
-    this.root.add([bg, this.g, this.fx, name, chip, this.status, hint, lineLbl, reelLbl, this.callout, this.prompt]);
+    this.button = scene.add.image(0, 0, padTexture(scene, 'A')).setAlpha(0);
+    this.root.add([bg, this.g, this.fx, name, chip, this.status, this.hint, lineLbl, reelLbl, this.callout, this.prompt, this.button]);
     if (this.legendary) {
       // Stamina strip directly above the catch bar, on its own dark-glass plate.
       const lbg = scene.add.graphics();
@@ -137,6 +142,12 @@ export class CatchMinigame {
       this.root.addAt([lbg, this.lg, lbl, this.phaseText], 0);
       this.phaseT = 0;
     }
+  }
+
+  private hintWords(): string {
+    if (this.legendary) return 'Diving: dodge the red, pop bubbles · Tired: reel it in!';
+    return device.now === 'pad' ? `${promptWord('fishing.fight/stick')} to stay in the green · ${promptWord('fishing.fight/tug')} pops tug bubbles`
+      : 'Mouse or A/D to stay in the green · Space / click pops tug bubbles';
   }
 
   /** Seconds since the bite (for the logbook's fastest catch). */
@@ -183,7 +194,7 @@ export class CatchMinigame {
     this.zoneJitter = Phaser.Math.Linear(this.zoneJitter, this.zoneJitterTarget, Math.min(1, dt * 25));
 
     const target = input.pointerX === null ? null : (input.pointerX - this.root.x) / this.root.scaleX - this.barX;
-    stepNeedle(this.needle, { left: input.left, right: input.right, target }, dt, this.rod.fightSpeed, this.turbDir * shake * MINIGAME.shakeNeedleKick);
+    stepNeedle(this.needle, { left: input.left, right: input.right, target, stick: input.stick }, dt, this.rod.fightSpeed, this.turbDir * shake * MINIGAME.shakeNeedleKick);
 
     this.inZone = Math.abs(this.needle.x - this.zoneCenter()) <= this.zoneW / 2;
     const bursting = this.burst > 0;
@@ -570,6 +581,7 @@ export class CatchMinigame {
     if (r <= 0) return;
     // The prompt clears once the ring reaches the core, so the Perfect moment reads cleanly.
     if (r > B.coreR) this.prompt.setPosition(cx, cy).setAlpha(a);
+    if (device.now === 'pad') this.showButton(cx, cy, a);
     // High-contrast contracting ring: dark outline, glowing color band, white hot inner edge.
     const near = r <= B.coreR ? 0x5ee8a6 : r <= B.middleR ? 0xffcd5a : r <= B.outerR ? c.ring : 0xffffff;
     g.lineStyle(6, near, 0.22 * a).strokeCircle(cx, cy, r);
@@ -578,12 +590,19 @@ export class CatchMinigame {
     g.lineStyle(1, 0xffffff, 0.9 * a).strokeCircle(cx, cy, Math.max(0.5, r - 1.25));
   }
 
+  /** The button that pops the bubble, just outside the approach ring and always 16 whole px. */
+  private showButton(cx: number, cy: number, a: number): void {
+    const s = this.root.scaleX, away = MINIGAME.bubble.startR + 10 / s, right = this.root.x + (cx + away) * s + 9 <= GAME_WIDTH;
+    this.button.setTexture(padTexture(this.scene, 'A')).setScale(1 / s).setPosition(cx + (right ? away : -away), cy).setAlpha(a);
+  }
+
   /** Bubbles, ripples and spray. x is the bar's left edge this frame, including the visual shake. */
   private drawBubble(x: number): void {
     const B = MINIGAME.bubble;
     const g = this.fx;
     g.clear();
     this.prompt.setAlpha(0);
+    this.button.setAlpha(0);
     const b = this.bubble;
     if (b) {
       const p = this.bubbleAt(x + this.zoneCenter() + b.offset);
@@ -679,6 +698,8 @@ export class CatchMinigame {
     }
     this.drawBubble(x);
     this.drawLegend();
+    const words = this.hintWords();
+    if (this.hint.text !== words) this.hint.setText(words);
   }
 
   /** UI Scale: resize the panel around its bottom-center anchor. */
