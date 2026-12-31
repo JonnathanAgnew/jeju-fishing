@@ -24,7 +24,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
 import { harborChecks } from './smoke/harbor.mjs';
-import { fisherFooter, footersInPlace } from './smoke/footers.mjs';
+import { fadesOver, fisherFooter, footersInPlace } from './smoke/footers.mjs';
 import { endDayAsks, endDayEarly, guideReadable, guideScrolls, pauseBigEnough, titleAsks } from './smoke/controls.mjs';
 import { receiptFits } from './smoke/receipt.mjs';
 import { saveFileWorks } from './smoke/saves.mjs';
@@ -1235,6 +1235,7 @@ async function regularsJourney({ page, scene, shot, click, url }) {
   check(first.includes('A note from Captain Moon'), `Clicking the cork board opened ${JSON.stringify(first)}, expected Captain Moon's note.`);
   await page.keyboard.press('n');
   await page.waitForTimeout(250);
+  await fadesOver(page);
   await shot('regular-note');
   await page.keyboard.press('Escape');
   // The board has two rows of two: Moon's note and Sora's, then Sora's Polaroid and keepsake.

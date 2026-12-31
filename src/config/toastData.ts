@@ -14,8 +14,8 @@ export const LANES: Readonly<Record<string, LanePlan>> = {
   // Its bottom bar keeps a gap open for toasts (.toast-slot), which the lane tries first in every scene. When that's too small there is
   // the header, between the name and the money, which is lower at Mini. The picture won't do: the cat walks about in it, and he can be clicked.
   UpgradeShop: { theme: 'boathouse', bands: [band(222, 15, 196, 20), band(222, 11.5, 196, 17)] },
-  // Over open water, under the rival's label and the callout for a catch. A second callout can push it on to the next place.
-  Fishing: { theme: 'nautical', bands: [band(240, 132, 220, 30), band(120, 158, 200, 30)] },
+  // The sky between the two boats, then beside the callout for a catch. Both are above the hook, which the camera holds mid-screen.
+  Fishing: { theme: 'nautical', bands: [band(332, 45, 94, 38), band(88, 90, 126, 34)] },
   // The front of the grill, clear of the cooking gauges.
   Cooking: { theme: 'ember', bands: [RIGHT_GAP, LEFT_GAP, band(245, 188, 200, 20)] },
   // The painted truck behind the right gap is a button, so the oven door is next.

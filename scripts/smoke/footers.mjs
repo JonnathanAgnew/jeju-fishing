@@ -45,8 +45,12 @@ function faults() {
   return out;
 }
 
+/** Wait until whatever is fading or sliding in has arrived. Glows that loop forever don't count. */
+export const fadesOver = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity));
+
 /** Checks the open screen or card at all four UI Scales, with keys and with a gamepad, then puts the player's own scale back. `where` names it in the message. */
 export async function footersInPlace(page, where) {
+  await fadesOver(page);
   const was = await page.evaluate(() => document.getElementById('ui-root').style.getPropertyValue('--ui-scale'));
   let own = 1;
   for (let i = 0; i < 4; i++) {

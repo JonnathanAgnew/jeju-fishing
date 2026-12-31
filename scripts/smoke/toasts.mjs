@@ -63,6 +63,32 @@ export async function toastsClear(page, key) {
   }
 }
 
+/** Drop the line, let news in on the way down, and see that no part of it comes near the hook, from the surface to the bottom. */
+async function newsClearOfHook(page) {
+  await page.keyboard.down('Space');
+  const wrong = [];
+  for (const scale of [0, 2, 3, 1]) {
+    wrong.push(...await page.evaluate(([sel, step]) => new Promise((done) => {
+      globalThis.__ui.setScale(step);
+      const s = globalThis.__game.scene.getScene('Fishing'), c = globalThis.__game.canvas.getBoundingClientRect(), k = c.width / 480, found = new Set(), end = performance.now() + 2500;
+      let seen = 0;
+      globalThis.__toasts.laneNote(s, 'Sea fog! Far fish fade out. Fog catches sell for 15% more tonight.', 60000);
+      const look = () => {
+        const el = document.querySelector(sel);
+        if (el && !el.classList.contains('is-waiting')) {
+          const t = el.getBoundingClientRect(), x = c.left + s.hook.x * k, y = c.top + (s.hook.y - s.cameras.main.scrollY) * k, r = 8 * k;
+          seen += 1;
+          if (t.left < x + r && t.right > x - r && t.top < y + r && t.bottom > y - r) found.add(`covers the hook at ${Math.round(s.hook.x)}, ${Math.round(s.hook.y - s.cameras.main.scrollY)} (UI Scale step ${step})`);
+        }
+        if (performance.now() < end) requestAnimationFrame(look); else done(seen ? [...found] : [`never showed at UI Scale step ${step}`]);
+      };
+      look();
+    }), [TOAST, scale]));
+  }
+  await page.keyboard.up('Space');
+  if (wrong.length) throw new Error(`News at sea ${wrong.join(', ')}. ROOT CAUSE: Phaser draws the hook, so the lane can't see it. FIX: keep the Fishing bands in src/config/toastData.ts above the middle of the screen, where the camera holds it.`);
+}
+
 /** Nine fish on a festival night, when the dice below set every table three dishes. */
 const CATCH = ['spanish-mackerel', 'giant-hairtail', 'black-rockfish', 'jeju-mackerel', 'jeju-mackerel', 'spanish-mackerel', 'black-rockfish', 'spanish-mackerel', 'giant-hairtail'];
 /** Go straight to a scene, with `over` on top of the save. */
@@ -104,6 +130,7 @@ export async function toastsJourney({ page, scene, shot, click, url }) {
   });
   await toastClear(page, 'Fishing', 'of news during a catch');
   await page.evaluate(() => document.querySelector('.fh-toast').remove());
+  await newsClearOfHook(page);
 
   for (const [key, day] of [['Cooking', 12], ['FoodTruck', 12], ['Sushi', 20]]) {
     // 0.4 is under PLATTER.threeChance.
