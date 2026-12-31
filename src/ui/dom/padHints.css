@@ -1,8 +1,8 @@
-.pad-badge { position: absolute; left: calc(-9px * var(--k, 1)); top: calc(-9px * var(--k, 1)); z-index: 2; pointer-events: none; }
+.pad-badge { position: absolute; left: 0; top: 0; transform: translate(-60%, -60%); z-index: 2; pointer-events: none; }
 :where(:has(> .pad-badge)) { position: relative; }
 .pad-badge .pad-glyph, .pad-bar .pad-glyph { margin-block: 0; }
 /* On the other corner. */
-.pad-badge--right { left: auto; right: calc(-9px * var(--k, 1)); }
+.pad-badge--right { left: auto; right: 0; transform: translate(60%, -60%); }
 .pad-badge--at { transform: translate(-50%, -50%); }
 
 .pad-bar { position: absolute; display: flex; align-items: center; gap: 1.1em; visibility: hidden; pointer-events: none; white-space: nowrap; font-size: calc(13.5px * var(--k, 1)); font-weight: 700; color: #fff3dc; text-shadow: 0 1px 2px rgba(20, 10, 20, 0.9), 0 0 6px rgba(20, 10, 20, 0.7); }

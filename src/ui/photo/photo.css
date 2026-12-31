@@ -85,7 +85,7 @@
 }
 
 /* On the card, under the picture. */
-.pad-badge.ph-write { left: 1.5%; top: auto; bottom: 3.5%; }
+.pad-badge.ph-write { left: 1.5%; top: auto; bottom: 3.5%; transform: none; }
 
 /* ---------- a full album ---------- */
 .photo-ui:has(> .ph-replace) > :not(.ph-replace) { visibility: hidden; }

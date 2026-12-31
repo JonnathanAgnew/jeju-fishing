@@ -123,6 +123,11 @@
 
 .catlook-ui .cl-note { margin: 0.7em 0 0; font-size: 0.78em; color: var(--glass-text-soft); padding: 0 0.2em; }
 
+/* The panel and its list cut off whatever hangs over their edges, so the pad's signs and ring stay inside. */
+.catlook-ui .cl-tabs > .pad-badge { left: calc(-4px * var(--k, 1)); top: calc(-4px * var(--k, 1)); transform: none; }
+.catlook-ui .cl-tabs > .pad-badge--right { left: auto; right: calc(-4px * var(--k, 1)); }
+.pad-mode #ui-root .cl-body :focus { outline-offset: -3px; }
+
 /* ---------- Expressions ---------- */
 .catlook-ui .cl-faces {
   flex: none;

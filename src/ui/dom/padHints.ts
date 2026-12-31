@@ -33,12 +33,10 @@ export class PadBar {
 /** Badges over things Phaser draws, centered on points of the 480x270 world. Returns their layer. */
 export function padSpots(scene: Phaser.Scene, theme: GlassTheme): { layer: HTMLElement; show(at: readonly [Prompt, number, number][]): void } {
   const layer = mountSceneUi(scene, theme, 'pad-spots');
-  const host = h('div', {});
-  layer.append(host);
   return {
     layer,
     show(at) {
-      host.replaceChildren(...at.map(([p, x, y]) => {
+      layer.replaceChildren(...at.map(([p, x, y]) => {
         const b = padBadge(p, 'pad-badge--at');
         b.style.left = `${(x / 480) * 100}%`; b.style.top = `${(y / 270) * 100}%`;
         return b;

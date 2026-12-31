@@ -91,6 +91,7 @@ export class AlbumPage {
       if (this.large) this.large.photo = photo;
       void this.store.reword(was, photo.caption);
     };
+    const write = () => { words.focus(); words.select(); };
     const save = () => { commit(); void savePng(photo.picture, photo.caption, photoFileName(photo.day, nthOfDay(this.photos, photo))); };
     const usual = () => row.replaceChildren(
       glassButton(['Save as PNG', padBadge('logbook.photo/savePng')], save, { variant: 'primary', ariaLabel: 'Save as PNG' }),
@@ -104,7 +105,6 @@ export class AlbumPage {
     };
     usual();
     const el = h('div', { class: 'album-large', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Photo', tabindex: '-1' }, h('div', { class: 'album-large__photo' }, card.el), row);
-    const write = () => { words.focus(); words.select(); };
     const act = (e: ActionEvent) => {
       if (!e.down) return;
       if (e.id === 'back') this.shut();
