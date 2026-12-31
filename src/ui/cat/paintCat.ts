@@ -5,7 +5,7 @@
 import { BREEDS, COAT_COLORS, EXPRESSIONS, PATTERN_COLORS, PATTERNS, SIZES, type CatCosmetics, type EarStyle, type ExpressionId, type FaceStyle, type PatternId, type TailStyle } from '../../config/catCosmeticsData';
 import { clamp, dot, hash, ink, luma, mix, noise, type Raster, raster, smooth, tone } from '../fish/raster';
 
-export type CatBody = 'sit' | 'walk' | 'nap' | 'stand' | 'bow' | 'arch';
+export type CatBody = 'sit' | 'walk' | 'nap' | 'stand' | 'bow' | 'arch' | 'run' | 'skid' | 'crouch' | 'pounce' | 'belly' | 'loaf' | 'eat';
 export type CatEyes = 'open' | 'half' | 'shut' | 'happy' | 'wide';
 export interface CatView {
   body: CatBody;
@@ -15,7 +15,7 @@ export interface CatView {
   blush: boolean;
   tail: number; // 0..7, one full swish
   breath: number; // 0..2
-  gait: number; // 0..7, one full stride
+  gait: number; // 0..7, one full stride, or one wiggle, chew or kick in the poses that have one
   ear: 0 | 1; // one ear flicked
   reach: boolean; // sitting with a paw out (holding the fishing stick)
   sniff: boolean; // walking pose, nose to the planks
@@ -34,18 +34,22 @@ export interface CatBuild {
   head: number; // head size against the body
   rim?: number; // evening light on the side facing left
   expression?: ExpressionId; // the player's cat only
+  collar?: boolean; // red, with a gold bell
 }
 
-export function buildCat(l: CatCosmetics): CatBuild {
+/** A look that carries the collar with it, for painters that take only a look. */
+export type CollaredLook = CatCosmetics & { collar?: boolean };
+
+export function buildCat(l: CollaredLook, collar = !!l.collar): CatBuild {
   const b = BREEDS[l.breed], size = SIZES[l.size], pat = PATTERN_COLORS[l.patternColor];
   const coat = b.hairless ? mix(COAT_COLORS[l.coat].color, 0xe6b4a4, 0.5) : COAT_COLORS[l.coat].color, black = luma(coat) < 0.26, ptn = PATTERNS[l.pattern].id as PatternId;
   return {
-    key: `${l.breed}.${l.size}.${l.coat}.${l.pattern}.${l.patternColor}.${l.expression}`,
+    key: `${l.breed}.${l.size}.${l.coat}.${l.pattern}.${l.patternColor}.${l.expression}${collar ? '.collar' : ''}`,
     coat, soft: black ? mix(coat, 0xffffff, 0.2) : mix(coat, 0xfff8ec, 0.5), paw: black ? mix(coat, 0xffffff, ptn === 'solid' ? 0.12 : 0.7) : mix(coat, 0xfffaf0, ptn === 'solid' ? 0.4 : 0.72),
     mark: pat.color, mark2: luma(pat.color) < 0.3 ? 0xd8782a : 0x35303c, skin: b.hairless ? 0xe88e92 : 0xf29aa0, iris: b.eye,
     ears: b.ears, tail: b.tail, face: b.face, pattern: ptn, bald: !!b.hairless,
     fluff: b.hairless ? 0 : Math.min(3, b.fluff + size.fluff),
-    scale: size.scale, wide: size.wide * (b.hairless || b.face === 'wedge' ? 0.92 : 1), head: size.head, expression: EXPRESSIONS[l.expression].id,
+    scale: size.scale, wide: size.wide * (b.hairless || b.face === 'wedge' ? 0.92 : 1), head: size.head, expression: EXPRESSIONS[l.expression].id, collar,
   };
 }
 
@@ -89,7 +93,7 @@ const MOODS: Record<Exclude<ExpressionId, 'normal'>, Mood> = {
 };
 
 // ---------- solids ----------
-type PartId = 'body' | 'chest' | 'leg' | 'paw' | 'head' | 'muzzle' | 'tail' | 'ear';
+type PartId = 'body' | 'chest' | 'leg' | 'paw' | 'head' | 'muzzle' | 'tail' | 'ear' | 'collar' | 'bell';
 interface Solid {
   part: PartId; group: number; // a crease is drawn between groups
   /** Height toward the viewer at (x, y), or null outside. Fills `hit`. */
@@ -152,6 +156,12 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
   const sw = Math.sin((v.tail / 8) * Math.PI * 2), sw2 = Math.cos((v.tail / 8) * Math.PI * 2), up = v.breath * 0.35, legK = 0.92 + wide * 0.08;
   const wf = Math.sqrt(wide);
   let head: Head;
+  /** The collar's arc, left to right around the throat. */
+  let neck: number[][] = [];
+  const LIMB = (g: number, z: number, pts: number[][], far = false) => {
+    const [x, y] = pts[pts.length - 1], dim = far ? 1.2 : 0, thickness = [3.6 * legK, 2.6 * legK, 2.05];
+    T('leg', g, z, pts.map(([px, py], i) => [px, py, thickness[Math.min(2, i)]]), { dim }); B('paw', g, x + 0.9, y + 0.2, z + 1.4, 2.8, 1.8, { dim });
+  };
 
   if (v.body === 'sit') {
     const w = wide;
@@ -172,6 +182,54 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
     B('leg', 4, 5, -3.2, 5, 5.4, 3.2); B('paw', 4, 16.4 * wf, -1.7, 7.4, 3.2, 1.9); B('paw', 6, 11.4 * wf, -1.5, 9.5, 3, 1.7);
     T('tail', 5, 8.5, [[-15.6 * w, -5, 2.3 * thick], [-14.6 * w, -2.6, 2.3 * thick], [-8, -2 - (thick - 1), 2.2 * thick], [-1, -2.2 - (thick - 1), 2 * thick], [4 + sw * 0.8, -2.8 - (thick - 1) - Math.max(0, sw) * 1.2, 1.5 * thick]], { fur: tuft });
     head = { x: 11.5 * wf, y: -8.2 - up * 0.3, z: 10, r: c.head * 0.94, turn: 0.4, tilt: 0.1 };
+  } else if (v.body === 'loaf') {
+    const w = 0.35 + wide * 0.65, h = 8.4 * (0.6 + wide * 0.4) + up * 0.8;
+    T('tail', 5, 7, [[12.4 * w, -5, 2.4 * thick], [13 * w, -2.4 - (thick - 1), 2.3 * thick], [7, -2.2 - (thick - 1), 2.1 * thick], [1 + sw * 0.7, -2.2 - (thick - 1), 1.6 * thick]], { fur: tuft });
+    B('body', 2, 0, -h, 0, 13.4 * w, h, { rz: 8, fur });
+    B('chest', 2, -1.4, -7.4, 4, 7 * w, 6, { rz: 5, fur: fur * 1.2 });
+    B('paw', 6, -5.4, -1.5, 8, 3.2, 1.6); B('paw', 7, 0.4, -1.5, 8.4, 3.2, 1.6);
+    head = { x: -1.4, y: -h * 2 + 0.6, z: 9, r: c.head * 0.97, turn: v.look * 0.8, tilt: 0 };
+    neck = [[-7, -h * 2 + 7.6, 1.2], [-1.4, -h * 2 + 10.8, 1.3], [4.2, -h * 2 + 7.6, 1.2]];
+  } else if (v.body === 'belly') {
+    // On his back, soft side up, with all four paws paddling.
+    const w = 0.55 + wide * 0.45, h = 7.8 * (0.55 + wide * 0.45), k = Math.sin((v.gait / 8) * Math.PI * 2), k2 = Math.cos((v.gait / 8) * Math.PI * 2);
+    T('tail', 1, -4, [[-14 * w, -5, 2.4 * thick], [-20 * w, -2.6 - (thick - 1), 2.3 * thick], [-26, -2.8 - (thick - 1) - Math.max(0, sw) * 1.4, 2 * thick], [-30, -4.6 - (thick - 1) - Math.max(0, sw) * 3.4, 1.4 * thick]], { fur: tuft });
+    B('body', 2, -3, -h, 0, 14.5 * w, h, { rz: 8, fur });
+    B('chest', 2, -2, -h * 1.22 - up * 0.5, 4.6, 11 * w, h * 0.66, { rz: 4.4, fur: fur * 0.7 });
+    LIMB(10, -4, [[-9.5, -h * 1.5], [-12.6 + k2, -h * 2 - 3], [-10.4 + k2 * 1.6, -h * 2 - 6.6 - k]], true);
+    LIMB(11, 6, [[-12, -h * 1.3], [-16.4 - k, -h * 2 - 1], [-15 - k * 1.6, -h * 2 - 5 + k2]]);
+    LIMB(12, -4, [[5.6, -h * 1.5], [5 - k, -h * 2 - 2.4], [8.6 - k * 1.4, -h * 2 - 4.4 + k2]], true);
+    LIMB(13, 6, [[2.6, -h * 1.45], [1 + k2, -h * 2 - 2], [4.2 + k2 * 1.4, -h * 2 - 4.6 + k]]);
+    head = { x: 15.6 * wf, y: -8.4, z: 11, r: c.head * 0.94, turn: 0.4, tilt: 0.3 };
+  } else if (v.body === 'run' || v.body === 'pounce') {
+    // A gallop: the legs reach out together, then gather under him. The pounce is its longest reach, off the hind paws.
+    const leap = v.body === 'pounce', a = (v.gait / 8) * Math.PI * 2, reach = leap ? 1 : Math.cos(a), hang = leap ? 0 : Math.max(0, -Math.cos(a)) * 1.6, w = wide;
+    const hip = leap ? -11.6 : -12.4 - hang, sho = leap ? -17.4 : -13 - hang * 0.7, long = 1 + reach * 0.07;
+    const rear = (x: number, d: number): number[][] => (leap ? [[x, hip + 2], [x - 5, -6.4], [x - 9.4 + d, -1.9]] : [[x, hip + 2], [x - 1 - reach * 3, -6.6 - hang], [x - reach * 8.6 + d, -1.9 - hang * 1.2 - Math.max(0, Math.sin(a + d)) * 2.4]]);
+    const fore = (x: number, d: number): number[][] => (leap ? [[x, sho + 2.4], [x + 6.4, sho + 3 + d * 0.5], [x + 12.4 + d, sho + 4.4 + d]] : [[x, sho + 2.4], [x + 1 + reach * 4, -6.8 - hang], [x + reach * 9 + d, -1.9 - hang * 1.2 - Math.max(0, -Math.sin(a + d)) * 2.4]]);
+    LIMB(11, -7, rear(-9 * long, 1.8), true); LIMB(13, -7, fore(8 * long, 1.6), true);
+    T('tail', 1, -5, [[-14 * long, hip - 1.4, 2.4 * thick], [-20, hip - 3.4 - sw * 0.8, 2.2 * thick], [-26, hip - 3.6 + sw * 1.4, 2 * thick], [-31.5, hip - 6 + sw * 2.6, 1.4 * thick]], { fur: tuft });
+    const rot = Math.atan2(sho - hip, 16);
+    B('body', 2, -2.4, (hip + sho) / 2 - 0.4 + (w - 1) * 2, 0, 14.6 * long, 5 + (w - 1) * 6, { rz: 6, fur, rot });
+    B('body', 2, -10 * long, hip - 0.4, 0, 6.8, 6.1 * wf, { fur }); B('body', 2, 6.4 * long, sho - 0.4, 0, 6.6, 6.2 * wf, { fur }); B('chest', 2, 10.4 * long, sho + 0.4, 1, 4, 5 * wf, { fur: fur * 1.2 });
+    LIMB(10, 5, rear(-10.6 * long, 0)); LIMB(12, 5, fore(6.6 * long, 0));
+    const x = 14.4 * long, y = sho - (leap ? 6.6 : 7);
+    head = { x, y, z: 9, r: c.head * 0.92, turn: 1.4, tilt: 0 };
+  } else if (v.body === 'skid' || v.body === 'crouch' || v.body === 'eat') {
+    // Three bends of the side view: braced back on his heels, pressed low with the rump up, or nose down over a meal.
+    const skid = v.body === 'skid', eat = v.body === 'eat', w = wide, wag = v.body === 'crouch' ? Math.sin((v.gait / 8) * Math.PI * 2) * 1.5 : 0;
+    const hipX = (skid ? -8 : -10) + wag, hip = skid ? -8.6 : eat ? -12.6 : -11.4, sho = skid ? -14 : eat ? -9.6 : -8, low = eat ? 5 : 4.8;
+    const hind = (d: number): number[][] => (skid ? [[hipX, hip + 1], [hipX + 6, -4.6], [hipX + 9 + d, -1.8]] : [[hipX - 1 + d * 0.6, hip + 2], [hipX - 3.4 + d, -5.4], [hipX - 0.6 + d, -1.8]]);
+    const front = (d: number): number[][] => (skid ? [[5 + d * 0.5, sho + 2], [9.6 + d, -7.4], [14.4 + d, -1.8]] : eat ? [[4.6 + d, sho + 2], [4 + d, -4.6], [5.4 + d, -1.8]] : [[4.4 + d, sho + 2], [2.4 + d, -3.8], [8 + d, -1.8]]);
+    LIMB(11, -7, hind(2.4), true); LIMB(13, -7, front(2.4), true);
+    if (skid) T('tail', 1, -5, [[-13, -7.4, 2.4 * thick], [-18, -9, 2.2 * thick], [-20.4, -15, 2 * thick], [-17.4 + sw, -21, 1.4 * thick]], { fur: tuft });
+    else if (eat) T('tail', 1, -5, [[-14, -12.4, 2.4 * thick], [-19, -9, 2.2 * thick], [-22.6, -5, 2 * thick], [-26 + sw, -4 - Math.max(0, sw) * 2, 1.4 * thick]], { fur: tuft });
+    else T('tail', 1, -5, [[-14 + wag, -11, 2.4 * thick], [-19, -8, 2.2 * thick], [-24, -4.6 - Math.max(0, sw), 2 * thick], [-29, -5.4 - Math.max(0, sw) * 4, 1.4 * thick]], { fur: tuft });
+    B('body', 2, (hipX + 5) / 2 - 0.4, (hip + sho) / 2 + 0.4, 0, 12.4, low + (w - 1) * 5, { rz: 6, fur, rot: Math.atan2(sho - hip, 5 - hipX) });
+    B('body', 2, hipX, hip - 0.4, 0, 6.9, 6.5 * wf, { fur }); B('body', 2, 5, sho - 0.2, 0, 6.6, (skid ? 6.4 : 5.8) * wf, { fur }); B('chest', 2, 9, sho + 0.2, 1, 4, 5 * wf, { fur: fur * 1.2 });
+    LIMB(10, 5, hind(0)); LIMB(12, 5, front(0));
+    const x = skid ? 10 : eat ? 14.4 : 14, y = skid ? -22.4 : eat ? -11.4 + (v.gait & 1) : -13.4;
+    head = { x, y, z: 10, r: c.head * 0.92, turn: eat ? 1.1 : 1.4, tilt: 0 };
   } else {
     // Side view, facing right.
     const w = wide, arch = v.body === 'arch', bow = v.body === 'bow', g = v.body === 'walk' ? (v.gait / 8) * Math.PI * 2 : -1, bob = g >= 0 ? Math.abs(Math.sin(g)) * 0.7 : up * 0.4;
@@ -193,6 +251,18 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
     leg(-11.5, hipY, 0, false, false); leg(4.6, shoY, Math.PI, true, false);
     const hx = bow ? 14 : arch ? 11 : 12.4, hy = bow ? -12.6 : arch ? -19 : -22.4 - bob;
     head = v.sniff ? { x: 15, y: -11.6 + (v.gait & 1), z: 9, r: c.head * 0.92, turn: 1.4, tilt: 0.16 } : { x: hx, y: hy, z: 9, r: c.head * 0.92, turn: v.back ? -1.4 : 1.4, tilt: arch ? 0.12 : bow ? -0.08 : 0 };
+  }
+
+  // ---------- collar ----------
+  if (c.collar) {
+    const front = v.body === 'sit' || v.body === 'loaf', low = v.sniff || v.body === 'nap' || v.body === 'belly' || v.body === 'crouch' || v.body === 'eat', cheeky = c.face === 'round' || c.face === 'flat', { x, y } = head, back = x - 11.4 - (cheeky ? 1.6 : 0) - c.fluff * 0.3;
+    // Under the chin from the front, on a slant with his head up, and behind the cheek with it down.
+    if (!neck.length) neck = front ? [[-6.4, -17, 1.2], [0, -14.4 - up * 0.7, 1.4], [6.4, -17, 1.2]]
+      : low ? [[back + 1.4, y - 4.4, 1.3], [back, y, 1.5], [back + 1, y + 4.4, 1.4]]
+        : [[x - 8, y + 5, 1.2], [x - 4, y + 8.4, 1.4], [x + 1.6, y + 9.2, 1.2]];
+    const [bx, by] = front ? neck[1] : low ? [neck[2][0] - 0.8, neck[2][1] - 0.8] : [neck[2][0] - 1.6, neck[2][1]];
+    T('collar', 30, 10.4, neck);
+    B('bell', 31, bx, by + 2.4, 11.6, 2, 2);
   }
 
   // ---------- head ----------
@@ -223,6 +293,8 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
   const bodySeed = 7;
   const paint = (part: PartId, x: number, y: number, u: number, q: number): number => {
     // (x, y) from the middle of the paws, in unscaled pixels, so markings keep their place at every size.
+    if (part === 'collar') return 0xd42c3c;
+    if (part === 'bell') return Math.abs(q - 0.25) < 0.2 && Math.abs(u) < 0.75 ? 0x7a4a14 : 0xf4c030;
     const X = x / S, Y = y / S; let col = c.coat;
     const headX = (x - hx) / (hw * R), headY = (y - hy) / (hh * R), face = part === 'head' || part === 'muzzle', side = Math.abs(headX - dir * 0.12);
     const pale = part === 'muzzle' ? 1 : part === 'chest' ? smooth(0.95, 0.55, Math.hypot(u, q * 0.8)) : part === 'paw' ? 1 : face ? smooth(0.3, 0.55, headY - side * 0.35) * 0.9 : 0;
@@ -242,7 +314,7 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
           const a = headX - dir * 0.1; on = (headY < -0.3 && Math.abs(Math.abs(a) - 0.2 - (headY + 1) * 0.06) < 0.075) || (headY < -0.42 && Math.abs(a) < 0.06) || (side > 0.62 && headY > -0.25 && headY < 0.62 && Math.sin(headY * 13 - side * 3 + 1) > 0.35);
         } else if (part === 'tail') on = Math.sin(u * 24) > 0.1 || u > 0.9;
         else if (part === 'leg') on = Math.sin(u * 13 + 1) > 0.45 && u < 0.86;
-        else if (part === 'body') on = v.body === 'sit' ? Math.sin(Y * 1.02 + Math.abs(X) * 0.42) > 0.28 && Math.abs(X) > 3.4 * wide : Math.sin(X * 0.98 + Math.sin(Y * 0.42) * 0.9) > 0.3 && q < 0.5;
+        else if (part === 'body') on = v.body === 'sit' || v.body === 'loaf' ? Math.sin(Y * 1.02 + Math.abs(X) * 0.42) > 0.28 && Math.abs(X) > 3.4 * wide : Math.sin(X * 0.98 + Math.sin(Y * 0.42) * 0.9) > 0.3 && q < 0.5;
         if (on) col = mix(c.mark, col, 0.1);
       } else if (pts === 'spots') {
         if (!(part === 'muzzle' || part === 'paw' || pale > 0.6)) {
@@ -284,17 +356,17 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
     // Fur strokes run down the body, out along the cheeks and along the tail.
     const headPart = won.group === 20, fa = headPart ? Math.atan2(y - hy, x - hx) : v.body === 'sit' ? Math.PI / 2 + x * 0.03 : 0.35, ca = Math.cos(fa), sa = Math.sin(fa);
     const n = noise((x * ca + y * sa) * 0.3 + 40, (-x * sa + y * ca) * 0.95 + 40, won.group) - 0.5;
-    l = (l - 0.5) * 3.3 + n * furry * (won.part === 'muzzle' || won.part === 'paw' ? 0.3 : 1.5) - (won.dim ?? 0);
+    l = (l - 0.5) * 3.3 + n * furry * (won.group >= 30 ? 0 : won.part === 'muzzle' || won.part === 'paw' ? 0.3 : 1.5) - (won.dim ?? 0);
     if (won.part === 'paw') { l += 0.3; if (y > -2.6 * S && (Math.abs(u) > 0.18 && Math.abs(u) < 0.42)) l -= 1; } // toes
     if (headPart) l = Math.max(-1, l + (y < hy ? 0.25 : won.part === 'muzzle' ? 0.75 : 0.5));
-    if (!headPart && y < -2 && y > hy && Math.abs(x - hx) < hw * R * 0.9 && y < hy + (hh + 3) * R && won.part !== 'tail') l -= 1.1; // the head's own shadow
+    if (!headPart && won.group < 30 && y < -2 && y > hy && Math.abs(x - hx) < hw * R * 0.9 && y < hy + (hh + 3) * R && won.part !== 'tail') l -= 1.1; // the head's own shadow
     if (c.bald) {
       const wr = headPart ? y < hy - 1.5 * R && Math.abs(Math.sin((y - hy) * 1.5 + Math.abs(x - fx) * 0.32)) < 0.32 && Math.abs(x - fx) < 6 * R : won.part === 'body' || won.part === 'chest' ? Math.sin(y * 0.8 + Math.abs(x) * 0.6) > 0.9 : false; if (wr) l -= 0.9;
     }
     let col = tone(paint(won.part, x, y, u, q), clamp(Math.round(l), -2, 2));
     dot(rgb, i, j, col); depth[j * W + i] = top; grp[j * W + i] = won.group;
   }
-  const lit = v.body === 'sit' || v.body === 'nap' ? -1 : 1; // side poses are drawn facing the light
+  const lit = v.body === 'sit' || v.body === 'nap' || v.body === 'loaf' || v.body === 'belly' ? -1 : 1; // side poses are drawn facing the light
   const src = rgb.data.slice(), on = (i: number, j: number) => i >= 0 && j >= 0 && i < W && j < H && src[(j * W + i) * 4 + 3] > 0, colAt = (k: number) => (src[k * 4] << 16) | (src[k * 4 + 1] << 8) | src[k * 4 + 2];
   for (let j = 1; j < H; j++) for (let i = 1; i < W - 1; i++) {
     const k = j * W + i;
@@ -310,7 +382,7 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
   }
 
   // ---------- face ----------
-  const P = (x: number, y: number, col: number, a = 1) => dot(rgb, x + CX, y + FLOOR, col, a);
+  const P = (x: number, y: number, col: number, a = 1) => y < 1 && dot(rgb, x + CX, y + FLOOR, col, a);
   const dark = mix(ink(c.coat), 0x120c1a, 0.5), ex = Math.round(fx), ey = Math.round(hy + (F === 'flat' ? 0.2 : F === 'wedge' ? 0.6 : 0.3) * R), small = R < 0.8, gap = small ? 1 : F === 'wedge' || F === 'wrinkle' ? 1 : 2, ew = small ? 5 : 6, closed = luma(c.coat) < 0.26 ? mix(c.coat, 0xffffff, 0.5) : dark;
   if (c.ears === 'tufted') for (const E of ears) for (let k = 0; k < 3; k++) P(Math.floor(E.bx + E.lean * 0.94) + (k > 1 ? E.e : 0), Math.ceil(E.by - E.h) - k, dark);
   const eye = (left: number, e: number) => {

@@ -6,7 +6,6 @@
 //  - the shelf and the work counter are two planes tipped a little toward the eye. Everything lying on them is solved
 //    from the pixels it has to cover, so the cutting board is exactly the rectangle the scene cuts on.
 import * as THREE from 'three';
-import type { CatCosmetics } from '../config/catCosmeticsData';
 import type { WallItem } from '../config/regularsData';
 import { FINISH_COLORS } from '../config/sushiData';
 import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
@@ -15,12 +14,12 @@ import { paintLane, SIDE_LANE, SIDE_WINDOW } from '../ui/sushi/sideWindowArt';
 import type { TruckLook } from '../systems/TruckLook';
 import { campingGrill3D } from './screens/campingGrill';
 import { foodTruck3D } from './screens/foodTruck';
-import { playerCat } from './art/gameArt';
 import { NOISE } from './art/glsl';
 import { type Canvas, type Ctx, makeCanvas, rng, speckle } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { box, contactShadow, deck, flat, type Grade, halo, pixTex, setRim, tex, U } from './kit3d';
 import { disposeTree } from './RenderCore';
+import { CatLedge } from './catLedge';
 import { WindowCamera } from './windowCamera';
 
 // ---------- layout ----------
@@ -289,19 +288,6 @@ class PaperLantern extends THREE.Group {
   }
 }
 
-/** Your cat asleep on the end of the shelf, breathing. */
-class NapCat extends THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial> {
-  private frames: THREE.Texture[];
-  constructor(look: CatCosmetics) {
-    const frames = Array.from({ length: 8 }, (_, i) => pixTex(playerCat(look, { pose: 'nap', t: 0.01 + i * 0.4 })));
-    super(new THREE.PlaneGeometry(40, 28).translate(0, 14, 0), new THREE.MeshLambertMaterial({ map: frames[0], emissiveMap: frames[0], emissive: 0xffffff, emissiveIntensity: 0.3, alphaTest: 0.5 }));
-    this.frames = frames;
-  }
-  tick(t: number): void { this.material.map = this.material.emissiveMap = this.frames[Math.floor(t * 2.5) % this.frames.length]; }
-  /** disposeTree() only finds the frame on show. */
-  free(): void { for (const f of this.frames) f.dispose(); }
-}
-
 // ---------- the set ----------
 export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
   readonly scene = new THREE.Scene();
@@ -324,9 +310,7 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
   private lamps: THREE.PointLight[] = [];
   private bar: THREE.Group | null = null;
   private tea: THREE.Group | null = null;
-  private cat: NapCat | null = null;
-  private bed!: THREE.Group;
-  private catKey = '';
+  private cat!: CatLedge;
   private wall: THREE.Group | null = null;
   private wallShown = '';
   private readonly dayLight = new THREE.Color(0xffd2a4);
@@ -341,6 +325,8 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     this.buildSideWindow(s.truck);
     this.buildCounter();
     this.buildTrays();
+    this.cat = new CatLedge(s.cat, this.camera, 0.35);
+    this.scene.add(this.cat);
     this.live = s.live; this.dusk = s.live.dusk;
     this.syncState(s);
   }
@@ -350,7 +336,6 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     if (!s.fullBar && !this.tea) this.scene.add(this.tea = this.buildTea());
     if (this.bar) this.bar.visible = s.fullBar;
     if (this.tea) this.tea.visible = !s.fullBar;
-    this.setCat(s.cat);
     this.setWall(s.wall);
     this.sun.shadow.needsUpdate = true;
   }
@@ -368,14 +353,6 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     face.position.copy(at(x + w / 2, y + h / 2, z));
     this.wall = new THREE.Group().add(face);
     this.scene.add(this.wall);
-  }
-
-  private setCat(look: CatCosmetics): void {
-    const key = JSON.stringify(look);
-    if (key === this.catKey) return;
-    this.catKey = key;
-    if (this.cat) { this.bed.remove(this.cat); this.cat.free(); disposeTree(this.cat); }
-    this.cat = new NapCat(look); this.cat.position.set(0, 4.6, 2); this.bed.add(this.cat);
   }
 
   private buildLights(): void {
@@ -468,9 +445,9 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     const board = slab(counterTop, BOARD.x, BOARD.y, BOARD.x + BOARD.w, BOARD.y + BOARD.h - BOARD_EDGE, 6 * U, painted(boardFace(), 0.75), flat(0xb8844e, 0.8));
     s.add(this.shadowOn(BOARD.x - 9, BOARD.y - 4, BOARD.x + BOARD.w + 7, BOARD.y + BOARD.h + 8, 0.7), board);
 
-    this.bed = shelfTop.stand(23, 133);
+    const bed = shelfTop.stand(23, 133);
     const cushion = solid(lathe([[15, 0], [17, 1.4], [17, 3], [14, 4.6], [0, 5]], 20), new THREE.MeshLambertMaterial({ color: 0x4a5ea4 })); cushion.scale.z = 0.7;
-    this.bed.add(contactShadow(44, 32, 0, 0.2, 2, 0.5), cushion); s.add(this.bed);
+    bed.add(contactShadow(44, 32, 0, 0.2, 2, 0.5), cushion); s.add(bed);
 
     const vase = shelfTop.stand(455, 134), twigMap = pixTex(branch());
     const twig = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).translate(0, 15, 0), new THREE.MeshLambertMaterial({ map: twigMap, emissiveMap: twigMap, emissive: 0xffffff, emissiveIntensity: 0.55, alphaTest: 0.5, side: THREE.DoubleSide }));
@@ -612,8 +589,8 @@ export class SushiBackdrop3D implements Backdrop3D<SushiSetState> {
     for (const f of this.far) { f.material.color.copy(this.dayHaze).lerp(this.duskHaze, k * 0.7); if (f.bob && !still) f.shift(Math.sin(t * 0.05 + f.rest.x) * 6 * f.bob, Math.sin(t * 0.9 + f.rest.x) * 0.7); }
     this.noren.forEach((n, i) => { n.rotation.x = still ? 0 : Math.sin(t * 0.8 + i * 0.7) * 0.07 + Math.sin(t * 1.9 + i * 1.9) * 0.03; });
     for (const l of this.lanterns) l.tick(t, k, still);
-    this.cat?.tick(still ? 0 : t);
+    this.cat.repaint();
   }
 
-  dispose(): void { this.cat?.free(); }
+  dispose(): void { /* everything hangs off `scene` */ }
 }

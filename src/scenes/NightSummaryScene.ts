@@ -122,7 +122,7 @@ export class NightSummaryScene extends Phaser.Scene {
     // line, then bounties down to two lines, then fish sold down to two ("+N more").
     const MAX_ROWS = 16;
     let perfectCap = L.perfectTips.length, bountyCap = L.milestoneBounties.length, fishCap = L.fishSold.length;
-    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips, L.trendingTips, L.regularTips].filter((t) => t.count).length;
+    const flatTips = [L.flipTips, L.reefGarnish, L.juiceTips, L.smoothieTips, L.breadTips, L.drinkTips, L.fogTips, L.catTips, L.trendingTips, L.regularTips].filter((t) => t.count).length;
     const tipLines = () => (L.cravingBonus ? 1 : 0) + perfectCap + flatTips;
     const count = () => {
       const tips = tipLines();
@@ -160,6 +160,7 @@ export class NightSummaryScene extends Phaser.Scene {
       if (L.breadTips.count) rows.push(line(`Fresh bread tips (×${L.breadTips.count})`, L.breadTips.tipEarned, 'bread'));
       if (L.drinkTips.count) rows.push(line(`Drink tips (×${L.drinkTips.count})`, L.drinkTips.tipEarned, 'drink'));
       if (L.fogTips.count) rows.push(line(`Sea fog catches (×${L.fogTips.count})`, L.fogTips.tipEarned, 'fog'));
+      if (L.catTips.count) rows.push(line(`Cat Charm (×${L.catTips.count})`, L.catTips.tipEarned, 'amber'));
       if (L.trendingTips.count) rows.push(line(`Trending ${speciesById(state.gazette.trending!).shortName} (×${L.trendingTips.count})`, L.trendingTips.tipEarned, 'amber'));
       if (L.regularTips.count) rows.push(line(`Tip from ${regularById(state.regularTonight!.id).name}`, L.regularTips.tipEarned, 'mint'));
     }

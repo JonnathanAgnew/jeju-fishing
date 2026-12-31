@@ -149,7 +149,7 @@
 .catlook-ui .cl-stage {
   position: absolute; left: var(--edge); top: calc(70px * var(--k, 1));
   right: calc(100% - var(--panel-left) + 12px * var(--k, 1));
-  display: flex; align-items: center; gap: 0.6em;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em;
 }
 .catlook-ui .cl-poses { display: inline-flex; gap: 0.2em; padding: 0.2em; }
 .catlook-ui .cl-pose {
@@ -159,6 +159,9 @@
   padding: 0.32em 0.85em;
 }
 .catlook-ui .cl-pose:hover { color: var(--glass-text); }
+.catlook-ui .cl-collar { flex: none; padding: 0.2em 0.75em; }
+.catlook-ui .cl-collar .g-switch { gap: 0.6em; padding: 0.2em 0; font-size: 0.86em; font-weight: 700; white-space: nowrap; }
+.catlook-ui .cl-collar[hidden] { display: none; }
 .catlook-ui .cl-tip { font-size: 0.82em; font-weight: 700; color: #fff3dc; text-shadow: 0 1px 2px rgba(40, 20, 10, 0.7); }
 
 .catlook-ui .cl-foot {

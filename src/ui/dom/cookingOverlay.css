@@ -45,8 +45,14 @@
 .cook-ui .cook-juice .cook-num { color: #ffc04a; }
 /* Large UI Scales: a long streak needs the room, so the juice pill keeps only its icon and tip. */
 .cook-ui .cook-top { container: cook-top / inline-size; }
+/* With a drink to pour and a streak running, the bar is at its fullest beside the cat's buttons. */
+@container cook-top (max-width: 100em) {
+  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])):has(.cook-streak.is-on) .cook-night__place, .cook-ui .cook-top__group:has(.cook-juice:not([hidden])):has(.cook-streak.is-on) .cook-stat--earned .cook-unit { display: none; }
+}
 @container cook-top (max-width: 60em) {
   .cook-ui .cook-juice .cook-unit, .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) .cook-night__place { display: none; }
+  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) { font-size: 0.94em; gap: 0.3em; }
+  .cook-ui .cook-top__group:has(.cook-juice:not([hidden])) .cook-stat--earned .cook-unit, .cook-ui .cook-cat .cat-btn__key { display: none; }
 }
 /* Label on the front planks of the squeezing stand (centre at world 440, 191). */
 .cook-ui .cook-stand {
@@ -59,6 +65,8 @@
 .cook-ui .cook-stand kbd { font: inherit; font-size: 0.88em; padding: 0 0.4em; border-radius: 0.35em; background: rgba(59, 26, 4, 0.14); }
 .cook-ui .cook-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #ffe0a0, #f4b45a); border-color: rgba(255, 240, 210, 0.7); font-weight: 700; }
 .cook-ui .cook-streak.is-on { display: inline-flex; }
+.cook-ui .cook-cat { display: flex; gap: 0.35em; font-size: 0.88em; }
+.cook-ui .cook-cat .cat-btn { font-size: 1em; padding: 0.5em 0.7em; }
 .cook-ui .cook-close { font-size: 0.88em; padding: 0.5em 1.1em; }
 .cook-ui .cook-close:disabled { opacity: 0.5; cursor: default; }
 .cook-ui .cook-pause { width: 2.15em; height: 2.15em; }

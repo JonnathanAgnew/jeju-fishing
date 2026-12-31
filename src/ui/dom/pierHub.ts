@@ -10,7 +10,7 @@ import { money } from '../widgets';
 import { glassButton, h } from './UiOverlay';
 import './pierHub.css';
 
-interface Sheet { open(): void; /** Returns true if it was open. */ close(): boolean; refresh(): void; }
+interface Sheet { readonly isOpen: boolean; open(): void; /** Returns true if it was open. */ close(): boolean; refresh(): void; }
 
 export interface PierHub {
   buttons: HTMLButtonElement[];
@@ -64,7 +64,7 @@ function createSheet(layer: HTMLElement, title: string, className: string, rows:
     scrim.hidden = true;
     return true;
   };
-  return { open() { scrim.hidden = false; refresh(); }, close, refresh };
+  return { get isOpen() { return !scrim.hidden; }, open() { scrim.hidden = false; refresh(); }, close, refresh };
 }
 
 export function createPierHub(layer: HTMLElement, act: { play(scene: string): void; bought(): void }): PierHub {

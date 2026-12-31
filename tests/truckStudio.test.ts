@@ -169,7 +169,7 @@ describe('where the paint shows', () => {
     'the evening drive in Lite': (look) => { const s = fakeScene(); parkTruck(s.scene, look); return s.textures; },
     'the evening drive in 3D': (look) => { const s = new ShoreSet(); s.mount({ mode: 'evening', location: 'truck', boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics, truck: look }); return texturesIn(s.scene); },
     'the truck at night in Lite': (look) => { const s = fakeScene(); state.truckLook = look; new TruckArt(s.scene); return s.textures; },
-    'the truck at night in 3D': (look) => { const s = new TruckBackdrop3D(); s.mount({ live: { glow: 0, bench: 0 }, cat: state.catCosmetics, smoothie: null, wall: [], truck: look }); return texturesIn(s.scene); },
+    'the truck at night in 3D': (look) => { const s = new TruckBackdrop3D(); s.mount({ live: { glow: 0, bench: 0 }, cat: { area: { x: 240, y: 60, w: 120, h: 60 }, paint: () => {} }, smoothie: null, wall: [], truck: look }); return texturesIn(s.scene); },
     'the ribbon scene in Lite': (look) => { const s = fakeScene(), stage = new StoryStage(s.scene, 'ribbon', { avatar: state.avatar, cat: state.catCosmetics, truck: look }); stage.show(stageAt('ribbon', 6)); return s.textures; },
     'the ribbon scene in 3D': (look) => { const s = new StorySet(); s.mount({ id: 'ribbon', avatar: state.avatar, cat: state.catCosmetics, truck: look }); s.show(stageAt('ribbon', 6)); return texturesIn(s.scene); },
   };

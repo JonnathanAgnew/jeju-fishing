@@ -14,6 +14,7 @@ import type { CaughtFish, GameState } from '../state/GameState';
 import { BatchBake } from './BatchBake';
 import { trendingPay } from './Gazette';
 import { guestNames } from './GuestLine';
+import { catTip } from './CatCare';
 import { noteNews } from './News';
 import { platePay, receiptPieces } from './RatingSystem';
 import { recordVisit, seatRegular, servedLine, type Visit } from './Regulars';
@@ -136,6 +137,8 @@ export interface TruckPlate {
   bread: number;
   /** Flat tip for a sea fog catch's filling (systems/Weather.ts). */
   fog: number;
+  /** An admirer's tip for the cat. */
+  cat: number;
   /** Flat tip from a regular. */
   regular: number;
   /** What a Trending Fish adds. */
@@ -236,10 +239,11 @@ export class FoodTruckNight {
     const smoothie = opts.smoothie && pay > 0 ? smoothieTip(opts.rng ?? Math.random) : 0;
     const bread = pay > 0 ? opts.bread ?? 0 : 0;
     const fog = filling.kind === 'fish' && filling.fish.bonus === 'fog' ? fogTip(list, pay) : 0;
+    const cat = catTip(this.s, pay, this.s.served.length);
     const trending = trendingPay(this.s, pay, [{ species, list }], acc);
     const facts = { species: [species], fruits: opts.smoothie ? opts.fruits ?? [] : [], drink: null, perfect, burnt: false, pay };
     const visit = guest.regular ? { ...recordVisit(this.s, guest.regular, facts), says: servedLine(guest.regular, facts, opts.rng) } : null;
-    const regular = visit?.tip ?? 0, total = pay + smoothie + bread + fog + trending + regular;
+    const regular = visit?.tip ?? 0, total = pay + smoothie + bread + fog + cat + trending + regular;
     if (filling.kind === 'shrimp') this.s.shrimpStock -= SHRIMP.perPlate;
 
     this.s.served.push({
@@ -247,12 +251,12 @@ export class FoodTruckNight {
       doneness: 'Golden', targetDoneness: 'Golden', streak: this.streak,
     });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
-    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, trending, regular, perfect, missed: !perfect });
+    this.s.ledgerPlate({ species, name: fillingName(filling), ...pieces, smoothie, bread, fog, cat, trending, regular, perfect, missed: !perfect });
 
     this.earnings += total;
     this.seats[seat] = null;
     this.boards[seat] = emptyBoard();
-    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, trending, regular, visit, total };
+    return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, cat, trending, regular, visit, total };
   }
 }
 

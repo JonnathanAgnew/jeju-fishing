@@ -1,5 +1,6 @@
 // Day/night transition vignettes (~2.5 s, skippable with click, Space or Enter).
-//   morning: sunrise harbor. The avatar walks the dock, hops into the boat, and heads out to sea.
+//   morning: sunrise harbor. The avatar walks the dock past the cat, hops into the boat, and heads out to sea. On a
+//            gift morning the cat's present opens first.
 //   evening: sunset beach. The boat runs ashore, the avatar walks to tonight's location (the Beach Grill, the
 //            Food Truck parked on the sand, or the Pier Sunset Restaurant) and its lights come on.
 // In 3D the same story plays on a real set (DawnSet, ShoreSet) that reads this scene's clock.
@@ -14,8 +15,12 @@ import type { DawnState } from '../render3d/screens/dawn';
 import type { ShoreState } from '../render3d/screens/shore';
 import type { NightLocation } from '../config/truckData';
 import { state } from '../state/GameState';
+import { SaveSystem } from '../state/SaveSystem';
+import { audio } from '../systems/AudioManager';
+import { collarOn, leansOnYou, morningGift, takeGift } from '../systems/CatCare';
 import { makeAvatar, playAvatar } from '../ui/avatarArt';
 import { BoatView, boatDims, currentBoatLook } from '../ui/boatArt';
+import { fisherClock, giftLine, giftOpen, type Morning, morningLength, paintMorning, WALK } from '../ui/cat/morningCat';
 import { frostBehind, light, Shimmer, uiFont, warmCard } from '../ui/screens/shine';
 import { goTo, onKey, text } from '../ui/widgets';
 import {
@@ -31,7 +36,7 @@ const READY_MS = 150;
 export interface TransitionData { kind: 'morning' | 'evening'; next: string; nextData?: object; }
 
 const SUNRISE_X = 150; // sun comes up in the gap west of Seongsan Ilchulbong
-const LENGTH = { morning: 2.55, evening: 2.6 }; // seconds before the scene hands over
+const EVENING_SEC = 2.6; // before the scene hands over
 const UI_Y = 4000; // UI objects live far below the stage, where only the UI camera looks
 const SCRIM = 46; // height of the soft navy fade behind the caption
 const CARD_H = 30;
@@ -70,6 +75,9 @@ export class TransitionScene extends Phaser.Scene {
   private sun!: Phaser.GameObjects.Image;
   private gulls: { img: Phaser.GameObjects.Image; vx: number; flap: number }[] = [];
   private hopFrom = { x: 0, y: 0 };
+  private dawn!: Morning;
+  private catArt: Phaser.GameObjects.Graphics | null = null;
+  private present: Phaser.GameObjects.Container | null = null;
   // evening
   private duskLayers: Phaser.GameObjects.Image[] = [];
   private shade!: Phaser.GameObjects.Rectangle;
@@ -97,9 +105,11 @@ export class TransitionScene extends Phaser.Scene {
     this.t = 0; this.glintScale = 1; this.leaving = false; this.phase = 0; this.wakeClock = 0; this.smokeClock = 0;
     this.particles = []; this.glints = []; this.streaks = []; this.gulls = [];
     this.duskLayers = []; this.bulbs = []; this.glows = [];
+    this.catArt = null; this.present = null;
     this.walker = null; this.rider = null; this.set3d = null; this.shimmer = null; this.sunGlow = null;
 
     const kind = this.data0.kind;
+    if (kind === 'morning') this.wakeCat();
     ensureVignetteArt(this, kind);
 
     const cam = this.cameras.main;
@@ -130,7 +140,7 @@ export class TransitionScene extends Phaser.Scene {
     const mount = () => {
       const look = { boat: currentBoatLook(), avatar: state.avatar };
       this.set3d = (morning
-        ? attachBackdrop<DawnState, DawnSet>(this, { module: DAWN_3D, state: () => look, on3d })
+        ? attachBackdrop<DawnState, DawnSet>(this, { module: DAWN_3D, state: () => ({ ...look, morning: this.dawn }), on3d })
         : attachBackdrop<ShoreState, ShoreSet>(this, { module: DUSK_3D, state: () => ({ ...look, mode: 'evening', location: this.location, cat: state.catCosmetics, truck: state.truckLook }), on3d })) as unknown as typeof this.set3d;
     };
     if (set.get()) { mount(); return; } // fetched while the title was up
@@ -166,8 +176,25 @@ export class TransitionScene extends Phaser.Scene {
     const pw = Math.round(skip.width + 18), ph = 15, px = GAME_WIDTH - 8 - pw, py = y0 + GAME_HEIGHT - 8 - ph;
     warmCard(this, px, py, pw, ph, ph / 2, 'rgba(22,20,40,0.62)').setDepth(-1);
     this.frost = frostBehind(this, [[8, cardY - y0, cardW, CARD_H, 11], [px, py - y0, pw, ph, ph / 2]]);
+    if (kind === 'morning' && this.dawn.gift) {
+      // What the cat brought, on its own pill above the caption once it's open.
+      const line = uiFont(text(this, 0, 0, giftLine(this.dawn.gift), { origin: [0, 0.5], color: 0xffe2a0, scale: 1.05 })), w = Math.round(line.width + 20), h = 17;
+      const card = warmCard(this, 8, cardY - h - 5, w, h, h / 2, 'rgba(22,20,40,0.72)');
+      line.setPosition(18, cardY - h / 2 - 5);
+      this.present = this.add.container(0, 0, [card, line]).setAlpha(0);
+    }
     skip.setPosition(px + pw - 8, py + ph / 2);
   }
+
+  /** The gift is his to give as the scene opens and is saved at once, so skipping or closing can't lose it or double it. */
+  private wakeCat(): void {
+    morningGift(state);
+    const gift = takeGift(state);
+    this.dawn = { gift, lean: leansOnYou(state), look: state.catCosmetics, collar: collarOn(state) };
+    SaveSystem.save();
+  }
+
+  private get length(): number { return this.data0.kind === 'morning' ? morningLength(this.dawn.gift) : EVENING_SEC; }
 
   private get location(): NightLocation { return this.data0.next === 'FoodTruck' ? 'truck' : this.data0.next === 'Sushi' ? 'sushi' : 'grill'; }
 
@@ -186,8 +213,12 @@ export class TransitionScene extends Phaser.Scene {
   update(_time: number, deltaMs: number): void {
     const dt = Math.min(deltaMs, 50) / 1000; // clamp so a background-tab hitch doesn't teleport things
     this.t += dt;
-    const len = LENGTH[this.data0.kind];
+    const len = this.length;
     this.progress.width = this.trackW * clamp01(this.t / len);
+    if (this.present && giftOpen(this.t)) {
+      if (!this.present.alpha) audio.coin();
+      this.present.setAlpha(Math.min(1, this.present.alpha + dt * 6 + 0.01));
+    }
 
     const set = this.set3d?.current;
     if (set) { set.clock = this.t; if (this.t >= len) this.finish(); return; }
@@ -300,23 +331,26 @@ export class TransitionScene extends Phaser.Scene {
     this.boatW = boatDims(state.boatLevel).w;
     this.boatX0 = Math.round(DOCK_END + this.boatW / 2 + 1);
     this.boat = new BoatView(this, this.boatX0, WATER, look).setDepth(20);
-    this.walker = makeAvatar(this, 30, DECK_Y, { anim: 'walk' }).setDepth(25);
+    this.walker = makeAvatar(this, WALK.x0, DECK_Y, { anim: this.dawn.gift ? 'idle' : 'walk' }).setDepth(25);
+    this.catArt = this.add.graphics().setDepth(26);
   }
 
   private updateMorning(dt: number): void {
-    const t = this.t;
-    const WALK_END = 0.85, HOP_END = 1.12, DEPART = 1.22;
-    this.sun.y = Math.round(HZ + 8 - 20 * easeOut(clamp01(t / 2.4)));
-    this.sunGlow?.setY(this.sun.y).setAlpha(0.45 + 0.3 * clamp01(t / 1.6));
+    const now = this.t, t = fisherClock(this.dawn.gift, now);
+    const WALK_END = WALK.sec, HOP_END = 1.12, DEPART = 1.22;
+    this.sun.y = Math.round(HZ + 8 - 20 * easeOut(clamp01(now / 2.4)));
+    this.sunGlow?.setY(this.sun.y).setAlpha(0.45 + 0.3 * clamp01(now / 1.6));
     for (const g of this.gulls) {
       g.img.x += g.vx * dt;
-      g.img.y += Math.sin((t + g.flap) * 3) * 2 * dt;
-      g.img.setTexture(Math.floor((t + g.flap) / 0.16) % 2 ? 'vig-gull-1' : 'vig-gull-0');
+      g.img.y += Math.sin((now + g.flap) * 3) * 2 * dt;
+      g.img.setTexture(Math.floor((now + g.flap) / 0.16) % 2 ? 'vig-gull-1' : 'vig-gull-0');
     }
 
+    paintMorning(this.catArt!.clear(), this.dawn, now, lerp(WALK.x0, WALK.x1, seg(t, 0, WALK_END)), DECK_Y);
     // Beat 1: walk the dock.
     if (this.phase === 0 && this.walker) {
-      this.walker.x = Math.round(lerp(30, DOCK_END - 7, seg(t, 0, WALK_END)));
+      this.walker.x = Math.round(lerp(WALK.x0, WALK.x1, seg(t, 0, WALK_END)));
+      if (t > 0 && t - dt <= 0 && this.dawn.gift) playAvatar(this.walker, 'walk');
       if (t >= WALK_END) {
         this.phase = 1;
         this.hopFrom = { x: this.walker.x, y: DECK_Y };
