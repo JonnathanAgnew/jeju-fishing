@@ -44,6 +44,7 @@ export async function receiptFits(page) {
         const score = document.querySelector('.nt-score').getBoundingClientRect();
         for (const p of document.querySelectorAll('.nt-score p')) if (cut(p) || p.getBoundingClientRect().right > score.right || p.getBoundingClientRect().bottom > score.bottom) out.push(`"${p.textContent}" is cut off`);
         const said = document.querySelector('.nt-reviews blockquote'), room = document.querySelector('.nt-reviews__list');
+        // In a stand-in font as wide as this the reviews scroll.
         if (!wide && said.getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1) out.push(`the first review is cut off by ${Math.round(said.getBoundingClientRect().bottom - room.getBoundingClientRect().bottom)}px, as the score card takes its room`);
         return out;
       }, [SPACE, wide])).map((s) => `${s} at UI Scale step ${scale}${wide ? ' in a wide font' : ''}`));

@@ -14,8 +14,8 @@ export const LANES: Readonly<Record<string, LanePlan>> = {
   // Its bottom bar keeps a gap open for toasts (.toast-slot), which the lane tries first in every scene. When that's too small there is
   // the header, between the name and the money, which is lower at Mini. The picture won't do: the cat walks about in it, and he can be clicked.
   UpgradeShop: { theme: 'boathouse', bands: [band(222, 15, 196, 20), band(222, 11.5, 196, 17)] },
-  // Over open water left of the rival's boat and its label, under your own hull.
-  Fishing: { theme: 'nautical', bands: [band(140, 92, 200, 30), band(240, 130, 220, 30), band(140, 130, 200, 30)] },
+  // Over open water, under the rival's label and the callout for a catch. A second callout can push it on to the next place.
+  Fishing: { theme: 'nautical', bands: [band(240, 132, 220, 30), band(120, 158, 200, 30)] },
   // The front of the grill, clear of the cooking gauges.
   Cooking: { theme: 'ember', bands: [RIGHT_GAP, LEFT_GAP, band(245, 188, 200, 20)] },
   // The painted truck behind the right gap is a button, so the oven door is next.
@@ -31,7 +31,7 @@ export const ANY_SCENE: LanePlan = { theme: 'boathouse', bands: [band(140, 62, 2
 /** What a toast may never cover, whatever else is on the screen. */
 export const NEVER_COVER = [
   'button', '[role="button"]', '[role="tab"]', '[role="switch"]', 'a[href]', 'input', 'select', 'h1', 'h2', 'h3', '.card__title', '.cat-card',
-  '.cook-ticket', '.truck-ticket', '.sushi-tag', '.cook-tray', '.truck-tray', '.sushi-tray', '.regular-bubble .rb-card', '.nt-card',
+  '.cook-ticket', '.truck-ticket', '.sushi-tag', '.cook-tray', '.truck-tray', '.sushi-tray', '.regular-bubble .rb-card', '.nt-card', '.fh-toast',
 ].join();
 /** What it keeps off while another band is free. */
 export const RATHER_NOT = '.glass, [role="status"]';

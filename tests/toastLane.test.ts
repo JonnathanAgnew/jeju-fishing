@@ -47,7 +47,7 @@ const say = (words: string, shown?: () => void) => ({ el: h('div', { class: 'toa
 const SIZE = { w: 100, h: 20 };
 
 beforeAll(() => {
-  Element.prototype.checkVisibility = function () { return !(this as HTMLElement).hidden; };
+  Element.prototype.checkVisibility = function (o) { const el = this as HTMLElement; return !el.hidden && !(o?.opacityProperty && el.style.opacity === '0'); };
   Object.defineProperty(HTMLElement.prototype, 'offsetWidth', { configurable: true, get: () => SIZE.w });
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', { configurable: true, get: () => SIZE.h });
   uiRoot().getBoundingClientRect = () => rect(0, 0, 960, 540);
@@ -187,6 +187,18 @@ describe('every message a kitchen shows', () => {
     const own = readdirSync('src', { recursive: true, encoding: 'utf8' })
       .filter((f) => f.endsWith('.ts') && !mayOwn.some((m) => f.endsWith(m)) && /class: ['"`][^'"`]*\w-(toast|news)\b/.test(readFileSync(`src/${f}`, 'utf8')));
     expect(own, 'ROOT CAUSE: a box of its own doesn\'t know what it covers. FIX: laneNote() or queueToast() from ui/dom/toastLane.ts').toEqual([]);
+  });
+
+  it('waits for a sheet whose layer is still fading in', () => {
+    const s = stage(), sheet = h('div', { role: 'dialog' });
+    sheet.style.opacity = '0';
+    uiRoot().append(sheet);
+    laneNote(s.scene, 'Saved');
+    s.pass(200);
+    expect(up()).toEqual([]);
+    sheet.remove();
+    s.pass(200);
+    expect(up()).toEqual(['Saved']);
   });
 
   it('at sea leaves only what happens on the hook to the callout', () => {

@@ -21,6 +21,8 @@ interface InTheWay { never: Box[]; rather: Box[] }
 
 const lanes = new WeakMap<Phaser.Scene, ToastLane>();
 const visible = (el: Element) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+/** A sheet is open from its first frame, though its layer is still fading in and can't be seen yet. */
+const open = (el: Element) => el.checkVisibility({ visibilityProperty: true });
 const meet = (a: Box, b: Box) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 /** Two boxes that only touch, or meet by a rounding error, don't cover each other. */
 const TOUCH = 0.5;
@@ -112,7 +114,7 @@ class ToastLane {
   /** Stand `el` where it covers nothing. False when there is no such place. A toast already standing somewhere good stays there. */
   private place(el: HTMLElement): boolean {
     const root = uiRoot();
-    if ([...root.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(visible)) return false;
+    if ([...root.querySelectorAll('[role="dialog"], [role="alertdialog"]')].some(open)) return false;
     const slot = [...root.querySelectorAll('.toast-slot')].find(visible) ?? null;
     const boxes = (selector: string) => [...root.querySelectorAll(selector)]
       .filter((o) => !this.layer.contains(o) && !o.contains(slot) && visible(o)).map((o) => o.getBoundingClientRect()).filter((r) => r.width > 1 && r.height > 1);

@@ -1,7 +1,7 @@
 // Toasts never cover anything a player presses or has to read: raised for real in each scene and measured at every UI Scale, in this
 // computer's font and in a wide one.
 const UI_SCALES = 4;
-const COVERED = 'button, [role="button"], .card__title, .cat-card, h1, h2, h3, .cook-ticket, .truck-ticket, .sushi-tag, .cook-tray, .truck-tray, .sushi-tray';
+const COVERED = 'button, [role="button"], .card__title, .cat-card, h1, h2, h3, .cook-ticket, .truck-ticket, .sushi-tag, .cook-tray, .truck-tray, .sushi-tray, .fh-toast';
 /** The longest of each kind. */
 const RAISE = {
   'a new species': { id: 'smoke-fish', title: 'New species: Spanish Mackerel', detail: 'Tier 3 from the Mid-Water', cash: 480 },
@@ -95,6 +95,15 @@ export async function toastsJourney({ page, scene, shot, click, url }) {
   await page.keyboard.press('Space'); // close the Gazette
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
   await toastsClear(page, 'Fishing');
+  // News comes in while the longest catch is still being called out, held at its widest.
+  await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing');
+    globalThis.__toasts.laneNote(s, 'Sea fog! Far fish fade out. Fog catches sell for 15% more tonight.');
+    s.popup('Spanish Mackerel · 12.4 kg  Craving ×2  Fog catch', 'craving');
+    for (const a of document.querySelector('.fh-toast').getAnimations()) { a.pause(); a.currentTime = 500; }
+  });
+  await toastClear(page, 'Fishing', 'of news during a catch');
+  await page.evaluate(() => document.querySelector('.fh-toast').remove());
 
   for (const [key, day] of [['Cooking', 12], ['FoodTruck', 12], ['Sushi', 20]]) {
     // 0.4 is under PLATTER.threeChance.
@@ -108,7 +117,7 @@ export async function toastsJourney({ page, scene, shot, click, url }) {
   }
 }
 
-/** At sea with a rival out and news on screen: the news stands clear of the rival, both boats' skippers and the rival's label. */
+/** At sea with a rival out and news on screen: the news stands clear of the rival's boat and label. */
 export async function noteClearOfRival(page) {
   await page.locator(TOAST).waitFor();
   const over = await page.evaluate((sel) => {
@@ -119,5 +128,5 @@ export async function noteClearOfRival(page) {
       return t.left < left + b.width * k - 1 && t.right > left + 1 && t.top < top + b.height * k - 1 && t.bottom > top + 1;
     }).map(([name]) => name);
   }, TOAST);
-  if (over.length) throw new Error(`News at sea covers the rival: ${over.join(', ')}. ROOT CAUSE: Phaser draws the rival, so the lane can't see it. FIX: keep the Fishing bands in src/config/toastData.ts left of it.`);
+  if (over.length) throw new Error(`News at sea covers the rival: ${over.join(', ')}. ROOT CAUSE: Phaser draws the rival, so the lane can't see it. FIX: keep the Fishing bands in src/config/toastData.ts clear of it.`);
 }
