@@ -16,6 +16,8 @@ import { daySeed, seeded } from '../systems/Weather';
 import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
 import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCare';
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
+import { emptyTrophyCounts, type TrophyCounts } from '../systems/Trophies';
+import { emptyKeepsakes, emptyPostcards, type Keepsakes, type PostcardState } from '../systems/GoldenRetirement';
 import { sanitizeBoatArt, sanitizeFlag } from '../systems/BoatPaint';
 import { emptyGazette, GAZETTE, NEWS_KINDS, type GazetteState, type News } from '../config/gazetteData';
 import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } from '../config/regularsData';
@@ -34,8 +36,9 @@ import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } 
  *  v15 added the regulars' friendships, who is left in this round of visits, and the Gazette;
  *  v16 added `catCare`;
  *  v17 added the heaviest Legendaries, painted hulls and the cabin flag;
- *  v18 added the festivals played. */
-export const SAVE_VERSION = 18;
+ *  v18 added the festivals played;
+ *  v20 added the trophies and their counts, the star streak, `slowTide`, `postcards` and `keepsakes`. */
+export const SAVE_VERSION = 20;
 /** A gold with a skip in each of the three rings (derbyData.ts). */
 export const DERBY_MAX_SCORE = 1800;
 /** Taste of the Day (2× cravings) unlocks on this day; Days before it have no cravings. */
@@ -278,6 +281,14 @@ export interface SaveData {
   flag?: string | null;
   // v18
   festivals?: FestivalNights;
+  // v20
+  trophies?: Record<string, number>;
+  trophyCounts?: TrophyCounts;
+  starStreak?: number;
+  bestStarStreak?: number;
+  slowTide?: boolean;
+  postcards?: PostcardState;
+  keepsakes?: Keepsakes;
 }
 
 /** Festival nights played, by festival (config/festivalData.ts). */
@@ -364,6 +375,17 @@ export class GameState {
   /** Hand-painted hulls by boat level, and the flag every boat flies. Pictures from systems/BoatPaint.ts (saved). */
   boatArt: Record<number, string> = {};
   flag: string | null = null;
+
+  /** Trophies won, by id (config/trophyData.ts), with the day. Rules live in systems/Trophies.ts (saved). */
+  trophies: Record<string, number> = {};
+  trophyCounts: TrophyCounts = emptyTrophyCounts();
+  /** Five-star nights in a row, now and at best (saved). */
+  starStreak = 0;
+  bestStarStreak = 0;
+  /** Rules live in systems/GoldenRetirement.ts (saved). */
+  slowTide = false;
+  postcards: PostcardState = emptyPostcards();
+  keepsakes: Keepsakes = emptyKeepsakes();
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -547,6 +569,8 @@ export class GameState {
       regulars: this.regulars, regularRound: this.regularRound, gazette: this.gazette,
       catCare: this.catCare,
       legendRecords: this.legendRecords, boatArt: this.boatArt, flag: this.flag,
+      trophies: this.trophies, trophyCounts: this.trophyCounts, starStreak: this.starStreak, bestStarStreak: this.bestStarStreak,
+      slowTide: this.slowTide, postcards: this.postcards, keepsakes: this.keepsakes,
     };
   }
 

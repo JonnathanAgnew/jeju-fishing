@@ -76,6 +76,7 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
+ * v19 -> v20: adds the trophies, the star streak, `slowTide`, `postcards` and `keepsakes`. Nothing moves: all start empty.
  * v17 -> v18: adds `festivals`. Nothing moves: fromSave() starts with none played, and their dates come from the day.
  * v16 -> v17: adds the trophy wall, painted hulls and the flag. Legendaries already landed go up with their record weight.
  * v15 -> v16: adds `catCare`. Nothing moves: fromSave() starts the bond at 0 with 3 treats in the jar.
