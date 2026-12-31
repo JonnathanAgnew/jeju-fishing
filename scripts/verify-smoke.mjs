@@ -1770,6 +1770,15 @@ async function festivalJourney({ page, scene, shot, click, url }) {
 
 /** Every platter ticket keeps its text and dishes inside, at every UI Scale, in this computer's font and in a wider one. */
 async function platterFits(page, ticket, file) {
+  // The longest name with the most dishes, whoever came tonight.
+  await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScenes(true).find((o) => o.night?.seats ?? o.seats);
+    for (const g of s.night?.seats ?? s.seats) if (g?.platter) g.name = 'Captain Moon';
+  });
+  await page.waitForFunction((sel) => [...document.querySelectorAll(`${sel}:not([hidden])`)].some((t) => t.textContent.includes('Captain Moon')), ticket);
+  await page.evaluate((sel) => {
+    for (const p of document.querySelectorAll(`${sel}:not([hidden]) .platter`)) while (p.children.length < 3) p.append(Object.assign(p.children[0].cloneNode(true), { title: 'extra' }));
+  }, ticket);
   for (let i = 0; i < UI_SCALES * 2; i++) {
     const wide = i >= UI_SCALES;
     if (i === UI_SCALES) await page.addStyleTag({ content: `${ticket} { letter-spacing: 0.08em; }` });
@@ -1778,9 +1787,10 @@ async function platterFits(page, ticket, file) {
       const box = t.getBoundingClientRect(), chips = [...t.querySelectorAll('.platter__dish')].map((c) => c.getBoundingClientRect());
       return chips.some((c) => c.left < box.left || c.right > box.right || c.top < box.top || c.bottom > box.bottom) ? [`dishes outside "${t.innerText.replace(/\s+/g, ' ')}"`] : [];
     }), ticket)];
-    check(!bad.length, `A platter ticket doesn't fit at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(bad)}. ROOT CAUSE: the dishes leave too little room on the ticket's top line. FIX: shorten that line for platters in ${file}.ts.`);
+    check(!bad.length, `A platter ticket doesn't fit at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(bad)}. ROOT CAUSE: the dishes leave too little room on the ticket's top line. FIX: let the dishes narrow in platterChips.css, or shorten that line in ${file}.ts.`);
   }
   await page.addStyleTag({ content: `${ticket} { letter-spacing: normal !important; }` });
+  await page.evaluate(() => document.querySelectorAll('.platter__dish[title="extra"]').forEach((d) => d.remove()));
 }
 
 /** A truck the player painted: coral over canola, tea green and navy, with its rust sanded off. Only rows 11 to 55 are truck, so navy covers five of them. */
