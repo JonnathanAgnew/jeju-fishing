@@ -252,6 +252,9 @@ export class FoodTruckNight {
     return { guest, acc, perfect, craving, base, pay, streakBonus, smoothie, bread, fog, platter, more, total };
   }
 
+  /** Guests at the window and in line, for the top bar. */
+  get guestsLeft(): number { return this.queue.length + this.seats.filter(Boolean).length; }
+
   /** Guests who go home with nothing if the truck closes now. */
   get hungry(): number { return [...this.seats, ...this.queue].filter((g) => g && unfed(g)).length; }
 

@@ -258,6 +258,14 @@ describe('making one', () => {
     expect(s.platter!.dishes[0].work).toMatchObject({ wiped: true, slices: guideLines(order.cut).map(() => null) });
   });
 
+  it('a guest with dishes still to come counts once among the guests left', () => {
+    for (const night of [new FoodTruckNight(run(FESTIVAL_DAY, pair())), new SushiNight(run(FESTIVAL_DAY, pair()))]) {
+      expect([night.guestsLeft, night.total]).toEqual([1, 2]);
+      night.seatNext(0);
+      expect(night.guestsLeft).toBe(1);
+    }
+  });
+
   it('a drink at the restaurant is asked for once, with the last dish', () => {
     const s = run(FESTIVAL_DAY, pair());
     s.hasFullBar = true;

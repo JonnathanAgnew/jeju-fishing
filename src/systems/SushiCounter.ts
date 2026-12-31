@@ -338,6 +338,9 @@ export class SushiNight {
     return orders.flatMap((o) => (o.kind === 'sushi' ? [o.fish] : o.fish));
   }
 
+  /** Guests at the counter and in line, for the top bar. */
+  get guestsLeft(): number { return this.queue.length + this.seats.filter(Boolean).length; }
+
   /** Guests who go home with nothing if the restaurant closes now. */
   get hungry(): number { return [...this.seats, ...this.queue].filter((g) => g && unfed(g)).length; }
 }

@@ -681,7 +681,7 @@ export class SushiScene extends Phaser.Scene {
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) ui.setTicket(i, this.ticketView(i));
     ui.setTray(this.trayView());
     ui.setTop({
-      night: state.day, rating: state.rating, earned: money(night.earnings), left: night.total - state.served.length,
+      night: state.day, rating: state.rating, earned: money(night.earnings), left: night.guestsLeft,
       streak: night.streak, streakPct: Math.round(Math.max(0, night.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
     });
     ui.setCloseLabel(night.done ? 'End the night' : 'Close up');

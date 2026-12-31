@@ -734,7 +734,7 @@ export class FoodTruckScene extends Phaser.Scene {
   private updateTop(): void {
     const { night } = this;
     this.ui!.setTop({
-      night: state.day, rating: state.rating, earned: money(night.earnings), left: night.total - state.served.length,
+      night: state.day, rating: state.rating, earned: money(night.earnings), left: night.guestsLeft,
       streak: night.streak, streakPct: Math.round(Math.max(0, night.streak - 1) * STREAK_BONUS_PER_PLATE * 100),
     });
   }

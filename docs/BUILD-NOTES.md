@@ -275,6 +275,18 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   and keyboard strokes) and `ui/dom/paintTray.ts`. The truck's shape, factory colors, rust and decals are in `config/truckStudioData.ts`.
 - **Sound** for the scenes goes through `ui/story/sceneSound.ts` and nowhere else.
 
+## Spec 08: seasonal festivals
+
+- **Dates** come from the day number alone (`systems/Festivals.ts`): `festivalOn(day)`, `festivalNotice(day)` and `festivalFishFor(day)`. The save
+  keeps only how many of each festival were played. A season belongs to a festival, not to a day, and moves on with each one.
+- **Festival fish** are in `FESTIVAL_FISH`, never in `SPECIES`, so anything that picks from `SPECIES` (orders, bands, Logbook medals) can't pick
+  one. Ask `state.craves(fish)`, not the tier, whether a caught fish is a craving.
+- **Platters** (`systems/Platters.ts`) are one guest with several dishes. Every location works on the current dish through the guest's own `order`, so
+  its rules don't know about platters; `plateDish()` moves to the next dish and returns the bonus with the last one.
+- **Fireworks:** `systems/Fireworks.ts` times and sizes every burst, `ui/festival/fireworksView.ts` draws them. The first finished platter sends up a
+  show, and the closing one plays over the Night Summary.
+- **Decorations:** `ui/festival/decor.ts` in 2D and `render3d/festival3d.ts` in 3D, both placed by `ui/festival/place.ts`.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

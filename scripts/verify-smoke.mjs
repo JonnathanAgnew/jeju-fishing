@@ -5,6 +5,7 @@
 // Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
+// On the first festival day it lands a festival fish and serves a platter dish by dish, then checks platter tickets everywhere.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -22,6 +23,8 @@ const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
+/** The same game on the morning of the first festival, with the truck picked for tonight. */
+const SAVE_FESTIVAL = JSON.stringify({ ...SAVE_V12, day: 12, tonightLocation: 'truck', bakedBefore: true, resumeAt: 'harbor', journal: { ...SAVE_V12.journal, perfectPlates: 0 } });
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
@@ -1042,6 +1045,120 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** The first festival: the Harbor, a festival fish on the line, one platter by real clicks at the truck, then its fireworks. */
+async function festivalJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const sign = await page.locator('.fest-sign').innerText();
+  check(sign.includes('Tonight: Jeju Night Market'), `The Harbor's festival sign reads "${sign}" on Day 12, expected "Tonight: Jeju Night Market".`);
+  await page.waitForTimeout(600);
+  await shot('festival-harbor');
+
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'sinking');
+  const visitors = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing'), all = s.fish.filter((f) => f.festival), [first] = all;
+    s.weather.plan = null;
+    if (!first) return [];
+    // Everything else swims clear of the line, and one festival fish waits below the hook.
+    for (const f of s.fish) if (f !== first && Math.abs(f.sprite.x - s.hookX) < 90) f.sprite.x = s.hookX + 150;
+    first.sprite.x = s.hookX;
+    first.baseY = s.hookY + 120;
+    first.speed = 0;
+    return all.map((f) => f.species);
+  });
+  check(visitors.length >= 1 && visitors.length <= 3 && visitors.every((id) => ['moonlit-filefish', 'lantern-squid'].includes(id)), `Festival fish on a Night Market day: ${JSON.stringify(visitors)}, expected 1 to 3 of its own.`);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Fishing'); return s.mode === 'fighting' && s.minigame; });
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(500);
+  await shot('festival-fish');
+  const line = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('Fishing'), id = s.hooked?.species; s.minigame.result = 'caught'; return id; });
+  check(visitors.includes(line), `The fish on the line is ${line}, not a festival fish.`);
+  await page.waitForFunction((id) => globalThis.__state.caught.some((f) => f.species === id), line);
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click }, [line, ...EVERYDAY_FISH]);
+
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('FoodTruck');
+  await click(/Quick bake/);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('FoodTruck'); return s.serving && s.night.seats.some((g) => g?.platter); });
+  // The longest sauce and garnish names, so the ticket's width gets tested along with the dishes on it.
+  const seat = await page.evaluate(() => {
+    const { seats } = globalThis.__game.scene.getScene('FoodTruck').night, at = seats.findIndex((g) => g?.platter);
+    for (const d of seats[at].platter.dishes) Object.assign(d.order, { sauce: 'Gochujang Mayo', garnish: 'Pickles' });
+    return at;
+  });
+  const ticket = `.truck-ticket.seat-${seat}`;
+  await page.locator(ticket).click({ position: { x: 20, y: 40 } });
+  await platterFits(page, '.truck-ticket', 'truckOverlay');
+  const served = () => page.evaluate(() => globalThis.__state.served.length);
+  const build = async () => {
+    const n = await served();
+    await exact('Add filling');
+    await exact('Gochujang Mayo');
+    await exact('Pickles');
+    await exact('Serve');
+    await page.waitForFunction((was) => globalThis.__state.served.length === was + 1, n);
+  };
+  const dishes = await page.locator(`${ticket} .platter__dish`).count();
+  await page.locator(`${ticket} .platter__dish`).last().click(); // any order: start from the last one
+  await build();
+  await page.waitForTimeout(1800); // the "Perfect!" stamp fades
+  await shot('festival-platter');
+  check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
+  while (await served() < dishes) await build();
+  await page.waitForTimeout(1500); // the "Perfect!" stamp fades
+  await page.waitForFunction(() => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, null, { polling: 'raf' });
+  await page.evaluate(() => globalThis.__game.loop.sleep());
+  await shot('festival-fireworks');
+  await page.evaluate(() => globalThis.__game.loop.wake());
+  const paid = await page.evaluate(() => globalThis.__state.ledger.platters);
+  check(paid.count === 1 && paid.tipEarned > 0, `A perfect platter put ${JSON.stringify(paid)} on the receipt, expected one with a bonus.`);
+
+  // The same platters on the other two locations' tickets.
+  for (const [key, tag, file] of [['Cooking', '.cook-ticket', 'cookingOverlay'], ['Sushi', '.sushi-tag', 'sushiOverlay']]) {
+    await page.evaluate((k) => {
+      const g = globalThis.__game;
+      for (const s of g.scene.getScenes(true)) if (s.scene.key !== k) g.scene.stop(s.scene.key);
+      g.scene.start(k);
+    }, key);
+    await scene(key);
+    await page.waitForFunction((k) => { const s = globalThis.__game.scene.getScene(k); return (s.night?.seats ?? s.seats).some((g) => g?.platter); }, key);
+    await page.waitForTimeout(600);
+    await platterFits(page, tag, file);
+    await shot(`festival-${key.toLowerCase()}`);
+  }
+}
+
+/** Every platter ticket keeps its text and dishes inside, at every UI Scale, in this computer's font and in a wider one. */
+async function platterFits(page, ticket, file) {
+  for (let i = 0; i < UI_SCALES * 2; i++) {
+    const wide = i >= UI_SCALES;
+    if (i === UI_SCALES) await page.addStyleTag({ content: `${ticket} { letter-spacing: 0.08em; }` });
+    await nextUiScale(page);
+    const bad = [...await cutOff(page, `${ticket}:not([hidden]) *`), ...await page.evaluate((sel) => [...document.querySelectorAll(`${sel}:not([hidden])`)].flatMap((t) => {
+      const box = t.getBoundingClientRect(), chips = [...t.querySelectorAll('.platter__dish')].map((c) => c.getBoundingClientRect());
+      return chips.some((c) => c.left < box.left || c.right > box.right || c.top < box.top || c.bottom > box.bottom) ? [`dishes outside "${t.innerText.replace(/\s+/g, ' ')}"`] : [];
+    }), ticket)];
+    check(!bad.length, `A platter ticket doesn't fit at UI Scale step ${i % UI_SCALES}${wide ? ' in a wide font' : ''}: ${JSON.stringify(bad)}. ROOT CAUSE: the dishes leave too little room on the ticket's top line. FIX: shorten that line for platters in ${file}.ts.`);
+  }
+  await page.addStyleTag({ content: `${ticket} { letter-spacing: normal !important; }` });
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1055,8 +1172,9 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
-  const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_FESTIVAL, 'festival', festivalJourney]];
+  const only = process.argv[2]; // one journey by name, while working on it
+  const jobs = JOURNEYS.filter((j) => !only || j[1] === only).flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;
   const player = async () => { while (next < jobs.length) { const i = next++; done[i] = await play(browser, url, ...jobs[i]); } };
