@@ -1,4 +1,4 @@
-// The Logbook's album: six Polaroids across the open pages, newest first. Click one to see it large, save it, reword it or
+// The Fish Journal's album: six Polaroids across the open pages, newest first. Click one to see it large, save it, reword it or
 // take it out. Photos this save shouldn't have yet are neither shown nor counted.
 import type Phaser from 'phaser';
 import { photoStore, type Photo, type PhotoStore } from '../../state/PhotoStore';
@@ -6,6 +6,7 @@ import { albumFor, albumPage, albumPages, nthOfDay, photoFileName } from '../../
 import { ALBUM } from '../../config/photoData';
 import type { OldBox } from '../../state/GameState';
 import { loadPenFont } from '../dom/penFont';
+import { sheetFoot } from '../dom/sheetFoot';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import { openSheet, type ActionEvent } from '../actions';
 import { padBadge } from '../dom/padHints';
@@ -93,14 +94,14 @@ export class AlbumPage {
     };
     const write = () => { words.focus(); words.select(); };
     const save = () => { commit(); void savePng(photo.picture, photo.caption, photoFileName(photo.day, nthOfDay(this.photos, photo))); };
-    const usual = () => row.replaceChildren(
+    const usual = () => row.replaceChildren(sheetFoot(
+      glassButton(['Close', padBadge('logbook.photo/back')], () => this.shut(), { ariaLabel: 'Close' }),
       glassButton(['Save as PNG', padBadge('logbook.photo/savePng')], save, { variant: 'primary', ariaLabel: 'Save as PNG' }),
       glassButton(['Change the words', padBadge('logbook.photo/caption')], write, { ariaLabel: 'Change the words' }),
-      glassButton(['Delete', padBadge('logbook.photo/deletePhoto')], ask, { ariaLabel: 'Delete' }),
-      glassButton(['Close', padBadge('logbook.photo/back')], () => this.shut(), { ariaLabel: 'Close' }));
+      glassButton(['Delete', padBadge('logbook.photo/deletePhoto')], ask, { ariaLabel: 'Delete' })));
     const ask = () => {
       const keep = glassButton('Keep it', usual);
-      row.replaceChildren(h('span', { class: 'album-large__ask' }, 'Delete this photo for good?'), keep, glassButton('Delete it', () => void this.remove(photo), { variant: 'danger' }));
+      row.replaceChildren(sheetFoot(keep, glassButton('Delete it', () => void this.remove(photo), { variant: 'danger' }), h('span', {}, 'Delete this photo for good?')));
       keep.focus({ preventScroll: true });
     };
     usual();

@@ -1,4 +1,4 @@
-// The Logbook's 28 trophies: what each is called, how it's won and how many it takes. Rules live in src/systems/Trophies.ts.
+// The Fish Journal's 28 trophies: what each is called, how it's won and how many it takes. Rules live in src/systems/Trophies.ts.
 import { PURSES } from './derbyData';
 import { FESTIVALS } from './festivalData';
 import { LEGENDARIES } from './fishData';

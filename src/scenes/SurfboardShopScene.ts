@@ -96,7 +96,7 @@ export class SurfboardShopScene extends Phaser.Scene {
       onPattern: (p) => this.applyPattern(p),
       onStamp: (s) => { this.stamp = s; this.erasing = false; this.pickedTool(); },
       onUndo: () => this.undo(), onClear: () => this.clearPaint(),
-      onFinish: () => this.askOrFinish(), onLeave: () => this.exit(),
+      onFinish: () => this.askOrFinish(), onLeave: () => this.askToLeave(),
       onKeep: () => this.keepPainting(), onSell: () => this.finish(),
       onSave: (slot, name) => this.save(slot, name),
     });
@@ -115,12 +115,12 @@ export class SurfboardShopScene extends Phaser.Scene {
         local: (x, y) => this.board.local(x, y), over: (p) => this.board.over(p), begin: () => this.board.begin(this.ink), flow: (k) => this.board.flow(k),
         drag: (ax, ay, bx, by, r) => this.board.drag(ax, ay, bx, by, r), mist: (ax, ay, bx, by, r, n) => this.board.mist(ax, ay, bx, by, r, n),
       },
-      home: BOARD, bounds: { x0: 80, x1: 398, y0: 124, y1: 204 }, live: () => this.canPaint, taken: (p) => this.bay.rackAt(p.x, p.y) >= 0,
+      home: BOARD, bounds: { x0: 80, x1: 398, y0: 124, y1: 198 }, live: () => this.canPaint, taken: (p) => this.bay.rackAt(p.x, p.y) >= 0,
     });
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pagehide', pageHide);
     setSteps(this, () => (this.phase === 'build' && !this.leaving ? 'studio.paint' : null));
-    onAction(this, (e) => studioAction(e, this.hand, this.ui, { live: () => this.canPaint, undo: () => this.undo(), leave: () => { if (this.begun) this.ask(); else this.exit(); } }));
+    onAction(this, (e) => studioAction(e, this.hand, this.ui, { live: () => this.canPaint, undo: () => this.undo(), leave: () => this.askToLeave() }));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('pagehide', pageHide);
       audio.stopLoops();
@@ -231,6 +231,8 @@ export class SurfboardShopScene extends Phaser.Scene {
     this.flush();
     if (this.board.painted) this.finish(); else this.ask();
   }
+  /** Once there is paint on it, the way home is a finished board. */
+  private askToLeave(): void { if (!this.canPaint) return; if (this.begun) this.ask(); else this.exit(); }
   private ask(): void {
     this.flush();
     this.hand.dropKeys();

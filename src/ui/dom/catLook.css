@@ -170,20 +170,8 @@
 .catlook-ui .cl-tip { font-size: max(0.82em, var(--tiny)); font-weight: 700; color: #fff3dc; text-shadow: 0 1px 2px rgba(40, 20, 10, 0.7); }
 
 .catlook-ui .cl-foot {
-  position: absolute; left: var(--edge); bottom: calc(16px * var(--k, 1));
-  right: calc(100% - var(--panel-left) + 12px * var(--k, 1));
-  display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap;
+  position: absolute; left: var(--edge); bottom: calc(12px * var(--k, 1));
+  right: calc(100% - var(--panel-left) + 12px * var(--k, 1)); /* the panel needs its full height */
 }
-.catlook-ui .cl-foot .g-btn { padding: 0.55em 1em; font-size: max(0.9em, var(--tiny)); }
-
-.catlook-ui .cl-toast {
-  position: absolute; left: calc(276px * var(--k, 1)); top: calc(120px * var(--k, 1)); transform: translate(-50%, -0.4em);
-  padding: 0.4em 1em; border-radius: 999px;
-  font-weight: 800; color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-  border: 1px solid rgba(255, 246, 220, 0.85);
-  box-shadow: 0 0 1em rgba(255, 196, 96, 0.5);
-  opacity: 0; pointer-events: none; white-space: nowrap;
-  transition: opacity 200ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
-}
-.catlook-ui .cl-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+.catlook-ui .cl-foot .g-btn { padding: 0.45em 1em; font-size: max(0.9em, var(--tiny)); white-space: nowrap; }
+.catlook-ui .cl-foot .g-foot__mid .g-btn { min-height: var(--tap); }

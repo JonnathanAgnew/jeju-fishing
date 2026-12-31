@@ -1,5 +1,6 @@
 // The photo just taken: it slides out of the camera, develops, and can be written on, saved or followed by another.
 import { DEVELOP_SEC } from '../../config/photoData';
+import { sheetFoot } from '../dom/sheetFoot';
 import { glassButton, h } from '../dom/UiOverlay';
 import { device } from '../actions';
 import { padBadge } from '../dom/padHints';
@@ -20,11 +21,10 @@ export class Developed {
     this.el = h('div', { class: 'ph-body is-developed' },
       h('div', { class: 'ph-desk' },
         h('div', { class: 'ph-out' }, h('div', { class: 'ph-lip', 'aria-hidden': 'true' }), h('div', { class: 'ph-slide' }, this.card(picture)))),
-      h('div', { class: 'glass ph-side ph-done' },
+      this.note,
+      sheetFoot(glassButton(['Done', padBadge('photo.print/back')], on.leave, { ariaLabel: 'Done' }),
         glassButton(['Save as PNG', padBadge('photo.print/savePng')], on.save, { variant: 'primary', ariaLabel: 'Save as PNG' }),
-        glassButton('Take another', on.again),
-        glassButton(['Done', padBadge('photo.print/back')], on.leave, { ariaLabel: 'Done' })),
-      this.note);
+        glassButton('Take another', on.again)));
     this.paint();
     const off = device.onChange(() => { if (this.el.isConnected) this.paint(); else off(); });
   }

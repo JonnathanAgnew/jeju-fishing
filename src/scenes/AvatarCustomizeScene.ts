@@ -2,6 +2,7 @@
 // Left: a big live preview, standing on the pier at sunset in 3D or on a basalt dock at dawn in 2D Lite. Right: three tabs (Body, Hair, Outfit)
 // with picture cards and color swatches. Edits a copy; only "Set sail"/"Save look" commits it.
 import Phaser from 'phaser';
+import { COPY } from '../config/copy';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../config/avatarData';
 import { GAME_HEIGHT, GAME_WIDTH, GLASS, PALETTE } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
@@ -34,6 +35,10 @@ const STAGE = { x: 12, y: 30, w: 152, h: 206 };
 const PANEL = { x: 172, y: 30, w: 296, h: 206 };
 const CX = PANEL.x + 8; // content left edge
 const PREVIEW_SCALE = 5;
+// The footer: the way out at the bottom left, the main button at the bottom right, Randomize next to the way out.
+const FOOT = { y: 244, h: 18, back: { x: STAGE.x, w: 84 }, random: { x: STAGE.x + 90, w: 66 }, main: { x: PANEL.x + PANEL.w - 104, w: 104 } };
+// A tab's number sits on a little key of its own, this far from the word.
+const TAB = { w: 64, h: 16, cap: 9, gap: 4 };
 
 const STAGE_KEY = 'customize-stage';
 
@@ -45,6 +50,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
   private mini!: Phaser.GameObjects.Sprite;
   private content!: Phaser.GameObjects.Container;
   private tabButtons: Button[] = [];
+  private tabCaps: { word: Phaser.GameObjects.Text; cap: Phaser.GameObjects.Container }[] = [];
   private preexisting = new Set<string>();
   private backdrop: BackdropHandle<PierState, PierSet> | null = null;
   private shimmer: Shimmer | null = null;
@@ -56,7 +62,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     this.data0 = data ?? ({} as AvatarCustomizeData);
     this.edit = { ...state.avatar };
     this.tab = 'body';
-    this.tabButtons = [];
+    this.tabButtons = []; this.tabCaps = [];
   }
 
   create(): void {
@@ -84,23 +90,30 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     g.fillStyle(0xffd8a0, 0.28).fillRect(PANEL.x + 8, PANEL.y + 26, PANEL.w - 16, 0.5);
 
     TABS.forEach((t, i) => {
-      const b = button(this, CX + i * 70, PANEL.y + 5, 64, 16, `${i + 1} ${t.label}`, () => this.setTab(t.id), { variant: 'glass' });
+      const b = button(this, CX + i * 70, PANEL.y + 5, TAB.w, TAB.h, t.label, () => this.setTab(t.id), { variant: 'glass' });
+      const cap = asHud(this.add.container(0, TAB.h / 2, [
+        this.add.graphics().fillStyle(0xfff0da, 1).fillRoundedRect(0, -TAB.cap / 2, TAB.cap, TAB.cap, 2.5),
+        text(this, TAB.cap / 2, 0, String(i + 1), { color: GLASS.navy, origin: [0.5, 0.5], shadow: false, scale: 0.85 }),
+      ]));
+      const word = b.container.list.find((o): o is Phaser.GameObjects.Text => o instanceof Phaser.GameObjects.Text)!;
+      b.container.addAt(cap, b.container.getIndex(word));
       this.tabButtons.push(b);
+      this.tabCaps.push({ word, cap });
     });
 
     this.content = asHud(this.add.container(0, 0));
 
-    // Bottom bar.
-    button(this, STAGE.x, 244, 72, 18, 'Randomize', () => this.randomize(), { variant: 'glass' });
-    if (!newGame) button(this, STAGE.x + 80, 244, 72, 18, 'Back', () => this.cancel(), { variant: 'glass' });
-    const hint = text(this, PANEL.x + 4, 248, '', { color: GLASS.white });
-    button(this, PANEL.x + PANEL.w - 104, 244, 104, 18, newGame ? 'Set sail' : 'Save look', () => this.confirm(), { variant: 'primary' });
+    // A new game has nowhere to go back to, so that corner stays empty.
+    if (!newGame) button(this, FOOT.back.x, FOOT.y, FOOT.back.w, FOOT.h, this.data0.returnTo === 'UpgradeShop' ? COPY.toHarbor : 'Back', () => this.cancel(), { variant: 'glass' }).container.setName('foot-back');
+    button(this, FOOT.random.x, FOOT.y, FOOT.random.w, FOOT.h, 'Randomize', () => this.randomize(), { variant: 'glass' });
+    const hint = text(this, PANEL.x + 4, FOOT.y + 4, '', { color: GLASS.white });
+    button(this, FOOT.main.x, FOOT.y, FOOT.main.w, FOOT.h, newGame ? 'Set sail' : 'Save look', () => this.confirm(), { variant: 'primary' }).container.setName('foot-main');
 
     this.signs = padSpots(this, 'nautical');
     setSteps(this, () => (this.input.enabled ? 'avatar.look' : null));
     onAction(this, (e) => { if (e.down) this.act(e); });
     this.children.list.forEach((o) => uiFont(o, o.name === 'title'));
-    onPrompts(this, () => hint.setText(device.now === 'pad' ? 'The D-pad changes your look' : `Arrows change, ${promptWord('avatar.look/tab')} switch tabs`));
+    onPrompts(this, () => { hint.setText(device.now === 'pad' ? 'The D-pad changes your look' : `Arrows change, ${promptWord('avatar.look/tab')} switch tabs`); this.placeTabs(); });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D,
@@ -193,6 +206,16 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** The number keys mean nothing with a gamepad in hand, so the words stand alone then. */
+  private placeTabs(): void {
+    const keys = device.now !== 'pad';
+    for (const { word, cap } of this.tabCaps) {
+      const lead = keys ? TAB.cap + TAB.gap : 0, left = (TAB.w - lead - word.displayWidth) / 2;
+      cap.setVisible(keys).setX(left);
+      word.setX(left + lead + word.displayWidth / 2);
+    }
+  }
+
   private refresh(): void {
     playAvatar(this.preview, 'idle', this.edit);
     playAvatar(this.mini, 'idle', this.edit);
@@ -229,8 +252,8 @@ export class AvatarCustomizeScene extends Phaser.Scene {
   private showSigns(): void {
     this.signs.show([
       ['avatar.look/tabPrev', CX - 1, PANEL.y + 6], ['avatar.look/tabNext', CX + 2 * 70 + 65, PANEL.y + 6],
-      ['avatar.look/random', STAGE.x + 1, 246], ['avatar.look/done', PANEL.x + PANEL.w - 103, 246],
-      ...(this.data0.newGame ? [] : [['avatar.look/back', STAGE.x + 81, 246] as const]),
+      ['avatar.look/random', FOOT.random.x + 1, FOOT.y + 2], ['avatar.look/done', FOOT.main.x + 1, FOOT.y + 2],
+      ...(this.data0.newGame ? [] : [['avatar.look/back', FOOT.back.x + 1, FOOT.y + 2] as const]),
       ...(this.tab === 'outfit' ? [['avatar.look/bottom', PANEL.x + PANEL.w - 8, PANEL.y + 34 + 134] as const] : []),
     ] as Parameters<typeof this.signs.show>[0]);
   }

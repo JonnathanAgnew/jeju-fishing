@@ -1,9 +1,10 @@
-// Framing the shot: the frozen moment on a Polaroid card, with its looks on the left and the camera's controls on the right.
+// Framing the shot: the frozen moment on a Polaroid card, with its looks on the left, the camera's controls on the right and the way out at the bottom left.
 import { CLICK_SLOP, LOOKS, NUDGE, PICTURE, STICK_PAN, STICK_SWING, SWING_MAX, SWING_STEP, ZOOMS, type Look } from '../../config/photoData';
 import { clampSwing, FULL_FRAME, moveFrame, zoomFrame, type Frame } from '../../systems/PhotoFrame';
 import { padStick, type ActionEvent } from '../actions';
 import { padBadge } from '../dom/padHints';
 import { prompt, swap } from '../dom/prompts';
+import { sheetFoot } from '../dom/sheetFoot';
 import { glassButton, h } from '../dom/UiOverlay';
 import { makeCanvas, type Still } from './picture';
 import { polaroid } from './polaroid';
@@ -45,11 +46,10 @@ export class Viewfinder {
       h('div', { class: 'glass ph-side ph-camera' },
         h('div', { class: 'ph-zoom', role: 'group', 'aria-label': 'Zoom' }, this.less, this.zoomText, this.more),
         still.in3d && h('label', { class: 'ph-swing' }, h('span', {}, 'Swing'), this.dial, padBadge('photo.frame/swing')),
-        shutter,
-        glassButton(['Leave', padBadge('photo.frame/back')], on.leave, { class: 'ph-leave', ariaLabel: 'Leave' })),
-      h('p', { class: 'ph-foot' }, swap(
+        shutter),
+      sheetFoot(glassButton(['Leave', padBadge('photo.frame/back')], on.leave, { ariaLabel: 'Leave' }), null, h('p', { class: 'ph-foot' }, swap(
         [`Drag to move the frame and scroll to zoom. ${still.in3d ? 'Q and E swing the camera. ' : ''}Space takes the photo.`],
-        [prompt('photo.frame/stick', { key: '' }), 'moves the frame.', prompt('photo.frame/take', { key: '' }), 'takes the photo.'])));
+        [prompt('photo.frame/stick', { key: '' }), 'moves the frame.', prompt('photo.frame/take', { key: '' }), 'takes the photo.']))));
     this.show();
     this.follow(performance.now());
   }

@@ -1,9 +1,11 @@
-// The paint tray both studios share: every color, brush, pattern and stamp, the eraser, the opacity slider and undo.
-// Styled by surfboardOverlay.css under .surf-ui, which both layers carry. The scene owns all state.
+// The paint tray the studios share: every color, brush, pattern and stamp, the eraser and the opacity slider, and the buttons for
+// the whole picture (undo, clear and one more), which stand in the studio's footer.
+// Styled by surfboardOverlay.css under .surf-ui, which every studio's layer carries. The scene owns all state.
 import { BRUSHES, OPACITIES, PAINTS, PATTERNS, type BrushId, type PatternId } from '../../config/surfboardData';
 import { patternThumb } from '../paint/patterns';
-import { swap } from './prompts';
+import { prompt, swap } from './prompts';
 import { badge } from './studioHud';
+import { tipped } from './tip';
 import { glassButton, h } from './UiOverlay';
 import './surfboardOverlay.css';
 
@@ -26,15 +28,18 @@ export interface TrayOptions<S extends string> {
 
 export const swatch = (hex: string): HTMLElement => { const s = h('i', { class: 'sf-swatch' }); s.style.setProperty('--c', hex); return s; };
 export const press = (list: HTMLElement[], on: number): void => list.forEach((b, i) => b.setAttribute('aria-pressed', String(i === on)));
-/** A tool or a choice: its picture, with its name as the label, or in words beside it when `labelled`. */
-export function trayOption(name: string, art: Node, pick: () => void, labelled = false): HTMLButtonElement {
-  const b = h('button', { type: 'button', class: `sf-opt${labelled ? ' sf-opt--text' : ''}`, 'aria-label': name, title: labelled ? undefined : name }, art, labelled ? h('span', {}, name) : null);
+/** A tool or a choice: its picture, with its name on a tip, or in words beside it when `labelled`. */
+export function trayOption(name: string, art: Node, pick: () => void, o: { labelled?: boolean; key?: HTMLElement } = {}): HTMLButtonElement {
+  const b = h('button', { type: 'button', class: `sf-opt${o.labelled ? ' sf-opt--text' : ''}`, 'aria-label': name }, art, o.labelled ? h('span', {}, name) : null);
+  if (!o.labelled) tipped(b, name, o.key);
   b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); pick(); });
   return b;
 }
 
 export class PaintTray<S extends string> {
   readonly root: HTMLElement;
+  /** Undo, Clear, and Restore all or Paint to match. */
+  readonly wholes: HTMLButtonElement[];
   private paints: HTMLButtonElement[];
   private brushes: HTMLButtonElement[];
   private stamps: HTMLButtonElement[];
@@ -53,8 +58,8 @@ export class PaintTray<S extends string> {
 
   constructor(private o: TrayOptions<S>, private hooks: TrayHooks<S>) {
     this.paints = PAINTS.map((p, i) => trayOption(p.name, swatch(p.hex), () => hooks.onPaint(i)));
-    this.brushes = BRUSHES.map((b, i) => trayOption(`${b.name} (key ${i + 1})`, h('i', { class: `sf-dab is-${b.id}` }), () => hooks.onBrush(b.id)));
-    this.eraser = trayOption('Eraser (key E)', h('i', { class: 'sf-block' }), () => hooks.onEraser());
+    this.brushes = BRUSHES.map((b, i) => trayOption(b.id === 'spray' ? 'Spray can' : `${b.name} brush`, h('i', { class: `sf-dab is-${b.id}` }), () => hooks.onBrush(b.id), { key: prompt('studio.paint/brush', { key: String(i + 1) }) }));
+    this.eraser = trayOption('Eraser', h('i', { class: 'sf-block' }), () => hooks.onEraser(), { key: prompt('studio.paint/eraser') });
     this.slider = h('input', { type: 'range', class: 'sf-slider ui-interactive', min: '0', max: String(OPACITIES.length - 1), step: '1', 'aria-label': 'Opacity' });
     this.slider.value = String(OPACITIES.indexOf(o.opacity as (typeof OPACITIES)[number]));
     this.slider.addEventListener('input', () => this.opacityMoved());
@@ -62,18 +67,16 @@ export class PaintTray<S extends string> {
     // Arrow keys on the slider move the slider, not the brush.
     this.slider.addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow')) e.stopPropagation(); });
     this.stamps = o.stamps.map((s) => trayOption(s.name, s.art, () => hooks.onStamp(s.id)));
-    this.undoBtn = glassButton(['Undo', badge('studio.paint/undo')], () => hooks.onUndo(), { class: 'sf-small' });
-    this.undoBtn.title = 'Ctrl+Z';
-    this.clearBtn = glassButton([swap(['Clear'], ['Hold: clear']), badge('studio.paint/clear')], () => hooks.onClear(), { class: 'sf-small' });
+    this.undoBtn = tipped(glassButton(['Undo', badge('studio.paint/undo')], () => hooks.onUndo()), 'Take back the last stroke', prompt('studio.paint/undo'));
+    this.clearBtn = tipped(glassButton([swap(['Clear'], ['Hold: clear']), badge('studio.paint/clear')], () => hooks.onClear()), 'Take off all the paint');
     if (o.sanding) {
-      this.sander = trayOption('Sanding (key Q)', h('span', {}, 'Sand'), () => o.sanding!.onSand());
+      this.sander = trayOption('Sanding block', h('span', {}, 'Sand'), () => o.sanding!.onSand(), { key: prompt('studio.paint/sand') });
       this.sander.classList.add('sf-sand');
-      this.restoreBtn = glassButton(['Restore all', badge('studio.paint/restore')], () => o.sanding!.onRestore(), { class: 'sf-small' });
-      this.restoreBtn.title = 'Sands the whole truck. Your paint stays on.';
+      this.restoreBtn = tipped(glassButton(['Restore all', badge('studio.paint/restore')], () => o.sanding!.onRestore()), 'Sands the whole truck. Your paint stays on.');
     }
     if (o.match) {
       this.sources = o.match.sources.map((s, i) => trayOption(s.name, s.art, () => o.match!.onSource(i)));
-      this.matchBtn = glassButton(['Paint to match', badge('studio.paint/restore')], () => o.match!.onMatch(), { class: 'sf-small' });
+      this.matchBtn = tipped(glassButton(['Paint to match', badge('studio.paint/restore')], () => o.match!.onMatch()), 'Paints it in the colors you picked to match');
       this.matchBtn.disabled = true;
     }
     this.root = h('div', { class: 'sf-tray' },
@@ -85,8 +88,9 @@ export class PaintTray<S extends string> {
         h('p', {}, o.patterns), h('div', { class: 'sf-opts' }, ...PATTERNS.map((p) => trayOption(p.name, patternThumb(p.id), () => hooks.onPattern(p.id))))),
       h('div', { class: 'sf-group sf-group--stamps', role: 'group', 'aria-label': o.stampTitle }, h('p', {}, o.stampTitle), h('div', { class: 'sf-opts' }, ...this.stamps)),
       o.match ? h('div', { class: 'sf-group sf-group--match', role: 'group', 'aria-label': 'Match' }, h('p', {}, 'Match'),
-        this.sources.length ? h('div', { class: 'sf-opts' }, ...this.sources) : h('span', { class: 'sf-none' }, o.match.none)) : '',
-      h('div', { class: 'sf-undo' }, this.undoBtn, this.clearBtn, this.restoreBtn ?? this.matchBtn ?? ''));
+        this.sources.length ? h('div', { class: 'sf-opts' }, ...this.sources) : h('span', { class: 'sf-none' }, o.match.none)) : '');
+    const third = this.restoreBtn ?? this.matchBtn;
+    this.wholes = [this.undoBtn, this.clearBtn, ...(third ? [third] : [])];
     this.opacityMoved();
     this.history(false, false);
   }

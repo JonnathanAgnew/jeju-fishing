@@ -47,7 +47,7 @@ export const TOTAL_CATCH_CASH = 300;
 export const PERFECT_GOALS: [number, number][] = [[10, 40], [30, 150]]; // [plates, cash]
 export const BEST_PLATE_GOALS: [number, number][] = [[150, 40], [350, 120]]; // [payout over $, cash]
 
-/** v0.5 Pass 2: one-time bounty for landing each Legendary (and its wax seal in the logbook). */
+/** One-time bounty for landing each Legendary (and its wax seal in the Fish Journal). */
 export const LEGEND_CASH = 75;
 
 /** One-time bonus when your star rating passes a rival restaurant. */
@@ -99,7 +99,7 @@ export const RIVAL_BADGES: BadgeDef[] = RIVALS.map((r, i) => ({
 
 export const LEGEND_BADGES: BadgeDef[] = LEGENDARIES.map((f) => ({
   id: legendId(f.id), group: 'legend', title: `LEGENDARY: ${f.name}`,
-  detail: 'Legendary wax seal pressed in the logbook', short: f.shortName, cash: LEGEND_CASH, icon: { kind: 'fish', species: f.id },
+  detail: 'Legendary wax seal pressed in the Fish Journal', short: f.shortName, cash: LEGEND_CASH, icon: { kind: 'fish', species: f.id },
 }));
 
 export const DISCOVER_BADGES = discover;
@@ -111,7 +111,7 @@ export const JOURNAL_BADGES: BadgeDef[] = [...discover, ...species, ...EXTRA_BAD
 const BY_ID = new Map<string, BadgeDef>([...JOURNAL_BADGES, ...RIVAL_BADGES].map((b) => [b.id, b]));
 export const badgeById = (id: string): BadgeDef | undefined => BY_ID.get(id);
 
-// ---------- v0.5 Pass 2: Navigator's Logbook field notes ----------
+// ---------- Field notes ----------
 
 /** Depth hint shown under an uncaught "???" card. */
 export const DEPTH_HINT: Record<FishTier, string> = {

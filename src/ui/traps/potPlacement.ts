@@ -167,7 +167,8 @@ export class PotPlacement {
   private askLeave(): void {
     if (this.over) return;
     if (this.ui.cardOpen === 'leave') { audio.click(); this.ui.closeCard(); return; }
-    if (this.pots.length === this.total && this.pots.every((p) => p.landed)) { if (!this.ui.cardOpen) this.doneIn = 0; return; } // the closing card has every choice
+    if (this.ui.cardOpen === 'done') { this.undo(); return; }
+    if (this.pots.length === this.total && this.pots.every((p) => p.landed)) { this.doneIn = 0; return; } // the closing card has every choice
     audio.click();
     this.steering.clear();
     this.pending = null;

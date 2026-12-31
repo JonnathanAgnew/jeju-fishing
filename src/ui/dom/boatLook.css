@@ -54,7 +54,7 @@
 /* ---------- Options panel ---------- */
 .boatlook-ui .bl-panel {
   position: absolute;
-  top: calc(var(--tabs) + 3em); bottom: calc(16px * var(--k, 1));
+  top: calc(var(--tabs) + 3em); bottom: calc(20px * var(--k, 1) + var(--tap));
   left: var(--panel-left); right: var(--edge);
   display: flex; flex-direction: column; gap: 0.55em;
   padding: 0.75em 0.85em 0.85em;
@@ -153,30 +153,15 @@
 .boatlook-ui .bl-locked span { color: var(--glass-text-soft); max-width: 20em; }
 
 .boatlook-ui .bl-note { flex: none; margin: 0; font-size: max(0.78em, var(--tiny)); color: var(--glass-text-soft); padding: 0 0.2em; }
-.boatlook-ui .bl-act { flex: none; display: flex; }
-.boatlook-ui .bl-act__btn { flex: 1; }
-.boatlook-ui .bl-act__btn:disabled { cursor: default; opacity: 0.72; filter: saturate(0.6); transform: none; }
+.boatlook-ui .bl-act { min-width: 15em; }
+.boatlook-ui .bl-act:disabled { cursor: default; opacity: 0.72; filter: saturate(0.6); transform: none; }
 
-/* ---------- Footer (under the boat) ---------- */
-.boatlook-ui .bl-foot {
-  position: absolute; left: var(--edge); bottom: calc(16px * var(--k, 1));
-  right: calc(100% - var(--panel-left) + 12px * var(--k, 1));
-  display: flex; align-items: center; gap: 0.6em; flex-wrap: wrap;
-}
+/* ---------- Footer ---------- */
+.boatlook-ui .bl-foot { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(12px * var(--k, 1)); }
+.boatlook-ui .bl-foot .g-btn { padding-block: 0.3em; font-size: min(1em, calc(18px * var(--k, 1))); }
+.boatlook-ui .bl-foot .g-foot__mid { justify-content: flex-start; }
 .boatlook-ui .bl-shelf { display: inline-flex; align-items: center; gap: 0.4em; font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); min-width: 0; }
 .boatlook-ui .bl-sticker { width: 1.5em; height: 1.5em; image-rendering: pixelated; }
-
-.boatlook-ui .bl-toast {
-  position: absolute; left: calc(276px * var(--k, 1)); top: calc(82px * var(--k, 1)); transform: translate(-50%, -0.4em);
-  padding: 0.4em 1em; border-radius: 999px;
-  font-weight: 800; color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-  border: 1px solid rgba(255, 246, 220, 0.85);
-  box-shadow: 0 0 1em rgba(255, 196, 96, 0.5);
-  opacity: 0; pointer-events: none; white-space: nowrap;
-  transition: opacity 200ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
-}
-.boatlook-ui .bl-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
 
 /* The gamepad's glyphs on the tabs: LB and RB switch them, and while you paint View goes to the other picture. */
 .boatlook-ui .bl-tab .sf-badge[data-action='boat.look/tabPrev'] { right: auto; left: calc(-9px * var(--k, 1)); }

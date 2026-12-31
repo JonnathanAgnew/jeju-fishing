@@ -1,19 +1,21 @@
-// Your Cat screen in HTML "Boathouse Lantern" glass (theme-boathouse), v0.5 Pass 2.
+// Your Cat screen in HTML "Boathouse Lantern" glass (theme-boathouse).
 //
 //   top      title (size + breed) and the coat line (left) · "Free to change" pill (right)
 //   right    glass panel with 5 section tabs: Breed (10), Size (4), Coat (7 swatches),
 //            Pattern (6) and Pattern Color (7 swatches), over a row of his five expressions that
 //            shows whatever tab is open. Every pick applies and saves at once.
-//   left     the pier and the big live cat stay on the canvas; pose chips (Sit / Stroll / Nap),
-//            Randomize, Classic tom and Back sit under him.
+//   left     the pier and the big live cat stay on the canvas, under his pose chips (Sit / Stroll / Nap).
+//   bottom   the footer: Back to harbor, Randomize and Classic tom. Picks save at once, so there is nothing to confirm.
 //
 // The scene owns all state and logic; render() redraws from a plain view model.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { BREEDS, EXPRESSIONS, type CatCosmetics } from '../../config/catCosmeticsData';
 import { buildCat, paintCat, REST } from '../cat/paintCat';
 import type { CatPose } from '../shop/harborArt';
 import { padBadge } from './padHints';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, glassSwitch, h, mountSceneUi } from './UiOverlay';
 import './catLook.css';
 
@@ -73,8 +75,6 @@ export class CatLookOverlay {
   private collar: HTMLButtonElement;
   private collarBox: HTMLElement;
   private collarOn = false;
-  private toastEl: HTMLElement;
-  private toastTimer = 0;
 
   constructor(scene: Phaser.Scene, private setup: CatLookSetup) {
     this.layer = mountSceneUi(scene, 'boathouse', 'catlook-ui');
@@ -111,12 +111,11 @@ export class CatLookOverlay {
     this.collar = glassSwitch('Red collar', () => this.collarOn, setup.onCollar);
     this.collarBox = h('div', { class: 'glass glass-pill cl-collar ui-interactive' }, this.collar);
     const tip = h('span', { class: 'cl-tip' }, swap(['Click him for a pet'], [prompt('cat.look/petCat', { key: '' }), 'Pet him']));
-    this.toastEl = h('div', { class: 'cl-toast', role: 'status', 'aria-live': 'polite' });
-    const foot = h('footer', { class: 'cl-foot' },
-      glassButton(['Back to harbor', padBadge('cat.look/back')], setup.onBack, { ariaLabel: 'Back to harbor' }),
+    const foot = sheetFoot(glassButton([COPY.toHarbor, padBadge('cat.look/back')], setup.onBack, { ariaLabel: COPY.toHarbor }), null,
       glassButton('Randomize', setup.onRandom),
       glassButton('Classic tom', setup.onReset));
-    this.layer.append(head, panel, h('div', { class: 'cl-stage' }, poseBar, this.collarBox, tip), this.toastEl, foot);
+    foot.classList.add('cl-foot');
+    this.layer.append(head, panel, h('div', { class: 'cl-stage' }, poseBar, this.collarBox, tip), foot);
   }
 
   /** Open the next or the previous tab. */
@@ -176,14 +175,5 @@ export class CatLookOverlay {
     (b.querySelector('.cl-swatch__chip') as HTMLElement).style.setProperty('--sw', hex(o.color ?? 0));
     b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); this.setup.onPick(s, i); });
     return b;
-  }
-
-  toast(msg: string): void {
-    this.toastEl.textContent = msg;
-    this.toastEl.classList.remove('is-on');
-    void this.toastEl.offsetWidth;
-    this.toastEl.classList.add('is-on');
-    window.clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => this.toastEl.classList.remove('is-on'), 2000);
   }
 }
