@@ -4,7 +4,7 @@
 import Phaser from 'phaser';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { dropToLite, isForced } from './graphicsMode';
-import { loadRim } from './kit3d';
+import { loadRim, WIND } from './kit3d';
 import { disposeTree, RenderCore } from './RenderCore';
 
 /** Still slower than this at the lowest resolution: the game drops to Lite. */
@@ -101,6 +101,7 @@ export class Stage3D {
     const p = s.input.activePointer, k = Math.min(1, dt * 3.5);
     v.look.x += (Phaser.Math.Clamp((p.x / cam.width) * 2 - 1, -1, 1) * (p.moveTime ? 1 : 0) - v.look.x) * k;
     v.look.y += (Phaser.Math.Clamp(1 - (p.y / cam.height) * 2, -1, 1) * (p.moveTime ? 1 : 0) - v.look.y) * k;
+    if (!v.reducedMotion) WIND.t += dt;
     b.update(dt, v);
     b.tickPoints?.(this.core.pointScale(b.camera));
     b.camera.updateMatrixWorld();

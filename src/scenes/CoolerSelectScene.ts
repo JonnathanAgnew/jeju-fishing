@@ -22,7 +22,7 @@ import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { autoPack, cellsSize, rotateCells, shapeCells, type Cell } from '../systems/CoolerPacker';
 import { CoolerOverlay } from '../ui/dom/coolerOverlay';
-import { currentBoatLook, hullColorOf } from '../ui/boatArt';
+import { currentBoatLook, hullColorOf, hullSideOf } from '../ui/boatArt';
 import { light, uiFont } from '../ui/screens/shine';
 import { goTo, money, onKey, text } from '../ui/widgets';
 
@@ -121,7 +121,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     // In 3D the deck, the tray and the cooler's sides are solid; the ice, grid and fish stay here.
     attachBackdrop<DeckState>(this, {
       module: DECK_3D,
-      state: () => ({ hull: hullColorOf(currentBoatLook()), box: this.shell, body: this.grid.shell.body, rim: this.grid.shell.rim, tray: TRAY }),
+      state: () => ({ rail: hullColorOf(currentBoatLook()), side: hullSideOf(currentBoatLook()), box: this.shell, body: this.grid.shell.body, rim: this.grid.shell.rim, tray: TRAY }),
       on3d: (on) => showArt(this, deck, !on),
     });
     this.ghost = this.add.graphics().setDepth(DEPTH.ghost);

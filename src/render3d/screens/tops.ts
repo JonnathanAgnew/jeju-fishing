@@ -41,7 +41,7 @@ abstract class TopSet<S> extends ScreenSet<S> {
 
 // ---------- the deck ----------
 const TEAK: [string, string, string, string] = ['#d0a470', '#b98a58', '#a67848', '#5a3c28'];
-export interface DeckState { hull: number; box: Rect; body: number; rim: number; tray: Rect }
+export interface DeckState { /** The coat on the rail, and what covers most of the hull below it. */ rail: number; side: number; box: Rect; body: number; rim: number; tray: Rect }
 
 /** The boat's side seen from above: the deck narrows toward the bow on the right. */
 const port = (px: number) => 15 + 48 * Math.pow(Math.max(0, px) / 480, 2.2), star = (px: number) => 284 - 52 * Math.pow(Math.max(0, px) / 480, 2.2);
@@ -66,15 +66,15 @@ export class DeckSet extends TopSet<DeckState> {
     const teak = new THREE.MeshStandardMaterial({ map: board, bumpMap: board, bumpScale: 2.2, roughness: 0.6 });
     const deck = new THREE.Mesh(new THREE.ShapeGeometry(shape), teak); deck.rotation.x = -Math.PI / 2; deck.receiveShadow = true; f.add(deck);
 
-    // Gunwales in the hull's own paint, a pale cap on top, and the hull dropping into the water.
-    const paint = new THREE.MeshStandardMaterial({ color: s.hull, roughness: 0.4 }), cap = new THREE.MeshStandardMaterial({ color: 0xf0e2c8, roughness: 0.5 });
+    // Gunwales in the boat's coat, a pale cap on top, and the painted hull dropping into the water.
+    const [paint, below] = [s.rail, s.side].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.4 })), cap = new THREE.MeshStandardMaterial({ color: 0xf0e2c8, roughness: 0.5 });
     for (const [side, out] of [[port, -1], [star, 1]] as const) {
       const run = (dz: number, y: number) => new THREE.CatmullRomCurve3(xs.map((px) => new THREE.Vector3(this.X(px), y, this.Z(side(px)) + dz * out)));
       const rail = (w: number, h: number, dz: number, y: number, mat: THREE.Material) => {
         const c = new THREE.Shape(); c.moveTo(-h / 2, -w / 2); c.lineTo(h / 2, -w / 2); c.lineTo(h / 2, w / 2); c.lineTo(-h / 2, w / 2);
         const m = new THREE.Mesh(new THREE.ExtrudeGeometry(c, { steps: 48, bevelEnabled: false, extrudePath: run(dz, y) }), mat); m.castShadow = m.receiveShadow = true; f.add(m);
       };
-      rail(0.42, 0.62, 0.1, 0.3, paint); rail(0.3, 0.1, 0.08, 0.66, cap); rail(0.5, 1.6, 0.34, -0.7, paint);
+      rail(0.42, 0.62, 0.1, 0.3, paint); rail(0.3, 0.1, 0.08, 0.66, cap); rail(0.5, 1.6, 0.34, -0.7, below);
       for (let px = 20; px < 480; px += 58) { const c = box(0.2, 0.14, 0.34, flat(0xc8a050, 0.35), this.X(px), 0.74, this.Z(side(px)) + 0.08 * out); f.add(c); }
     }
 

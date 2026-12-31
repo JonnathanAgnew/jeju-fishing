@@ -5,6 +5,7 @@
 // Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
+// A v14 save paints its boat's hull and flag to match its truck.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -19,6 +20,7 @@ const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
 const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
+const SAVE_V14 = JSON.parse(readFileSync('tests/fixtures/save-v14.json', 'utf8'));
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
@@ -1042,6 +1044,57 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** A truck the player painted: coral over canola, tea green and navy, with its rust sanded off. Only rows 11 to 55 are truck, so navy covers five of them. */
+const PAINTED_TRUCK = (() => {
+  const to565 = (c) => (((c >> 19) & 31) << 11) | (((c >> 10) & 63) << 5) | ((c >> 3) & 31), art = Buffer.alloc(128 * 64 * 2);
+  for (let i = 0; i < 128 * 64; i++) { const y = i >> 7; art.writeUInt16LE(to565(y < 42 ? 0xe25a4c : y < 48 ? 0xf2cc3c : y < 51 ? 0x4f9a55 : 0x2f4f92), i * 2); }
+  return { art: art.toString('base64'), wear: Buffer.alloc(128 * 8).toString('base64') };
+})();
+
+/** v14 save: match the boat to the painted truck, add a stroke by hand, and fly the flag in the Harbor. */
+async function boatJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  const tab = (name) => page.getByRole('tab', { name }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/^Continue/);
+  await scene('UpgradeShop');
+  await exact('Boat Look');
+  await scene('BoatCustomize');
+  const money = await page.evaluate(() => globalThis.__state.money);
+  await tab('Hull');
+  await exact('Match your truck');
+  const shelf = await page.getByRole('group', { name: 'Color' }).getByRole('button').evaluateAll((b) => b.slice(0, 4).map((e) => e.getAttribute('aria-label')));
+  check(shelf.join() === 'Coral,Canola,Navy,Tea green', `Matching the truck put ${shelf} first on the shelf, expected Coral, Canola, Navy, Tea green. ROOT CAUSE: mainPaints() counts something other than the paint. FIX: src/systems/BoatMatch.ts.`);
+  await exact('Paint to match');
+  // One stroke by hand along the hull, and the same drag over the cabin's windows, which must miss.
+  const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+  const drag = async (y) => { await page.mouse.move(at.x + 110 * at.k, at.y + y * at.k); await page.mouse.down(); await page.mouse.move(at.x + 260 * at.k, at.y + y * at.k, { steps: 8 }); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(150); };
+  const art = () => page.evaluate(() => JSON.stringify(globalThis.__game.scene.getScene('BoatCustomize').studio.art));
+  await click('Medium (key 2)');
+  const matched = await art();
+  await drag(96);
+  check(await art() === matched, 'A stroke over the cabin windows painted the hull. ROOT CAUSE: hullTones() lets paint land off the hull. FIX: src/ui/boat/boatModels.ts.');
+  await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Shell white', exact: true }).click();
+  await drag(136);
+  check(await art() !== matched, "A stroke along the hull left no paint. ROOT CAUSE: BoatStudio's hand and the drawn hull disagree about where it is. FIX: local() and berth in src/ui/paint/boatStudio.ts.");
+  await exact('Leave');
+  await page.getByRole('dialog', { name: 'Leave without saving?' }).waitFor();
+  await exact('Keep painting');
+  await exact('Undo');
+  check(await art() === matched, 'Undo did not take back the stroke.');
+  await exact('Save look');
+  const kept = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('jeju-fishing-save-v1')); return { art: JSON.stringify({ hullArt: s.boatArt[s.boatLevel], flag: s.flag }), money: s.money }; });
+  check(kept.art === matched && kept.money === money, 'Save look did not put the hull and flag in the save, or it charged for them.');
+  await page.mouse.move(at.x + 20 * at.k, at.y + 20 * at.k);
+  await page.waitForTimeout(300);
+  await shot('boat-hull-flag');
+  await exact('Leave');
+  await scene('UpgradeShop');
+  const moored = await page.evaluate(() => { const { hullArt, flag } = globalThis.__game.scene.getScene('UpgradeShop').dock.boat.look; return JSON.stringify({ hullArt, flag }); });
+  check(moored === matched, 'The boat at the dock does not wear the hull and flag that were saved.');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1055,7 +1108,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

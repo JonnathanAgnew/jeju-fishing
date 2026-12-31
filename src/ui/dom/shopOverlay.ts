@@ -17,7 +17,7 @@ import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckD
 import { BOATS, GRILL_UPGRADES, JUICER, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
 import { sushiNeeds } from '../../systems/SushiCounter';
-import { currentBoatLook } from '../boatArt';
+import { boatLookOf, currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
 import { snapshotGrill } from '../shop/grillPreview';
 import { JUICER_H, JUICER_W, juicerPreview } from '../shop/juicerPreview';
@@ -254,7 +254,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
       ? h('div', { class: 'pv-row' },
         pixelPreview((cb) => snapshotBoat(scene, look, cb), 'now', cur.name),
         h('span', { class: 'pv-arrow', 'aria-hidden': 'true' }, '→'),
-        pixelPreview((cb) => snapshotBoat(scene, { ...look, level: lvl + 1 }, cb), 'next', next.name))
+        pixelPreview((cb) => snapshotBoat(scene, boatLookOf(state, lvl + 1), cb), 'next', next.name))
       : h('div', { class: 'pv-row pv-row--solo' }, pixelPreview((cb) => snapshotBoat(scene, look, cb), 'yours', cur.name));
 
     // Cooler slot bar: yellow is what you carry now, emerald what the next boat adds.

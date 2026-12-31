@@ -14,6 +14,7 @@ import { CAUSTIC, NOISE, SHAFTS } from './art/glsl';
 import { type Canvas, fromRows, makeCanvas, pineTree, rng, speckle } from './art/sprites';
 import { Billboard, boatHull, Embers, type Grade, ground, halo, hexGrid, makeWater, pixTex, setRim, skyDome, tex, U, waterTime } from './kit3d';
 import { WindowCamera } from './windowCamera';
+import { disposeTree } from './RenderCore';
 
 export interface FishingState { seaId: string; boatX: number }
 /** A legendary's place in Phaser world pixels, for the light it throws on the rocks. */
@@ -396,10 +397,10 @@ export class FishingBackdrop3D implements Backdrop3D<FishingState> {
 
   // ---------- live ----------
   syncState(s: FishingState): void {
-    if (this.hull) { this.boat.remove(this.hull); (this.hull as THREE.InstancedMesh).dispose(); }
+    if (this.hull) { this.boat.remove(this.hull); disposeTree(this.hull); }
     // The crisp Phaser boat rides on the game plane. This solid hull sits right behind it: it gives the
-    // boat its far side, its shadow and its reflection.
-    const hull = this.hull = boatHull(playerBoat());
+    // boat its far side, its shadow and its reflection. The flag stays with the sprite: a second one waves out of step.
+    const hull = this.hull = boatHull({ ...playerBoat(), flag: undefined });
     hull.position.z = -0.55;
     this.boat.add(hull); this.boat.position.set(px(s.boatX), 0, 0);
   }
