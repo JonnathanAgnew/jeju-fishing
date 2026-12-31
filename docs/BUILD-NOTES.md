@@ -436,3 +436,20 @@ jeju-fishing/
     └── ui/          # dom/ (HTML glass overlay + glass.css), widgets (Phaser glass kit), PauseMenu, uiScale, avatarArt, boatArt, gearPreview, lake/, milestonePopup, stickers
 
 ```
+
+## Spec 11 (built): gamepad, Controls guide, parity check
+
+- **One table.** `config/controlsData.ts` lists steps ("the counter", "slicing") and each step's actions with keys, mouse words and pad buttons.
+  Game code, prompts, the guide and the tests all read it. Within a step an input has one job; a tap and a hold of one button count as two.
+- **Flow.** `systems/GamepadInput.ts` turns pad snapshots into presses (dead zone, trigger hysteresis, repeats) and presses into actions
+  (tap on release, hold after 0.5 s). `ui/actions.ts` polls it, adds keys, and sends the actions to whoever holds the controls: the top
+  sheet, else the scene. An action held by two inputs ends when the last one lets go.
+- **Focus.** The ring is real DOM focus, moved by `ui/dom/focus.ts`. Things that are only drawn in the picture, like the cat or the old box, get
+  an invisible button from `ui/dom/worldSpots.ts`. The first press on a new screen shows where the ring is and doesn't move it.
+- **Prompts.** `prompt('step/action')` puts the key cap and the pad glyph in the same grid cell and CSS shows one, so nothing moves on a swap.
+  Phaser text uses `promptWord()` with `onPrompts()`.
+- **Unplugging** the active pad freezes the game under a sheet that any button closes. In Photo Mode it waits until the mode is left.
+- **Parity.** `scripts/verify-parity.mjs` freezes each screen and compares 3D with 2D Lite at four UI Scales and two window sizes. Overlaps that
+  belong are listed with a reason in `scripts/parity/audit.mjs`. It doesn't read text painted into textures. `--tiny` in `glass.css` is the
+  smallest type any overlay may use.
+- **Not proven by scripts:** 3D frame rate and feel on a real graphics card, rumble strength, and browsers that hold sound back from a pad press.

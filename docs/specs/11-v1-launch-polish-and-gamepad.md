@@ -28,7 +28,7 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Sushi: the counter | Left / right picks a guest · **A** starts their plate · **View** goes to the bar and back · hold **Menu** to close up |
 | Sushi: slicing | Left stick moves the knife, right stick turns it · hold **RT** to cut · **X** wipe the board · **A** done |
 | Sushi: assembling | D-pad picks a part · **A** adds it · **LB / RB** finish · **RT** serve |
-| Full Bar | D-pad picks a bottle · hold **RT** to pour · **X** shake · **Y** stir · **LB / RB** garnish · **A** hand it over |
+| Full Bar | Hold **RT** to pour, in the recipe's order · **X** shake · **Y** stir · **LB / RB** garnish · **A** hand it over |
 | Casting Derby | Hold **A** or **RT** for power, let go · press again for the angle · in Practice, D-pad picks a ring · **B** leaves, after asking |
 | Volleyball | Left stick or D-pad moves and aims · **A** hits and serves · **B** leaves, after asking |
 | Other side games | Left stick moves · **A** or **RT** is the main action · **B** leaves, after asking |
@@ -39,7 +39,7 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 | Skipping scenes | **A** skips the morning, the evening and spec 06's cutscenes |
 | Replay Cutscenes | D-pad picks a scene · **A** plays it · **B** back |
 | Gazette | **A** goes fishing · **Y** Slow tide, once it exists · **X** the postcard album, once it exists |
-| Your wall, the Trophy Wall | **D-pad down** opens it at any location, in the step where you pick a guest. At the restaurant the Trophy Wall follows your notes in the same view · D-pad moves between frames · **A** looks closer · **B** back |
+| Your wall, the Trophy Wall | **D-pad down** opens it at any location, in the step where you pick a guest. At the restaurant **D-pad up** opens the Trophy Wall · D-pad moves between frames · **A** looks closer · **B** back |
 | Photo Mode | Hold **View** for 0.5 s in any scene that allows it · left stick frames · right stick swings the 3D camera · **LT / RT** zoom · **LB / RB** look · **A** takes it · **B** leaves |
 | Album | D-pad picks a photo · **A** opens it · **X** Save as PNG · **Y** caption · **View** deletes, after asking · **B** back |
 | Spec 04's scenes | Hold **A** for 2 seconds to skip the crossing · left stick walks · **A** sits, casts, or pets the cat · **B** stands up · **Menu** pauses |
@@ -90,6 +90,9 @@ Buttons follow the browser's standard gamepad layout, named here as on the Ally:
 - New lint rules, each with a case in `tests/pitfalls.test.ts`: `navigator.getGamepads` only in `GamepadInput.ts`, `e.code` only in
   `actions.ts`, and `<kbd>` only through `prompt()`.
 - **Save:** no change to the run. Glyph style and rumble are device settings through `writePref`.
+
+**Two pull requests.** The owner's check on a real handheld comes before the badge changes, so everything here ships first with the old
+version number. `1.0.0`, `tests/release.test.ts` and this spec's tick in the queue follow in their own small pull request.
 
 ## Out of scope
 

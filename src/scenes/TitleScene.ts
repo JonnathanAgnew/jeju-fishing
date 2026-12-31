@@ -138,7 +138,7 @@ export class TitleScene extends Phaser.Scene {
     // Bottom: controls hint (key names in gold) and the credit.
     layer.append(h('div', { class: 'foot' },
       h('div', { class: 'glass glass-pill hint' },
-        'Hold ', prompt('fishing.sea/drop', { read: true }), ' to drop · Release to reel · ', prompt('fishing.sea/left', { key: 'A/D', read: true }), ' steers'),
+        'Hold ', prompt('fishing.sea/drop', { read: true }), ' to drop · Release to reel · ', prompt('fishing.sea/stick', { key: 'A/D', read: true }), ' steers'),
       h('div', { class: 'glass glass-pill credit' }, h('span', { class: 'spark', 'aria-hidden': 'true' }, '✦'), 'Vibe Coded by Jay Jay')));
 
     setSteps(this, () => 'title.menu');

@@ -1,6 +1,6 @@
-# Jeju Fishing (Option A MVP)
+# Jeju Fishing
 
-Day fishing, cooler packing, night beach-grill cooking, reviews and upgrades. Phaser 3.90 + TypeScript + Vite.
+A cozy pixel-art game: fish by day, cook the catch by night, upgrade at the Harbor. Phaser 3.90 + TypeScript + Vite.
 Every sprite and background is generated in `src/scenes/BootScene.ts`, so it runs with no art files.
 
 ## Run it
@@ -11,6 +11,7 @@ npm run dev        # http://localhost:5173
 npm run build      # tsc --noEmit + production build into dist/
 npm run typecheck
 npm run verify     # every check: types, lint, unit tests, build and a headless playthrough
+npm run verify:parity   # every screen in 3D and 2D Lite, at every UI Scale (about 10 minutes)
 ```
 
 `npm run verify` needs a browser for the playthrough. Run `npx playwright install chromium` once on a new computer.
@@ -18,16 +19,27 @@ It saves screenshots to `artifacts/verify/`. What's being built next is in `docs
 
 ## Controls
 
-| Where | Action |
-| --- | --- |
-| Briefing | Space or click to head out |
-| Fishing | Hold Space or the left mouse button to drop the hook, let go to reel it up, hold again to drop back down. The hook snags the first fish it touches on the way down or up. A/D, arrows or the mouse steer. "End day early" finishes the morning |
-| Catch fight | Hold A/D (or hold the mouse button and drag) to keep the yellow needle in the green zone |
-| Cooler | Click fish to keep or release. "Pack best value" picks the most valuable set that fits |
-| Grill | Click a guest to put their fish on the grill, click it again (or Serve / Enter) to serve once it reaches at least Light Sear. Space or L toggles the lid, 1-3 select a grill slot (as many as your grill has), the bottom rows season and top the selected fish. The night ends by itself once every fish is served |
-| Day and night | Esc, P or the II button pauses: resume, Fish Journal, sound, music, UI scale (85/100/115/130%), return to title |
-| Harbor | Upgrades, plus Your fisher (avatar), Boat look (paints and decals) and Journal |
-| Vignettes | Click, Space or Enter skips the morning and evening transitions |
+Play with a mouse and keyboard, or with a gamepad and nothing else. The hints on screen change by themselves to whatever you touched last.
+The **Controls** page, in the pause menu and the title settings, lists every screen. Both it and the game read one table,
+`src/config/controlsData.ts`.
+
+| Where | Mouse and keyboard | Gamepad (Xbox names) |
+| --- | --- | --- |
+| Menus and the Harbor | Click, or Tab and Enter · Esc goes back | D-pad or left stick moves · A choose · B back · LB / RB jump between sections or tabs |
+| Pause | Esc or P | Menu |
+| Fishing | Hold Space or the mouse button to drop, let go to reel · A/D, arrows or the mouse steer | Hold RT or A to drop, let go to reel · left stick steers · hold Y ends the day |
+| The fight | Mouse or A/D moves the needle · Space or click pops a Tug Bubble | Left stick moves the needle · A pops a Tug Bubble |
+| Cooler | Drag fish, or Auto-Pack | Stick or D-pad moves the hand · A picks up and places · X turns · Y Auto-Pack · hold Menu to leave |
+| Beach Grill | Click a guest to start their fish · Space lid · F flip · Enter serve · click a seasoning or topping | Left / right picks a guest · A starts · LB seasoning · RB topping · Y lid · X flip · LT fan · RT serve |
+| Food Truck | Click a guest and their fillings · Enter serve | Left / right picks a guest · X filling · LB sauce · RB garnish · RT serve · View smoothies |
+| Sushi | Swipe to slice · click the parts · Enter serve | Left stick moves the knife, right stick turns it · hold RT to cut · D-pad and A build · RT serve |
+| Closing up | The Close up button | Hold Menu |
+| Paint studios | Click and drag | Left stick moves the brush · RT paints · LB / RB tool · X undo |
+| Photo Mode | C | Hold View |
+| Skip a scene | Click, Space or Enter | A |
+
+**On a handheld** such as the ROG Ally X, press F11 or pick Full screen in the browser's menu, and set the handheld's controls to gamepad mode.
+A browser may keep the sound off until you tap the screen once. PlayStation button shapes and rumble are in the settings.
 
 Progress saves to `localStorage` each night and after each purchase. In the browser console,
 `__state` is the live game state (try `__state.money = 5000` before visiting the shop).

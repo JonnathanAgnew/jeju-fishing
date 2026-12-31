@@ -12,6 +12,8 @@
 // On the first tournament day it wins a volleyball rally by real keys, then the title, and a paid match the day after.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
+// With a pretend standard gamepad and nothing else it plays a day, a night and the start of the next day, then checks that no card
+// moves at the Harbor or the grill when the prompts change between pad and keys, and opens the Controls guide.
 // On a v17 save it gets the trophies that save proves in one note, reads the shelf, and wins more on a five-star night.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
@@ -55,6 +57,8 @@ const SAVE_REGULARS = JSON.stringify({
   truckLook: { art: Buffer.alloc(TRUCK_PIXELS * 2, Buffer.from([0x87, 0xe2])).toString('base64'), wear: Buffer.alloc(TRUCK_PIXELS / 8).toString('base64') },
   regulars: { sora: { points: 16, found: ['fish', 'fruit', 'drink'] }, moon: { points: 3, found: [] } }, regularRound: ['sora', 'elder'],
 });
+/** An ordinary evening at the Beach Grill, with nobody and nothing special due. */
+const SAVE_PAD = JSON.stringify({ ...JSON.parse(readFileSync('tests/fixtures/save-v19.json', 'utf8')), day: 13, tonightLocation: 'grill', regularRound: [], resumeAt: 'harbor' });
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
@@ -585,7 +589,7 @@ async function pierJourney({ page, scene, shot, click, url }) {
   await shot('pot-prices');
   await page.locator('.pier-sheet--pots .pier-close').click();
 
-  await click('Your Cat');
+  await click(/^Your Cat$/);
   await scene('CatCustomize');
   check(await page.locator('.cl-face').count() === 5, 'The cat customizer does not show five faces.');
   await exact('Grumpy');
@@ -2030,6 +2034,195 @@ async function trophyJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction((was) => { const all = document.querySelectorAll('.award--trophy'); return all.length === 1 && all[0].innerText !== was; }, first);
 }
 
+const PAD_BUTTONS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'];
+/** A pretend standard gamepad, plugged in before the game loads. Presses last whole frames, however slow the computer. */
+async function plugIn(page) {
+  await page.addInitScript(() => {
+    globalThis.__pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [globalThis.__pad];
+    globalThis.__otherInput = 0;
+    for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(kind, (e) => { if (e.isTrusted) globalThis.__otherInput += 1; }, true);
+  });
+  const set = (name, down) => page.evaluate(([i, on]) => { globalThis.__pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, [PAD_BUTTONS.indexOf(name), down]);
+  const press = (name, ms = 0) => page.evaluate(async ([i, wait]) => {
+    const frames = async (n) => { while (n--) await new Promise(requestAnimationFrame); };
+    globalThis.__pad.buttons[i] = { pressed: true, value: 1 };
+    await frames(2);
+    if (wait) { await new Promise((done) => setTimeout(done, wait)); await frames(2); }
+    globalThis.__pad.buttons[i] = { pressed: false, value: 0 };
+    await frames(3);
+  }, [PAD_BUTTONS.indexOf(name), ms]);
+  const stick = (x, y) => page.evaluate((a) => { globalThis.__pad.axes = [...a, 0, 0]; }, [x, y]);
+  /** Walk the focus ring to a control with the D-pad, one press at a time. */
+  const walkTo = async (selector) => {
+    const been = new Map();
+    for (let i = 0; i < 40; i++) {
+      const at = await page.evaluate((q) => {
+        const a = document.activeElement, t = document.querySelector(q), from = a.getBoundingClientRect(), to = t.getBoundingClientRect();
+        const dx = to.left + to.width / 2 - from.left - from.width / 2, dy = to.top + to.height / 2 - from.top - from.height / 2;
+        const x = dx > 0 ? 'Right' : 'Left', y = dy > 0 ? 'Down' : 'Up';
+        return { there: a === t, key: `${Math.round(from.left)},${Math.round(from.top)}`, ways: Math.abs(dx) > Math.abs(dy) ? [x, y] : [y, x] };
+      }, selector);
+      if (at.there) return;
+      const tries = been.get(at.key) ?? 0;
+      been.set(at.key, tries + 1);
+      await press([...at.ways, 'Up', 'Down', 'Left', 'Right'][tries % 6]);
+    }
+    throw new Error(`The D-pad never reached ${selector}. ROOT CAUSE: the focus ring skips it. FIX: controlsIn() or nextSpot() in src/ui/dom/focus.ts.`);
+  };
+  return { set, press, stick, walkTo };
+}
+
+/** Spec 11: Title to the Night Summary and out into the next morning, with a gamepad and no other input. */
+async function padJourney({ page, scene, shot, url }) {
+  const { set, press, stick, walkTo } = await plugIn(page);
+  const fishing = (what) => page.waitForFunction((w) => { const s = globalThis.__game.scene.getScene('Fishing'); return s.scene.isActive() && (w === 'deep' ? s.hookY > 110 : s.mode === w); }, what);
+  await page.goto(url);
+  await scene('Title');
+  await press('Down');
+  await page.waitForTimeout(600);
+  check(await page.evaluate(() => /Continue/.test(document.activeElement.textContent)), 'The first pad press on the title did not put the focus ring on Continue.');
+  await shot('v1-title');
+  await press('A');
+  await scene('UpgradeShop');
+  await page.waitForTimeout(600);
+  await walkTo('.shop-ui .card button:not([disabled])');
+  await shot('gamepad-harbor');
+  await walkTo('.head-out');
+  await press('A');
+  await scene('Transition');
+  await press('A');
+  await scene('Fishing');
+  await page.waitForTimeout(500);
+  await press('A'); // close the Gazette
+  await fishing('ready');
+  await set('RT', true);
+  await fishing('deep');
+  await set('RT', false);
+
+  // Bring one small fish to the hook, then fight it with the stick and pop its bubbles.
+  await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing'), f = s.fish.find((o) => o.tier === 1 && !o.hooked);
+    f.sprite.x = s.hookX;
+    f.baseY = s.hookY + 4;
+    f.speed = 0;
+  });
+  await set('RT', true);
+  await fishing('fighting');
+  await set('RT', false);
+  // A small fish on the best rod is landed before its first bubble, so bring the bubble forward.
+  await page.evaluate(() => { const m = globalThis.__game.scene.getScene('Fishing').minigame; m.bubbleIn = 0.3; m.progress = 0.2; });
+  let pictured = false;
+  const before = await page.evaluate(() => globalThis.__state.caught.length);
+  for (const end = Date.now() + STEP_TIMEOUT; ;) {
+    check(Date.now() < end, 'A fight steered by the left stick never ended.');
+    const f = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('Fishing'), m = s.minigame; return m && s.mode === 'fighting' ? { off: m.zoneCenter() - m.needle.x, v: m.needle.v, ring: m.ringR() } : null; });
+    if (!f) break;
+    await stick(Math.max(-1, Math.min(1, f.off / 20 - f.v / 200)), 0);
+    if (f.ring > 0 && !pictured) { pictured = true; await shot('gamepad-fishing'); } else if (f.ring > 0 && f.ring < 12) await press('A');
+  }
+  await stick(0, 0);
+  check(pictured, 'No Tug Bubble came up in the fight, so there is no picture of its pad glyph.');
+  check(await page.evaluate((n) => globalThis.__state.caught.length > n, before), 'The fish got away from a needle held on the green zone with the left stick.');
+  await fishing('ready');
+  await press('Y', 700);
+
+  await page.waitForFunction(() => ['SpecialOrders', 'CoolerSelect'].some((k) => globalThis.__game.scene.isActive(k)));
+  if (await page.evaluate(() => globalThis.__game.scene.isActive('SpecialOrders'))) { await scene('SpecialOrders'); await page.waitForTimeout(500); await press('B'); }
+  await scene('CoolerSelect');
+  await page.waitForTimeout(500);
+  await press('Y');
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await press('Menu', 700);
+  await scene('Transition');
+  await press('A');
+
+  await scene('Cooking');
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cooking'); return s.seats[s.pick]; });
+  await press('A');
+  const slot = (fn, arg) => page.evaluate(([f, a]) => { const s = globalThis.__game.scene.getScene('Cooking'); return (0, eval)(`(${f})`)(s.grill.slots[s.selected], s, a); }, [fn.toString(), arg]);
+  const order = await page.evaluate(() => { const s = globalThis.__game.scene.getScene('Cooking'); return s.seats[s.pick].order; });
+  for (const [button, part] of [['LB', 'seasoning'], ['RB', 'topping']]) {
+    for (let i = 0; i < 6 && await slot((s, _, p) => s[p], part) !== order[part]; i++) await press(button);
+    check(await slot((s, _, p) => s[p], part) === order[part], `${button} never reached the ${part} "${order[part]}".`);
+  }
+  await press('Y');
+  check(await slot((_, s) => s.grill.lidClosed), 'Y did not close the lid.');
+  await press('Y');
+  await slot((s) => { s.cook = 40; });
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cooking'); return s.grill.flipRing(s.selected) !== null; });
+  await shot('gamepad-cooking');
+  await press('X');
+  check(await slot((s) => Boolean(s.flip)), 'X did not flip the fish.');
+  await slot((s, _, d) => { s.cook = { 'Light Sear': 30, Medium: 58, 'Well-Blackened': 80 }[d]; }, order.doneness);
+  await page.waitForTimeout(400);
+  await press('RT');
+  await page.waitForFunction(() => globalThis.__state.served.length === 1);
+  // The night ends by itself after its only guest.
+  await scene('NightSummary');
+  await page.locator('.award').first().waitFor({ state: 'detached' });
+  await page.waitForTimeout(400);
+  await press('A');
+  await scene('UpgradeShop');
+  await page.waitForTimeout(600);
+  await walkTo('.head-out');
+  await press('A');
+  await scene('Transition');
+  await press('A');
+  await scene('Fishing');
+  check(await page.evaluate(() => globalThis.__state.day) === 14, 'The pad did not reach the next morning.');
+  check(await page.evaluate(() => globalThis.__otherInput) === 0, 'The gamepad run used a mouse or a keyboard.');
+}
+
+/** Spec 11: nothing moves when the prompts change, and the guide shows the device in your hands. */
+async function promptsJourney({ page, scene, shot, url }) {
+  const { press, walkTo } = await plugIn(page);
+  await page.goto(url);
+  await scene('Title');
+  await press('Down');
+  await press('A');
+  const steady = async (where, cards) => {
+    const boxes = () => page.evaluate((q) => [...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return [e.className, r.x, r.y, r.width, r.height].map((v) => (typeof v === 'number' ? Math.round(v * 10) / 10 : v)).join(' '); }), cards);
+    const mode = () => page.evaluate(() => document.documentElement.classList.contains('pad-mode'));
+    await press('LT');
+    check(await mode(), `A pad press ${where} did not bring up the pad prompts.`);
+    const pad = await boxes();
+    await page.keyboard.press('Shift');
+    await page.waitForTimeout(100);
+    check(!await mode(), `A key press ${where} did not bring back the keyboard prompts.`);
+    const keys = await boxes();
+    check(pad.length > 3 && JSON.stringify(pad) === JSON.stringify(keys), `Cards move ${where} when the prompts change: ${JSON.stringify(pad.filter((b, i) => b !== keys[i]).slice(0, 4))}. ROOT CAUSE: the pad and key versions of a hint are not the same size. FIX: show both through prompt() or swap() from src/ui/dom/prompts.ts.`);
+  };
+  await scene('UpgradeShop');
+  await page.waitForTimeout(600);
+  await steady('at the Harbor', '.shop-ui .glass, .shop-ui .card, .shop-ui button');
+
+  await page.evaluate(() => {
+    const s = globalThis.__state;
+    s.caught = [];
+    for (const id of ['jeju-mackerel', 'croaker', 'red-tilefish']) s.addCatch(id);
+    s.cooler = s.caught;
+    s.caught = [];
+    globalThis.__game.scene.getScene('UpgradeShop').scene.start('Cooking');
+  });
+  await scene('Cooking');
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cooking'); return s.seats.filter(Boolean).length === 3 && !s.queue.length; });
+  await page.waitForTimeout(600);
+  await steady('at the grill', '#ui-root .glass, .cook-ticket, #ui-root button');
+
+  await press('Menu');
+  await page.getByRole('button', { name: 'Controls' }).evaluate((b) => { b.dataset.goal = 'guide'; });
+  await walkTo('[data-goal="guide"]');
+  await press('A');
+  await page.locator('.cg-sheet').waitFor();
+  check(/Beach Grill/i.test(await page.locator('.cg-sheet').innerText()), 'The Controls guide did not open on the grill it was opened from.');
+  await page.waitForTimeout(300);
+  await shot('controls-guide');
+  await page.keyboard.press('Shift');
+  await page.waitForTimeout(200);
+  await shot('controls-guide-keyboard');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -2043,7 +2236,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;
