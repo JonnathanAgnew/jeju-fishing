@@ -3,6 +3,7 @@
 import type { BatchDef, BakeGrade } from '../../config/truckData';
 import { BAKE } from '../../config/truckData';
 import type { BakeStep, BatchBake } from '../../systems/BatchBake';
+import { prompt, swap } from '../dom/prompts';
 import { glassButton, h } from '../dom/UiOverlay';
 import './bakeCard.css';
 
@@ -42,7 +43,7 @@ export class BakeCard {
       const pips = Array.from({ length: s.presses }, () => h('i', { class: 'bake-pip' }));
       return { pips, root: h('li', { class: 'bake-step' }, h('span', {}, s.name), h('span', { class: 'bake-pips' }, ...pips)) };
     });
-    this.button = glassButton([this.label, h('kbd', { 'aria-hidden': 'true' }, 'Space')], () => undefined, { variant: 'primary', class: 'bake-press' });
+    this.button = glassButton([this.label, prompt('truck.bake/bake')], () => undefined, { variant: 'primary', class: 'bake-press' });
     this.button.addEventListener('pointerdown', (e) => {
       if (e.button !== 0) return;
       e.preventDefault();
@@ -50,7 +51,7 @@ export class BakeCard {
       on.press(e.timeStamp);
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) this.button.addEventListener(type, () => on.release());
-    this.body = h('div', { class: 'bake-body' }, this.hint, on.quick ? glassButton('Quick bake', on.quick, { class: 'bake-quick' }) : null, this.button);
+    this.body = h('div', { class: 'bake-body' }, this.hint, on.quick ? glassButton(swap(['Quick bake'], ['Quick bake', prompt('truck.bake/quickBake', { key: '' })]), on.quick, { class: 'bake-quick' }) : null, this.button);
     this.root = h('section', { class: 'glass bake-card', 'aria-label': 'Batch Bake' }, h('ol', { class: 'bake-steps' }, ...this.steps.map((s) => s.root)), this.body);
   }
 

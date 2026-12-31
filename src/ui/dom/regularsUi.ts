@@ -51,9 +51,9 @@ export class WallNews {
     layer.append(this.host);
   }
 
-  show(msg: string): void {
+  show(...msg: (Node | string)[]): void {
     window.clearTimeout(this.timer);
-    this.host.textContent = msg;
+    this.host.replaceChildren(...msg);
     this.host.hidden = false;
     this.timer = window.setTimeout(() => this.hide(), NEWS_MS);
   }

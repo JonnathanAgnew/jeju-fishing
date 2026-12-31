@@ -607,3 +607,20 @@ export function drawCuttingBoard(g: Phaser.GameObjects.Graphics, w: number, h: n
   g.lineStyle(1, 0x8a5c2c, 0.8).strokeRoundedRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 15, 5);
   g.fillStyle(ink).fillCircle(w / 2 - 10, -h / 2 + 10, 2.5);
 }
+
+/** A kitchen knife with its point at (x, y), handle up. While it cuts it bites in and its edge flashes. */
+export function drawKnife(g: Phaser.GameObjects.Graphics, x: number, y: number, cutting: boolean): void {
+  const ink = 0x1b120a, tip = Math.round(y) + (cutting ? 2 : -1), cx = Math.round(x);
+  const row = (dy: number, x0: number, w: number, c: number) => g.fillStyle(c).fillRect(cx + x0, tip + dy, w, 1);
+  g.fillStyle(0x000000, 0.3).fillRect(cx + 3, tip - 24, 4, 24);
+  // The blade narrows to its point over the last eight rows; the straight edge is on the left, where the cut runs.
+  for (let k = 0; k < 26; k++) {
+    const w = Math.min(7, 1 + Math.floor((k * 6) / 8));
+    row(-k, -1, w + 2, ink);
+    if (k > 0 && k < 25) { row(-k, 0, w, 0xb9c4d2); row(-k, 0, 1, cutting ? 0xffffff : 0xe8f0f8); if (w > 4) row(-k, w - 2, 2, 0x8794a8); }
+  }
+  g.fillStyle(ink).fillRect(cx, tip - 42, 7, 17);
+  g.fillStyle(0x7a3b22).fillRect(cx + 1, tip - 41, 5, 15);
+  g.fillStyle(0xa85a34).fillRect(cx + 1, tip - 41, 2, 15);
+  g.fillStyle(0xf0d8a0).fillRect(cx + 3, tip - 38, 1, 1).fillRect(cx + 3, tip - 31, 1, 1);
+}
