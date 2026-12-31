@@ -1,8 +1,8 @@
 // Round paper lanterns strung along a pier, for the painted sets. The 3D ones hang from PaperString in render3d/kit3d.ts.
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
+import { PAPERS } from '../config/quietData';
+import { state } from '../state/GameState';
 
-/** Their paper, in the order they hang. */
-export const PAPERS = [0xf0644a, 0xffd27a, 0xf8f0dc, 0x6cc4aa, 0xf79a5e];
 export interface Strung { from: [number, number]; to: [number, number]; count: number; sag: number }
 
 const mix = (a: number, b: number, k: number) => [16, 8, 0].reduce((c, s) => c | (Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k) << s), 0);
@@ -32,4 +32,23 @@ export function paintPierLights(g: Phaser.GameObjects.Graphics, strings: Strung[
       paper(g, Math.round((p.x + Math.sin(t * 1.4 + n * 1.7) * 0.6) * 2) / 2, Math.round(p.y * 2) / 2, PAPERS[n % PAPERS.length], k);
     }
   }
+}
+
+/** Hang the lanterns in a painted scene, on posts of their own, if the player has bought them. `posts` are [x, top, foot]. */
+export function hangPierLights(scene: Phaser.Scene, strings: Strung[], posts: [number, number, number][] = [], depth = 0): void {
+  if (!state.keepsakes.lanterns) return;
+  const wood = scene.add.graphics().setDepth(depth), g = scene.add.graphics().setDepth(depth), still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  for (const [x, top, foot] of posts) {
+    wood.fillStyle(0x241620).fillRect(x - 2, top - 2, 5, foot - top + 2).fillStyle(0x6a4630).fillRect(x - 1, top - 1, 3, foot - top + 1).fillStyle(0x9a6c46).fillRect(x - 1, top - 1, 1, foot - top + 1);
+  }
+  let t = 0, step = -1;
+  const tick = (_t: number, ms: number) => {
+    t += Math.min(ms, 100) / 1000;
+    if (Math.floor(t * 12) === step || (still && step >= 0)) return;
+    step = Math.floor(t * 12);
+    paintPierLights(g.clear(), strings, still ? 0 : t);
+  };
+  tick(0, 0);
+  scene.events.on(Phaser.Scenes.Events.UPDATE, tick);
+  g.once(Phaser.GameObjects.Events.DESTROY, () => scene.events.off(Phaser.Scenes.Events.UPDATE, tick));
 }

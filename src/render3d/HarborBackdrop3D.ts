@@ -17,16 +17,19 @@ import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { Festival3D } from './festival3d';
-import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, PaperString, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, halo, hexGrid, Lantern, type LightRig, lightRig, PaperString, piling, pixTex, rimLit, type RigPreset, RIGS, rigWater, setRim, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
 import { paintOldBox } from '../ui/shop/oldBoxArt';
+import { Dusk } from './screens/base';
 import { disposeTree } from './RenderCore';
 import { SurfRack3D } from './surfRack3d';
 import { toPhaser } from './windowCamera';
 
 interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[]; /** Paper lanterns along the pier. */ lanterns?: boolean }
+/** Another hour, brought by a screen that has one: its light, and what hangs in the boathouse window. */
+export interface HarborEvening { light: Omit<RigPreset, 'sun' | 'sunSize' | 'sunGlow'>; pane: HTMLCanvasElement }
 export type HarborState = Common & (
   /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
-  | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean; /** Today's festival being set up, or null on an ordinary day. */ festival: FestivalDress | null }
+  | { mode: 'harbor'; evening?: HarborEvening | null; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean; /** Today's festival being set up, or null on an ordinary day. */ festival: FestivalDress | null }
   | { mode: 'title'; cat: CatCosmetics });
 
 const DECK_Y = 1.8;
@@ -43,6 +46,9 @@ const CATS = { x: 216, y: 116, w: 130, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
 /** The old box, on a crate at the back of the pier between the fisher and the surfboard rack. */
 const OLD_BOX = { x: -0.55, z: -0.8, crate: 0.86 };
+
+/** The end of the boathouse, behind the fisher: its front corner, and where the window is along the wall. */
+const HOUSE = { x: -2.9, z: -2.5, win: 0.85 };
 
 const css = new Map<number, string>();
 const rgba = (c: number, a: number): string => {
@@ -79,6 +85,8 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   private water!: Reflector;
   private lamps: Lantern[] = [];
   private papers: PaperString[] = [];
+  private rig!: LightRig;
+  private worn = false;
   private embers!: Embers;
   private smoke = new Smoke(18);
   private bits = new Bits(90);
@@ -120,7 +128,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     // Where the fisher and the cats stand.
     this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
-    this.hang(s);
+    this.dress(s);
     if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); if (s.festival) this.buildFestival(s.festival); }
     else {
       const cat = this.titleCat = new Billboard(playerCat(s.cat), 0.55, DECK_Y, 1.35, 0.45, 1.05 / CAT_DENSITY); this.scene.add(cat); this.faces.push(cat);
@@ -133,7 +141,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   syncState(s: HarborState): void {
     const boats = JSON.stringify(s.boat), same = this.boatKey.startsWith(boats, 1);
     this.refit(s);
-    this.hang(s);
+    this.dress(s);
     if (same) return;
     this.hop = 1;
     for (let i = 0; i < 44; i++) this.bits.emit((Math.random() - 0.5) * 5, 0.1, BOAT_Z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3, 2 + Math.random() * 4, (Math.random() - 0.5) * 3, { g: 11, life: 0.9, size: 1 + Math.random(), color: i % 3 ? 0xffe6b0 : 0xa8f0f0, power: 1.4 });
@@ -142,7 +150,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   // ---------- the set ----------
   private buildLight(): void {
     const s = this.scene;
-    lightRig(s, 'sunset', { area: 22 });
+    this.rig = lightRig(s, 'sunset', { area: 22 });
     this.water = rigWater('sunset', { w: 300, d: 230, z: -70, posts: POSTS });
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(110, 70), flat(0x1a3044, 1)); bed.rotation.x = -Math.PI / 2; bed.position.set(0, -3, -10);
     s.add(this.water, bed);
@@ -218,11 +226,40 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   }
   private lamp(x: number, y: number, z: number, power = 0): void { const l = new Lantern(x, y, z, power); this.lamps.push(l); this.scene.add(l); }
 
+  /**
+   * Change the hour: another light over the same set, and the end of the boathouse behind the pier with `pane` in its
+   * lit window. Once.
+   */
+  private wear(e: HarborEvening): void {
+    if (this.worn) return;
+    this.worn = true;
+    const to = { ...RIGS.sunset, ...e.light };
+    Object.assign(this.grade, to.grade, { focus: this.frame.focus });
+    new Dusk(this.rig, this.water, this.grade, this.scene.fog as THREE.Fog, RIGS.sunset, to).set(1);
+    setRim(this.scene, to.rim.color, to.rim.power, to.rim.dir);
+    const s = new THREE.Group(), wall = wood([2, 1.4]), dark = darkWood([1, 1]), W = 5.6, H = 5.4, D = 3.2, win = { x: HOUSE.win, y: 2.72, w: 2.1, h: 1.575 };
+    const left = win.x - win.w / 2 + W / 2, right = W / 2 - win.x - win.w / 2, over = H - win.y - win.h / 2, under = win.y - win.h / 2;
+    s.add(box(left, H, 0.2, wall, -W / 2 + left / 2, H / 2, 0), box(right, H, 0.2, wall, W / 2 - right / 2, H / 2, 0), box(win.w, over, 0.2, wall, win.x, H - over / 2, 0), box(win.w, under, 0.2, wall, win.x, under / 2, 0));
+    s.add(box(0.2, H, D, wall, W / 2, H / 2, -D / 2), box(W + 0.5, 0.3, D + 0.9, dark, 0, H + 0.1, -D / 2 + 0.2), box(0.26, H, 0.3, dark, W / 2, H / 2, 0.04), box(W, 0.3, 0.5, dark, 0, -0.1, 0.1));
+    for (const x of [-W / 2 + 0.6, 0, W / 2 - 0.5]) s.add(piling(x, 0, 0.1, -4.4));
+    const map = pixTex(e.pane), pane = new THREE.Mesh(new THREE.PlaneGeometry(win.w, win.h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.9, 0.9, 0.9), fog: false }));
+    pane.position.set(win.x, win.y, -0.02);
+    const glow = halo(0xffb050, 4.4, 0.34), lamp = new THREE.PointLight(0xffb060, 7, 7, 1.7); glow.position.set(win.x, win.y, 0.3); lamp.position.set(win.x, win.y - 0.2, 1.1);
+    for (const e2 of [-1, 1]) s.add(box(0.14, win.h + 0.34, 0.3, dark, win.x + e2 * (win.w / 2 + 0.05), win.y, 0.06), box(win.w + 0.24, 0.14, e2 < 0 ? 0.5 : 0.3, dark, win.x, win.y + e2 * (win.h / 2 + 0.07), 0.06));
+    s.add(pane, glow, lamp);
+    s.position.set(HOUSE.x, DECK_Y, HOUSE.z); s.rotation.y = 0.05;
+    this.scene.add(s);
+  }
+
+  private dress(s: HarborState): void {
+    this.hang(s);
+    if (s.mode === 'harbor' && s.evening) this.wear(s.evening);
+  }
   /** The bought lanterns, once: from the pier's end past the shack, at the back of the planks. */
   private hang(s: Common): void {
     if (!s.lanterns || this.papers.length) return;
-    const post = darkWood([0.2, 1]), y = DECK_Y + 4.4, at = [-3.3, 4.2, 15.6].map((x) => { this.scene.add(box(0.16, 4.4, 0.16, post, x, DECK_Y + 2.2, -1.5)); return new THREE.Vector3(x, y, -1.5); });
-    this.papers = [new PaperString(at[0], at[1], 7, 0.75), new PaperString(at[1], at[2], 10, 0.9)];
+    const post = darkWood([0.2, 1]), y = DECK_Y + 3.85, at = [-0.62, 4.2, 15.6].map((x) => { this.scene.add(box(0.16, 3.9, 0.16, post, x, DECK_Y + 1.95, -1.5)); return new THREE.Vector3(x, y, -1.5); });
+    this.papers = [new PaperString(at[0], at[1], 5, 0.6), new PaperString(at[1], at[2], 10, 0.9)];
     this.scene.add(...this.papers);
   }
 

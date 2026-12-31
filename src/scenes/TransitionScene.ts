@@ -15,6 +15,7 @@ import type { DawnState } from '../render3d/screens/dawn';
 import type { ShoreState } from '../render3d/screens/shore';
 import type { NightLocation } from '../config/truckData';
 import { state } from '../state/GameState';
+import { hangPierLights } from '../ui/pierLights';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { catLookOf, collarOn, leansOnYou, morningGift, takeGift } from '../systems/CatCare';
@@ -326,6 +327,7 @@ export class TransitionScene extends Phaser.Scene {
       const img = this.add.image(-10 - i * 22, 22 + i * 9, 'vig-gull-0').setDepth(6).setScrollFactor(0.5, 1);
       this.gulls.push({ img, vx: 22 + i * 5, flap: i * 0.1 });
     }
+    hangPierLights(this, [{ from: [DOCK_X - 6, DECK_Y - 40], to: [DOCK_END - 12, DECK_Y - 38], count: 6, sag: 7 }], [[DOCK_END - 12, DECK_Y - 40, DECK_Y + 2]], 9);
     this.add.image(DOCK_X, DECK_Y - 16, 'vig-dock').setOrigin(0).setDepth(10);
 
     const look = undefined; // BoatView defaults to the player's current boat look

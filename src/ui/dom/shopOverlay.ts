@@ -72,6 +72,8 @@ export interface ShopOverlay {
   pier: Pick<PierHub, 'activities' | 'pots'>;
   /** Where the header keeps its pause button. */
   pauseSlot: HTMLElement;
+  /** The row of buttons along the bottom, left of the way out. */
+  nav: HTMLElement;
 }
 
 /** Smallest text a card column may use for bigger previews, as a share of its area's width: just under Normal,
@@ -418,5 +420,5 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   };
   refresh();
 
-  return { refresh, refreshCat: catCard.refresh, celebrate, pier, pauseSlot };
+  return { refresh, refreshCat: catCard.refresh, celebrate, pier, pauseSlot, nav: nav.querySelector<HTMLElement>('.shop-nav__left')! };
 }

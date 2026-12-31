@@ -39,6 +39,8 @@ const DECK = 176; // pier deck top
 const PIER_X = 254; // pier end (lantern post)
 const SUN_X = 240;
 const BG_KEY = 'harbor-dock-bg-v1';
+const LATE_KEY = 'harbor-dock-bg-late';
+const HOUSE_KEY = 'harbor-dock-house';
 const FG_KEY = 'harbor-dock-fg-v2';
 const OLD_BOX_KEY = 'harbor-dock-box';
 const BOARDS_KEY = 'harbor-dock-boards';
@@ -111,9 +113,9 @@ function piling(ctx: Ctx, x: number, top: number, w = 4): void {
   ctx.fillStyle = 'rgba(40,30,58,0.35)'; ctx.fillRect(x, WATER + 14, w, 6);
 }
 
-function paintBackdrop(ctx: Ctx): void {
+function paintBackdrop(ctx: Ctx, sky = SKY, sea = SEA): void {
   ctx.imageSmoothingEnabled = false;
-  ditherBands(ctx, SKY, 0, HORIZON);
+  ditherBands(ctx, sky, 0, HORIZON);
 
   // Setting sun with a dithered halo, half under the horizon.
   for (let y = HORIZON - 26; y < HORIZON; y++) {
@@ -148,7 +150,7 @@ function paintBackdrop(ctx: Ctx): void {
   }
 
   // Harbor water with fine ripple lines; the horizon catches the light.
-  ditherBands(ctx, SEA, HORIZON, H);
+  ditherBands(ctx, sea, HORIZON, H);
   ctx.fillStyle = '#ffe2a8'; ctx.fillRect(0, HORIZON, W, 1);
   for (let y = HORIZON + 4; y < H; y += 3) {
     const dark = y > 170;
@@ -752,6 +754,8 @@ function paintFingerDock(g: Phaser.GameObjects.Graphics): void {
 }
 
 export interface HarborDock {
+  /** Change the hour: another sky and sea, and what stands behind the pier. */
+  wear(e: DockEvening): void;
   readonly boat: BoatView;
   /** Swap the moored boat's look (after a boat upgrade); it re-centers against the pier. */
   setBoatLook(look: BoatLook): void;
@@ -765,6 +769,9 @@ export interface HarborDock {
   boxAt(x: number, y: number): boolean;
   rattleBox(): void;
 }
+
+/** Another hour for the dock, brought by a screen that has one. `house` paints behind the pier, over the water, in dock pixels. */
+export interface DockEvening { sky: string[]; sea: string[]; warm: string; house(ctx: CanvasRenderingContext2D): void }
 
 export interface HarborDockOptions {
   /** Pier routine: 0 Cooler Nap, 1 Pier Stroll, 2 Pier Fishing, 3 Sunset Hangout (usually day % 4). */
@@ -793,8 +800,12 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
     paintStructures(tex.getContext());
     tex.refresh();
   }
-  scene.add.image(0, 0, BG_KEY).setOrigin(0).setDepth(0);
+  const back = scene.add.image(0, 0, BG_KEY).setOrigin(0).setDepth(0);
   const waterG = scene.add.graphics().setDepth(1);
+  // Blank until the dock wears another evening, so the 3D switch already holds it with everything else.
+  const houseTex = scene.textures.exists(HOUSE_KEY) ? scene.textures.get(HOUSE_KEY) as Phaser.Textures.CanvasTexture : scene.textures.createCanvas(HOUSE_KEY, W * 2, H * 2)!;
+  houseTex.getContext().clearRect(0, 0, W * 2, H * 2); houseTex.refresh();
+  scene.add.image(0, 0, HOUSE_KEY).setOrigin(0).setScale(0.5).setDepth(1.2);
   scene.add.image(0, 0, FG_KEY).setOrigin(0).setDepth(1.5);
   // Your surfboards, behind the pier edge, the mooring rope and the cats. One texture, repainted in place, so
   // the image that the 3D switch hides stays the same object.
@@ -913,6 +924,19 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
     boat,
     setBoatLook(look) { boat.setLook(look); placeBoat(); draw(); },
     cats,
+    wear(e) {
+      if (!scene.textures.exists(LATE_KEY)) {
+        const tex = scene.textures.createCanvas(LATE_KEY, W, H)!, ctx = tex.getContext();
+        paintBackdrop(ctx, e.sky, e.sea);
+        ctx.globalCompositeOperation = 'soft-light'; ctx.globalAlpha = 0.6; ctx.fillStyle = e.warm; ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+        tex.refresh();
+      }
+      back.setTexture(LATE_KEY);
+      const ctx = houseTex.getContext();
+      ctx.save(); ctx.scale(2, 2); ctx.imageSmoothingEnabled = false; e.house(ctx); ctx.restore();
+      houseTex.refresh();
+    },
     perkCat() { cats.perk(); draw(); },
     syncBoards,
     boxAt: (x, y) => x >= OLD_BOX_AT.x - 1 && x <= OLD_BOX_AT.x + OLD_BOX_PX.w / SPRITE_DENSITY + 1 && y <= OLD_BOX_AT.y + 2 && y >= OLD_BOX_AT.y - OLD_BOX_PX.h / SPRITE_DENSITY - 1,

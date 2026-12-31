@@ -64,3 +64,6 @@ export const CARDS = [
   card('elder-cat', 'elder', { kind: 'pet' }),
 ];
 export const cardById = (id: string | null): Card | undefined => CARDS.find((c) => c.id === id);
+
+/** Colors of the paper lanterns along the pier, in the order they hang. */
+export const PAPERS = [0xf0644a, 0xffd27a, 0xf8f0dc, 0x6cc4aa, 0xf79a5e];

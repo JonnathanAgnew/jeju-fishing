@@ -4,7 +4,8 @@ import { catLookOf } from '../systems/CatCare';
 import { GameState, state } from '../state/GameState';
 import { beginRun, continueTo } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
-import { openOldBox } from '../ui/oldBox';
+import { openOldBox, withOldBox } from '../ui/oldBox';
+import { sailedHome } from '../systems/GoldenRetirement';
 import { goTo, money, onKey } from '../ui/widgets';
 import { boatLookOf } from '../ui/boatArt';
 import { createFloridaLake } from '../ui/lake/lakeArt';
@@ -117,7 +118,9 @@ export class TitleScene extends Phaser.Scene {
     const summary = probe && `Day ${probe.day} · ${money(probe.money)} in the jar`;
     const menu = h('nav', { class: 'menu', 'aria-label': 'Main menu' });
     if (hasSave) {
-      menu.append(glassButton([h('span', { class: 'tri', 'aria-hidden': 'true' }, '▶'), 'Continue'], () => this.continueGame(), { variant: 'primary' }));
+      const go = glassButton([h('span', { class: 'tri', 'aria-hidden': 'true' }, '▶'), 'Continue'], () => this.continueGame(), { variant: 'primary' });
+      menu.append(go);
+      withOldBox(this, (box) => go.append(box.tinySun()), sailedHome(probe));
       if (summary) menu.append(h('div', { class: 'jar' }, summary));
     }
     // With a save, Continue is the main action; otherwise New Game is.

@@ -1,6 +1,6 @@
 // Shared 3D building blocks for the HD-2D dioramas (the game's backdrops and demo.html). Scale: 16 art pixels = 1 world unit. Water sits at y = 0.
 import * as THREE from 'three';
-import { PAPERS } from '../ui/pierLights';
+import { PAPERS } from '../config/quietData';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { DARKWOOD, signboard, WOOD } from './art/backdrops';
 import { NOISE } from './art/glsl';

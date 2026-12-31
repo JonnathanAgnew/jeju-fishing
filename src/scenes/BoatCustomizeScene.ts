@@ -11,6 +11,7 @@ import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandl
 import type { PierSet } from '../render3d/ScreenBackdrops3D';
 import type { PierState } from '../render3d/screens/pier';
 import { state, type BoatCosmetics } from '../state/GameState';
+import { hangPierLights } from '../ui/pierLights';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
@@ -61,6 +62,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
       this.add.image(0, 0, 'boatlook-bg').setOrigin(0);
       light(this, 196, WATER_Y - 16, 120, 0xffb060, 0.5);
       this.shimmer = new Shimmer(this, { x: 196, top: WATER_Y, bottom: H, color: 0xffe2a0, swell: 0xbff0e8 });
+      hangPierLights(this, [{ from: [24, 96], to: [-26, 96], count: 3, sag: 8 }], [[24, 94, WATER_Y - 28]]);
       // The hull's shade on the water.
       this.add.ellipse(BOAT_X, WATER_Y + 5, 62 * zoom, 5 * zoom, 0x0c1c34, 0.42);
       this.boat = new BoatView(this, BOAT_X, WATER_Y, this.previewLook()).setScale(zoom).setRodVisible(false);

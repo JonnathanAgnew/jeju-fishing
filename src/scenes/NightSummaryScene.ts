@@ -15,8 +15,10 @@ import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { settleBake } from '../systems/BatchBake';
 import { checkRivalMilestones } from '../systems/JournalSystem';
+import { wishAtNight } from '../systems/GoldenRetirement';
 import { nightNews, noteNews } from '../systems/News';
 import { showAwards } from '../ui/milestonePopup';
+import { withOldBox } from '../ui/oldBox';
 import { stickerTexture } from '../ui/stickers';
 import { leaderboard, scoreNight, writeReviews } from '../systems/RatingSystem';
 import { makeAvatar } from '../ui/avatarArt';
@@ -67,6 +69,7 @@ export class NightSummaryScene extends Phaser.Scene {
     // Rival milestones: check against tonight's rivals before they drift for tomorrow.
     const rivalAwards = checkRivalMilestones();
     noteNews(state, nightNews(res.stars, state.served.length));
+    const wished = wishAtNight(state);
     state.advanceDay();
     SaveSystem.save();
 
@@ -85,6 +88,7 @@ export class NightSummaryScene extends Phaser.Scene {
       stickers: state.rivalsPassed.map((r) => ({ src: this.textures.getBase64(stickerTexture(this, r)) as string, name: RIVALS[r]?.name ?? 'Rival' })),
       ranks: leaderboard(state).map((r) => ({ name: r.name, rating: r.rating, you: !!r.you })),
     }, () => goTo(this, 'UpgradeShop'));
+    if (wished) withOldBox(this, (box) => ui.addFact(box.grantedLine(state)));
     this.tweens.addCounter({ from: 0, to: total, duration: 900, ease: 'Cubic.easeOut', onUpdate: (tw) => ui.setTotal(`+${money(tw.getValue() ?? 0)}`) });
     showAwards(this, rivalAwards);
   }

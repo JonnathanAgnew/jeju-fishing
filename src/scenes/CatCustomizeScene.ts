@@ -10,6 +10,7 @@ import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandl
 import type { PierSet } from '../render3d/ScreenBackdrops3D';
 import type { PierState } from '../render3d/screens/pier';
 import { state } from '../state/GameState';
+import { hangPierLights } from '../ui/pierLights';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { catLookOf, collarEarned, collarOn, setCollar } from '../systems/CatCare';
@@ -81,6 +82,7 @@ export class CatCustomizeScene extends Phaser.Scene {
       light(this, 228, WATER_Y - 12, 130, 0xffb060, 0.5);
       this.shimmer = new Shimmer(this, { x: 228, top: WATER_Y, bottom: DECK_Y, color: 0xffe2a0, swell: 0xffd0b0 });
       vignette(this, 0.45);
+      hangPierLights(this, [{ from: [17, 70], to: [262, 70], count: 10, sag: 20 }], [[17, 68, DECK_Y + 4], [262, 68, DECK_Y + 4]]);
       this.shadow = this.add.graphics();
       this.g = this.add.graphics().setScale(SCALE);
     }).objects;
