@@ -5,6 +5,8 @@ import { CoveScene } from '../../scenes/CoveScene';
 import { VoyageScene } from '../../scenes/VoyageScene';
 
 export { openBox as open } from './boxOverlay';
+export { dressPaper, grantedLine, wishPill } from './paper';
+export type { PaperExtras } from './paper';
 /** The scene Continue goes to after quitting ashore. */
 export const SHORE = 'Cove';
 

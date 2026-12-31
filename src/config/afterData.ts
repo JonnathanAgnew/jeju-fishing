@@ -13,7 +13,7 @@ export const SLOW_UI = {
 };
 export const CARD_UI = {
   from: 'A postcard from {name}', album: 'Album', title: 'Postcards', back: 'Back to the paper', granted: 'Wish granted',
-  empty: 'No cards yet. Grant a wish and its card stays here.', kept: 'Day {day}', more: 'Next', less: 'Previous',
+  empty: 'No cards yet. Grant a wish and its card stays here.', day: 'Day {day}', kept: '{name}\'s card is in your album.', more: 'Next', less: 'Previous',
 };
 
 /** `wish` is the short line on the pill, `note` what they wrote. By card id (quietData.ts). */
