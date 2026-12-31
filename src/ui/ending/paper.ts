@@ -7,6 +7,7 @@ import { sailedHome, setSlowTide, slowTideOn, todaysCard } from '../../systems/G
 import { audio } from '../../systems/AudioManager';
 import { openSheet } from '../actions';
 import { padTag, prompt } from '../dom/prompts';
+import { sheetFoot } from '../dom/sheetFoot';
 import { glassButton, glassSwitch, h } from '../dom/UiOverlay';
 import { portraitCanvas } from '../regulars/regularArt';
 import './paper.css';
@@ -55,7 +56,7 @@ function album(s: GameState, onClose: () => void): HTMLElement {
   return h('div', { class: 'pc-album', role: 'dialog', 'aria-label': CARD_UI.title },
     h('header', {}, h('h2', {}, CARD_UI.title), count),
     kept.length ? sheet : h('p', { class: 'pc-empty' }, CARD_UI.empty),
-    h('footer', {}, less, glassButton(CARD_UI.back, onClose, { variant: 'primary', class: 'pc-back' }), more));
+    sheetFoot(glassButton(CARD_UI.back, onClose, { class: 'pc-back' }), null, less, more));
 }
 
 export interface PaperExtras {

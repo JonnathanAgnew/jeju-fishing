@@ -6,5 +6,5 @@
 .save-ask__card dt { color: var(--glass-text-soft); }
 .save-ask__card dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
 .save-ask__card p { margin: 0 0 1.1em; line-height: 1.4; }
-/* A pause menu with these rows can be taller than a small window: the two ways out stay in sight while the rest scrolls. */
-.pause-ui .sheet > .g-foot { position: sticky; bottom: -0.8em; z-index: 1; margin: 0 -1.2em -0.8em; padding: 0.5em 1.2em 0.8em; background: rgb(var(--shadow-tint)); }
+/* The pause menu with these rows can be taller than a small window: the two ways out stay in sight while the rest scrolls. */
+.pause-ui .sheet:not(.replay) > .g-foot { position: sticky; bottom: -0.8em; z-index: 1; margin: 0 -1.2em -0.8em; padding: 0.5em 1.2em 0.8em; background: rgb(var(--shadow-tint)); }

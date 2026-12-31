@@ -201,16 +201,6 @@
 .truck-ui .truck-stand:hover { background: #e4fff6; }
 
 /* ---------- toast + empty night -------------------------------------------------------------------- */
-.truck-ui .truck-toast {
-  position: absolute; left: 50%; top: calc(238px * var(--k, 1));
-  transform: translate(-50%, 0.3em);
-  font-size: min(0.92em, var(--cap));
-  opacity: 0; pointer-events: none;
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-.truck-ui .truck-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
-.truck-ui .truck-toast[data-tone='warn'] { color: #ffd2c4; border-color: rgba(255, 140, 110, 0.6); }
-.truck-ui .truck-toast[data-tone='good'] { color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55); }
 
 .truck-ui .truck-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);

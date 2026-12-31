@@ -9,9 +9,10 @@ import { audio } from '../../systems/AudioManager';
 import { trendingTonight } from '../../systems/Gazette';
 import type { Award } from '../../systems/JournalSystem';
 import { arrivalLine, rankAward, rankName, rankOf, wallOf, type Visit } from '../../systems/Regulars';
-import { RegularBubble, WallNews, WallReader, type WallCard } from '../dom/regularsUi';
+import { RegularBubble, WallReader, type WallCard } from '../dom/regularsUi';
 import { onAction } from '../actions';
 import { prompt } from '../dom/prompts';
+import { lineToast, queueToast } from '../dom/toastLane';
 import { mountSceneUi } from '../dom/UiOverlay';
 import { besideBubble, type Seat } from './bubbleSpot';
 import { keepsakeCanvas, polaroidCanvas, portraitCanvas, regularTexture } from './regularArt';
@@ -21,6 +22,7 @@ const WALL_DEPTH: Record<WallPlace, number> = { grill: -10, truck: 4.5, sushi: 4
 const WALL_STEP = { grill: 'grill.cook', truck: 'truck.window', sushi: 'sushi.counter' } as const;
 /** A second flat tip waits this long, so the first can be read. */
 const TIP_GAP_MS = 1250;
+const NEWS_MS = 3200;
 /** Ha-neul's tune: string pitches in Hz, one note a beat, 0 for a rest. */
 const TUNE = [196, 293.7, 392, 493.9, 392, 293.7, 164.8, 246.9, 329.6, 392, 329.6, 246.9, 130.8, 261.6, 329.6, 392, 329.6, 261.6, 146.8, 293.7, 370, 440, 370, 0];
 const BEAT_MS = 330;
@@ -69,19 +71,17 @@ export interface RegularHost {
 
 export class RegularNight {
   private readonly bubble: RegularBubble;
-  private readonly news: WallNews;
   private readonly reader: WallReader;
   private guitar: Phaser.Time.TimerEvent | null = null;
 
   constructor(private readonly scene: Phaser.Scene, private readonly place: WallPlace, private readonly wall: WallView, private readonly host: RegularHost) {
     const layer = mountSceneUi(scene, 'ember', 'regulars-ui');
     this.bubble = new RegularBubble(layer);
-    this.news = new WallNews(layer, place);
     this.reader = new WallReader(scene, layer, host);
     const { x, y, w, h } = WALL_AT[place];
     scene.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', (_: Phaser.Input.Pointer, atX: number, atY: number) => this.read(atX, atY));
     onAction(scene, (e) => { if (e.id === 'wall' && e.down) this.read(); });
-    scene.events.once('shutdown', () => { this.bubble.hide(); this.news.hide(); });
+    scene.events.once('shutdown', () => this.bubble.hide());
   }
 
   /** The reader is up, and the kitchen waits. */
@@ -120,7 +120,9 @@ export class RegularNight {
     if (visit.hung.length) {
       this.wall.refresh();
       this.host.hung();
-      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => this.news.show('Something new hangs on your wall. Press ', prompt(`${WALL_STEP[this.place]}/wall`, { read: true }), ' to read it.'));
+      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => queueToast(this.scene, {
+        el: lineToast('good', 'Something new hangs on your wall. Press ', prompt(`${WALL_STEP[this.place]}/wall`, { read: true }), ' to read it.'), holdMs: NEWS_MS,
+      }));
     }
     return rankAward(visit);
   }
@@ -131,5 +133,5 @@ export class RegularNight {
     this.guitar ??= this.scene.time.addEvent({ delay: BEAT_MS, loop: true, callback: () => { const hz = TUNE[beat++ % TUNE.length]; if (hz) audio.pluck(hz); } });
   }
 
-  close(): void { this.reader.close(); this.bubble.hide(); this.news.hide(); this.guitar?.remove(); }
+  close(): void { this.reader.close(); this.bubble.hide(); this.guitar?.remove(); }
 }

@@ -1,10 +1,11 @@
 // Spec 12, part 3: everything that pops up by itself shares one queue and one lane. Layout is made up here; the smoke run measures the real one.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import Phaser from 'phaser';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANY_SCENE, LANES, TOAST } from '../src/config/toastData';
-import { laneNote, queueToast } from '../src/ui/dom/toastLane';
+import { hushNote, laneNote, queueToast } from '../src/ui/dom/toastLane';
 import { h, uiRoot } from '../src/ui/dom/UiOverlay';
+import { FESTIVAL_HINT } from '../src/ui/festival/festivalNight';
 
 interface Timer { at: number; every: number; fn: () => void; paused: boolean; dead: boolean; remove(): void }
 /** A running scene with a clock the test turns by hand, in the lane's own steps. */
@@ -176,5 +177,35 @@ describe('the toast lane', () => {
     for (const { bands } of [...Object.values(LANES), ANY_SCENE]) {
       for (const b of bands) expect([b.x - b.w / 2 >= 0, b.x + b.w / 2 <= 480, b.y - b.h / 2 >= 0, b.y + b.h / 2 <= 270], JSON.stringify(b)).toEqual([true, true, true, true]);
     }
+  });
+});
+
+describe('every message a kitchen shows', () => {
+  it('goes through the lane, not a toast box of its own', () => {
+    // The sea's callout stands at the hook, over open water.
+    const mayOwn = ['fishingHud.ts'];
+    const own = readdirSync('src', { recursive: true, encoding: 'utf8' })
+      .filter((f) => f.endsWith('.ts') && !mayOwn.some((m) => f.endsWith(m)) && /class: ['"`][^'"`]*\w-(toast|news)\b/.test(readFileSync(`src/${f}`, 'utf8')));
+    expect(own, 'ROOT CAUSE: a box of its own doesn\'t know what it covers. FIX: laneNote() or queueToast() from ui/dom/toastLane.ts').toEqual([]);
+  });
+
+  it('is taken down once it no longer holds, up or waiting', () => {
+    const s = stage();
+    queueToast(s.scene, say('a trophy'));
+    laneNote(s.scene, 'Already cut there');
+    hushNote(s.scene);
+    s.pass(3000);
+    expect(up()).toEqual([]);
+    laneNote(s.scene, 'Already cut there');
+    s.pass(100);
+    expect(up()).toEqual(['Already cut there']);
+    hushNote(s.scene);
+    expect(up()).toEqual([]);
+  });
+
+  it('fits the lane at a readable size: at most 53 letters', () => {
+    const lines = ['CookingScene', 'FoodTruckScene', 'SushiScene'].flatMap((f) => [...readFileSync(`src/scenes/${f}.ts`, 'utf8').matchAll(/this\.flash\(([^;]*);/g)].flatMap((m) => [...m[1].matchAll(/'([^']*)'/g)].map((w) => w[1])));
+    expect(lines.length).toBeGreaterThan(20);
+    expect([...lines, FESTIVAL_HINT].filter((l) => l.length > 53)).toEqual([]);
   });
 });

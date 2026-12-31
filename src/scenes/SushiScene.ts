@@ -37,6 +37,7 @@ import { BarOverlay } from '../ui/dom/barOverlay';
 import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { SushiOverlay, mountSushiEmptyNight, type SushiTicketView, type SushiTrayView, type TagFact } from '../ui/dom/sushiOverlay';
 import { TrophyWallOverlay } from '../ui/dom/trophyWallOverlay';
+import { hushNote, laneNote, type Tone } from '../ui/dom/toastLane';
 
 const SUSHI_3D = backdropModule<SushiSetState>(() => import('../render3d/SushiBackdrop3D').then((m) => m.SushiBackdrop3D));
 
@@ -488,7 +489,7 @@ export class SushiScene extends Phaser.Scene {
       return false;
     }
     audio.chop();
-    this.ui!.hush();
+    hushNote(this);
     const { score } = got.slice;
     const [word, color] = score >= SLICE.perfect ? ['Clean cut', GLASS.gold] as const : score >= 0.8 ? ['Good', GLASS.mint] as const
       : score >= 0.5 ? ['A bit off', GLASS.amber] as const : ['Off the line', GLASS.rose] as const;
@@ -715,7 +716,7 @@ export class SushiScene extends Phaser.Scene {
     this.cameras.main.shake(90, 0.004);
   }
 
-  private flash(msg: string, tone: 'warn' | 'info' | 'good', ms?: number): void { this.ui?.flash(msg, tone, ms); }
+  private flash(msg: string, tone: Tone, ms?: number): void { laneNote(this, msg, ms, tone); }
 
   private finish(): void {
     if (this.finished) return;
@@ -759,7 +760,7 @@ export class SushiScene extends Phaser.Scene {
     // Everyone has been served: wrap up the night.
     if (this.night.done && !this.ending) {
       this.ending = true;
-      this.flash('Everyone is fed. The sun is almost down.', 'good', 0);
+      this.flash('Everyone is fed. The sun is almost down.', 'good', AUTO_END_NIGHT_DELAY * 1000);
       this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
     }
   }

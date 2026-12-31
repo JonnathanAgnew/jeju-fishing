@@ -90,8 +90,6 @@ export class TruckOverlay {
   private tray: HTMLElement;
   private batchTag: HTMLElement;
   private trayChanged = keyed();
-  private toast: HTMLElement;
-  private toastTimer = 0;
 
   constructor(scene: Phaser.Scene, private on: TruckHandlers, colors: { sauce: string[]; garnish: string[] }, station: boolean) {
     this.layer = mountSceneUi(scene, 'ember', 'truck-ui');
@@ -100,12 +98,13 @@ export class TruckOverlay {
     const night = h('span', { class: 'truck-night__n' });
     const rating = h('span', { class: 'truck-num' });
     const earned = h('span', { class: 'truck-num' });
-    const left = h('span', { class: 'truck-num' });
+    const left = h('span', { class: 'truck-num' }), leftUnit = h('span', { class: 'truck-unit' });
     this.streak = h('span', { class: 'glass glass-pill truck-streak' });
     this.setNight = textSlot(night);
     this.setRating = textSlot(rating);
     this.setEarned = textSlot(earned);
-    this.setLeft = textSlot(left);
+    const count = textSlot(left), unit = textSlot(leftUnit);
+    this.setLeft = (n) => { count(n); unit(n === '1' ? 'guest left' : 'guests left'); };
     this.setStreak = textSlot(this.streak);
     this.smoothieIcon = h('img', { class: 'truck-smoothie__icon', alt: '', draggable: 'false' });
     this.smoothieName = h('span', { class: 'truck-unit' });
@@ -121,7 +120,7 @@ export class TruckOverlay {
         h('div', { class: 'glass glass-pill truck-night' }, night, h('span', { class: 'truck-night__place' }, 'Food Truck')),
         h('div', { class: 'glass glass-pill truck-stat', title: 'Your star rating' }, h('span', { class: 'truck-star', 'aria-hidden': 'true' }, '★'), rating),
         h('div', { class: 'glass glass-pill truck-stat truck-stat--earned' }, earned, h('span', { class: 'truck-unit' }, 'earned')),
-        h('div', { class: 'glass glass-pill truck-stat' }, left, h('span', { class: 'truck-unit' }, 'guests left')),
+        h('div', { class: 'glass glass-pill truck-stat' }, left, leftUnit),
         this.smoothiePill, this.streak),
       h('div', { class: 'truck-top__group truck-top__group--end' }, this.catHost, this.closeBtn, this.pauseHost));
 
@@ -156,11 +155,9 @@ export class TruckOverlay {
       h('div', { class: 'truck-tray__actions' }, this.fillBtn, this.serveBtn));
 
     this.batchTag = h('div', { class: 'glass glass-pill truck-batch', hidden: true });
-    this.toast = h('div', { class: 'glass glass-pill truck-toast', role: 'status', 'aria-live': 'polite' });
     if (station) this.standBtn = glassButton([h('span', {}, 'Smoothie'), prompt('truck.window/smoothies')], () => this.on.smoothie(), { class: 'truck-stand', ariaLabel: 'Smoothie' });
 
-    this.layer.append(h('div', { class: 'truck-head' }, top, rail), this.tray, this.batchTag, ...(this.standBtn ? [this.standBtn] : []), this.toast);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
+    this.layer.append(h('div', { class: 'truck-head' }, top, rail), this.tray, this.batchTag, ...(this.standBtn ? [this.standBtn] : []));
   }
 
   setTop(v: TruckTopView): void {
@@ -241,17 +238,6 @@ export class TruckOverlay {
     this.smoothiePill.hidden = !flowing;
     if (flowing) { this.smoothieIcon.src = flowing.icon; this.smoothieName.textContent = flowing.name; }
     if (this.standBtn) this.standBtn.hidden = !!flowing;
-  }
-
-  /** Short message over the counter; 'warn' for mistakes, 'info' for guidance. */
-  flash(msg: string, tone: 'warn' | 'info' | 'good' = 'info', ms = 1600): void {
-    this.toast.textContent = msg;
-    this.toast.dataset.tone = tone;
-    this.toast.classList.remove('is-on');
-    void this.toast.offsetWidth; // restart the pop animation
-    this.toast.classList.add('is-on');
-    window.clearTimeout(this.toastTimer);
-    if (ms > 0) this.toastTimer = window.setTimeout(() => this.toast.classList.remove('is-on'), ms);
   }
 }
 

@@ -337,21 +337,6 @@ async function grillJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
     .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
-  // This save has no juicer, so its button is added by hand. A bubble can sit by any guest: count its whole band.
-  await page.evaluate(() => document.querySelector('.cook-heat').parentElement.insertAdjacentHTML('beforeend', '<button class="glass glass-pill cook-stand">Squeeze juice <kbd>J</kbd></button>'));
-  for (let i = 0; i < UI_SCALES; i++) {
-    await nextUiScale(page);
-    const covered = await page.evaluate(() => {
-      const tip = document.querySelector('.cook-toast').getBoundingClientRect();
-      return ['.regular-bubble', '.cook-heat', '.cook-tray', '.cook-stand'].filter((q) => {
-        const b = document.querySelector(q).getBoundingClientRect(), across = q === '.regular-bubble' || (tip.left < b.right && tip.right > b.left);
-        return !tip.width || !b.height || (across && tip.top < b.bottom && tip.bottom > b.top);
-      });
-    });
-    const spill = await page.evaluate(() => { const t = document.querySelector('.cook-toast'); return t.scrollWidth > t.clientWidth ? t.textContent : ''; });
-    check(!spill, `The grill's message "${spill}" runs out of its pill at UI Scale step ${i}. ROOT CAUSE: it can't wrap. FIX: keep .cook-toast at white-space: normal in cookingOverlay.css.`);
-    check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a spot, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
-  }
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const served = await page.evaluate(() => globalThis.__state.served[0]);
@@ -1194,9 +1179,10 @@ async function regularsJourney({ page, scene, shot, click, url }) {
     const covered = await page.evaluate(() => new Promise((done, fail) => {
       const scene = globalThis.__game.scene.getScene('FoodTruck'), found = new Set(), late = Date.now() + 10000;
       let tips = 0;
+      const NEWS = '.toast-lane [data-tone="good"]';
       const look = () => {
         const c = scene.game.canvas.getBoundingClientRect(), k = c.width / 480;
-        const boxes = ['.rb-card', '.wall-news:not([hidden])'].flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => [sel, el.getBoundingClientRect()]));
+        const boxes = ['.rb-card', NEWS].flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => [sel, el.getBoundingClientRect()]));
         const wall = scene.wall.img;
         boxes.push(['the wall', new DOMRect(c.x + wall.x * k, c.y + wall.y * k, wall.width * k, wall.height * k)]);
         for (const o of scene.children.list) {
@@ -1208,13 +1194,13 @@ async function regularsJourney({ page, scene, shot, click, url }) {
         boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => {
           if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) found.add(`${a} over ${b}`);
         }));
-        if (tips && document.querySelector('.wall-news:not([hidden])')) done([...found]);
+        if (tips && document.querySelector(NEWS)) done([...found]);
         else if (Date.now() > late) fail(new Error(`No tip (${tips}) or no news from the wall after a gift.`));
         else requestAnimationFrame(look);
       };
       look();
     }));
-    check(!covered.length, `Messages cover each other when a regular is served: ${covered.join(', ')}. FIX: tips go through RegularNight.tipX(), and .wall-news sits clear of WALL_AT in regularsUi.css.`);
+    check(!covered.length, `Messages cover each other when a regular is served: ${covered.join(', ')}. FIX: tips go through RegularNight.tipX(), and LANES in toastData.ts keep clear of WALL_AT.`);
     await page.waitForTimeout(250);
     await shot('regular-served');
     await page.keyboard.press('n');
@@ -1473,6 +1459,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   check(Math.min(...paper) >= 0, `The Gazette runs off the screen: ${paper} px left above and below. ROOT CAUSE: the postcard made it taller. FIX: fit() in src/ui/ending/paper.ts.`);
   await click('Album');
   check(await page.locator('.pc-card').count() === 1, 'The album does not show the one card kept.');
+  await footersInPlace(page, 'the postcard album');
   await shot('golden-album');
   await page.keyboard.press('Escape');
   check(await page.locator('.pc-album').count() === 0, 'Escape left the album open.');

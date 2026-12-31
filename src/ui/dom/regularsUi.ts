@@ -8,7 +8,7 @@ import { sheetFoot } from './sheetFoot';
 import { glassButton, h } from './UiOverlay';
 import './regularsUi.css';
 
-const SAY_MS = 7000, NEWS_MS = 3200;
+const SAY_MS = 7000;
 
 export class RegularBubble {
   private readonly host = h('div', { class: 'regular-bubble', role: 'status' });
@@ -39,29 +39,6 @@ export class RegularBubble {
   hide(): void {
     window.clearTimeout(this.timer);
     this.host.replaceChildren();
-  }
-}
-
-/** Tells the player that something new hangs on the wall, placed so it never covers the wall itself. */
-export class WallNews {
-  private readonly host: HTMLElement;
-  private timer = 0;
-
-  constructor(layer: HTMLElement, place: 'grill' | 'truck' | 'sushi') {
-    this.host = h('div', { class: `glass glass-pill wall-news at-${place}`, role: 'status', hidden: true });
-    layer.append(this.host);
-  }
-
-  show(...msg: (Node | string)[]): void {
-    window.clearTimeout(this.timer);
-    this.host.replaceChildren(...msg);
-    this.host.hidden = false;
-    this.timer = window.setTimeout(() => this.hide(), NEWS_MS);
-  }
-
-  hide(): void {
-    window.clearTimeout(this.timer);
-    this.host.hidden = true;
   }
 }
 

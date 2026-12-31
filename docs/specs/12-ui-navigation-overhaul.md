@@ -17,8 +17,9 @@ The owner's request of 31 December 2026. Nothing here changes a rule of play, a 
 
 ## Part 3: The toast lane
 
-- Awards, trophies, unlocks, journal badges and studio notes share one queue and one lane (`src/ui/dom/toastLane.ts`): one at a time,
-  never taking the pointer, never over a button, a card's title, an order ticket or an ingredient.
+- Awards, trophies, unlocks, journal badges, studio notes and the kitchens' own messages share one queue and one lane (`src/ui/dom/toastLane.ts`): one at a time,
+  never taking the pointer, never over a button, a card's title, an order ticket or an ingredient. Callouts that belong to a spot in the picture stay there: a fish at the
+  hook, a tip over a guest, a cut on the board.
 
 ## Part 4: Controls guide and handhelds
 

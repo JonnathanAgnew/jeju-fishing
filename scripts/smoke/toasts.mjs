@@ -7,7 +7,7 @@ const RAISE = {
   'a new species': { id: 'smoke-fish', title: 'New species: Spanish Mackerel', detail: 'Tier 3 from the Mid-Water', cash: 480 },
   'a closer friend': { id: 'smoke-friend', title: 'Captain Moon: Familiar face', detail: 'A keepsake for your wall. Tips $15 every visit', cash: 0, regular: 'moon' },
   'a trophy': { id: 'smoke-trophy', title: 'Top of the island', detail: 'Pass all four rival restaurants', cash: 0, trophy: { group: 'places', label: 'Trophy won' } },
-  'a note': 'Rusted shut. Something slides around inside.',
+  'a note': 'Something new hangs on your wall. Press N to read it.',
 };
 const TOAST = '.toast-lane .toast';
 

@@ -460,6 +460,7 @@ jeju-fishing/
   Scale, with keys and with a pad. Screens drawn by Phaser name theirs `foot-back` and `foot-main`.
 - **Toast lane.** `ui/dom/toastLane.ts` holds one queue for each scene. It tries the Harbor's `.toast-slot`, then the scene's bands in
   `config/toastData.ts`, and takes the first where the toast covers no control, title, ticket or tray. With no room, or under an open sheet, it waits.
+  The kitchens' `flash()` is a plain note there, so a line has 53 letters at most (`tests/toastLane.test.ts`).
 - **Startup.** Vite gives Phaser its own chunk. `scenes/sceneLoader.ts` fetches `scenes/parts/` once the title is up, and `goTo()` waits for a
   scene's code. `__ready` resolves when every scene is registered. The size budget is checked by `scripts/smoke/startup.mjs`.
 - **Saves as files.** `SaveSystem.readFile()` checks a file on a throwaway state. `replaceWith()` keeps the old game under its own key and holds all

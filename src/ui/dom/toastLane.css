@@ -20,7 +20,9 @@
 .toast-lane.is-foot .toast { translate: -50% -100%; }
 .toast-lane .toast.is-leaving { animation: toast-out 220ms ease-in both; }
 .toast-lane .toast.is-waiting { visibility: hidden; }
-.toast-lane .lane-note { padding: 0.5em 1.1em; font-size: calc(min(1em, 17px * var(--k, 1)) * max(var(--fit, 1), 0.74)); text-align: center; text-wrap: balance; line-height: 1.2; }
+.toast-lane .lane-note { padding: 0.34em 1em; font-size: calc(min(1em, 17px * var(--k, 1)) * max(var(--fit, 1), 0.74)); text-align: center; text-wrap: balance; line-height: 1.2; }
+.toast-lane .lane-note[data-tone='warn'] { color: #ffd2c4; border-color: rgba(255, 140, 110, 0.6); }
+.toast-lane .lane-note[data-tone='good'] { color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55); }
 @keyframes toast-in { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { to { opacity: 0; transform: scale(0.94); } }
 @media (prefers-reduced-motion: reduce) { .toast-lane .toast, .toast-lane .toast.is-leaving { animation: none; } }

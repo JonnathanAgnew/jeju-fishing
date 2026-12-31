@@ -62,6 +62,12 @@ class ToastLane {
     this.next();
   }
 
+  /** Take down the plain line, up or waiting: what it said no longer holds. */
+  hush(): void {
+    this.queue = this.queue.filter((q) => !q.note);
+    if (this.up?.note) { this.drop(); this.next(); }
+  }
+
   private next(): void {
     const t = this.queue[0];
     if (this.up || !t || this.scene.sys.settings.status !== Phaser.Scenes.RUNNING || this.scene.cameras.main.fadeEffect.isRunning) return;
@@ -167,7 +173,13 @@ export function queueToast(scene: Phaser.Scene, t: Toast): void {
   if (scene.sys.settings.status < Phaser.Scenes.SHUTDOWN) laneOf(scene).add(t);
 }
 
+/** 'warn' for a mistake, 'good' for a small win. */
+export type Tone = 'info' | 'warn' | 'good';
+export const lineToast = (tone: Tone, ...words: (Node | string)[]): HTMLElement => h('p', { class: 'toast lane-note', role: 'status', 'data-tone': tone }, ...words);
+
 /** One plain line, such as "Saved". It goes ahead of what's waiting, and replaces a plain line still up. */
-export function laneNote(scene: Phaser.Scene, words: string, holdMs: number = TOAST.noteMs): void {
-  if (scene.sys.settings.status < Phaser.Scenes.SHUTDOWN) laneOf(scene).add({ el: h('p', { class: 'toast lane-note', role: 'status' }, words), holdMs }, true);
+export function laneNote(scene: Phaser.Scene, words: string, holdMs: number = TOAST.noteMs, tone: Tone = 'info'): void {
+  if (scene.sys.settings.status < Phaser.Scenes.SHUTDOWN) laneOf(scene).add({ el: lineToast(tone, words), holdMs }, true);
 }
+
+export function hushNote(scene: Phaser.Scene): void { lanes.get(scene)?.hush(); }

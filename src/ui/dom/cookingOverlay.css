@@ -277,17 +277,6 @@
 .cook-ui .cook-tray__hint::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.45em; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0.45em var(--ember); vertical-align: 0.08em; }
 
 /* ---------- toast + empty night -------------------------------------------------------------------- */
-.cook-ui .cook-toast {
-  /* Above the heat panel: a regular's speech bubble fills the band under the tickets, and the juicer's button sits above the tray. */
-  position: absolute; left: 0; bottom: calc(100% + 0.6em); width: max-content; max-width: min(26em, 440px * var(--k, 1));
-  font-size: max(0.86em, var(--tiny)); white-space: normal; text-wrap: balance;
-  transform: translateY(0.3em);
-  opacity: 0; pointer-events: none;
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-.cook-ui .cook-toast.is-on { opacity: 1; transform: none; }
-.cook-ui .cook-toast[data-tone='warn'] { color: #ffd2c4; border-color: rgba(255, 140, 110, 0.6); }
-.cook-ui .cook-toast[data-tone='good'] { color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55); }
 
 .cook-ui .cook-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);

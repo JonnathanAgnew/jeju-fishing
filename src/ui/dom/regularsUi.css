@@ -44,19 +44,6 @@
 .rb-text { overflow-wrap: anywhere; }
 @keyframes rb-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
 
-/* ---------- News from the wall ----------
-   Just under the wall at the truck and the restaurant, and under the guests at the grill. */
-.wall-news {
-  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
-  font-size: min(0.92em, calc(15px * var(--k, 1))); color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55);
-  pointer-events: none;
-  animation: wr-fade 180ms ease-out both;
-}
-.wall-news[hidden] { display: none; }
-.wall-news.at-grill { top: calc(258px * var(--k, 1)); }
-.wall-news.at-truck { top: calc(277px * var(--k, 1)); }
-.wall-news.at-sushi { top: calc(315px * var(--k, 1)); }
-
 /* ---------- Reading what hangs on the wall ----------
    Sizes are in em of the reader, held between two canvas sizes so every card fits at every UI Scale. */
 .wall-reader {

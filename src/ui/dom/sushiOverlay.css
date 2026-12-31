@@ -166,15 +166,6 @@
 .sushi-ui .sushi-serve.is-ready { outline: 0.16em solid var(--yuzu); outline-offset: 0.1em; }
 
 /* ---------- toast and empty night ---------------------------------------------------------------------- */
-.sushi-ui .sushi-toast {
-  position: absolute; left: 50%; top: calc(283px * var(--k, 1)); transform: translate(-50%, 0.3em);
-  padding: 0.25em 0.95em; border-radius: 0.4em; white-space: nowrap; font-size: min(0.92em, calc(15.5px * var(--k, 1)));
-  color: var(--wave); background: rgba(26, 35, 73, 0.94); border: 1px solid rgba(243, 239, 228, 0.35);
-  opacity: 0; pointer-events: none; transition: opacity 180ms ease, transform 180ms ease;
-}
-.sushi-ui .sushi-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
-.sushi-ui .sushi-toast[data-tone='warn'] { color: #ffd6c8; border-color: var(--salmon); }
-.sushi-ui .sushi-toast[data-tone='good'] { color: #d8f4c8; border-color: #8cc47c; }
 
 .sushi-ui .sushi-empty {
   /* Over the worktop, so the sunset and the trophy wall stay in view. */
