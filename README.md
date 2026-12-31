@@ -1,6 +1,6 @@
 # Jeju Fishing
 
-A cozy pixel-art game: fish by day, cook the catch by night, upgrade at the Harbor. Phaser 3.90 + TypeScript + Vite.
+A cozy pixel-art game: fish by day, cook the catch by night, upgrade at the Harbor. Current version: **v1.0.0**. Phaser 3.90 + TypeScript + Vite.
 Every sprite and background is generated in `src/scenes/BootScene.ts`, so it runs with no art files.
 
 ## Run it
