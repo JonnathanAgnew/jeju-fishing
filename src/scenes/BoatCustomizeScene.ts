@@ -88,7 +88,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D,
-      state: () => ({ mode: 'boat', boat: this.previewLook(), avatar: state.avatar, zoom }),
+      state: () => ({ mode: 'boat', lanterns: state.keepsakes.lanterns, boat: this.previewLook(), avatar: state.avatar, zoom }),
       on3d: (on) => showArt(this, art, !on),
     });
   }

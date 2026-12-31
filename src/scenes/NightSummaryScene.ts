@@ -9,6 +9,7 @@ import { SMALL_PLATE } from '../config/sushiData';
 import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
 import type { ShoreSet } from '../render3d/ScreenBackdrops3D';
 import type { ShoreState } from '../render3d/screens/shore';
+import { catLookOf } from '../systems/CatCare';
 import { audio } from '../systems/AudioManager';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
@@ -44,7 +45,7 @@ export class NightSummaryScene extends Phaser.Scene {
     const art = captureArt(this, () => this.buildBeach(festival)).objects;
     attachBackdrop<ShoreState, ShoreSet>(this, {
       module: NIGHT_3D,
-      state: () => ({ mode: 'night', festival, boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
+      state: () => ({ mode: 'night', festival, lanterns: state.keepsakes.lanterns, boat: currentBoatLook(), avatar: state.avatar, cat: catLookOf(state) }),
       on3d: (on) => showArt(this, art, !on),
     });
     audio.setAmbient('night');
@@ -113,7 +114,7 @@ export class NightSummaryScene extends Phaser.Scene {
       const s = Math.floor(t * 6);
       if (s === step) return;
       step = s; cat.clear();
-      const size = drawCatPose(cat, state.catCosmetics, 0, 118, { pose: 'nap', blink: false, happy: false, mouth: false, step: false, t });
+      const size = drawCatPose(cat, catLookOf(state), 0, 118, { pose: 'nap', blink: false, happy: false, mouth: false, step: false, t });
       cat.setX(268 - size.w);
     });
     vignette(this, 0.6);

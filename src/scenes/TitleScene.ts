@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SaveSystem } from '../state/SaveSystem';
+import { catLookOf } from '../systems/CatCare';
 import { GameState, state } from '../state/GameState';
 import { beginRun, continueTo } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
@@ -64,7 +65,7 @@ export class TitleScene extends Phaser.Scene {
     attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: TITLE_3D,
       state: () => ({
-        mode: 'title', rodLevel: you.rodLevel, avatar: you.avatar, cat: you.catCosmetics, surfboard: you.lastSurfboard, boards: you.savedSurfboards,
+        mode: 'title', lanterns: you.keepsakes.lanterns, rodLevel: you.rodLevel, avatar: you.avatar, cat: catLookOf(you), surfboard: you.lastSurfboard, boards: you.savedSurfboards,
         boat: boatLookOf(you),
       }),
       on3d: (on) => {

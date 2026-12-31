@@ -28,6 +28,7 @@ import type { CatAct } from '../../systems/CatChase';
 import { state } from '../../state/GameState';
 import { boardLen, drawBoard } from '../surf/boardArt';
 import { paintRack } from '../surf/rackArt';
+import { paintPierLights, type Strung } from '../pierLights';
 import { addHiResTexture, SPRITE_DENSITY } from '../hires';
 import { OLD_BOX_AT, OLD_BOX_PX, paintLandingStep, paintOldBox } from './oldBoxArt';
 
@@ -259,6 +260,12 @@ const LANTERNS = [
   { x: PIER_X - 6, y: 121, refl: WATER + 4, phase: 0 },
   ...PIER_POSTS.map((px, i) => ({ x: px - 4, y: 137, refl: WATER + 4, phase: 1.3 + i * 1.7 })),
   { x: 81, y: 117, refl: 212, phase: 2.1 }, // over the boathouse door
+];
+
+/** Where bought paper lanterns hang: sign to lantern post, then on along the pier. */
+const PAPER_LINES: Strung[] = [
+  { from: [195, 126], to: [PIER_X, 117], count: 5, sag: 7 },
+  ...[[PIER_X + 2, 117, 3], [318, 135, 4], [390, 135, 4]].map(([x, y, count], i): Strung => ({ from: [x, y], to: [[318, 390, 456][i], 135], count, sag: 8 })),
 ];
 
 const GULL = [
@@ -865,6 +872,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
       const sw = Math.round(Math.sin(t * 1.5 + l.phase) * 1.2);
       lantern(topG, l.x, l.y, sw, hash(i, s % 7) > 0.7 ? 1 : 0);
     });
+    if (state.keepsakes.lanterns) paintPierLights(topG, PAPER_LINES, t);
     // Perched gulls: left piling cap and the lantern post.
     const hop0 = Math.sin(t * 0.9) > 0.97 ? -1 : 0;
     sprite(topG, GULL, 190, 118 + hop0, PAL, gullLook[0] > 0);

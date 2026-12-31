@@ -10,7 +10,7 @@ import type { PhaserView } from '../backdrop';
 import { columns, contactShadow, deck, hexGrid, lightRig, RIGS, piling, pixTex, rigWater, U } from '../kit3d';
 import { Boat, Dusk, type Fisher, ScreenSet } from './base';
 
-export interface DawnState { boat: BoatLook; avatar: AvatarSettings; morning: Morning }
+export interface DawnState { boat: BoatLook; avatar: AvatarSettings; morning: Morning; /** Paper lanterns along the pier. */ lanterns?: boolean }
 
 const DY = 1.15, END = -1.2; // the pier's far end
 /** The fisher's walk along x, and the card the cat is painted on, in its own px from where that walk starts. */
@@ -51,6 +51,7 @@ export class DawnSet extends ScreenSet<DawnState> {
     // The post in front of the cat stops at the deck.
     for (const [x, z] of piles) this.scene.add(piling(x, z, DY + (z < 0 ? 0.3 : x === -4.7 ? 0.05 : 0.6)));
     this.lampPost(-5.2, DY, -1.05, 3.1, 8, 0.6);
+    if (s.lanterns) { this.pole(-14.4, -1.15, 3.1); this.pole(-1.6, -1.15, 2.7); this.paper([-14.4, DY + 3.1, -1.15], [-5.2, DY + 3.05, -1.05], 8, 0.55, 0.8); this.paper([-5.2, DY + 3.05, -1.05], [-1.6, DY + 2.7, -1.15], 4, 0.3, 0.8); }
     this.crate(-6.9, DY, -0.7, 0.9, 0.1); this.crate(-7.8, DY, -0.8, 0.8, 0.3); this.float(-2.3, DY, -0.95, 0xf39a2b); this.float(-2.8, DY, -0.85, 0xe0402a, 0.26); this.ropeCoil(-1.9, DY, 0.85);
     this.gull(-1.5, DY + 0.6, 1.35, 1);
     // Sea stacks between the pier and Seongsan.

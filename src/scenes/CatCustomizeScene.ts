@@ -12,7 +12,7 @@ import type { PierState } from '../render3d/screens/pier';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
-import { collarEarned, collarOn, setCollar } from '../systems/CatCare';
+import { catLookOf, collarEarned, collarOn, setCollar } from '../systems/CatCare';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { CatLookOverlay, type CatLookPart, type CatLookSection } from '../ui/dom/catLookOverlay';
 import type { CollaredLook } from '../ui/cat/paintCat';
@@ -70,7 +70,7 @@ export class CatCustomizeScene extends Phaser.Scene {
 
   private get look(): CatCosmetics { return state.catCosmetics; }
   /** The cat on show: his look, and the collar if he wears it. */
-  private get dressed(): CollaredLook { return { ...this.look, collar: collarOn(state) }; }
+  private get dressed(): CollaredLook { return { ...catLookOf(state), collar: collarOn(state) }; }
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
@@ -104,7 +104,7 @@ export class CatCustomizeScene extends Phaser.Scene {
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
-      module: PIER_3D, state: () => ({ mode: 'cat', cat: this.dressed }), on3d: (on) => showArt(this, art, !on),
+      module: PIER_3D, state: () => ({ mode: 'cat', lanterns: state.keepsakes.lanterns, cat: this.dressed }), on3d: (on) => showArt(this, art, !on),
     });
   }
 

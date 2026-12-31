@@ -97,7 +97,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D,
-      state: () => ({ mode: 'avatar', avatar: this.edit }),
+      state: () => ({ mode: 'avatar', lanterns: state.keepsakes.lanterns, avatar: this.edit }),
       on3d: (on) => { showArt(this, art, !on); solid.setVisible(!on); clear.setVisible(on); frost.show(on); },
     });
   }

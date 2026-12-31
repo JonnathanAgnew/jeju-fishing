@@ -5,6 +5,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { CrossingSet, CrossingState } from '../render3d/screens/crossing';
+import { catLookOf } from '../systems/CatCare';
 import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { voyageAt, type VoyageMoment } from '../systems/Voyage';
@@ -63,7 +64,7 @@ export class VoyageScene extends Phaser.Scene {
     this.veil = this.add.rectangle(0, 0, VW, VH, 0x05060f).setOrigin(0).setDepth(100).setScrollFactor(0);
     this.set3d = attachBackdrop<CrossingState, CrossingSet>(this, {
       module: CROSSING_3D,
-      state: () => ({ boat: currentBoatLook(), avatar: state.avatar, cat: state.catCosmetics }),
+      state: () => ({ boat: currentBoatLook(), avatar: state.avatar, cat: catLookOf(state) }),
       on3d: (on) => { showArt(this, art.objects, !on); cam.setBackgroundColor(on ? 'rgba(0,0,0,0)' : 0x05060f); },
     });
     // Pausing works as everywhere else, without a button sitting in the picture.
@@ -151,7 +152,7 @@ export class VoyageScene extends Phaser.Scene {
     const step = Math.floor(t * 12);
     if (step === this.step) return;
     this.step = step;
-    const cat = buildCat(state.catCosmetics);
+    const cat = buildCat(catLookOf(state));
     this.sillCat.clear(); this.deckCat.clear();
     if (cabin) drawCat(this.sillCat, cat, { ...idle(t), body: 'sit', eyes: t % 5.3 < 0.16 ? 'shut' : 'open', look: -1, back: false }, 0, 0);
     else {

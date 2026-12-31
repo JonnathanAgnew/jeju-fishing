@@ -2,6 +2,7 @@
 // Logbook both open it. A replay runs on top of the paused game and comes back here.
 import type Phaser from 'phaser';
 import { CUTSCENES } from '../../config/storyData';
+import { catLookOf } from '../../systems/CatCare';
 import { state } from '../../state/GameState';
 import { unlockedScenes } from '../../systems/Cutscene';
 import { storyStill } from '../story/still';
@@ -10,7 +11,7 @@ import './replayList.css';
 
 /** The sheet itself, to go inside a `.scrim`. Picking a scene pauses `scene` until the replay is over. */
 export function replayList(scene: Phaser.Scene, back: () => void): HTMLElement {
-  const skin = { avatar: state.avatar, cat: state.catCosmetics, truck: state.truckLook };
+  const skin = { avatar: state.avatar, cat: catLookOf(state), truck: state.truckLook };
   const rows = unlockedScenes(state).map((id) => {
     const b = glassButton([storyStill(id, skin), h('span', {}, CUTSCENES[id].title)], () => {
       scene.scene.pause();

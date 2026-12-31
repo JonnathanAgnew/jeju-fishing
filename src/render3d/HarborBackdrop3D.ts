@@ -17,13 +17,13 @@ import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { Festival3D } from './festival3d';
-import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, PaperString, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
 import { paintOldBox } from '../ui/shop/oldBoxArt';
 import { disposeTree } from './RenderCore';
 import { SurfRack3D } from './surfRack3d';
 import { toPhaser } from './windowCamera';
 
-interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
+interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[]; /** Paper lanterns along the pier. */ lanterns?: boolean }
 export type HarborState = Common & (
   /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
   | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean; /** Today's festival being set up, or null on an ordinary day. */ festival: FestivalDress | null }
@@ -78,6 +78,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
 
   private water!: Reflector;
   private lamps: Lantern[] = [];
+  private papers: PaperString[] = [];
   private embers!: Embers;
   private smoke = new Smoke(18);
   private bits = new Bits(90);
@@ -119,6 +120,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     // Where the fisher and the cats stand.
     this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
+    this.hang(s);
     if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); if (s.festival) this.buildFestival(s.festival); }
     else {
       const cat = this.titleCat = new Billboard(playerCat(s.cat), 0.55, DECK_Y, 1.35, 0.45, 1.05 / CAT_DENSITY); this.scene.add(cat); this.faces.push(cat);
@@ -131,6 +133,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   syncState(s: HarborState): void {
     const boats = JSON.stringify(s.boat), same = this.boatKey.startsWith(boats, 1);
     this.refit(s);
+    this.hang(s);
     if (same) return;
     this.hop = 1;
     for (let i = 0; i < 44; i++) this.bits.emit((Math.random() - 0.5) * 5, 0.1, BOAT_Z + (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 3, 2 + Math.random() * 4, (Math.random() - 0.5) * 3, { g: 11, life: 0.9, size: 1 + Math.random(), color: i % 3 ? 0xffe6b0 : 0xa8f0f0, power: 1.4 });
@@ -214,6 +217,14 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     for (let i = 0; i < 5; i++) this.lamp(5.7 + i * 1.95, DECK_Y + 3.05, -2.05);
   }
   private lamp(x: number, y: number, z: number, power = 0): void { const l = new Lantern(x, y, z, power); this.lamps.push(l); this.scene.add(l); }
+
+  /** The bought lanterns, once: from the pier's end past the shack, at the back of the planks. */
+  private hang(s: Common): void {
+    if (!s.lanterns || this.papers.length) return;
+    const post = darkWood([0.2, 1]), y = DECK_Y + 4.4, at = [-3.3, 4.2, 15.6].map((x) => { this.scene.add(box(0.16, 4.4, 0.16, post, x, DECK_Y + 2.2, -1.5)); return new THREE.Vector3(x, y, -1.5); });
+    this.papers = [new PaperString(at[0], at[1], 7, 0.75), new PaperString(at[1], at[2], 10, 0.9)];
+    this.scene.add(...this.papers);
+  }
 
   private buildProps(st: HarborState): void {
     const s = this.scene, crate = wood([0.5, 0.25]);
@@ -395,6 +406,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.moor();
 
     for (let i = 0; i < this.lamps.length; i++) this.lamps[i].tick(t, i);
+    for (const p of this.papers) p.tick(v.reducedMotion ? 0 : t);
     this.festival?.tick(t, v.reducedMotion);
     if (Math.random() < dt * 2.4) this.smoke.puff(0, 0, 0, 0.32, 0.6);
     this.smoke.tick(dt, t); this.bits.tick(dt);

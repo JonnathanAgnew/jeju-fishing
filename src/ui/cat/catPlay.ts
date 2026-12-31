@@ -4,7 +4,7 @@ import type Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/gameConfig';
 import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
-import { collarOn, feedFish, feedTreat, isFull, petCat, playedWithCat } from '../../systems/CatCare';
+import { catLookOf, collarOn, feedFish, feedTreat, isFull, petCat, playedWithCat } from '../../systems/CatCare';
 import { aimDot, CatChase, type CatAct, type PlayTally, type Strip } from '../../systems/CatChase';
 import { uiRoot } from '../dom/UiOverlay';
 import type { Pen } from '../shop/catStyle';
@@ -125,7 +125,7 @@ export class CatPlay {
   }
 
   draw(g: Pen): void {
-    paintPlay(g, { chase: this.chase, look: state.catCosmetics, collar: collarOn(state), floor: this.spot.floor, t: this.t, hearts: this.hearts, naps: this.spot.naps });
+    paintPlay(g, { chase: this.chase, look: catLookOf(state), collar: collarOn(state), floor: this.spot.floor, t: this.t, hearts: this.hearts, naps: this.spot.naps });
   }
 
   /** `n` hearts rising from (x, y), by default from over his head. */

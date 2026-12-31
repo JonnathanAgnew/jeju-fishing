@@ -13,7 +13,7 @@ import { hallasan, seongsan } from '../art/backdrops';
 import { playerBoat, playerCat } from '../art/gameArt';
 import { type BoatArt, type Canvas, fromRows, makeCanvas, rng } from '../art/sprites';
 import type { Backdrop3D, PhaserView } from '../backdrop';
-import { Billboard, Bits, boatHull, box, contactShadow, darkWood, Embers, flat, type Grade, Lantern, type LightRig, lit, RIGS, type RigName, Smoke, tex, U, waterTime, wood } from '../kit3d';
+import { Billboard, Bits, boatHull, box, contactShadow, darkWood, Embers, flat, type Grade, Lantern, type LightRig, lit, PaperString, RIGS, type RigName, Smoke, tex, U, waterTime, wood } from '../kit3d';
 import { disposeTree } from '../RenderCore';
 
 const FOV = 36;
@@ -31,6 +31,7 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
   protected rig!: LightRig;
   protected water: Reflector | null = null;
   protected lamps: Lantern[] = [];
+  private papers: PaperString[] = [];
   protected embers: Embers | null = null;
   protected smoke: Smoke | null = null;
   protected bits = new Bits(90);
@@ -55,6 +56,7 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
     for (const o of this.faces) o.rotation.y = yaw;
     for (const p of this.people) p.tick(t);
     this.lamps.forEach((l, i) => l.tick(v.reducedMotion ? 0 : t, i));
+    for (const p of this.papers) p.tick(v.reducedMotion ? 0 : t);
     for (const g of this.gulls) g.b.scale.x = Math.sin(t * 0.31 + g.phase * 2) > 0.2 ? -1 : 1;
     this.smoke?.tick(dt, t); this.bits.tick(dt);
     if (this.water) waterTime(this.water, t);
@@ -93,6 +95,10 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
     this.faces.push(c); return this.add(c);
   }
   protected lamp(x: number, y: number, z: number, power = 0, reach = 11): Lantern { const l = new Lantern(x, y, z, power, reach); this.lamps.push(l); return this.add(l); }
+  /** Bought lanterns, between two points along the pier. */
+  protected paper(a: [number, number, number], b: [number, number, number], count: number, sag: number, scale = 1): void {
+    this.papers.push(this.add(new PaperString(new THREE.Vector3(...a), new THREE.Vector3(...b), count, sag, scale)));
+  }
   protected gull(x: number, y: number, z: number, k = 1): void { this.gulls.push({ b: this.stand(fromRows(GULL, GULL_PAL), x, y, z, k, 0.4), phase: x }); }
 
   /** Distant Hallasan and Seongsan on the horizon. */
@@ -117,6 +123,8 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
     this.scene.add(box(0.18, h, 0.18, post, x, y + h / 2, z), box(Math.abs(arm) + 0.3, 0.12, 0.12, post, x + arm / 2, y + h - 0.12, z));
     this.lamp(x + arm, y + h - 0.2, z, power);
   }
+  /** A bare post for a string of lanterns. */
+  protected pole(x: number, z: number, h: number, deckY = 1.15): void { this.scene.add(box(0.14, h, 0.14, darkWood([0.2, 1]), x, deckY + h / 2, z)); }
   protected ropeCoil(x: number, y: number, z: number, r = 0.34): void {
     const hemp = flat(0xd8b478);
     // Wide at every layer with an open middle: hanks of line, not a cone.

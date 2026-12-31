@@ -32,6 +32,7 @@ const GLASS = shade(0x2a6a7a);
 const METAL = shade(0x5a5464);
 const CHARCOAL = shade(0x3a3440);
 const LIGHT_WARM = 0xffe08a;
+const GOLD = { hi: 0xfff0a8, base: 0xf2b83c, lo: 0xb9782a };
 
 /** Set a pixel only where the grid is still empty (paints behind what's there). */
 function under(g: PixelGrid, x: number, y: number, c: number): void { if (!g.filled(x, y)) g.set(x, y, c); }
@@ -394,9 +395,9 @@ export function hullUnder(level: number, hullColor: number, decal: [number, numb
 
 /**
  * Paint both layers. `decal` = [index, color] for boats 3-6; `stickers` = list of [rim, center]
- * colors for the mini rival stickers on the cooler; `art` = paint over the hull side.
+ * colors for the mini rival stickers on the cooler; `art` = paint over the hull side; `trim` gilds the rail.
  */
-export function paintBoat(level: number, hullColor: number, decal: [number, number] | null, stickers: [number, number][], art: PaintPixels | null = null): BoatLayers {
+export function paintBoat(level: number, hullColor: number, decal: [number, number] | null, stickers: [number, number][], art: PaintPixels | null = null, trim = false): BoatLayers {
   const m = BOAT_MODELS[level - 1];
   const above = m.h - m.below;
   const back = gridFor(m), backPost = gridFor(m), front = gridFor(m);
@@ -416,6 +417,14 @@ export function paintBoat(level: number, hullColor: number, decal: [number, numb
       if (!shades.has(c)) shades.set(c, shade(c));
       front.set((i % PW) - PW / 2, Math.floor(i / PW) - PH, shades.get(c)![TONES[tones[i] - 1]]);
     });
+  }
+
+  if (trim) {
+    for (let x = m.x0; x <= m.x1; x++) {
+      const y = Math.round(m.top(x));
+      if (front.filled(x, y)) front.set(x, y, x % 9 === 4 || x % 9 === 5 ? GOLD.hi : GOLD.base);
+      if (front.filled(x, y + 1)) front.set(x, y + 1, GOLD.lo);
+    }
   }
 
   // Mini rival stickers slapped on the cooler, collage style.

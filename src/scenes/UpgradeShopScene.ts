@@ -18,7 +18,7 @@ import { buyFullBar } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { boxOpen, checkBox } from '../systems/TackleBox';
 import { audio } from '../systems/AudioManager';
-import { trotsOver } from '../systems/CatCare';
+import { catLookOf, trotsOver } from '../systems/CatCare';
 import { CatPlay } from '../ui/cat/catPlay';
 import { PauseMenu } from '../ui/PauseMenu';
 import { currentBoatLook } from '../ui/boatArt';
@@ -74,13 +74,13 @@ export class UpgradeShopScene extends Phaser.Scene {
       catMode,
       play: this.catPlay,
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
-      catLook: state.catCosmetics,
+      catLook: catLookOf(state),
       boxOpen: boxOpen(state),
     }));
     this.dock = art.result;
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
-      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival }),
+      state: () => ({ mode: 'harbor', lanterns: state.keepsakes.lanterns, boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival }),
       on3d: (on) => {
         showArt(this, art.objects, !on);
         Object.assign(this.catPlay.spot.strip, !on ? HARBOR_STRIP : catMode % 4 === 2 ? HARBOR_STRIP_3D.mirrored : HARBOR_STRIP_3D.plain);
