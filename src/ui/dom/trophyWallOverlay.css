@@ -30,7 +30,7 @@
 }
 .trophy-ui .trophy-plate h2 { margin: 0; font: 700 1.35em/1.2 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; }
 .trophy-ui .trophy-plate p { margin: 0.1em 0 0; display: flex; justify-content: center; gap: 1.2em; font-weight: 700; }
-.trophy-ui .trophy-plate.is-bare { margin-top: 0.7em; color: var(--glass-text); border-color: transparent; background: none; box-shadow: none; }
+.trophy-ui .trophy-plate.is-bare { margin-top: 0.2em; color: var(--glass-text); border-color: transparent; background: none; box-shadow: none; }
 .trophy-ui .trophy-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6em; margin-top: 0.9em; }
 .trophy-ui .trophy-mini { display: flex; flex-direction: column; font: inherit; font-size: 0.8em; line-height: 1.25; padding: 0.45em; border: 0.12em solid transparent; border-radius: 0.6em; background: rgba(255, 236, 200, 0.08); color: var(--glass-text); cursor: pointer; }
 .trophy-ui .trophy-mini b { margin-top: 0.4em; }

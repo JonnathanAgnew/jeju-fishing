@@ -3,6 +3,8 @@ import { DEVELOP_SEC } from '../../config/photoData';
 import { glassButton, h } from '../dom/UiOverlay';
 import { captionBox, polaroid } from './polaroid';
 
+export const TAKEN = 'Photo taken. Click the words to change them.';
+
 export class Developed {
   readonly el: HTMLElement;
   private readonly note = h('p', { class: 'ph-foot ph-note', role: 'status' });
@@ -19,7 +21,7 @@ export class Developed {
         glassButton('Take another', on.again),
         glassButton('Done', on.leave)),
       this.note);
-    this.say('Photo taken. Click the words to change them.');
+    this.say(TAKEN);
   }
   say(text: string): void { this.note.textContent = text; }
   /** Words still being typed count too. */

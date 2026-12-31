@@ -10,16 +10,18 @@ import { loadPenFont } from '../dom/penFont';
 import { h, uiRoot } from '../dom/UiOverlay';
 import { hideHud } from '../hud';
 import { isChanging } from '../widgets';
-import { Developed } from './developed';
+import { Developed, TAKEN } from './developed';
 import { freezeGame } from './freeze';
 import { InputGate } from './inputGate';
 import { catchFrame, savePng, toPng, type Still } from './picture';
-import { isTyping } from './polaroid';
+import { fitWords, isTyping } from './polaroid';
 import { askReplace } from './replaceSheet';
 import { freshAim, Viewfinder } from './viewfinder';
 import './photo.css';
 
 export const REFUSED = "This browser won't store photos, so your album can't keep this one. Save as PNG still works.";
+/** A way out waits this long for the album, in ms. After that the photo counts as refused, though it may still land. */
+const ALBUM_WAIT = 4000;
 
 const changed = new Set<() => void>();
 /** Called whenever the album may hold something new. A photo can land after Photo Mode has closed. Returns an unsubscribe. */
@@ -108,9 +110,15 @@ export class PhotoMode {
       return n + albumFor(all ?? [], oldBox).filter((p) => p.day === day).length;
     });
     const retake = () => { again(); layer.focus({ preventScroll: true }); };
-    // A full album or a refusal has to be told before the photo is out of sight, so a quick way out waits for the album's answer.
+    // A full album or a refusal has to be told before the photo is out of sight, so a quick way out waits until the photo is stored.
     let answered = false, next: (() => void) | null = null;
-    const go = (way: () => void) => { view.commit(); if (answered) way(); else if (!asking) next = way; };
+    const go = (way: () => void) => {
+      view.commit();
+      if (answered) way(); else if (!asking) { next = way; view.say('Putting it in your album...'); }
+    };
+    const stay = (why: string) => { answered = true; next = null; view.say(why); };
+    const wait = () => setTimeout(() => stay(REFUSED), ALBUM_WAIT);
+    let clock = wait();
     const view = new Developed(picture, words, {
       reword: (w) => {
         const now = cutCaption(w);
@@ -132,27 +140,33 @@ export class PhotoMode {
     void (async () => {
       const photo = { day, group: groupFor(oldBox), picture: await toPng(picture) }, all = await this.store.list();
       let instead: number | undefined;
+      if (!view.el.isConnected) { this.unkept(day); return; }
       if (all && mustReplace(all, oldBox)) {
         const ask = askReplace(albumFor(all, oldBox));
         asking = ask.cancel;
         next = null;
+        clearTimeout(clock);
         layer.append(ask.el);
+        ask.el.querySelectorAll<HTMLElement>('.polaroid').forEach(fitWords);
         const gone = await ask.answer;
         ask.el.remove(); asking = null;
         layer.focus({ preventScroll: true });
-        answered = true;
-        if (!gone) { this.unkept(day); view.say(`Your album still has all ${albumFor(all, oldBox).length} photos. Save as PNG keeps this one.`); return; }
+        if (!gone) { this.unkept(day); stay(`Your album still has all ${albumFor(all, oldBox).length} photos. Save as PNG keeps this one.`); return; }
         instead = gone.id;
+        answered = false;
+        clock = wait();
       }
-      answered = true;
       const sent = words;
-      if (all) (next as (() => void) | null)?.();
       kept = all && await this.store.keep({ ...photo, caption: sent }, instead);
-      if (!kept) { this.unkept(day); view.say(REFUSED); return; }
+      clearTimeout(clock);
+      if (!kept) { this.unkept(day); stay(REFUSED); return; }
       tell();
       if (words !== sent) { kept = { ...kept, caption: words }; void this.store.reword(kept, words).then(tell); }
       if (kept.group === 2 && oldBox !== 'sailed') this.unkept(day);
-    })().catch(() => { answered = true; this.unkept(day); view.say(REFUSED); });
+      answered = true;
+      view.say(TAKEN);
+      (next as (() => void) | null)?.();
+    })().catch(() => { clearTimeout(clock); this.unkept(day); stay(REFUSED); });
   }
   private unkept(day: number): void { this.loose.set(day, (this.loose.get(day) ?? 0) + 1); }
 }

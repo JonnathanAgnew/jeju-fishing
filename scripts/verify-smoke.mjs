@@ -789,6 +789,8 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await page.locator('.album-photo').first().focus();
   await page.keyboard.press('Space');
   await page.waitForSelector('.album-large', { timeout: 5000 });
+  await page.keyboard.press('Escape');
+  check(await page.evaluate(() => document.activeElement?.classList.contains('at-0')), 'Closing a large photo lost the keyboard focus. FIX: shut() in albumPage.ts puts it back on that photo.');
 }
 
 /** Spec 09: two Legendaries and two bare boards on the restaurant's wall, each up close, by mouse and by keyboard. */
@@ -808,11 +810,17 @@ async function trophyWall({ page, shot }) {
     check(!cut.length, `A trophy plate's words are cut off: ${JSON.stringify(cut)}.`);
     await page.waitForTimeout(250);
     if (i < 2) await shot(i ? 'trophy-wall-bare' : 'trophy-wall-before');
+    // The UI Scale steps in the settings, short of the smallest.
+    const tall = await card.evaluate((el) => {
+      const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale');
+      const over = [0.85, 1.02, 1.275].map((k) => { ui.style.setProperty('--ui-scale', String(k)); return el.scrollHeight - el.clientHeight; });
+      ui.style.setProperty('--ui-scale', was);
+      return over;
+    });
+    check(tall.every((px) => px <= 1), `The card of mount ${i + 1} is too tall for the screen: ${JSON.stringify(tall)}. ROOT CAUSE: it needs more height than a UI Scale leaves it. FIX: tighten .trophy-card in trophyWallOverlay.css.`);
     if (i === 3) {
       const row = await card.locator('.trophy-mini').allInnerTexts();
       check(row.length === 4 && row.every((t, k) => (k % 3 ? t.trim() === 'Bare board' : WANT[k].every((w) => t.includes(w)))), `The row under the open mount says ${JSON.stringify(row)}.`);
-      const box = await card.evaluate((el) => el.scrollHeight - el.clientHeight);
-      check(box <= 1, `The trophy card needs ${box}px more height than it has.`);
       await shot('trophy-wall');
     }
     if (i % 2) await page.mouse.click(640, 460); // the cutting board, under the veil

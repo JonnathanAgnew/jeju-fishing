@@ -107,7 +107,11 @@ export class AlbumPage {
     this.large = null;
     this.layer.classList.remove('is-open');
   }
-  private shut(): void { this.close(); this.draw(); }
+  private shut(): void {
+    const at = albumPage(this.photos, this.page).findIndex((p) => p.id === this.large?.photo.id);
+    this.close(); this.draw();
+    this.spread.querySelector<HTMLElement>(`.at-${at}`)?.focus({ preventScroll: true });
+  }
 
   private async remove(photo: Photo): Promise<void> {
     await this.store.remove(photo.id);

@@ -85,7 +85,7 @@ const openCamera = async () => { press('KeyC', 'c'); release('KeyC'); run(); awa
 const isOpen = () => document.querySelector('.photo-ui') !== null;
 
 beforeAll(async () => {
-  Object.assign(document, { fonts: { load: async () => [] } });
+  Object.assign(document, { fonts: { load: async () => [], ready: Promise.resolve() } });
   // The handwriting's stylesheet is already there, so nothing is fetched.
   document.head.innerHTML = `<link href="${/https:[^']+/.exec(penSource)![0]}">`;
   HTMLCanvasElement.prototype.toBlob = function (done) { done(blob()); };
@@ -349,6 +349,42 @@ describe('a browser that refuses to store photos', () => {
   });
 });
 
+describe('leaving before the photo is stored', () => {
+  const ways: [string, () => void][] = [['Escape', () => press('Escape', 'Escape')], ['Done', () => button('Done').click()], ['Take another', () => button('Take another').click()]];
+  const slowly = (end: () => Promise<unknown>) => {
+    let land = () => {};
+    const add = shelf.add.bind(shelf), wait = new Promise<void>((ok) => { land = ok; });
+    shelf.add = async (photo, instead) => { await wait; await end(); return add(photo, instead); };
+    return () => land();
+  };
+  const full = async () => { throw new DOMException('full', 'QuotaExceededError'); };
+  const LOST = 'ROOT CAUSE: the photo left the screen before the browser had stored it, so a refusal reached nobody. FIX: go() in photoMode.ts waits for store.keep().';
+  it.each(ways)('%s, and the write is refused: the photo stays, with the message', async (_, hurry) => {
+    const land = slowly(full);
+    await openCamera(); press('Space', ' '); release('Space'); await settle();
+    hurry(); await settle();
+    expect(document.querySelector('.is-developed'), LOST).not.toBeNull();
+    land(); await settle();
+    expect([note(), shelf.rows.size, isOpen()], LOST).toEqual([REFUSED, 0, true]);
+    hurry(); await settle();
+    expect(document.querySelector('.is-developed')).toBeNull();
+  });
+  it.each(ways)('%s, and the write goes through: it leaves then, with the photo kept', async (_, hurry) => {
+    const land = slowly(async () => undefined);
+    await openCamera(); press('Space', ' '); release('Space'); await settle();
+    hurry(); land(); await settle();
+    expect([document.querySelector('.is-developed'), shelf.rows.size]).toEqual([null, 1]);
+  });
+  it('a refused swap in a full album keeps the old photo and says so', async () => {
+    await fill(new PhotoStore(async () => shelf), 60);
+    const land = slowly(full);
+    await openCamera(); press('Space', ' '); release('Space'); await settle();
+    document.querySelectorAll<HTMLButtonElement>('.ph-pick')[59].click(); button('Replace this photo').click(); await settle();
+    press('Escape', 'Escape'); land(); await settle();
+    expect([note(), shelf.rows.size, shelf.rows.has(1), isOpen()], LOST).toEqual([REFUSED, 60, true, true]);
+  });
+});
+
 describe('a new game, and photos that wait', () => {
   it('leaves the album as it was', async () => {
     const store = new PhotoStore(async () => shelf);
@@ -393,15 +429,20 @@ describe('a new game, and photos that wait', () => {
     button('Keep all 65').click(); await settle();
     expect(shelf.rows.size).toBe(65);
   });
-  it('a photo that lands after Photo Mode closed still tells an open album', async () => {
-    let land = () => {}, heard = 0;
+  it('a browser that never answers lets go after 4 seconds with the message, and a photo that lands later still tells an open album', async () => {
+    let land = () => {}, giveUp = () => {}, heard = 0;
     const add = shelf.add.bind(shelf), off = onPhotosTaken(() => { heard = shelf.rows.size; });
     shelf.add = async (photo) => { await new Promise<void>((ok) => { land = ok; }); return add(photo); };
+    const later = setTimeout, clock = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms: number) => { if (ms === 4000) { giveUp = fn; return 0; } return later(fn, ms); }) as never);
     await openCamera();
     press('Space', ' '); await settle();
     press('Escape', 'Escape'); await settle();
+    expect([isOpen(), note()]).toEqual([true, 'Putting it in your album...']);
+    giveUp();
+    expect([isOpen(), note()]).toEqual([true, REFUSED]);
+    press('Escape', 'Escape'); await settle();
     expect([isOpen(), heard]).toEqual([false, 0]);
-    land(); await settle(); off();
+    land(); await settle(); off(); clock.mockRestore();
     expect(heard, 'ROOT CAUSE: the album is told only when Photo Mode closes, before a slow browser has stored the photo. FIX: tell it when the photo is stored.').toBe(1);
   });
   it("the night's receipt carries the day that just ended", async () => {
