@@ -3,7 +3,7 @@
 How each version was built, moved here from CLAUDE.md. Look up the section for the scene you're changing.
 Where sections disagree, the newest one wins, and the code wins over all of them.
 
-**Current version: `v0.8 Alpha`** (Option A demo + the v0.2 to v0.8 passes below, HD-2D 3D backdrops since v0.7 Pass 2).
+**Current version: `v1.0.0`** (everything below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
