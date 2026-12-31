@@ -1048,6 +1048,9 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** True once a plate has landed at the truck and its rating, tips and any award are off the screen. */
+const TRUCK_CLEAR = `!document.querySelector('.award') && !globalThis.__game.scene.getScene('FoodTruck').children.list.some((o) => o.type === 'Container' && o.visible && o.depth >= 30)`;
+
 /** The first festival: the Harbor, a festival fish on the line, one platter by real clicks at the truck, then its fireworks. */
 async function festivalJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
@@ -1125,13 +1128,11 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   const now = await records(), first = await page.evaluate(() => globalThis.__state.served[0].species);
   const beaten = Object.keys(now).filter((id) => now[id] !== (old[id] ?? 0));
   check(beaten.join() === first, `Serving a ${first} from a platter changed the best-plate record of ${JSON.stringify(beaten)}. ROOT CAUSE: the scene read the guest's order after it moved on to the next dish. FIX: read plate.guest.order in FoodTruckScene.serve().`);
-  await page.waitForTimeout(1800); // the "Perfect!" stamp fades
-  await page.waitForFunction(() => !document.querySelector('.award'));
+  await page.waitForFunction(TRUCK_CLEAR);
   await shot('festival-platter');
   check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
   while (await served() < dishes) await build();
-  await page.waitForTimeout(1500); // the "Perfect!" stamp fades
-  await page.waitForFunction(() => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return !document.querySelector('.award') && live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, null, { polling: 'raf' });
+  await page.waitForFunction((clear) => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return (0, eval)(clear) && live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, TRUCK_CLEAR, { polling: 'raf' });
   await page.evaluate(() => globalThis.__game.loop.sleep());
   await shot('festival-fireworks');
   await page.evaluate(() => globalThis.__game.loop.wake());
