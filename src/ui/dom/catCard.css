@@ -2,8 +2,8 @@
 .shop-ui .shop-cards { position: relative; }
 .shop-ui .cat-card {
   position: absolute; top: 0; left: 50%; transform: translateX(-50%);
-  width: min(17.5em, calc(var(--gap-col) - 1.2em)); box-sizing: border-box;
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.42em; padding: 0.6em 0.7em;
+  width: min(max(17.5em, calc(var(--tap) * 5.3)), calc(var(--gap-col) - 1.2em)); box-sizing: border-box;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.36em; padding: 0.5em 0.65em;
   border-radius: 1em; font-size: max(0.86em, var(--tiny)); font-weight: 600;
 }
 .cat-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5em; white-space: nowrap; }
@@ -12,10 +12,13 @@
 .cat-card__bar { display: block; height: 0.42em; border-radius: 1em; background: rgba(8, 10, 22, 0.5); overflow: hidden; }
 .cat-card__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8ea6, #ff5c80); }
 .cat-card__next { font-size: max(0.86em, var(--tiny)); line-height: 1.25; opacity: 0.86; }
-.cat-card__row { display: flex; gap: 0.35em; }
-.shop-ui .cat-card .g-btn { font-size: max(0.9em, var(--tiny)); padding: 0.34em 0.6em; min-height: 0; white-space: nowrap; }
-.shop-ui .cat-card .cat-btn { min-width: 0; }
-.shop-ui .cat-card .cat-card__buy, .shop-ui .cat-card .cat-card__fish { flex: 1 1 0; display: inline-flex; justify-content: center; align-items: baseline; gap: 0.4em; }
+.cat-card__row { display: flex; gap: 0.4em; }
+.shop-ui .cat-card .g-btn { font-size: max(0.9em, var(--tiny)); padding: 0.2em 0.6em; min-width: var(--tap); min-height: var(--tap); border-radius: 0.9em; white-space: nowrap; }
+/* V is on a key cap you can find, not a faint letter. */
+.shop-ui .cat-card .cat-btn__key { min-width: 1.75em; padding: 0.08em 0.4em; border: 1px solid rgba(255, 236, 200, 0.7); border-bottom-width: 2px; border-radius: 0.35em; font-size: max(0.92em, var(--tiny)); font-weight: 800; line-height: 1.25; text-align: center; color: #fff6e8; background: rgba(8, 12, 24, 0.55); opacity: 1; }
+.cat-card:not(.is-near) .cat-card__pad, :is(.cat-card__fish, .cat-card__yarn):not(.is-next) .cat-card__pad, .cat-btn:disabled .cat-card__pad { visibility: hidden; }
+.shop-ui .cat-card .cat-card__buy, .shop-ui .cat-card .cat-card__fish { flex: 1 1 0; }
+.shop-ui .cat-card .cat-card__buy { flex-direction: column; gap: 0; line-height: 1.2; }
 .cat-card__price { color: var(--brass-2); font-variant-numeric: tabular-nums; }
 .shop-ui .cat-card .cat-card__fish[hidden], .cat-card__price[hidden] { display: none; }
 .shop-ui .cat-card .is-full { opacity: 0.6; }

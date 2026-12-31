@@ -21,6 +21,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { harborChecks } from './smoke/harbor.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -603,6 +604,7 @@ async function pierJourney({ page, scene, shot, click, url }) {
   await shot('pot-prices');
   await page.locator('.pier-sheet--pots .pier-close').click();
 
+  await click('Customize');
   await click(/^Your Cat$/);
   await scene('CatCustomize');
   check(await page.locator('.cl-face').count() === 5, 'The cat customizer does not show five faces.');
@@ -939,6 +941,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('UpgradeShop');
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.rating, s.truckOwned, s.sushiOwned, s.hasFullBar]; });
   check(JSON.stringify(before) === '[24,7450,4.2,true,false,false]', `The v11 save came back as [day, money, rating, truck, restaurant, bar] = ${JSON.stringify(before)}, expected [24,7450,4.2,true,false,false].`);
+  await click('Customize');
   await exact('Paint the Food Truck');
   await paintTruck({ page, scene, click });
   await exact('Leave');
@@ -1433,8 +1436,9 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   for (let i = 0; i < UI_SCALES; i++) {
     await nextUiScale(page);
     const over = await page.evaluate(() => document.querySelector('.ks-open').getBoundingClientRect().right > document.querySelector('.head-out').getBoundingClientRect().left);
-    check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap in keepShop.css.`);
+    check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap on .shop-nav in shopOverlay.css.`);
   }
+  await harborChecks({ page, shot, click });
   await page.waitForTimeout(600);
   // Nothing in front of the window: the dock is drawn at 480 units across the canvas, and the cards are HTML over it.
   const hidden = await page.evaluate(() => {
@@ -1832,6 +1836,7 @@ async function boatJourney({ page, scene, shot, click, url }) {
   await scene('Title');
   await click(/^Continue/);
   await scene('UpgradeShop');
+  await click('Customize');
   await exact('Boat Look');
   await scene('BoatCustomize');
   const money = await page.evaluate(() => globalThis.__state.money);
@@ -1995,7 +2000,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
     Object.assign(s.trophyCounts, { flips: 11, packedNights: 6, pours: 25, petDays: 4, weather: ['fog', 'squall'], trending: 7, photos: 9 });
     s.starStreak = s.bestStarStreak = 2;
   });
-  await click('Journal');
+  await click('Fish Journal');
   await scene('FishJournal');
   await page.keyboard.press('6');
   await page.waitForTimeout(300);
