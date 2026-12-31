@@ -1,8 +1,9 @@
-// Milestone toasts: queued, non-blocking, screen-fixed slips that drop in from the top of the screen.
-// Safe in scrolling scenes (scrollFactor 0, no interactive parts) and across scene shutdown.
+// Award toasts: journal badges, rival milestones, trophies and closer friends, for the toast lane. Also the medals and icons on them,
+// which the Fish Journal shows too.
 import Phaser from 'phaser';
 import { badgeById, type BadgeIcon, type BadgeMetal } from '../config/journalData';
 import { PALETTE } from '../config/gameConfig';
+import { TOAST } from '../config/toastData';
 import type { Award } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { fromRows } from './art';
@@ -10,10 +11,9 @@ import { stickerTexture } from './stickers';
 import { badgeTexture } from './trophies/plaqueArt';
 import { portraitCanvas } from './regulars/regularArt';
 import { money } from './widgets';
-import { h, mountSceneUi } from './dom/UiOverlay';
+import { h } from './dom/UiOverlay';
+import { laneNote, queueToast } from './dom/toastLane';
 import './dom/awards.css';
-
-const HOLD_MS = 1900;
 
 // ---------- medal art (11x13) ----------
 
@@ -77,76 +77,32 @@ function iconFor(a: Award): BadgeIcon {
 
 const isBig = (icon: BadgeIcon) => icon.kind === 'sticker' || (icon.kind === 'medal' && (icon.metal === 'gold' || icon.metal === 'jade'));
 
-// ---------- queue ----------
-
-interface Runner { queue: Award[]; busy: boolean; current: HTMLElement | null; timer: Phaser.Time.TimerEvent | null; layer: HTMLElement | null; }
-const runners = new WeakMap<Phaser.Scene, Runner>();
-
-function runnerFor(scene: Phaser.Scene): Runner {
-  let r = runners.get(scene);
-  if (!r) {
-    const run: Runner = { queue: [], busy: false, current: null, timer: null, layer: null };
-    runners.set(scene, run);
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      run.queue.length = 0;
-      run.timer?.remove(false);
-      run.current?.remove();
-      run.current = null; run.timer = null; run.busy = false;
-      runners.delete(scene);
-    });
-    r = run;
-  }
-  return r;
-}
-
-/** Queue award toasts on `scene`. Non-blocking: returns immediately; slips play one after another. */
+/** Queue award toasts on `scene`. Returns at once; they come up one after another. */
 export function showAwards(scene: Phaser.Scene, awards: Award[]): void {
-  // A scene still inside create() isn't active yet, and may ask all the same.
-  if (!awards.length || scene.sys.settings.status >= Phaser.Scenes.SHUTDOWN) return;
-  const r = runnerFor(scene);
-  r.queue.push(...awards);
-  if (!r.busy) next(scene, r);
-}
-
-function next(scene: Phaser.Scene, r: Runner): void {
-  const a = r.queue.shift();
-  if (!a) { r.busy = false; return; }
-  r.busy = true;
-  const icon = iconFor(a);
-  const el = build(scene, a, icon);
-  r.current = el;
-  if (!a.trophy?.quiet) { if (isBig(icon)) audio.perfect(); else audio.coin(); }
-  a.shown?.();
-  // Timed on the scene clock, so a toast waits while the game is paused.
-  r.timer = scene.time.delayedCall(HOLD_MS, () => {
-    r.timer = null;
-    el.classList.add('is-leaving');
-    r.timer = scene.time.delayedCall(240, () => {
-      r.timer = null;
-      el.remove();
-      if (r.current === el) r.current = null;
-      next(scene, r);
+  for (const a of awards) {
+    const icon = iconFor(a);
+    queueToast(scene, {
+      el: build(scene, a, icon), holdMs: TOAST.awardMs,
+      shown: () => {
+        if (!a.trophy?.quiet) { if (isBig(icon)) audio.perfect(); else audio.coin(); }
+        a.shown?.();
+      },
     });
-  });
+  }
 }
 
-/** HTML glass toast (drawn above the scene's DOM HUD, which a canvas toast would sit under). */
 function build(scene: Phaser.Scene, a: Award, icon: BadgeIcon): HTMLElement {
-  const r = runnerFor(scene);
-  if (!r.layer || !r.layer.isConnected) {
-    const key = scene.scene.key;
-    r.layer = mountSceneUi(scene, key === 'Cooking' || key === 'NightSummary' ? 'ember' : 'nautical', 'award-ui');
-  }
   const key = a.trophy ? badgeTexture(scene, a.trophy.group) : badgeIconTexture(scene, icon, 26).key;
   const label = a.trophy ? a.trophy.label : a.regular ? 'Closer friends' : icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
   const img = h('img', { class: 'award-ico', alt: '', src: a.regular ? portraitCanvas(a.regular).toDataURL() : scene.textures.getBase64(key) });
-  const el = h('div', { class: `glass award ${a.trophy ? 'award--trophy' : icon.kind === 'sticker' ? 'award--teal' : ''}`.trim(), role: 'status' },
+  return h('div', { class: `toast award ${a.trophy ? 'award--trophy' : icon.kind === 'sticker' ? 'award--teal' : ''}`.trim(), role: 'status' },
     h('div', { class: 'award-well' }, img),
     h('div', { class: 'award-text' },
       h('div', { class: 'award-label' }, label),
       h('div', { class: 'award-title' }, a.title),
       h('div', { class: 'award-detail' }, a.detail)),
     a.cash > 0 ? h('div', { class: 'award-cash' }, `+${money(a.cash)}`) : null);
-  r.layer.append(el);
-  return el;
 }
+
+// For the browser console and the smoke run, which measures toasts it raises on any screen.
+if (typeof window !== 'undefined') Object.assign(window, { __toasts: { showAwards, laneNote } });
