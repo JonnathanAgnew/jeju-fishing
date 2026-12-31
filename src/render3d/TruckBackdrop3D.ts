@@ -7,8 +7,10 @@
 import * as THREE from 'three';
 import type { CatCosmetics } from '../config/catCosmeticsData';
 import { fruitById, type FruitId } from '../config/fruitStandData';
+import type { WallItem } from '../config/regularsData';
 import { GARNISH_COLORS, GARNISHES, SAUCE_COLORS, SAUCES } from '../config/truckData';
 import { fruitIcon } from '../ui/fruit/fruitArt';
+import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { BENCH, BOARD, LEDGE, OVEN, OVEN_BAR, OVEN_MOUTH, SEAT_X, SMOOTHIE_AT, WINDOW, type TruckLive, type TruckSetState } from '../ui/truck/layout';
 import { MIRROR, paintMirror } from '../ui/truck/mirrorArt';
 import { truckKey } from '../ui/truck/truckPixels';
@@ -380,6 +382,8 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
   private beacon!: THREE.Sprite;
   private boats: THREE.Sprite[] = [];
   private flies!: Embers;
+  private wall: THREE.Group | null = null;
+  private wallShown = '';
   private col = new THREE.Color();
 
   mount(s: TruckSetState): void {
@@ -404,10 +408,24 @@ export class TruckBackdrop3D implements Backdrop3D<TruckSetState> {
       this.station.set(s.smoothie);
     } else if (this.station) this.station.visible = false;
     this.setCat(s.cat);
+    this.setWall(s.wall);
   }
 
   /** Everything that changes from frame to frame. */
   setLive(l: TruckLive): void { this.live = l; }
+
+  /** Magnets on the steel under the window ledge. */
+  private setWall(items: WallItem[]): void {
+    const key = wallKey('truck', items);
+    if (key === this.wallShown) return;
+    this.wallShown = key;
+    if (this.wall) { this.scene.remove(this.wall); disposeTree(this.wall); }
+    const { x, y, w, h } = WALL_AT.truck, z = WALL + 0.06, map = pixTex(wallCanvas('truck', items)); map.name = key;
+    const k = U * depthScale(z), face = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, transparent: true, alphaTest: 0.05 }));
+    face.position.copy(at(x + w / 2, y + h / 2, z));
+    this.wall = new THREE.Group().add(face);
+    this.scene.add(this.wall);
+  }
 
   /** Your cat sits at the far end of the counter, past the last prep board. */
   private setCat(look: CatCosmetics): void {

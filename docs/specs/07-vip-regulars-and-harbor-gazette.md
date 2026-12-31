@@ -80,38 +80,38 @@ Romance, dialogue choices, regulars who leave or get upset, bad press, missable 
 
 Unit, in `tests/regulars.test.ts`:
 
-- [ ] Nobody visits before Day 5. In any 6 visits that make up a round, all six appear once.
-- [ ] On Ha-neul's night, Ha-neul is the last guest.
-- [ ] At the restaurant, a Jeju Mackerel small plate gives Ha-neul 2 points: served and favorite.
-- [ ] The number of guests in a night is the same with and without a regular.
-- [ ] A favorite is ordered only if it's in the cooler, and the order can always be cooked.
-- [ ] Each of the four points counts once a visit, and ranks arrive at exactly 2, 5, 9, 13 and 18.
-- [ ] An imperfect plate, a Burnt plate or an unserved visit never lowers friendship.
-- [ ] Ten minutes of game time with a regular waiting changes no guest and no order.
-- [ ] Tips are added after the multipliers: a $132 plate for a Good friend totals $142.
-- [ ] Every regular has a line for every truck paint, for a weathered truck, for no truck, and for every cat breed.
-- [ ] A note earned at one location hangs at all three.
-- [ ] A save from the version before loads with its progress intact and no friendships.
+- [x] Nobody visits before Day 5. In any 6 visits that make up a round, all six appear once.
+- [x] On Ha-neul's night, Ha-neul is the last guest.
+- [x] At the restaurant, a Jeju Mackerel small plate gives Ha-neul 2 points: served and favorite.
+- [x] The number of guests in a night is the same with and without a regular.
+- [x] A favorite is ordered only if it's in the cooler, and the order can always be cooked.
+- [x] Each of the four points counts once a visit, and ranks arrive at exactly 2, 5, 9, 13 and 18.
+- [x] An imperfect plate, a Burnt plate or an unserved visit never lowers friendship.
+- [x] Ten minutes of game time with a regular waiting changes no guest and no order.
+- [x] Tips are added after the multipliers: a $132 plate for a Good friend totals $142.
+- [x] Every regular has a line for every truck paint, for a weathered truck, for no truck, and for every cat breed.
+- [x] A note earned at one location hangs at all three.
+- [x] A save from the version before loads with its progress intact and no friendships.
 
 Unit, in `tests/gazette.test.ts`:
 
-- [ ] The forecast matches what spec 02's `Weather.ts` does that day, on 1,000 days.
-- [ ] The trending species is never Legendary, never in a doubled tier and never yesterday's, on 1,000 days.
-- [ ] A perfect $55 Sea Bream that is trending pays $55 on its plate line and $28 on the Trending line. Its streak bonus is worked out from the $55.
-- [ ] A trending Jeju Mackerel ($8) adds $4 at the grill and $4 as a small plate at the restaurant.
-- [ ] A Burnt trending plate pays $0 on both lines.
-- [ ] Every headline that names an event only runs when that event happened.
-- [ ] There are at least 40 headlines, and none repeats within 10 days over 1,000 days, with a save and load every morning.
-- [ ] Reloading the same morning shows the same paper.
-- [ ] No headline, rumor, note, story or line contains a word on the secret list in `tests/secretWords.ts`.
+- [x] The forecast matches what spec 02's `Weather.ts` does that day, on 1,000 days.
+- [x] The trending species is never Legendary, never in a doubled tier and never yesterday's, on 1,000 days.
+- [x] A perfect $55 Sea Bream that is trending pays $55 on its plate line and $28 on the Trending line. Its streak bonus is worked out from the $55.
+- [x] A trending Jeju Mackerel ($8) adds $4 at the grill and $4 as a small plate at the restaurant.
+- [x] A Burnt trending plate pays $0 on both lines.
+- [x] Every headline that names an event only runs when that event happened.
+- [x] There are at least 40 headlines, and none repeats within 10 days over 1,000 days, with a save and load every morning.
+- [x] Reloading the same morning shows the same paper.
+- [x] No headline, rumor, note, story or line contains a word on the secret list in `tests/secretWords.ts`.
 
 Screenshots:
 
-- [ ] `gazette-morning.png`: the whole paper, readable, with a forecast, Trending Fish, a regular and a headline.
-- [ ] `regular-visit.png`: Sora at the truck window, commenting on its paint.
-- [ ] `regulars-wall.png`: a wall with two notes, a Polaroid and a keepsake.
-- [ ] `receipt-trending.png`: the Night Receipt with separate Trending and regular tip lines.
-- [ ] The smoke run closes the Gazette, serves a regular their favorite and opens their note, with 0 errors.
+- [x] `gazette-morning.png`: the whole paper, readable, with a forecast, Trending Fish, a regular and a headline.
+- [x] `regular-visit.png`: Sora at the truck window, commenting on its paint.
+- [x] `regulars-wall.png`: a wall with two notes, a Polaroid and a keepsake.
+- [x] `receipt-trending.png`: the Night Receipt with separate Trending and regular tip lines.
+- [x] The smoke run closes the Gazette, serves a regular their favorite and opens their note, with 0 errors.
 
 By hand, in 3D: the wall at all three locations shows the same things as in Lite.
 
