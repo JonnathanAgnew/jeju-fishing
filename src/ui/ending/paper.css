@@ -43,6 +43,7 @@
 .pc-empty { flex: 1; display: grid; place-content: center; font-size: 1.15em; text-align: center; }
 .pc-album footer { display: flex; justify-content: center; gap: 1em; }
 .pc-album footer .g-btn:not(.g-btn--primary) { color: #f6ead2; border-color: rgba(246, 234, 210, 0.6); }
+.pc-album footer .g-btn[hidden] { display: none; }
 .gazette .pc-album .g-btn:focus-visible { outline-color: #f6ead2; }
 
 .fishing-hud .fh-wish { max-width: 21em; line-height: 1.2; white-space: normal; border-radius: 1.2em; color: var(--glass-text); }

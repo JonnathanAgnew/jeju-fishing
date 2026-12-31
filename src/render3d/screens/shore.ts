@@ -77,7 +77,13 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     if (s.mode === 'evening' && at === 'truck') this.park(s.truck); else if (s.mode === 'evening' && at === 'sushi') this.restaurant(s.truck); else this.build(night);
 
     if (at !== 'sushi') this.stringLanterns(night);
-    if (s.lanterns) { this.pole(0.1, 2.45, 2.5, DY); this.pole(end - 0.2, 2.45, 2.5, DY); this.paper([0.1, DY + 2.5, 2.45], [end - 0.2, DY + 2.5, 2.45], 14, 0.7, 0.75); }
+    if (s.lanterns) {
+      // In two runs, with a gap in front of the fisher and the cat.
+      for (const [a, b, n] of [[0.1, HOUSE - 2.5, 5], [HOUSE + 2.3, end - 0.2, 5]]) {
+        for (const x of [a, b]) this.pole(x, 2.45, 2.5, DY);
+        this.paper([a, DY + 2.5, 2.45], [b, DY + 2.5, 2.45], n, 0.5, 0.75);
+      }
+    }
 
     this.smoke = this.add(new Smoke(16));
     this.crate(HOUSE + 3.6, DY, 0.9, 0.9, 0.3); this.float(1.0, DY, -1.2, 0xf39a2b); this.float(1.5, DY, -1.5, 0xe0402a); this.ropeCoil(1.1, DY, 1.6);
