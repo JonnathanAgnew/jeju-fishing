@@ -5,6 +5,7 @@
 // Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
+// Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -698,6 +699,86 @@ const FILLET = { x: 150, y: 166, w: 180, h: 46 };
 const THIN_LINES = [1, 2, 3, 4, 5, 6].map((i) => FILLET.x + (FILLET.w * i) / 7);
 const thinX = (at, y) => at - (y - FILLET.y - FILLET.h / 2) * Math.tan((24 * Math.PI) / 180);
 
+/** Spec 09, part 1: photos of the Harbor and the grill, one of them downloaded, and the Logbook's album. */
+async function photoJourney({ page, scene, shot, click, url }) {
+  const camera = async () => { await page.keyboard.press('c'); await page.waitForSelector('.photo-ui .polaroid canvas'); };
+  const take = async () => { await page.keyboard.press('Space'); await page.getByRole('button', { name: 'Save as PNG' }).waitFor(); };
+  const words = page.getByLabel('Caption');
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const before = await page.evaluate(() => JSON.stringify(globalThis.__state.toSave()));
+
+  await camera();
+  await page.keyboard.press('=');
+  await page.waitForTimeout(300);
+  await shot('photo-viewfinder');
+  await take();
+  await click('Take another');
+  await page.keyboard.press('2');
+  await take();
+  await click('Done');
+  check(await page.evaluate(() => JSON.stringify(globalThis.__state.toSave())) === before, 'Taking photos changed the game.');
+
+  await click(/Serve tonight at Beach Grill/);
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click });
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
+  await page.locator('.cook-ticket').nth(1).click();
+  await page.waitForTimeout(500);
+
+  // The ring under the picked guest is part of the HUD: on screen it is orange, and in the picture it must be gone.
+  const ringY = await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').spotlight.parts[2].y - 1);
+  const orange = ([r, , b]) => r > 180 && r - b > 100;
+  check(orange(await colorAt(page, 240, ringY)), 'The ring under the picked guest is not on screen, so the photo proves nothing about the HUD.');
+  await camera();
+  await take();
+  await words.fill('Three regulars and a full cooler');
+  const coming = page.waitForEvent('download');
+  await click('Save as PNG');
+  const png = readFileSync(await (await coming).path()).toString('base64');
+  const print = await page.evaluate(async ([data, y]) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${data}`;
+    await img.decode();
+    const c = Object.assign(document.createElement('canvas'), { width: img.width, height: img.height }), g = c.getContext('2d');
+    g.drawImage(img, 0, 0);
+    const px = g.getImageData(40, 40, 960, 540).data, colors = new Set();
+    for (let i = 0; i < px.length; i += 4 * 97) colors.add(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+    return { size: [img.width, img.height], colors: colors.size, ring: [...g.getImageData(40 + 480, 40 + y * 2, 1, 1).data] };
+  }, [png, ringY]);
+  check(print.size.join('x') === '1040x700', `The downloaded photo is ${print.size.join('x')}, expected 1040x700.`);
+  check(print.colors > 40, `The downloaded photo has only ${print.colors} colors in it. ROOT CAUSE: the canvas was read after the frame was over, when it is blank. FIX: read it inside POST_RENDER, as catchFrame() in src/ui/photo/picture.ts does.`);
+  check(!orange(print.ring), 'The ring under the picked guest is in the photo. ROOT CAUSE: it is drawn on the canvas without being marked as HUD. FIX: wrap it in asHud() from src/ui/hud.ts.');
+  await click('Take another');
+  await page.keyboard.press('4');
+  await take();
+  await click('Done');
+
+  await click('Pause (Esc or P)');
+  await click('Fish Journal');
+  await scene('FishJournal');
+  await page.keyboard.press('5');
+  await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
+  const captions = await page.locator('.album-photo').allInnerTexts();
+  check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
+  await page.waitForTimeout(400);
+  await shot('photo-album');
+}
+
 /** v11 save: buy the restaurant and the bar, then slice, build and serve one perfect Nigiri with a zero-proof drink. */
 async function sushiJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
@@ -1055,7 +1136,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_V11, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

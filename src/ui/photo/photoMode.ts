@@ -22,8 +22,9 @@ import './photo.css';
 export const REFUSED = "This browser won't store photos, so your album can't keep this one. Save as PNG still works.";
 
 const changed = new Set<() => void>();
-/** Called after Photo Mode closes, when the album may hold something new. Returns an unsubscribe. */
+/** Called whenever the album may hold something new. A photo can land after Photo Mode has closed. Returns an unsubscribe. */
 export function onPhotosTaken(fn: () => void): () => void { changed.add(fn); return () => { changed.delete(fn); }; }
+const tell = (): void => { for (const fn of changed) fn(); };
 
 export class PhotoMode {
   private readonly gate: InputGate;
@@ -67,7 +68,6 @@ export class PhotoMode {
       thaw();
       this.gate.lift(this.game.canvas);
       if (focus?.isConnected) focus.focus({ preventScroll: true });
-      for (const fn of changed) fn();
     };
     void catchFrame(this.game).then((caught) => {
       still = caught;
@@ -80,7 +80,9 @@ export class PhotoMode {
 
   private frame(layer: HTMLElement, still: Still, key: string, aim: ReturnType<typeof freshAim>): void {
     // On the title screen no run is loaded yet, and the picture shows the saved one.
-    const run = (key === 'Title' && SaveSystem.peek()) || state;
+    const from = (key === 'Title' && SaveSystem.peek()) || state;
+    // The night's receipt comes up after the calendar has turned.
+    const run = { oldBox: from.oldBox, day: key === 'NightSummary' ? from.day - 1 : from.day };
     const words = defaultCaption(key, run.day);
     const finder = new Viewfinder(still, aim, words, {
       take: (picture) => { finder.stop(); audio.shutter(); this.keep(layer, picture, words, run, () => this.frame(layer, still, key, aim)); },
@@ -93,7 +95,7 @@ export class PhotoMode {
   }
 
   /** The photo is out. It goes into the album by itself; only a full album asks something first. */
-  private keep(layer: HTMLElement, picture: HTMLCanvasElement, first: string, run: typeof state, again: () => void): void {
+  private keep(layer: HTMLElement, picture: HTMLCanvasElement, first: string, run: Pick<typeof state, 'day' | 'oldBox'>, again: () => void): void {
     const { day, oldBox } = run;
     let words = first, kept: Photo | null = null, asking: (() => void) | null = null;
     const nth = async (): Promise<number> => {
@@ -110,7 +112,7 @@ export class PhotoMode {
         const now = cutCaption(w);
         if (now === words) return;
         words = now;
-        if (kept) { const was = kept; kept = { ...was, caption: now }; void this.store.reword(was, now); }
+        if (kept) { const was = kept; kept = { ...was, caption: now }; void this.store.reword(was, now).then(tell); }
       },
       save: () => { view.commit(); void nth().then((n) => savePng(picture, words, photoFileName(day, n))); },
       again: () => { view.commit(); again(); layer.focus({ preventScroll: true }); },
@@ -140,7 +142,8 @@ export class PhotoMode {
       const sent = words;
       kept = all && await this.store.keep({ ...photo, caption: sent }, instead);
       if (!kept) { this.unkept(day); view.say(REFUSED); return; }
-      if (words !== sent) { kept = { ...kept, caption: words }; void this.store.reword(kept, words); }
+      tell();
+      if (words !== sent) { kept = { ...kept, caption: words }; void this.store.reword(kept, words).then(tell); }
       if (kept.group === 2 && oldBox !== 'sailed') this.unkept(day);
     })();
   }

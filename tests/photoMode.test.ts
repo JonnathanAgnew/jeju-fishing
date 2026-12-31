@@ -20,7 +20,7 @@ import {
 } from '../src/systems/PhotoFrame';
 import { isTyping, photoCard } from '../src/ui/photo/polaroid';
 import { applyLook } from '../src/ui/photo/picture';
-import { PhotoMode, REFUSED } from '../src/ui/photo/photoMode';
+import { onPhotosTaken, PhotoMode, REFUSED } from '../src/ui/photo/photoMode';
 import { asHud, hideHud } from '../src/ui/hud';
 import { onKey, onKeyUp } from '../src/ui/widgets';
 import { secretsIn, stringsIn } from './secretWords';
@@ -373,6 +373,24 @@ describe('a new game, and photos that wait', () => {
     expect(document.querySelectorAll('.ph-pick')).toHaveLength(65);
     button('Keep all 65').click(); await settle();
     expect(shelf.rows.size).toBe(65);
+  });
+  it('a photo that lands after Photo Mode closed still tells an open album', async () => {
+    let land = () => {}, heard = 0;
+    const add = shelf.add.bind(shelf), off = onPhotosTaken(() => { heard = shelf.rows.size; });
+    shelf.add = async (photo) => { await new Promise<void>((ok) => { land = ok; }); return add(photo); };
+    await openCamera();
+    press('Space', ' '); await settle();
+    press('Escape', 'Escape'); await settle();
+    expect([isOpen(), heard]).toEqual([false, 0]);
+    land(); await settle(); off();
+    expect(heard, 'ROOT CAUSE: the album is told only when Photo Mode closes, before a slow browser has stored the photo. FIX: tell it when the photo is stored.').toBe(1);
+  });
+  it("the night's receipt carries the day that just ended", async () => {
+    if (!game.scene.getScene('NightSummary')) { game.scene.add('NightSummary', new Busy('NightSummary'), true); run(3); }
+    await openCamera();
+    press('Space', ' '); await settle();
+    expect([...shelf.rows.values()]).toMatchObject([{ day: 11, caption: 'After closing, Day 11' }]);
+    press('Escape', 'Escape'); game.scene.remove('NightSummary');
   });
   it('photos never touch the save, and nothing written for them gives the ending away', () => {
     expect(JSON.stringify(state.toSave())).not.toMatch(/photo/i);
