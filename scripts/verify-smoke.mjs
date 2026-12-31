@@ -2040,8 +2040,9 @@ async function plugIn(page) {
   await page.addInitScript(() => {
     globalThis.__pad = { index: 0, connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
     navigator.getGamepads = () => [globalThis.__pad];
+    // Chromium reports the pointer once as the page loads, 0 px from where it was. Nobody moved anything then.
     globalThis.__otherInput = [];
-    for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(kind, (e) => { if (e.isTrusted) globalThis.__otherInput.push(`${kind} ${e.code ?? `${e.clientX},${e.clientY} moved ${e.movementX},${e.movementY}`} at ${Math.round(performance.now())} ms in ${globalThis.__game?.scene.getScenes(true).map((o) => o.scene.key)}`); }, true);
+    for (const kind of ['keydown', 'pointerdown', 'pointermove', 'wheel']) addEventListener(kind, (e) => { if (e.isTrusted && (kind !== 'pointermove' || e.movementX || e.movementY)) globalThis.__otherInput.push(`${kind} ${e.code ?? `${e.clientX},${e.clientY} moved ${e.movementX},${e.movementY}`} at ${Math.round(performance.now())} ms in ${globalThis.__game?.scene.getScenes(true).map((o) => o.scene.key)}`); }, true);
   });
   const set = (name, down) => page.evaluate(([i, on]) => { globalThis.__pad.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, [PAD_BUTTONS.indexOf(name), down]);
   const press = (name, ms = 0) => page.evaluate(async ([i, wait]) => {
