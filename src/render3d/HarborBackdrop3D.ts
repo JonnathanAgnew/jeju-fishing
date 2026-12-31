@@ -36,7 +36,7 @@ export type HarborState = Common & (
 const DECK_Y = 1.8;
 const BOAT_Z = 4.1;
 /** Eye position, look-at point and lens per screen. Parallax orbits the eye around the look-at point. */
-const FRAMES = {
+export const FRAMES = {
   harbor: { eye: new THREE.Vector3(0, 8.2, 26), at: new THREE.Vector3(0, 3.7, 0), fov: 38, sway: 0.07, nod: 0.03, focus: 0.35 },
   title: { eye: new THREE.Vector3(-4.6, 7.4, 24.5), at: new THREE.Vector3(0.7, 4.0, 0), fov: 40, sway: 0.09, nod: 0.03, focus: 0.33 },
 };
@@ -45,12 +45,17 @@ const FRAMES = {
 // front edge, so every pose, heart, note and the fishing line match the 2D dock exactly.
 const CATS = { x: 216, y: 116, w: 130, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
-const CUP_COUNTER = { x: 2.2, z: 0.2, scale: 0.75 }, CUP_BANNER = { y: 3.9, /** Clear of the boathouse window. */ low: 2.35, z: -1.2, scale: 0.62 };
+const CUP_COUNTER = { x: 2.2, z: 0.2, scale: 0.75 };
+export const CUP_BANNER = { y: 3.9, /** Clear of the boathouse window. */ low: 1.75, z: -1.2, scale: 0.62 };
 /** The old box, on a crate at the back of the pier between the fisher and the surfboard rack. */
 const OLD_BOX = { x: -0.55, z: -0.8, crate: 0.86 };
 
 /** The end of the boathouse, behind the fisher: its front corner, and where the window is along the wall. */
 const HOUSE = { x: -2.9, z: -2.5, win: 0.85 };
+/** The boathouse's lit window, from its foot on the deck. */
+const WINDOW = { x: HOUSE.win, y: 2.72, w: 2.1, h: 1.575 };
+/** World height of the window's frame at the bottom, and how far back it is. */
+export const WINDOW_FOOT = { y: DECK_Y + WINDOW.y - WINDOW.h / 2 - 0.14, z: HOUSE.z };
 
 const css = new Map<number, string>();
 const rgba = (c: number, a: number): string => {
@@ -239,7 +244,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     Object.assign(this.grade, to.grade, { focus: this.frame.focus });
     new Dusk(this.rig, this.water, this.grade, this.scene.fog as THREE.Fog, RIGS.sunset, to).set(1);
     setRim(this.scene, to.rim.color, to.rim.power, to.rim.dir);
-    const s = new THREE.Group(), wall = wood([2, 1.4]), dark = darkWood([1, 1]), W = 5.6, H = 5.4, D = 3.2, win = { x: HOUSE.win, y: 2.72, w: 2.1, h: 1.575 };
+    const s = new THREE.Group(), wall = wood([2, 1.4]), dark = darkWood([1, 1]), W = 5.6, H = 5.4, D = 3.2, win = WINDOW;
     const left = win.x - win.w / 2 + W / 2, right = W / 2 - win.x - win.w / 2, over = H - win.y - win.h / 2, under = win.y - win.h / 2;
     s.add(box(left, H, 0.2, wall, -W / 2 + left / 2, H / 2, 0), box(right, H, 0.2, wall, W / 2 - right / 2, H / 2, 0), box(win.w, over, 0.2, wall, win.x, H - over / 2, 0), box(win.w, under, 0.2, wall, win.x, under / 2, 0));
     s.add(box(0.2, H, D, wall, W / 2, H / 2, -D / 2), box(W + 0.5, 0.3, D + 0.9, dark, 0, H + 0.1, -D / 2 + 0.2), box(0.26, H, 0.3, dark, W / 2, H / 2, 0.04), box(W, 0.3, 0.5, dark, 0, -0.1, 0.1));

@@ -21,6 +21,10 @@ import { gazetteCard } from '../src/ui/dom/gazette';
 import { dressPaper } from '../src/ui/ending/paper';
 import { withOldBox } from '../src/ui/oldBox';
 import { BANNER_AT } from '../src/ui/volleyball/harborCup';
+import * as THREE from 'three';
+import { CUP_BANNER, FRAMES, WINDOW_FOOT } from '../src/render3d/HarborBackdrop3D';
+import { U } from '../src/render3d/kit3d';
+import { D } from '../src/ui/paint/pixels';
 import { PANE } from '../src/ui/ending/evening';
 import { seeded, WeatherDay, weatherForDay } from '../src/systems/Weather';
 
@@ -261,6 +265,12 @@ it('a perfect plate of anything grants its wish, but a small plate, always 100%,
 it('the tournament banner hangs clear of the boathouse window', () => {
   // The window's sill reaches 4 below its glass.
   expect(BANNER_AT.low).toBeGreaterThan(PANE.y + PANE.h + 4);
+  const { eye, at, fov } = FRAMES.harbor, camera = new THREE.PerspectiveCamera(fov, 16 / 9, 0.5, 420);
+  camera.position.copy(eye);
+  camera.lookAt(at);
+  camera.updateMatrixWorld();
+  const height = (y: number, z: number) => new THREE.Vector3(0, y, z).project(camera).y;
+  expect(height(CUP_BANNER.low + BANNER_AT.h * D * U * CUP_BANNER.scale, CUP_BANNER.z)).toBeLessThan(height(WINDOW_FOOT.y, WINDOW_FOOT.z));
 });
 
 describe('the Gazette', () => {
