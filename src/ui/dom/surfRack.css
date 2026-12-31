@@ -9,17 +9,19 @@
 }
 .surf-rack-ui .srk-scrim[hidden] { display: none; }
 .surf-rack-ui .srk-sheet {
-  /* The type is capped so the sheet always fits the frame (about 31em tall). */
+  /* The type is capped so the sheet always fits the frame (about 32em tall). */
   font-size: min(1em, 3.1cqh, 1.95cqw);
+  display: flex; flex-direction: column; max-height: 98cqh;
   width: 47em; padding: 0.9em 1.2em 1em;
   border-radius: 1.3em; outline: none;
   background: linear-gradient(180deg, rgba(255, 220, 170, 0.12), rgba(255, 255, 255, 0.02) 40%), rgba(20, 28, 46, 0.86);
   animation: pop-in 180ms ease-out both;
 }
-.surf-rack-ui .srk-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6em; }
-.surf-rack-ui .srk-head h2 { margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
-.surf-rack-ui .srk-close { font-size: max(0.86em, var(--tiny)); padding: 0.5em 1.1em; }
+.surf-rack-ui .srk-sheet h2 { margin: 0 0 0.4em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
+.surf-rack-ui .srk-close { font-size: max(0.86em, var(--tiny)); padding: 0.4em 1.3em; }
 
+/* Only this scrolls, so the footer is always there. */
+.surf-rack-ui .srk-body { min-height: 0; overflow: auto; margin-bottom: 0.4em; }
 /* One rack across the sheet; each place's details sit right under its board. */
 .surf-rack-ui .srk-stage { height: 15em; display: flex; justify-content: center; overflow: hidden; }
 .surf-rack-ui .srk-stage canvas { flex: none; display: block; image-rendering: pixelated; filter: drop-shadow(0 0.4em 0.7em rgba(var(--shadow-tint), 0.5)); }
@@ -55,8 +57,9 @@
 .surf-rack-ui .srk-color { display: inline-flex; align-items: center; gap: 0.45em; white-space: nowrap; }
 .surf-rack-ui .srk-color i { width: 0.85em; height: 0.85em; border-radius: 0.25em; border: 1px solid rgba(255, 255, 255, 0.45); }
 
-.surf-rack-ui .srk-act { margin-top: auto; font-size: max(0.88em, var(--tiny)); min-width: 9em; text-align: center; padding: 0.5em 1.2em; line-height: 1.25; }
+.surf-rack-ui .srk-act { margin-top: auto; min-height: var(--tap); font-size: max(0.88em, var(--tiny)); min-width: 9em; text-align: center; padding: 0.5em 1.2em; line-height: 1.25; }
 .surf-rack-ui .srk-shown {
+  display: grid; place-items: center;
   font-weight: 800; border-radius: 999px; border: 1px solid rgba(255, 246, 220, 0.7); outline: none;
   color: var(--accent-ink); background: linear-gradient(180deg, #ffe3a2, #f0c060);
 }

@@ -12,6 +12,8 @@
   --ink-next: #4fe0a4;    /* "the upgrade": sea-glass emerald */
   --edge: calc(16px * var(--k, 1));
   --gap-col: calc(200px * var(--k, 1));
+  /* The smallest type on the boardwalk. */
+  --small: max(var(--tiny), min(12px, calc(12px * var(--ui-scale, 0.85) / 0.85), calc(9.4px * var(--k, 1))));
 
   display: flex;
   flex-direction: column;
@@ -29,13 +31,13 @@
 .shop-ui .shop-head {
   flex: none;
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
-  padding: 0.35em 0.45em 0.35em 1.05em;
+  padding: 0.2em 0.45em 0.2em 1.05em;
   border-radius: 999px;
   font-size: min(1em, 2cqw);
 }
 .shop-ui .shop-head__end { display: flex; align-items: center; gap: 0.5em; }
 .shop-ui .pause-slot { display: inline-flex; }
-.shop-ui .pause-slot .g-btn { font-size: max(0.84em, 9.5px); }
+.shop-ui .pause-slot .g-btn { font-size: max(0.84em, 9.5px); min-width: var(--tap); min-height: var(--tap); }
 .shop-ui .shop-title {
   margin: 0;
   font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -290,11 +292,11 @@
 }
 .shop-ui .cta-max__icon svg { width: 1.1em; height: 1.1em; display: block; }
 
-/* ---------- Locations boardwalk --------------------------------------------------------------------- */
+/* ---------- Boardwalk: where to cook tonight, and the pier ------------------------------------------- */
 .shop-ui .boardwalk {
   flex: none;
-  display: flex; align-items: center; gap: 0.5em;
-  padding: 0.4em 0.5em 0.4em 1em;
+  display: flex; align-items: stretch; gap: 0.7em;
+  padding: 0.35em 0.45em 0.35em 0.9em;
   border-radius: 1em;
   /* Normal size at most; fitStrip() in shopOverlay.ts goes smaller when the tiles need it. */
   font-size: min(1em, 1.5cqw);
@@ -304,56 +306,52 @@
     linear-gradient(180deg, rgba(255, 220, 170, 0.12), rgba(0, 0, 0, 0.06)),
     rgba(40, 28, 26, 0.6);
 }
+/* No min-width: 0 on the parts, so a squeezed row shows up as the strip overflowing (see fitStrip). */
+.shop-ui .boardwalk__part { flex: none; display: flex; align-items: center; gap: 0.6em; }
+.shop-ui .boardwalk__part--cook { flex: 1 1 auto; }
 .shop-ui .boardwalk__title {
-  margin: 0 0.3em 0 0; flex: none;
-  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.02em;
+  margin: 0; flex: none; width: min-content;
+  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: max(0.86em, var(--tiny)); line-height: 1.12;
 }
-/* No min-width: 0 here, so a squeezed row shows up as the strip overflowing (see fitStrip). */
-.shop-ui .locs { flex: 1 1 auto; display: flex; align-items: center; gap: 0.5em; }
-.shop-ui .loc {
-  flex: 1 1 auto; min-width: 0; max-width: 18em;
-  display: flex; align-items: center; gap: 0.55em;
-  padding: 0.34em 0.75em;
-  border-radius: 0.8em;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
-/* Owned locations and buys are buttons: they keep the tile's shape, not the pill's. */
-.shop-ui .g-btn.loc, .shop-ui .loc-add {
-  flex: none;
-  justify-content: flex-start;
+.shop-ui .boardwalk__part--cook .boardwalk__title { width: 5em; }
+.shop-ui .locs { flex: 1 1 auto; align-self: stretch; display: flex; align-items: stretch; gap: 0.4em; }
+/* Locations and buys are buttons in the shape of a sign, not a pill. */
+.shop-ui .loc, .shop-ui .loc-add {
+  flex: 1 0 auto; max-width: 15em; min-height: var(--tap);
+  display: flex; align-items: center; justify-content: flex-start; gap: 0.5em;
+  padding: 0.25em 0.7em; border-radius: 0.8em;
   font-weight: inherit; text-align: left;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 220, 160, 0.24);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.shop-ui .loc--open { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 220, 160, 0.22); }
+/* Tonight's place is the one lit sign on the strip. */
 .shop-ui .loc--tonight {
-  background: linear-gradient(180deg, rgba(255, 196, 110, 0.2), rgba(255, 160, 80, 0.08));
-  border-color: rgba(255, 206, 140, 0.45);
+  color: var(--accent-ink); border-color: #fff0c8;
+  background: linear-gradient(180deg, var(--brass-1) 0%, var(--brass-2) 60%, #e0a847 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0.9em -0.1em rgba(255, 196, 96, 0.6);
 }
-.shop-ui .loc--buy { background: rgba(79, 224, 164, 0.12); border-color: rgba(79, 224, 164, 0.45); }
-.shop-ui .loc--buy .loc__name { color: var(--ink-next); }
-.shop-ui .loc__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
-.shop-ui .loc__name { max-width: 100%; font-size: max(0.8em, 9.5px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shop-ui .loc__status { font-size: max(0.7em, var(--tiny)); font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; }
-.shop-ui .loc__perk { font-size: max(0.7em, var(--tiny)); color: var(--glass-text-soft); white-space: nowrap; }
-.shop-ui .loc--tonight .loc__status { color: #ffd78a; }
+.shop-ui .loc--buy, .shop-ui .loc-add { background: rgba(79, 224, 164, 0.1); border-color: rgba(79, 224, 164, 0.42); }
+.shop-ui .loc--buy .loc__name, .shop-ui .loc-add .loc__name { color: var(--ink-next); }
+.shop-ui .loc__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.18; }
+.shop-ui .loc__name { max-width: 100%; font-size: max(0.84em, var(--small)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.shop-ui .loc__status, .shop-ui .loc__perk { font-size: max(0.7em, var(--small)); font-weight: 600; color: var(--glass-text-soft); white-space: nowrap; }
+.shop-ui .loc__status { display: flex; align-items: center; gap: 0.6em; font-weight: 700; }
+.shop-ui .loc--tonight .loc__status { color: inherit; }
+.shop-ui .loc__extra { display: inline-flex; align-items: center; gap: 0.25em; color: var(--ink-next); }
+.shop-ui .loc--tonight .loc__extra { color: #0d5a43; }
+.shop-ui .loc__extra svg { width: 1em; height: 1em; display: block; }
 .shop-ui .loc__dot {
-  flex: none; width: 0.6em; height: 0.6em; border-radius: 50%;
-  box-shadow: inset 0 0 0 0.12em rgba(255, 215, 138, 0.55);
+  flex: none; width: 0.62em; height: 0.62em; border-radius: 50%;
+  box-shadow: inset 0 0 0 0.12em rgba(255, 215, 138, 0.6);
 }
-.shop-ui .loc--tonight .loc__dot {
-  background: radial-gradient(circle at 40% 35%, #fff4c8 0%, #ffc45a 60%, #e08a2a 100%);
-  box-shadow: 0 0 0.5em 0.1em rgba(255, 190, 90, 0.75);
-  animation: shop-flicker 2.8s ease-in-out infinite;
-}
+.shop-ui .loc--tonight .loc__dot { background: #7a4308; box-shadow: 0 0 0 0.16em rgba(122, 67, 8, 0.25); }
 .shop-ui .loc__price {
-  display: inline-block; margin-top: 0.15em;
-  padding: 0.12em 0.6em; border-radius: 999px;
+  display: inline-block;
+  padding: 0.02em 0.6em; border-radius: 999px;
   color: var(--accent-ink); text-shadow: none;
   background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 .shop-ui .loc__need { color: var(--ink-now); }
 .shop-ui .locs .is-locked, .shop-ui .locs .is-locked:hover {
@@ -361,39 +359,20 @@
   background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1);
 }
 .shop-ui .locs .is-locked .loc__name { color: var(--glass-text-soft); }
+/* A location with what can be added to it, side by side. */
+.shop-ui .loc-row { flex: 1 0 auto; max-width: 30em; display: flex; align-items: stretch; gap: 0.25em; }
+.shop-ui .loc-row:not(:has(.loc-add)) { max-width: 15em; }
 
-/* A location with its add-on, side by side. */
-.shop-ui .loc-row { flex: none; display: flex; align-items: center; gap: 0.3em; }
-.shop-ui .loc-add {
-  padding: 0.3em 0.65em; border-radius: 0.8em;
-  font-size: max(0.9em, var(--tiny));
-  background: rgba(79, 224, 164, 0.1); border-color: rgba(79, 224, 164, 0.4);
+/* ---------- Bottom row -------------------------------------------------------------------------------- */
+/* The caps leave the middle free for toasts, also at the larger UI Scales. */
+.shop-ui .shop-nav { flex: none; display: flex; align-items: stretch; gap: 0.8em; font-size: min(1em, 1.6cqw); }
+.shop-ui .shop-nav__left { flex: none; display: flex; align-items: center; gap: 0.5em; }
+.shop-ui .toast-slot { flex: 1 1 0; min-width: 0; align-self: stretch; }
+.shop-ui .shop-nav .g-btn { min-height: var(--tap); padding: 0.4em 1em; font-size: max(0.9em, var(--tiny)); }
+.shop-ui .shop-nav .head-out {
+  flex: none; min-height: calc(var(--tap) * 1.09); font-size: max(1.06em, var(--tiny)); font-weight: 800;
+  padding: 0.4em 1.3em 0.4em 1.5em; gap: 0.6em;
 }
-.shop-ui .loc-add .loc__name { color: var(--ink-next); }
-.shop-ui .loc-chip {
-  flex: none;
-  display: inline-flex; align-items: center; gap: 0.35em;
-  padding: 0.35em 0.75em; border-radius: 999px;
-  font-size: max(0.7em, var(--tiny)); font-weight: 800; white-space: nowrap;
-  color: var(--ink-next);
-  background: rgba(79, 224, 164, 0.12);
-  border: 1px solid rgba(79, 224, 164, 0.4);
-}
-.shop-ui .loc-chip__icon svg { width: 1.1em; height: 1.1em; display: block; }
-
-/* The truck as it is painted, and the way into its studio. */
-.shop-ui .g-btn.loc-paint { flex: none; padding: 0.2em 0.45em; border-radius: 0.7em; background: rgba(255, 236, 200, 0.14); border-color: rgba(255, 220, 160, 0.4); }
-.shop-ui .loc-paint canvas { display: block; width: 4em; height: 2em; image-rendering: pixelated; }
-
-/* ---------- Bottom nav -------------------------------------------------------------------------------- */
-.shop-ui .shop-nav {
-  flex: none;
-  display: flex; align-items: center; justify-content: space-between; gap: 1em;
-  font-size: min(1em, 1.88cqw);
-}
-.shop-ui .shop-nav__left { display: flex; gap: 0.55em; min-width: 0; }
-.shop-ui .shop-nav .g-btn { padding: 0.58em 0.95em; font-size: max(0.9em, var(--tiny)); }
-.shop-ui .shop-nav .head-out { font-size: 1em; padding: 0.62em 1.15em 0.62em 1.35em; gap: 0.6em; }
 .shop-ui .head-out__arrow { display: inline-block; transition: transform 160ms ease; }
 .shop-ui .head-out:hover .head-out__arrow { transform: translateX(0.2em); }
 
