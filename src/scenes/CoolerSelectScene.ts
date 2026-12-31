@@ -159,6 +159,8 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.tipText = text(this, 6, 3.5, '', { color: GLASS.ink, scale: 0.85 });
     this.tip = asHud(this.add.container(0, 0, [this.tipBg, this.tipText]).setDepth(DEPTH.tip).setVisible(false));
 
+    onPrompts(this, () => { if (this.tip.visible) this.hover(this.hand.x, this.hand.y); });
+
     this.ui = new CoolerOverlay(this, {
       day: state.day,
       boatName: state.boat.name,

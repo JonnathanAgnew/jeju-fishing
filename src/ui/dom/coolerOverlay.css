@@ -158,6 +158,9 @@
 /* Both versions are centered, so the longer one never shoves the other aside. */
 .cooler-ui .cl-note .swap > *, .cooler-ui .cl-auto__swap > * { justify-self: center; }
 
+/* The button's own padding makes room for the glyph, so the words keep their place. */
+.cooler-ui .cl-auto__swap { margin-inline: calc(-5px * var(--k, 1)); }
+
 /* ---------- The gamepad's hand ---------- */
 .cooler-ui .cl-hand { position: absolute; z-index: 2; visibility: hidden; pointer-events: none; }
 .pad-mode .cooler-ui .cl-hand { visibility: inherit; }
