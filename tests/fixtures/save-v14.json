@@ -129,7 +129,8 @@
   "hasFullBar": true,
   "oldBox": "open",
   "scenesSeen": [
-    "intro"
+    "intro",
+    "truck"
   ],
   "truckLook": null
 }

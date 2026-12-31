@@ -1,15 +1,17 @@
 // Festivals: their dates, seasons and news, the fish they bring, and the save (docs/specs/08).
 import { beforeEach, describe, expect, it } from 'vitest';
-import v14Save from './fixtures/save-v14.json';
+import v15Save from './fixtures/save-v15.json';
 import { FESTIVAL, FESTIVAL_FISH, SEASONS } from '../src/config/festivalData';
 import { SPECIES, isFestivalFish, rollSpecies, speciesById, type FishTier } from '../src/config/fishData';
 import { SAVE_KEY } from '../src/config/gameConfig';
 import { ALL_SPECIES_ID, JOURNAL_BADGES } from '../src/config/journalData';
 import { rollOrders } from '../src/config/ordersData';
+import { REGULARS } from '../src/config/regularsData';
 import { state } from '../src/state/GameState';
 import { SaveSystem } from '../src/state/SaveSystem';
-import { festivalFishFor, festivalNotice, festivalOn, nextFestival } from '../src/systems/Festivals';
+import { festivalFishFor, festivalNews, festivalNotice, festivalOn, nextFestival } from '../src/systems/Festivals';
 import { FishStock, hookable } from '../src/systems/FishStock';
+import { todaysPaper } from '../src/systems/Gazette';
 import { recordCatch } from '../src/systems/JournalSystem';
 
 const DAYS = 2000;
@@ -46,6 +48,8 @@ describe('festival news', () => {
       if (n) expect(n.festival).toEqual(festivalOn(day + ahead!));
     }
     expect(festivalNotice(10)!.text).toBe('The Jeju Night Market comes in 2 days');
+    expect(festivalNews(12)).toMatchObject({ inDays: 0, text: 'Tonight: Jeju Night Market' });
+    expect([festivalNews(9), festivalNews(11)]).toEqual([null, festivalNotice(11)]);
     expect(festivalNotice(11)!.text).toBe('The Jeju Night Market comes tomorrow');
   });
 });
@@ -64,14 +68,16 @@ describe('festival fish', () => {
     expect(FESTIVAL.fish).toEqual([1, 3]);
   });
 
-  it('are never an everyday catch, a craving or a Special Order, on 1,000 days', () => {
+  it('are never an everyday catch, a craving, Trending or a Special Order, on 1,000 days', () => {
     for (let day = 1; day <= 1000; day++) {
       state.day = day;
       state.rollCravings();
       for (const s of FESTIVAL_FISH) expect(state.craves({ tier: s.tier, species: s.id })).toBe(false);
       for (const o of rollOrders(day, 6, 6)) expect(isFestivalFish(o.speciesId)).toBe(false);
+      expect(isFestivalFish(todaysPaper(state)?.trending ?? 'sardine')).toBe(false);
       expect(isFestivalFish(rollSpecies((1 + (day % 5)) as FishTier).id)).toBe(false);
     }
+    for (const r of REGULARS) expect(isFestivalFish(r.fish)).toBe(false);
     state.cravings = [3, 4];
     expect(state.craves({ tier: 3, species: 'sea-bream' })).toBe(true);
   });
@@ -109,10 +115,11 @@ describe('saves', () => {
   const load = (save: unknown) => { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); expect(SaveSystem.load()).toBe(true); };
 
   it('one from the version before loads with its progress and no festivals played', () => {
-    expect(v14Save.version).toBe(14);
-    load(v14Save);
+    expect(v15Save.version).toBe(15);
+    load(v15Save);
     expect([state.money, state.day, state.boatLevel, state.rodLevel, state.grillLevel, state.sushiOwned, state.oldBox]).toEqual([18240, 41, 5, 6, 3, true, 'open']);
     expect(state.festivals).toEqual({ market: 0, surf: 0 });
+    expect([state.regulars.sora, state.regularRound]).toEqual([{ points: 7, found: ['fish'] }, ['moon', 'elder']]);
   });
 
   it('festivals played survive a round trip, and junk counts as none', () => {

@@ -5,6 +5,7 @@ import { FULL_BAR } from '../config/barData';
 import { MAX_SEATED_CUSTOMERS } from '../config/cookingData';
 import { speciesById } from '../config/fishData';
 import { GUEST_NAMES } from '../config/guestNames';
+import { regularById, type RegularId } from '../config/regularsData';
 import {
   CUTS, CUT_DEFS, FILLET, FINISHES, SLICE, SMALL_PLATE, STYLES, STYLE_PARTS, SUSHI, SUSHI_ACCURACY,
   type Cut, type Finish, type SushiPart, type SushiStyle,
@@ -12,9 +13,12 @@ import {
 import type { CaughtFish, GameState } from '../state/GameState';
 import { DrinkMix, drinkName, rollDrink, type DrinkOrder } from './Bar';
 import { festivalOn } from './Festivals';
+import { trendingPay } from './Gazette';
 import { guestNames } from './GuestLine';
-import { planTables, plateDish, seatTable, turnTo, unfed, type TableGuest } from './Platters';
+import { noteNews } from './News';
+import { planTables, plateDish, seatTable, tableOrders, turnTo, unfed, type TableGuest } from './Platters';
 import { platePay, receiptPieces } from './RatingSystem';
+import { countPlate, seatRegular, type SpokenVisit } from './Regulars';
 import { fogTip } from './Weather';
 
 type Rng = () => number;
@@ -35,6 +39,7 @@ export function buySushi(s: GameState): boolean {
   s.money -= SUSHI.cost;
   s.sushiOwned = true;
   s.tonightLocation = 'sushi';
+  noteNews(s, { kind: 'restaurant' });
   return true;
 }
 
@@ -101,7 +106,9 @@ export interface Slice extends Slash { score: number; }
 export interface SushiOrder { kind: 'sushi'; fish: CaughtFish; style: SushiStyle; cut: Cut; finish: Finish; }
 /** Tier 1 fish on one plate: nothing to slice or build. */
 export interface SmallOrder { kind: 'small'; fish: CaughtFish[]; }
-export interface SushiGuest extends TableGuest<SushiOrder | SmallOrder, SushiPlate> { name: string; drink: DrinkOrder | null; }
+/** `regular` is set for tonight's VIP. */
+export interface SushiGuest extends TableGuest<SushiOrder | SmallOrder, SushiPlate> { name: string; drink: DrinkOrder | null; regular?: RegularId; }
+const fishOn = (o: SushiOrder | SmallOrder): CaughtFish[] => (o.kind === 'sushi' ? [o.fish] : o.fish);
 
 /** A guest's plate so far. Nothing on it times out. */
 export interface SushiPlate {
@@ -178,6 +185,11 @@ export interface ServedSushi {
   platter: number;
   /** The guest waits for the rest of their platter. */
   more: boolean;
+  /** Flat tip from a regular. */
+  regular: number;
+  /** What a Trending Fish adds. */
+  trending: number;
+  visit: SpokenVisit | null;
   /** What the guest pays in all. */
   total: number;
 }
@@ -196,6 +208,9 @@ export class SushiNight {
 
   constructor(private readonly s: GameState, rng: Rng = Math.random) {
     this.queue = planSushiGuests(s.cooler, s.hasFullBar, rng, !!festivalOn(s.day));
+    const vip = seatRegular(s, this.queue, (g) => tableOrders(g).flatMap(fishOn).map((f) => f.species), rng);
+    // A regular always asks for their own drink.
+    if (vip && s.hasFullBar) this.queue.find((g) => g.regular)!.drink = { ...regularById(vip).drink };
     this.total = this.queue.reduce((n, g) => n + (g.platter?.dishes.length ?? 1), 0);
   }
 
@@ -307,25 +322,29 @@ export class SushiNight {
     // A small plate takes no skill, so it neither builds a streak nor breaks one.
     if (order.kind === 'sushi') this.streak = perfect ? this.streak + 1 : 0;
     const streak = order.kind === 'sushi' ? this.streak : 0;
-    const fish = order.kind === 'sushi' ? [order.fish] : order.fish;
+    const fish = fishOn(order);
     const tier = fish[0].tier, craving = this.s.craves(fish[0]), list = sushiListPrice(order);
     const species = order.kind === 'sushi' ? order.fish.species : 'small-plate';
     const { base, pay, streakBonus } = platePay({ species, listPrice: list, acc, craving, streak, tightPack: opts.tightPack, crispy: false });
     const drink = pay > 0 && this.lastPlate(seat) ? this.drinks[seat]?.tip ?? 0 : 0;
-    const fog = fish.filter((f) => f.bonus === 'fog').reduce((sum, f) => sum + fogTip(speciesById(f.species).price * (order.kind === 'sushi' ? SUSHI.priceFactor : 1), pay), 0);
+    const listOf = (f: CaughtFish) => speciesById(f.species).price * (order.kind === 'sushi' ? SUSHI.priceFactor : 1);
+    const fog = fish.filter((f) => f.bonus === 'fog').reduce((sum, f) => sum + fogTip(listOf(f), pay), 0);
+    const trending = trendingPay(this.s, pay, fish.map((f) => ({ species: f.species, list: listOf(f) })), acc);
+    const facts = { species: fish.map((f) => f.species), fruits: [], drink: guest.drink, perfect, burnt: false, pay };
     const { bonus: platter, more } = plateDish(at, acc, SUSHI.priceFactor);
-    const total = pay + drink + fog + platter;
+    const visit = countPlate(this.s, at, facts, more), regular = visit?.tip ?? 0;
+    const total = pay + drink + fog + platter + trending + regular;
 
     this.s.served.push({ tier, species, accuracy: acc, payout: total, craving, doneness: 'Fresh', targetDoneness: 'Fresh', streak });
     const pieces = receiptPieces({ list, acc, burnt: false, base, pay, streakBonus, flipTip: 0, tightPack: opts.tightPack });
     this.s.ledgerPlate({
-      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, platter, perfect, missed: acc < 1,
+      species, name: order.kind === 'sushi' ? `${speciesById(species).name} sushi` : SMALL_PLATE.name, ...pieces, drink, fog, platter, trending, regular, perfect, missed: acc < 1,
     });
 
     this.earnings += total;
     this.plates[seat] = more ? at.platter!.now.work : plateFor(null);
     if (!more) { this.seats[seat] = null; this.drinks[seat] = null; }
-    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, platter, more, total };
+    return { guest, acc, perfect, craving, pay, streakBonus, drink, fog, platter, more, trending, regular, visit, total };
   }
 
   /** Fish nobody has put a knife to, for the Harbor's Special Orders board after closing. */
@@ -335,7 +354,7 @@ export class SushiNight {
       ...this.seats.flatMap((g, i) => (!g ? [] : g.platter ? g.platter.dishes.filter((d) => d.acc === null && whole(d.work)).map((d) => d.order) : whole(this.plates[i]) ? [g.order] : [])),
       ...this.queue.flatMap((g) => g.platter?.dishes.map((d) => d.order) ?? [g.order]),
     ];
-    return orders.flatMap((o) => (o.kind === 'sushi' ? [o.fish] : o.fish));
+    return orders.flatMap(fishOn);
   }
 
   /** Guests at the counter and in line, for the top bar. */

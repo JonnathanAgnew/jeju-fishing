@@ -45,6 +45,9 @@ export class Platter<O, W = null> {
 /** A guest at any location: `order` is the dish being made for them now. */
 export interface TableGuest<O, W = null> { order: O; platter?: Platter<O, W> | null; }
 
+/** Every dish a guest wants. */
+export const tableOrders = <O, W>(g: TableGuest<O, W>): O[] => g.platter?.dishes.map((d) => d.order) ?? [g.order];
+
 /** Turn a guest's table to dish i. */
 export function turnTo<O, W>(guest: TableGuest<O, W>, i: number): boolean {
   if (!guest.platter?.pick(i)) return false;

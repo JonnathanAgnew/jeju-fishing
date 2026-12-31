@@ -111,6 +111,25 @@ class AudioManager {
     o.stop(t + dur + 0.05);
   }
 
+  /** One soft guitar string, on the music bus. */
+  pluck(freq: number): void {
+    const ctx = this.ready(); if (!ctx) return;
+    const t = ctx.currentTime, lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(freq * 6, t);
+    lp.frequency.exponentialRampToValueAtTime(freq * 1.5, t + 0.5);
+    lp.connect(this.musicBus);
+    for (const [type, ratio, vol] of [['triangle', 1, 0.07], ['sawtooth', 1.002, 0.016]] as const) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type;
+      o.frequency.value = freq * ratio;
+      this.env(g, t, vol, 0.006, 1.5);
+      o.connect(g).connect(lp);
+      o.start(t);
+      o.stop(t + 1.6);
+    }
+  }
+
   private noise(dur: number, vol: number, filter: BiquadFilterType, freq: number, opts: { to?: number; q?: number; delay?: number; attack?: number; bus?: GainNode } = {}) {
     const ctx = this.ready(); if (!ctx) return;
     const t = ctx.currentTime + (opts.delay ?? 0);

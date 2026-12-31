@@ -16,7 +16,7 @@ import { SUSHI } from '../../config/sushiData';
 import { SMOOTHIE_STATION, TRUCK, type NightLocation } from '../../config/truckData';
 import { BOATS, GRILL_UPGRADES, JUICER, RODS, rodPerk } from '../../config/upgradeData';
 import { state } from '../../state/GameState';
-import { festivalNotice, festivalOn } from '../../systems/Festivals';
+import { festivalNews } from '../../systems/Festivals';
 import { sushiNeeds } from '../../systems/SushiCounter';
 import { currentBoatLook } from '../boatArt';
 import { PREVIEW_H, PREVIEW_W, snapshotBoat, snapshotRod } from '../shop/harborArt';
@@ -140,9 +140,10 @@ function pips(level: number, max: number): HTMLElement {
 
 /** Tonight's festival, or the news of the next one. Null on a quiet day. */
 function festivalSign(): HTMLElement | null {
-  const today = festivalOn(state.day), news = today ? null : festivalNotice(state.day), f = today ?? news?.festival;
-  if (!f) return null;
-  return h('p', { class: `fest-sign ${today ? 'fest-sign--tonight' : ''}`.trim() }, festivalBadge(f.def.id, f.season), h('span', {}, today ? `Tonight: ${f.def.name}` : news!.text));
+  const news = festivalNews(state.day);
+  if (!news) return null;
+  const { def, season } = news.festival;
+  return h('p', { class: `fest-sign ${news.inDays ? '' : 'fest-sign--tonight'}`.trim() }, festivalBadge(def.id, season), h('span', {}, news.text));
 }
 
 export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOverlay {

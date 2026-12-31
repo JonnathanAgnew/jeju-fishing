@@ -48,12 +48,17 @@ const skipped = {
 };
 
 const deadTint = {
-  selector: "CallExpression[callee.property.name=/^(setTint|setTintFill)$/]",
+  selector: "CallExpression[callee.property.name='setTint']",
   message: "Tint on art whose color means something. ROOT CAUSE: Phaser's Canvas renderer ignores tints, so without WebGL the bread stays raw and the lit guest turns white. FIX: setTexture(dyed(scene, key, color)) from src/ui/dye.ts.",
 };
 
+const flatTint = {
+  selector: "CallExpression[callee.property.name='setTintFill']",
+  message: "Silhouette made with setTintFill(). ROOT CAUSE: Phaser's Canvas renderer ignores tints, so without WebGL the hidden fish or face shows in full color. FIX: use the key from silhouette(scene, key, color) in src/ui/dye.ts.",
+};
+
 const only = (files, ...rules) => ({ files, rules: { 'no-restricted-syntax': ['error', ...rules.flat(2)] } });
-const everywhere = [camera, patience];
+const everywhere = [camera, patience, flatTint];
 
 export default [
   { files: ['**/*.ts'], languageOptions: { parser }, linterOptions: { noInlineConfig: true } },

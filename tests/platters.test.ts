@@ -3,13 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FIREWORKS, PLATTER } from '../src/config/festivalData';
 import { FISH, FISH_TIERS, SPECIES, speciesById } from '../src/config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH } from '../src/config/gameConfig';
+import { regularById, VISIT_POINTS } from '../src/config/regularsData';
 import { FILLET, STYLE_PARTS } from '../src/config/sushiData';
 import { GameState, state, type CaughtFish } from '../src/state/GameState';
 import { FireworkSky } from '../src/systems/Fireworks';
 import { FoodTruckNight } from '../src/systems/FoodTruck';
 import { fishWanted, planGrillGuests, turnToFish } from '../src/systems/GrillLine';
 import { GrillMinigame } from '../src/systems/GrillMinigame';
-import { planTables, plateDish, Platter, unfed } from '../src/systems/Platters';
+import { planTables, plateDish, Platter, tableOrders, unfed } from '../src/systems/Platters';
 import { platePay } from '../src/systems/RatingSystem';
 import { SushiNight, guideLines } from '../src/systems/SushiCounter';
 import { slotForSeat } from '../src/systems/TicketLink';
@@ -203,6 +204,38 @@ describe('a typical night', () => {
     const ratio = median(festival) / median(normal);
     expect(ratio).toBeGreaterThanOrEqual(1.4);
     expect(ratio).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('a regular with a platter', () => {
+  it('counts one visit with their last dish: every favorite on it, one tip, and perfect only when every dish is', () => {
+    const { fish: favorite } = regularById('sora');
+    for (const slip of [false, true]) {
+      const s = run(FESTIVAL_DAY, [fish(favorite), fish('sardine')]);
+      s.regularRound = ['sora', 'moon'];
+      s.regulars = { sora: { points: 9, found: [] } };
+      const night = new FoodTruckNight(s);
+      const visits = [0, 1].map((n) => {
+        const { order } = night.seatNext(0)!;
+        night.fill(0); night.sauce(0, order.sauce);
+        night.garnish(0, slip && !n ? (order.garnish === 'Slaw' ? 'Pickles' : 'Slaw') : order.garnish);
+        return night.serve(0, { tightPack: false, smoothie: false })!;
+      });
+      expect(visits[0]).toMatchObject({ visit: null, regular: 0 });
+      expect(visits[1].visit).toMatchObject({ id: 'sora', points: VISIT_POINTS.served + VISIT_POINTS.fish + (slip ? 0 : VISIT_POINTS.perfect), found: ['fish'] });
+      expect(s.ledger.regularTips).toEqual({ count: 1, tipEarned: visits[1].regular });
+      expect(night.earnings).toBe(visits[0].total + visits[1].total);
+    }
+  });
+
+  it('is seated at the table that has their favorite fish, on any of its dishes', () => {
+    const { fish: favorite } = regularById('sora');
+    for (let n = 0; n < 50; n++) {
+      const rng = seeded(n), s = run(FESTIVAL_DAY, [fish(favorite), ...Array.from({ length: 5 }, () => fish('sardine'))]);
+      s.regularRound = ['sora', 'moon'];
+      const vip = new FoodTruckNight(s, rng).queue.find((g) => g.regular)!;
+      expect(tableOrders(vip).some((o) => o.filling.kind === 'fish' && o.filling.fish.species === favorite)).toBe(true);
+    }
   });
 });
 

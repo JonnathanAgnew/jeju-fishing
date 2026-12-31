@@ -7,6 +7,7 @@ import type { Award } from '../systems/JournalSystem';
 import { audio } from '../systems/AudioManager';
 import { fromRows } from './art';
 import { stickerTexture } from './stickers';
+import { portraitCanvas } from './regulars/regularArt';
 import { money } from './widgets';
 import { h, mountSceneUi } from './dom/UiOverlay';
 import './dom/awards.css';
@@ -134,8 +135,8 @@ function build(scene: Phaser.Scene, a: Award, icon: BadgeIcon): HTMLElement {
     r.layer = mountSceneUi(scene, key === 'Cooking' || key === 'NightSummary' ? 'ember' : 'nautical', 'award-ui');
   }
   const { key } = badgeIconTexture(scene, icon, 26);
-  const label = icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
-  const img = h('img', { class: 'award-ico', alt: '', src: scene.textures.getBase64(key) });
+  const label = a.regular ? 'Closer friends' : icon.kind === 'sticker' ? 'Rival milestone' : icon.kind === 'fish' ? 'Journal entry' : 'Journal badge';
+  const img = h('img', { class: 'award-ico', alt: '', src: a.regular ? portraitCanvas(a.regular).toDataURL() : scene.textures.getBase64(key) });
   const el = h('div', { class: `glass award ${icon.kind === 'sticker' ? 'award--teal' : ''}`.trim(), role: 'status' },
     h('div', { class: 'award-well' }, img),
     h('div', { class: 'award-text' },

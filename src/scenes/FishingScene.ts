@@ -2,14 +2,17 @@
 import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, FISH_TIERS, LEGENDARIES, LEGENDARY, MINIGAME, OCEAN, fishTexture, isFestivalFish, rollSpecies, rollWeightKg, speciesById, type FishTier } from '../config/fishData';
 import { fishFrame } from '../ui/art';
+import { silhouette } from '../ui/dye';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { RODS } from '../config/upgradeData';
 import { GameState, state } from '../state/GameState';
+import { SaveSystem } from '../state/SaveSystem';
 import { ensureOrders, hasOrderMatch } from '../systems/PierActivities';
 import { audio } from '../systems/AudioManager';
 import { CatchMinigame, type TugGrade } from '../systems/CatchMinigame';
 import { dayLength } from '../systems/DayClock';
 import { fadeInSpot, FishStock, offSide, swimAlong, type Arrival } from '../systems/FishStock';
+import { rumorFor, todaysPaper } from '../systems/Gazette';
 import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, currentBoatLook } from '../ui/boatArt';
@@ -319,8 +322,8 @@ export class FishingScene extends Phaser.Scene {
     const x = Phaser.Math.Between(60, GAME_WIDTH - 60);
     const color = pick.aura ?? 0xffc23a;
     // A glowing golden / crimson silhouette: a dark body with an additive shimmer copy behind it.
-    const aura = this.add.image(x, floor, fishTexture(pick.id)).setDepth(9.5).setFlipX(dir === -1)
-      .setTintFill(color).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setScale(1.14);
+    const aura = this.add.image(x, floor, silhouette(this, fishTexture(pick.id), color)).setDepth(9.5).setFlipX(dir === -1)
+      .setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.5).setScale(1.14);
     const sprite = this.add.image(x, floor, fishTexture(pick.id)).setDepth(10).setFlipX(dir === -1).setTint(0x2a1e3a);
     this.fish.push({
       id: this.nextFishId++, sprite, tier: 5, species: pick.id, dir, speed: Phaser.Math.FloatBetween(...pick.swimSpeed) * 0.6, baseY: floor, phase: 0,
@@ -334,7 +337,7 @@ export class FishingScene extends Phaser.Scene {
     const key = fishFrame(this, f.species, Math.floor(f.beat));
     if (f.sprite.texture.key === key) return;
     f.sprite.setTexture(key);
-    f.legendary?.aura.setTexture(key);
+    f.legendary?.aura.setTexture(silhouette(this, key, f.legendary.color));
   }
 
   /** Legendary telegraph: shimmer pulse and a faint sonar ping + ring when the hook is deep. */
@@ -420,7 +423,10 @@ export class FishingScene extends Phaser.Scene {
   }
 
   private showBriefing() {
-    this.hud.showBriefing(() => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
+    const paper = todaysPaper(state), rumor = rumorFor(state);
+    // Today's paper and tonight's regular are settled: reloading can't change them.
+    if (paper) SaveSystem.save();
+    this.hud.showBriefing(paper, rumor, () => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
   }
 
   // ---------- actions ----------

@@ -75,7 +75,8 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
- * v14 -> v15: adds `festivals`. Nothing moves: fromSave() starts with none played, and their dates come from the day.
+ * v15 -> v16: adds `festivals`. Nothing moves: fromSave() starts with none played, and their dates come from the day.
+ * v14 -> v15: adds the regulars' friendships and round, and the Gazette. Nothing moves: fromSave() starts with none of them.
  * v13 -> v14: adds the story scenes seen and the truck's paint. fromSave() leaves the truck weathered.
  * v12 -> v13: adds `oldBox`. Nothing moves: fromSave() starts it shut, and the next Harbor visit checks it.
  * v11 -> v12: adds the Pier Sunset Restaurant and its Full Bar. Nothing moves: fromSave() starts with neither owned.
@@ -136,6 +137,7 @@ export function migrate(raw: unknown): SaveData {
   // v12 -> v13: `oldBox` is new. Nothing moves: a missing one means shut.
   // v13 -> v14: a location already owned counts as having had its scene, so nobody is interrupted on their next visit.
   if (version < 14) d.scenesSeen = ['intro', ...(d.truckOwned === true ? ['truck' as const] : []), ...(d.sushiOwned === true ? ['ribbon' as const] : [])];
+  // v14 -> v15: the regulars and the Gazette are new. Nothing moves: missing ones start empty.
   d.version = SAVE_VERSION;
   return d;
 }

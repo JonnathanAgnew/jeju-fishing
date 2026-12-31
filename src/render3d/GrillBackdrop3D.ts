@@ -7,12 +7,14 @@ import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { SEASONING_COLORS, TOPPING_COLORS } from '../config/cookingData';
 import type { CatCosmetics } from '../config/catCosmeticsData';
 import { FRUITS, fruitById, type FruitId } from '../config/fruitStandData';
+import type { WallItem } from '../config/regularsData';
 import type { GrillLevel } from '../config/upgradeData';
 import type { SurfboardDesign } from '../state/GameState';
 import { GRATE_Y, GRILL_LAYOUTS } from '../ui/cooking/grillTierArt';
 import { STAND_AT } from '../ui/cooking/juicerStand';
 import { fruitIcon } from '../ui/fruit/fruitArt';
 import { paintStand } from '../ui/fruit/standArt';
+import { WALL_AT, wallCanvas, wallKey } from '../ui/regulars/wallArt';
 import { drawBoard, shapeOf } from '../ui/surf/boardArt';
 import type { FestivalDress } from '../ui/festival/state';
 import type { Backdrop3D, PhaserView } from './backdrop';
@@ -40,6 +42,8 @@ export interface GrillSetState {
   neon: HTMLCanvasElement | null;
   /** Tonight's festival, set up along the back of the terrace, or null on an ordinary night. */
   festival: FestivalDress | null;
+  /** What the regulars gave you, in the order it hangs. */
+  wall: WallItem[];
 }
 /** What the scene hands over every frame. */
 export interface GrillLive {
@@ -454,6 +458,8 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
   private juicer: JuiceStand | null = null;
   private neon: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private neonHalo: THREE.Sprite | null = null;
+  private wall: THREE.Group | null = null;
+  private wallShown = '';
   private neonNext = 5;
   private neonBurst = 0;
   private crab!: Billboard;
@@ -485,6 +491,7 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
   syncState(s: GrillSetState): void {
     this.lit = s.lit;
     if (s.juicer) this.juicer?.set(s.juicer);
+    this.setWall(s.wall);
     if (s.level === this.level) return;
     if (this.level) { this.scene.remove(this.model.root, this.coalEmbers!); disposeTree(this.model.root); disposeTree(this.coalEmbers!); }
     this.level = s.level;
@@ -494,6 +501,22 @@ export class GrillBackdrop3D implements Backdrop3D<GrillSetState> {
     this.coalEmbers = new Embers(14 + s.level * 14, { x: [-half + 0.6, half - 0.6], y: [-0.3, 6], z: [-1, 0.8] }, [0xff7a20, 0xffb040, 0xff5a1a], 0.18, 0.075);
     this.coal.distance = 8 + half; this.coalHalo.scale.set(half * 2.3, 4.6, 1);
     this.scene.add(this.model.root, this.coalEmbers);
+  }
+
+  /** The cork board on its two posts between the first guest and the cook. */
+  private setWall(items: WallItem[]): void {
+    const key = wallKey('grill', items);
+    if (key === this.wallShown) return;
+    this.wallShown = key;
+    if (this.wall) { this.scene.remove(this.wall); disposeTree(this.wall); }
+    const { x, y, w, h } = WALL_AT.grill, z = onLevel(0, WALL_AT.grill.y + WALL_AT.grill.h, TERRACE).z, map = pixTex(wallCanvas('grill', items)); map.name = key;
+    const k = (U * (EYE.back - z)) / EYE.back, p = at(x + w / 2, y + h / 2, z), post = darkWood([0.1, 1]);
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w * k, h * k), new THREE.MeshLambertMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3, alphaTest: 0.5 }));
+    face.position.copy(p); face.receiveShadow = true;
+    // The posts stand behind the painted legs, which end where the terrace starts.
+    this.wall = new THREE.Group().add(face, box((w - 1) * k, (h - 4) * k, 0.24, wood([1, 0.6]), p.x, p.y + 2 * k, z - 0.14));
+    for (const s of [6.5, w - 6.5]) this.wall.add(box(2.4 * k, h * k, 0.3, post, p.x + (s - w / 2) * k, p.y, z - 0.2));
+    this.scene.add(this.wall);
   }
 
   /** Everything that changes from frame to frame. */

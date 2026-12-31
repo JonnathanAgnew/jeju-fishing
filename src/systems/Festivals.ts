@@ -40,6 +40,12 @@ export function festivalNotice(day: number): { festival: Festival; inDays: numbe
   return { festival, inDays, text: `The ${festival.def.name} comes ${inDays === 1 ? 'tomorrow' : `in ${inDays} days`}` };
 }
 
+/** The line for the paper and the Harbor's sign: tonight's festival, or the notice of the next one. Null when there's no news. */
+export function festivalNews(day: number): ReturnType<typeof festivalNotice> {
+  const festival = festivalOn(day);
+  return festival ? { festival, inDays: 0, text: `Tonight: ${festival.def.name}` } : festivalNotice(day);
+}
+
 /** Festival fish in the water on `day`, as species ids. Empty on any other day. */
 export function festivalFishFor(day: number): string[] {
   const f = festivalOn(day);

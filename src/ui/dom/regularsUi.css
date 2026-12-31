@@ -1,0 +1,135 @@
+/* ---------- A regular's speech bubble ----------
+   Its left edge and width come from regulars/bubbleSpot.ts, in world px. The box is as tall as the free space, and
+   the card centers in it, so the tail always meets the guest at the same height. */
+.regular-bubble {
+  position: absolute; z-index: 4;
+  top: calc(136px * var(--k, 1)); height: calc(94px * var(--k, 1)); left: calc(var(--left) * 2px * var(--k, 1)); width: calc(var(--wide) * 2px * var(--k, 1));
+  display: flex; align-items: center;
+  pointer-events: none;
+  transition: opacity 280ms ease;
+}
+.regular-bubble.is-leaving { opacity: 0; }
+.regular-bubble:not([data-seat='0']) { justify-content: flex-end; }
+.rb-card {
+  position: relative;
+  max-width: 100%;
+  padding: 0.45em 0.65em 0.5em;
+  font-size: max(calc(10px * var(--k, 1)), min(1em, calc(11.5px * var(--k, 1))));
+  font-weight: 600; line-height: 1.2;
+  color: #3b2a1a;
+  background: linear-gradient(180deg, #fff8e6, #f3e4c3);
+  border: 1px solid #8a6438;
+  border-radius: 0.7em;
+  box-shadow: inset 0 1px 0 #fff, 0 0.35em 0.9em -0.15em rgba(20, 10, 4, 0.6);
+  animation: rb-pop 200ms ease-out both;
+}
+.rb-card::before {
+  content: ''; position: absolute; top: calc(50% - 0.45em); width: 0.9em; height: 0.9em;
+  background: #f9eed4; border: 1px solid #8a6438; border-width: 0 0 1px 1px;
+}
+.regular-bubble[data-seat='0'] .rb-card { transform-origin: 0 50%; }
+.regular-bubble[data-seat='0'] .rb-card::before { left: -0.5em; transform: rotate(45deg); }
+.regular-bubble:not([data-seat='0']) .rb-card { transform-origin: 100% 50%; }
+.regular-bubble:not([data-seat='0']) .rb-card::before { right: -0.5em; transform: rotate(-135deg); }
+.rb-card p { margin: 0; }
+.rb-portrait {
+  float: left; width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); margin: 0.1em 0.55em 0.1em 0;
+  image-rendering: pixelated;
+}
+.rb-who { display: flex; align-items: baseline; gap: 0.6em; white-space: nowrap; }
+.rb-who b { font-weight: 800; }
+.rb-who span { font-size: 0.82em; color: #84501c; }
+.rb-text { overflow-wrap: anywhere; }
+@keyframes rb-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+
+/* ---------- News from the wall ----------
+   Just under the wall at the truck and the restaurant, and under the guests at the grill. */
+.wall-news {
+  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%);
+  font-size: min(0.92em, calc(15px * var(--k, 1))); color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55);
+  pointer-events: none;
+  animation: wr-fade 180ms ease-out both;
+}
+.wall-news[hidden] { display: none; }
+.wall-news.at-grill { top: calc(258px * var(--k, 1)); }
+.wall-news.at-truck { top: calc(277px * var(--k, 1)); }
+.wall-news.at-sushi { top: calc(315px * var(--k, 1)); }
+
+/* ---------- Reading what hangs on the wall ----------
+   Sizes are in em of the reader, held between two canvas sizes so every card fits at every UI Scale. */
+.wall-reader {
+  position: absolute; inset: 0; z-index: 6;
+  display: flex; align-items: center; justify-content: center;
+  font-size: max(calc(11px * var(--k, 1)), min(1em, calc(16px * var(--k, 1))));
+  background: rgba(24, 14, 8, 0.62);
+  animation: wr-fade 160ms ease-out both;
+}
+.wall-reader [hidden] { display: none; }
+.wr-dialog { display: flex; flex-direction: column; align-items: center; gap: 1.3em; }
+.wr-bar { display: flex; align-items: center; gap: 0.7em; }
+.wr-bar .g-btn { padding: 0.5em 1.2em; }
+.wr-bar .g-btn--glass { --glass-bg: rgba(18, 24, 38, 0.85); }
+.wr-bar .g-btn:disabled { opacity: 0.45; cursor: default; filter: none; transform: none; }
+.wr-count { min-width: 4.5em; text-align: center; color: #fff4e2; }
+
+.wr-card { color: #35281c; animation: wr-lift 240ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.wr-card p, .wr-card h2, .wr-photo { margin: 0; }
+.wr-card h2, .wr-photo figcaption, .wr-note .wr-text {
+  font-family: 'Gaegu', 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700;
+}
+.wr-paper { background: #f8f0db; box-shadow: 0 1.1em 2.2em -0.5em rgba(10, 4, 0, 0.75); }
+.wr-image { display: block; image-rendering: pixelated; object-fit: contain; }
+.wr-text { overflow-wrap: anywhere; white-space: pre-line; }
+.wr-from { display: flex; flex-direction: column; font-size: 0.9em; line-height: 1.3; }
+.wr-from span { font-weight: 500; color: #6d5842; }
+
+/* A page from a ruled pad, held by one pin. */
+.wr-note {
+  position: relative;
+  width: 34em; padding: 2em 2.2em 1.2em;
+  background: repeating-linear-gradient(180deg, transparent 0 1.72em, rgba(74, 122, 148, 0.26) 1.72em 1.8em) 0 0.45em, #f8f0db;
+  transform: rotate(-1deg);
+}
+.wr-note::before {
+  content: ''; position: absolute; left: calc(50% - 0.6em); top: 0.45em; width: 1.2em; height: 1.2em; border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ffb79a, #d2502c 55%, #8f2d14);
+  box-shadow: 0.12em 0.3em 0.3em rgba(40, 20, 6, 0.45);
+}
+.wr-note h2 { font-size: 1.6em; line-height: 1.125; }
+.wr-note .wr-text { font-size: 1.25em; line-height: 1.44; }
+.wr-sign { display: flex; align-items: center; justify-content: flex-end; gap: 0.8em; margin-top: 0.9em; text-align: right; }
+.wr-sign .wr-image { width: 3em; height: 3em; }
+.wr-note--empty { text-align: center; }
+
+.wr-polaroid, .wr-keepsake { display: flex; align-items: center; }
+.wr-photo {
+  position: relative; z-index: 1; flex: none;
+  width: 19em; padding: 1em 1em 0.8em;
+  background: linear-gradient(180deg, #fffdf6, #f1eadb);
+  box-shadow: 0 1.1em 2.2em -0.5em rgba(10, 4, 0, 0.75), 0 0 0 1px rgba(90, 66, 36, 0.18);
+  transform: rotate(-2deg);
+}
+.wr-print { height: 15em; background: #23323c; }
+.wr-print .wr-image { width: 100%; height: 100%; }
+.wr-photo figcaption { margin-top: 0.45em; font-size: 1.35em; line-height: 1.1; text-align: center; text-wrap: balance; }
+.wr-story { display: flex; flex-direction: column; gap: 0.8em; width: 22em; padding: 1.4em 1.6em 1.3em 2.4em; margin-left: -1em; }
+.wr-story h2 { font-size: 1.6em; line-height: 1.1; }
+.wr-story .wr-text { font-weight: 500; line-height: 1.45; }
+
+/* The keepsake stands on a driftwood shelf. */
+.wr-shelf {
+  position: relative; z-index: 1; flex: none;
+  display: flex; align-items: flex-end; justify-content: center;
+  width: 15em; height: 14em; padding-bottom: 1.5em;
+  background: linear-gradient(180deg, #b98a57 0 calc(100% - 1.5em), #f0cd97 calc(100% - 1.5em) calc(100% - 1.25em), #8a5b30 calc(100% - 1.25em));
+  border: 0.35em solid #6d4522;
+  box-shadow: inset 0 0.8em 1.6em rgba(50, 24, 6, 0.5), 0 1.1em 2.2em -0.5em rgba(10, 4, 0, 0.75);
+}
+.wr-shelf .wr-image { width: 11em; height: 11em; object-position: 50% 100%; filter: drop-shadow(0.2em 0.1em 0.25em rgba(40, 18, 4, 0.5)); }
+
+@keyframes wr-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes wr-lift { from { opacity: 0; translate: 0 1em; } to { opacity: 1; translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .rb-card, .wall-reader, .wr-card { animation: none; }
+  .regular-bubble { transition: none; }
+}

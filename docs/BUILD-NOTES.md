@@ -275,6 +275,25 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   and keyboard strokes) and `ui/dom/paintTray.ts`. The truck's shape, factory colors, rust and decals are in `config/truckStudioData.ts`.
 - **Sound** for the scenes goes through `ui/story/sceneSound.ts` and nowhere else.
 
+## Spec 07 (built): VIP regulars and the Jeju Harbor Gazette
+- **Who comes:** `systems/Regulars.ts`. `nextRegular()` is tonight's regular all day, from the saved `regularRound`, so the paper's rumor is
+  always right. `seatRegular()` runs once per night, in `FoodTruckNight`, `SushiNight` and `CookingScene.create()`. It gives a guest already in line
+  to the regular, preferring one whose dish has their favorite fish, so the line and the orders never change size. At the restaurant they ask for
+  their own drink once there is a Full Bar.
+- **Friendship:** `recordVisit()` counts the four points once a visit and returns the tip, the new rank and what was found out. The tip uses the
+  rank after the visit. A Burnt plate still earns the point for being served, and nothing else.
+- **What they say:** words are in `config/regularsText.ts`. The truck line goes by the hull paint nearest to the color most of the truck wears.
+  From rank 1, half of arrivals are a hint while something is still unknown.
+- **The wall:** `wallOf(state)` is the one list all three locations draw, in 2D through `WallView` and in 3D through each set's `wall` state.
+  Placement for both is `WALL_AT` in `ui/regulars/wallArt.ts`. `ui/regulars/regularNight.ts` holds everything the three night scenes share:
+  speech, extra tips, the reader (N or a click) and Ha-neul's guitar. The kitchen waits while the reader is open.
+- **The Gazette:** `systems/Gazette.ts` prints one paper a day into the save, and `FishingScene.showBriefing()` saves it at once. Day 1 keeps How to
+  Fish. Anything newsworthy calls `noteNews()` in `systems/News.ts`; the most important news with a rested headline leads, and the rest is dropped.
+- **Trending Fish:** `trendingPay()` is a flat extra on top of the plate, like the regulars' tips. Both have their own receipt line, and plate
+  records leave them out.
+- **Save v15:** `regulars`, `regularRound` and `gazette`. A paper whose headline is missing prints again.
+- **Testing:** `npm run smoke -- regulars` plays only that journey. `__state.regularRound = ['sora']` picks who comes tonight.
+
 ## Spec 08: seasonal festivals
 
 - **Dates** come from the day number alone (`systems/Festivals.ts`): `festivalOn(day)`, `festivalNotice(day)` and `festivalFishFor(day)`. The save
@@ -283,6 +302,8 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   one. Ask `state.craves(fish)`, not the tier, whether a caught fish is a craving.
 - **Platters** (`systems/Platters.ts`) are one guest with several dishes. Every location works on the current dish through the guest's own `order`, so
   its rules don't know about platters; `plateDish()` moves to the next dish and returns the bonus with the last one.
+- **Regulars** with a platter count one visit, with its last dish: `countPlate()` in `systems/Regulars.ts` adds the dishes up.
+- **News:** `festivalNews(day)` is the line in the Gazette and on the Harbor's sign.
 - **Fireworks:** `systems/Fireworks.ts` times and sizes every burst, `ui/festival/fireworksView.ts` draws them. The first finished platter sends up a
   show, and the closing one plays over the Night Summary.
 - **Decorations:** `ui/festival/decor.ts` in 2D and `render3d/festival3d.ts` in 3D, both placed by `ui/festival/place.ts`.

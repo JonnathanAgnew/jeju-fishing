@@ -1,0 +1,117 @@
+/* The Jeju Harbor Gazette, printed in two inks: harbor blue-black and hallabong orange.
+   Every size is in em of the paper, and the paper's em is held between two canvas sizes, so the page keeps one layout
+   and fits the 960x540 canvas at every UI Scale. */
+.fishing-hud .fh-scrim:has(> .gazette) { cursor: default; }
+.gazette {
+  --ink: #22303a;
+  --ink-soft: #4b5860;
+  --spot: #b84a12;
+  --paper: #e8e0c9;
+  --rule: rgba(34, 48, 58, 0.38);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  position: relative;
+  flex: none;
+  width: 62em;
+  padding: 0.85em 1.6em 0.8em;
+  font-size: max(calc(11.5px * var(--k, 1)), min(1em, calc(12.9px * var(--k, 1))));
+  font-weight: 500; line-height: 1.26;
+  color: var(--ink);
+  cursor: default;
+  /* The crease across the middle: a lit lip above, a shaded one below. */
+  background:
+    linear-gradient(180deg, transparent calc(50% - 1.6em), rgba(255, 255, 255, 0.4) calc(50% - 1px), rgba(70, 52, 24, 0.17) 50%, transparent calc(50% + 2.2em)),
+    radial-gradient(circle, rgba(70, 52, 24, 0.1) 0.05em, transparent 0.07em) 0 0 / 0.3em 0.3em,
+    linear-gradient(178deg, #f1ead6, var(--paper) 50%, #ddd3b8);
+  box-shadow: inset 0 0 0 1px rgba(90, 70, 36, 0.25), 0.25em 0.3em 0 -0.05em #cfc4a6, 0 1.2em 2.6em -0.5em rgba(2, 16, 28, 0.75);
+  transform-origin: 50% 0;
+  animation: gz-unfold 420ms cubic-bezier(0.2, 0.75, 0.25, 1) backwards;
+}
+@keyframes gz-unfold {
+  0% { opacity: 0; clip-path: inset(-3em -3em 50% -3em); transform: perspective(60em) translateY(6em) rotateX(-14deg); }
+  35% { opacity: 1; clip-path: inset(-3em -3em 50% -3em); transform: perspective(60em) translateY(5em) rotateX(-8deg); }
+  100% { opacity: 1; clip-path: inset(-3em); transform: none; }
+}
+.gazette p, .gazette h2, .gazette h3 { margin: 0; }
+
+/* ---------- Masthead ---------- */
+.gz-mast {
+  position: relative;
+  display: flex; align-items: baseline; justify-content: space-between; gap: 1em;
+  padding-bottom: 0.35em;
+  border-bottom: 0.2em solid var(--ink);
+}
+.gz-mast h2 {
+  position: relative;
+  font-family: var(--serif); font-weight: 700; font-size: 2.5em; line-height: 1; letter-spacing: -0.015em; white-space: nowrap;
+  /* The orange plate sits a hair off the blue one, as cheap two-ink presses print. */
+  text-shadow: 0.05em 0.045em 0 rgba(224, 112, 40, 0.6);
+}
+.gz-day { position: relative; font-family: var(--serif); font-weight: 700; font-size: 1.35em; white-space: nowrap; }
+.gz-halftone {
+  position: absolute; right: -1.6em; top: -1em; bottom: 0; width: 24em;
+  background:
+    radial-gradient(circle, #e07028 0.15em, transparent 0.17em) 0 0 / 0.46em 0.46em,
+    radial-gradient(circle, #e07028 0.15em, transparent 0.17em) 0.23em 0.23em / 0.46em 0.46em;
+  opacity: 0.42;
+  -webkit-mask-image: linear-gradient(250deg, #000, transparent 80%);
+  mask-image: linear-gradient(250deg, #000, transparent 80%);
+}
+
+/* ---------- Headline ---------- */
+.gz-lead { padding: 0.5em 0 0.5em; border-bottom: 1px solid var(--rule); }
+.gz-headline { font-family: var(--serif); font-weight: 700; font-size: 2.05em; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; }
+.gazette .gz-buzz { margin-top: 0.3em; font-size: 1.05em; text-wrap: pretty; color: var(--ink-soft); }
+
+.gz-festival {
+  display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0;
+  border-bottom: 1px solid var(--rule); font-family: var(--serif); font-weight: 700; font-size: 1.15em; line-height: 1.15; color: var(--spot);
+}
+.gz-festival canvas { flex: none; width: 1.1em; height: 1.5em; image-rendering: pixelated; }
+
+/* ---------- Stories ---------- */
+.gz-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0.6em 0 1.1em; }
+.gz-col { display: flex; flex-direction: column; gap: 0.55em; min-width: 0; }
+.gz-col + .gz-col { margin-left: 1.2em; padding-left: 1.2em; border-left: 1px solid var(--rule); }
+.gz-story { display: flex; flex-direction: column; gap: 0.2em; overflow-wrap: anywhere; }
+.gz-story + .gz-story { padding-top: 0.5em; border-top: 1px solid var(--rule); }
+.fishing-hud .gz-story h3 { margin: 0; font-family: var(--serif); font-weight: 700; font-size: 1.2em; line-height: 1.15; color: var(--spot); }
+.gz-sea { display: flex; align-items: center; gap: 0.45em; font-size: 1.05em; }
+.gz-dot { flex: none; width: 0.75em; height: 0.75em; border-radius: 50%; background: var(--dot); box-shadow: 0 0 0 0.1em var(--ink); }
+.gz-weather { font-weight: 700; }
+.gz-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.8em; }
+.gz-plate {
+  display: flex; align-items: center; justify-content: center;
+  width: 4.4em; height: 3.2em;
+  border: 1px solid var(--ink);
+  background: radial-gradient(circle, rgba(34, 48, 58, 0.3) 0.07em, transparent 0.1em) 0 0 / 0.34em 0.34em, #cfdcd3;
+}
+.gz-plate img { max-width: 3.8em; height: 2.4em; object-fit: contain; image-rendering: pixelated; }
+.gz-portrait { width: 3.8em; height: 3.8em; border: 1px solid var(--ink); background: #cfdcd3; image-rendering: pixelated; }
+.gz-trend { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.6em; }
+.gz-pays { font-weight: 700; color: var(--spot); white-space: nowrap; }
+.gz-notice { padding: 0.45em 0.7em; border: 1px dashed var(--ink-soft); font-weight: 600; }
+
+/* The Taste of the Day block is drawn for dark glass: put it in ink. */
+.fishing-hud .gz-story .fh-brief__list { gap: 0; }
+.fishing-hud .gz-story .fh-brief__crave { padding: 0.25em 0; border: 0; border-radius: 0; background: none; }
+.fishing-hud .gz-story .fh-brief__crave + .fh-brief__crave { border-top: 1px dotted var(--rule); }
+.fishing-hud .gz-story .fh-brief__fishwell { border-radius: 0; border: 1px solid var(--ink); background: #cfdcd3; }
+.fishing-hud .gz-story .fh-brief__cravetext { font-size: 1em; line-height: 1.2; }
+.fishing-hud .gz-story .fh-brief__cravetext span { color: var(--ink-soft); }
+.fishing-hud .gz-story .fh-chip { font-size: 1em; padding: 0; border: 0; background: none; box-shadow: none; color: var(--spot); text-shadow: none; }
+.fishing-hud .gz-story .fh-brief__newtown, .fishing-hud .gz-story .fh-brief__unlock {
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none;
+  font-size: 1em; line-height: 1.3; color: var(--ink);
+}
+.fishing-hud .gz-story .fh-brief__newtown b, .fishing-hud .gz-story .fh-brief__unlock b { color: var(--ink); }
+
+/* ---------- Button ---------- */
+.gz-foot { display: flex; justify-content: center; }
+.gz-go { font-size: 1.15em; padding: 0.5em 1.1em 0.5em 1.5em; }
+.gz-go.g-btn:focus-visible { outline-color: var(--ink); }
+.gz-key {
+  font: inherit; font-size: 0.72em; line-height: 1.5; padding: 0 0.55em; border-radius: 0.4em;
+  background: rgba(0, 40, 44, 0.3); border: 1px solid rgba(210, 255, 240, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) { .gazette { animation: none; } }

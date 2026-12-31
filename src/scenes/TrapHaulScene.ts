@@ -14,6 +14,7 @@ import { pantryWith } from '../systems/FoodTruck';
 import { audio } from '../systems/AudioManager';
 import { beginHaul, canDropPots, dropPots, sellHaul, trapsReady } from '../systems/PierActivities';
 import { PotHaul, lootValue, noLoot, rollLoot, type Loot } from '../systems/TrapHaul';
+import { silhouette } from '../ui/dye';
 import { makeAvatar } from '../ui/avatarArt';
 import { TrapOverlay } from '../ui/dom/trapOverlay';
 import { CRITTER, MINI, POT_H, POT_W, ensureTrapSprites } from '../ui/traps/critters';
@@ -485,7 +486,7 @@ export class TrapHaulScene extends Phaser.Scene {
         const floor = c.kind === 'shrimp' ? 13 + Math.sin(this.t * 1.6 + c.ph * 5) * 6 : 14 + (c.ph % 2) * 2;
         c.img.setPosition(Math.round(p.x + inX + c.hx), Math.round(p.base - POT_H / 2 - 11 + floor + c.hy)).setDepth(onDeck ? 25 : 10);
         if (!c.vx) c.img.setFlipX(Math.cos(this.t * (0.5 + (c.ph % 1) * 0.5) + c.ph * 3) < 0);
-        c.img.setTintFill(onDeck ? (c.kind === 'shrimp' ? 0xd8705c : 0x9c3e30) : c.kind === 'shrimp' ? 0x5a3238 : 0x14262f);
+        c.img.setTexture(silhouette(this, MINI[c.kind], onDeck ? (c.kind === 'shrimp' ? 0xd8705c : 0x9c3e30) : c.kind === 'shrimp' ? 0x5a3238 : 0x14262f));
       }
     });
   }
