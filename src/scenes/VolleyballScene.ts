@@ -10,7 +10,7 @@ import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { beginPaidMatch, matchFor, paidMatchLeft, settleMatch, teamForDay, type Aim, type MatchEvent, type MatchMode, type VolleyMatch } from '../systems/Volleyball';
 import { ballsOwned, boardFor, bracketToday, cupOpen, enterCup, isCupDay, nextCupDay, opponentsFor, recordCupMatch } from '../systems/VolleyballCup';
-import { VolleyballOverlay } from '../ui/dom/volleyballOverlay';
+import { VolleyballOverlay, type ResultCard } from '../ui/dom/volleyballOverlay';
 import { BallView } from '../ui/volleyball/ballArt';
 import { VolleyBeach } from '../ui/volleyball/beach';
 import { NET_X, toWorld, upTo } from '../ui/volleyball/court';
@@ -36,6 +36,8 @@ export class VolleyballScene extends Phaser.Scene {
   private go = 0; // matches started on this visit
   private begun = false; // the match has had its first serve
   private settled = false;
+  /** What the match card will show, from the moment the last point lands. */
+  private card: ResultCard | null = null;
   private leaving = false;
   private still = false;
   private keys = new Set<string>();
@@ -68,6 +70,7 @@ export class VolleyballScene extends Phaser.Scene {
     this.go += 1;
     this.match = matchFor(team, state.day, this.go + (bracketToday(state)?.won ?? 0) * 100);
     this.begun = this.settled = false;
+    this.card = null;
   }
 
   // ------------------------------------------------------------------ cards
@@ -121,13 +124,22 @@ export class VolleyballScene extends Phaser.Scene {
     return cash;
   }
 
-  private result(): void {
-    this.setPhase('result');
+  /** The last point has landed. The result is saved here, before its card opens, so leaving or closing the game can't undo it. */
+  private finish(): void {
     const best = state.volleyball.bestStars;
     const m = this.match, { us, them } = m.score, cup = this.mode === 'cup' ? this.cupCard(us, them) : null, cash = cup ? 0 : this.settle();
-    this.ui.showResult({ mode: this.mode, team: m.team, us, them, stars: m.stars, perfects: m.perfects, cash, best, cup });
+    this.card = { mode: this.mode, team: m.team, us, them, stars: m.stars, perfects: m.perfects, cash, best, cup };
+    this.setPhase('done');
+  }
+
+  private result(): void {
+    if (!this.card) return;
+    this.setPhase('result');
+    const { cash, cup } = this.card;
+    this.ball.setDesign(state.volleyball.ball);
+    this.ui.showResult(this.card);
     if (cash || cup?.result.prize) audio.coin();
-    if (m.winner === 'us') audio.chime();
+    if (this.match.winner === 'us') audio.chime();
   }
 
   private cupCard(us: number, them: number) {
@@ -135,7 +147,6 @@ export class VolleyballScene extends Phaser.Scene {
     const round = bracketToday(state)?.won ?? 0, owned = ballsOwned(state.volleyball.titles), result = recordCupMatch(state, us, them), v = state.volleyball, bracket = bracketToday(state);
     settleMatch(state, 'cup', this.match.stars);
     SaveSystem.save();
-    this.ball.setDesign(v.ball);
     const next = cupOpen(state) ? opponentsFor(state.day)[bracket!.won] : null;
     return { board: boardFor(state.day, bracket), round, next, result, newBall: ballsOwned(v.titles) > owned ? Math.min(BALLS.length, owned + 1) - 1 : null, titles: v.titles };
   }
@@ -147,9 +158,10 @@ export class VolleyballScene extends Phaser.Scene {
     this.exit();
   }
 
-  /** Escape and the corner button. From a match they go back to the card first. */
+  /** Escape and the corner button. From a match they go back to the card first, and after the last point straight to its result. */
   private leave(): void {
     if (this.leaving) return;
+    if (this.phase === 'done') { this.result(); return; }
     if (this.phase !== 'play') { this.exit(); return; }
     audio.click();
     this.settle();
@@ -177,7 +189,8 @@ export class VolleyballScene extends Phaser.Scene {
     const down = (e: PointerEvent) => {
       if (e.target !== cv || !this.sys.isActive() || (e.pointerType === 'mouse' && e.button !== 0)) return;
       this.point = at(e);
-      this.press();
+      // A finger moves and hits with the same touch, so one that can't hit yet only moves.
+      if (e.pointerType === 'mouse' || this.match.phase === 'serve' || this.match.inTime) this.press();
     };
     const release = () => { this.keys.clear(); this.point = null; };
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
@@ -251,7 +264,7 @@ export class VolleyballScene extends Phaser.Scene {
       if (e.kind === 'hit') this.onHit(e);
       else if (e.kind === 'point') this.onPoint(e);
       else if (e.kind === 'serve') this.ui.message(e.side === 'us' ? 'Your serve. Take your time.' : 'Press when you are ready for their serve');
-      else { this.setPhase('done'); this.ui.message(e.winner === 'us' ? 'That is the match!' : 'They take the match', e.winner === 'us' ? 'good' : 'hint'); }
+      else { this.finish(); this.ui.message(e.winner === 'us' ? 'That is the match!' : 'They take the match', e.winner === 'us' ? 'good' : 'hint'); }
     }
   }
 

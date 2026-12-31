@@ -347,8 +347,9 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Nico's spike takes the grade of your set.**
 - **Dates:** a tournament day is worked out from the festival, derby and race calendars and nothing else, so `cupNews(day)` (the Gazette) and
   `isCupDay(day)` (the Harbor's banner) can't disagree. The save holds only today's bracket.
-- **Prizes** are paid when you go out or win, or by `closeCup()` in `advanceDay()` if you sleep mid-bracket.
+- **A result is saved as the last point lands,** before its card opens. **Prizes** are paid when you go out or win, or by `closeCup()` in `advanceDay()` if you sleep mid-bracket.
 - **A match cut short:** a paid one counts as a loss, from its first serve on. A tournament one starts again at 0-0.
+- **Touch:** a finger both moves and hits, so a touch swings only when `match.inTime`.
 - **One beach:** `render3d/screens/volley.ts` reuses spec 06's set. Phaser draws the players, ball, shadow and ring in 2D and 3D. The trophy and the
   banner at the Harbor come from `ui/volleyball/harborCup.ts` for both.
 - **Save format v19:** `volleyball` (last paid day, best stars, titles, chosen ball, bracket). The balls you own follow from the titles.

@@ -93,6 +93,9 @@ export class VolleyMatch {
   /** Seconds until the ring closes: negative once it has. */
   get closing(): number { return this.ball ? this.ball.time - this.ball.t : 0; }
 
+  /** A press now would hit the ball, well or badly. */
+  get inTime(): boolean { const b = this.ball; return !!b && this.yours && b.t >= HIT.guard && gradeHit(-this.closing, this.players.you.x - b.to.x) !== 'miss'; }
+
   /** Hold a direction, or let go with 0. */
   steer(dir: -1 | 0 | 1): void { this.stick = dir; if (dir) this.pointAt = null; }
   /** Walk to a spot on the court (pixels from the net), or stop with null. */

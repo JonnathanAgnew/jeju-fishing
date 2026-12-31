@@ -1391,7 +1391,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   };
   const phase = (p) => page.waitForFunction((want) => globalThis.__game.scene.getScene('Volleyball').phase === want, p);
   // Plays on with Perfect hits, faster than real time, to the match card.
-  const finish = async () => {
+  const finish = async (leaveEarly = false) => {
     await page.evaluate(() => {
       const s = globalThis.__game.scene.getScene('Volleyball'), m = s.match;
       for (let i = 0; i < 60_000 && s.phase === 'play'; i++) {
@@ -1400,6 +1400,8 @@ async function volleyJourney({ page, scene, shot, click, url }) {
         s.tell(m.update(1 / 60));
       }
     });
+    // Escape between the last point and the card must not undo the match.
+    if (leaveEarly) await page.keyboard.press('Escape');
     await phase('result');
     await page.waitForTimeout(600);
     return page.evaluate(() => {
@@ -1467,7 +1469,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   for (const round of [2, 3]) {
     await page.locator('.vb-main').click();
     await phase('play');
-    const r = await finish();
+    const r = await finish(round === 3);
     check(r.volleyball.cup.won === round, `Round ${round} of the tournament gave ${JSON.stringify(r)}, expected a win.`);
     if (round === 3) check(r.volleyball.titles === 1 && r.money === quarter.money + 200, `Winning the tournament gave ${JSON.stringify(r)}, expected one title and $200.`);
   }
@@ -1492,7 +1494,26 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   check(paid.mode === 'paid' && paid.stars === 3 && paid.money === before + 45, `A paid match with Perfect hits gave ${JSON.stringify(paid)} from $${before}, expected three stars and $45.`);
   await fits('match card');
   await shot('volleyball-card');
-  await page.locator('.vb-main').click();
+
+  // Touch: the shadow is touched as soon as the ball is on its way, then the sand again as the ring closes.
+  await page.locator('.vb-friendly').click();
+  await phase('play');
+  const touched = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Volleyball'), m = s.match, cv = globalThis.__game.canvas, r = cv.getBoundingClientRect();
+    const touch = (x) => cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: r.left + ((x + 240) / 480) * r.width, clientY: r.top + r.height * 0.8 }));
+    touch(-60);
+    const served = m.phase === 'rally';
+    for (let i = 0; i < 6000 && !m.yours; i++) { if (m.phase === 'serve') touch(-60); s.tell(m.update(1 / 60)); }
+    const to = m.ball.to.x, them = m.score.them;
+    for (let i = 0; i < 600 && m.yours && m.closing > 0.02; i++) { if (i % 5 === 0 && m.closing > 0.4) touch(to); m.walkTo(s.point); s.tell(m.update(1 / 60)); }
+    const waited = m.yours && m.score.them === them;
+    touch(to);
+    return { served, waited, perfects: m.perfects };
+  });
+  check(touched.served && touched.waited && touched.perfects > 0, `Playing by touch gave ${JSON.stringify(touched)}. ROOT CAUSE: touching the sand to move also swung at the ball. FIX: the pointerdown handler in VolleyballScene.bindInput() swings for a finger only when match.inTime.`);
+  await page.keyboard.press('Escape'); // back to the menu
+  await phase('menu');
+  await page.keyboard.press('Escape');
   await scene('UpgradeShop');
 }
 

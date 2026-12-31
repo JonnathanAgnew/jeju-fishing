@@ -61,6 +61,25 @@ describe('a hit', () => {
   });
 });
 
+describe('one touch that both moves and hits', () => {
+  it('is a hit only when the ring is closing and you are in reach, so touching the shadow early never costs the point', () => {
+    let early = 0, hits = 0;
+    for (let seed = 0; seed < 100; seed++) {
+      const m = new VolleyMatch(team('easy'), seeded(seed));
+      m.hit();
+      for (let i = 0; i < 600 && !m.yours && m.phase === 'rally'; i++) m.update(1 / 60);
+      if (!m.yours) continue;
+      const to = m.ball!.to.x;
+      while (m.yours && !m.inTime) { m.walkTo(to); m.update(1 / 60); early += 1; }
+      expect(Math.abs(m.closing)).toBeLessThanOrEqual(HIT.loose);
+      expect(Math.abs(m.players.you.x - to)).toBeLessThanOrEqual(HIT.reach);
+      expect(m.hit().some((e) => e.kind === 'point' && e.why === 'missed')).toBe(false);
+      hits += 1;
+    }
+    expect(Math.min(early, hits)).toBeGreaterThan(20);
+  });
+});
+
 describe('a match', () => {
   it('ends at 7, two clear, and by 9 at the latest', () => {
     expect([[7, 5], [7, 6], [8, 6], [8, 7], [9, 7], [9, 8], [6, 0], [5, 7], [8, 9]].map(([a, b]) => winnerOf(a, b))).toEqual(['us', null, 'us', null, 'us', 'us', null, 'them', 'them']);
