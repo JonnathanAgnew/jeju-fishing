@@ -1131,11 +1131,11 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
   while (await served() < dishes) await build();
   await page.waitForTimeout(1500); // the "Perfect!" stamp fades
-  await page.waitForFunction(() => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, null, { polling: 'raf' });
+  await page.waitForFunction(() => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return !document.querySelector('.award') && live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, null, { polling: 'raf' });
   await page.evaluate(() => globalThis.__game.loop.sleep());
   await shot('festival-fireworks');
   await page.evaluate(() => globalThis.__game.loop.wake());
-  const [paid, plate] = await page.evaluate(() => [globalThis.__state.ledger.platters, globalThis.__state.served[0]]);
+  const night = await page.evaluate(() => { const { served: plates, ledger } = globalThis.__state; return { served: plates, ledger }; }), paid = night.ledger.platters;
   check(paid.count === 1 && paid.tipEarned > 0, `A perfect platter put ${JSON.stringify(paid)} on the receipt, expected one with a bonus.`);
 
   // The same platters on the other two locations' tickets.
@@ -1154,9 +1154,14 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   }
 
   // Closing up after at least one plate ends the festival with a last show over the Night Summary.
-  await page.evaluate((plate) => { const m = globalThis.__game.scene; globalThis.__state.served = [plate]; m.stop('Sushi'); m.start('NightSummary'); }, plate);
+  await page.evaluate((truck) => { const m = globalThis.__game.scene; Object.assign(globalThis.__state, truck); m.stop('Sushi'); m.start('NightSummary'); }, night);
   await scene('NightSummary');
-  await page.waitForFunction(() => globalThis.__game.scene.getScene('NightSummary').fireworks.sky.live.length >= 2, null, { polling: 'raf' });
+  // The panels are in and the total has counted up (0.9 s) before the picture.
+  await page.waitForFunction(() => {
+    const { sky } = globalThis.__game.scene.getScene('NightSummary').fireworks;
+    const moving = document.getAnimations().some((a) => a.playState === 'running' && a.effect.getTiming().iterations !== Infinity);
+    return sky.t > 1.1 && !moving && !document.querySelector('.award') && sky.live.length >= 2;
+  }, null, { polling: 'raf' });
   await shot('festival-closing');
   const festivals = await page.evaluate(() => globalThis.__state.festivals);
   check(festivals.surf === 1, `A Surf Festival night with plates served was counted as ${JSON.stringify(festivals)}.`);
@@ -1191,7 +1196,7 @@ try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
   const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_FESTIVAL, 'festival', festivalJourney]];
-  const only = process.argv[2]?.split(","); // journeys by name, while working on them
+  const only = process.argv[2]?.split(','); // journeys by name, while working on them
   const jobs = JOURNEYS.filter((j) => !only || only.includes(j[1])).flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;
