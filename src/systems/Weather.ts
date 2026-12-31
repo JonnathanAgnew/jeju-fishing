@@ -61,7 +61,7 @@ export class WeatherDay {
 
   /** Debug: bring `id` in now, after the usual warning. */
   force(id: WeatherId, clockLeft: number): void {
-    this.plan = { id, startLeft: Math.max(0, clockLeft - WEATHER.warning) };
+    this.plan = { id, startLeft: clockLeft > 0 ? Math.max(0, clockLeft - WEATHER.warning) : clockLeft - WEATHER.warning };
     this.phase = 'clear';
     this.activeFor = 0;
   }

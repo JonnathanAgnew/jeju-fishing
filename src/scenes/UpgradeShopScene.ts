@@ -18,7 +18,7 @@ import { buyFullBar } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { boxOpen, checkBox } from '../systems/TackleBox';
 import { audio } from '../systems/AudioManager';
-import { trotsOver } from '../systems/CatCare';
+import { catLookOf, trotsOver } from '../systems/CatCare';
 import { CatPlay } from '../ui/cat/catPlay';
 import { PauseMenu } from '../ui/PauseMenu';
 import { currentBoatLook } from '../ui/boatArt';
@@ -26,13 +26,14 @@ import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { showUnlockNews } from '../ui/dom/unlockToast';
 import { showTrophyNote } from '../ui/trophies/trophyNotes';
 import { showLine } from '../ui/dom/dockLine';
-import { openOldBox } from '../ui/oldBox';
+import { openOldBox, withOldBox } from '../ui/oldBox';
+import type { KeepSheet } from '../ui/ending';
 import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
 import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
 import { festivalDress } from '../ui/festival/state';
 import { goTo, onKey, stopOverlays } from '../ui/widgets';
 import { attachBackdrop, backdropModule, captureArt, showArt, type BackdropHandle } from '../render3d/backdrop';
-import type { HarborBackdrop3D, HarborState } from '../render3d/HarborBackdrop3D';
+import type { HarborBackdrop3D, HarborEvening, HarborState } from '../render3d/HarborBackdrop3D';
 
 const HARBOR_3D = backdropModule<HarborState>(() => import('../render3d/HarborBackdrop3D').then((m) => m.HarborBackdrop3D));
 
@@ -47,6 +48,9 @@ export class UpgradeShopScene extends Phaser.Scene {
   private pause!: PauseMenu;
   /** The last pier scene opened from here (kept across visits). */
   private lastPlayed = '';
+  /** Another hour for the 3D set, and the sheet behind the extra button. Null for most players. */
+  private evening: HarborEvening | null = null;
+  private keeps: KeepSheet | null = null;
   /** Closes the old box while it is open; null while it is shut. */
   private closeBox: (() => boolean) | null = null;
 
@@ -75,13 +79,15 @@ export class UpgradeShopScene extends Phaser.Scene {
       catMode,
       play: this.catPlay,
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
-      catLook: state.catCosmetics,
+      catLook: catLookOf(state),
       boxOpen: boxOpen(state),
     }));
     this.dock = art.result;
+    this.evening = null;
+    withOldBox(this, (box) => { this.dock.wear(box.dockEvening); this.evening = box.setEvening(); this.set3d?.sync(); });
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
-      state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival }),
+      state: () => ({ mode: 'harbor', evening: this.evening, lanterns: state.keepsakes.lanterns, boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state), festival }),
       on3d: (on) => {
         showArt(this, art.objects, !on);
         Object.assign(this.catPlay.spot.strip, !on ? HARBOR_STRIP : catMode % 4 === 2 ? HARBOR_STRIP_3D.mirrored : HARBOR_STRIP_3D.plain);
@@ -115,7 +121,7 @@ export class UpgradeShopScene extends Phaser.Scene {
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
       play: (key) => { this.lastPlayed = key; this.leave(key, { from: 'harbor' }); },
       catPlay: this.catPlay,
-      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
+      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.keeps?.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
       spent: () => { SaveSystem.save(); audio.click(); audio.coin(); this.ui.refresh(); this.ui.celebrate(); },
       headOut: () => {
         audio.click();
@@ -124,6 +130,8 @@ export class UpgradeShopScene extends Phaser.Scene {
         goTo(this, 'Transition', { kind: 'morning', next: 'Fishing' });
       },
     });
+    this.keeps = null;
+    withOldBox(this, (box) => { this.keeps = box.openKeepsakes(this, this.ui.nav, () => this.bought()); });
     this.pause = new PauseMenu(this, () => this.input.enabled && !this.closeBox, this.ui.pauseSlot);
     const { activities, pots } = this.ui.pier;
     if (data?.pots) pots.open();
@@ -131,7 +139,7 @@ export class UpgradeShopScene extends Phaser.Scene {
     if (!showUnlockNews(this)) showTrophyNote(this);
     onKey(this, (e) => {
       // Esc closes whatever is open first; with nothing open it pauses.
-      if (e.code === 'Escape' && !this.pause.paused && (this.closeBox?.() || boards.close() || activities.close() || pots.close())) return;
+      if (e.code === 'Escape' && !this.pause.paused && (this.closeBox?.() || this.keeps?.close() || boards.close() || activities.close() || pots.close())) return;
       if (e.code === 'Escape' || e.code === 'KeyP') this.pause.toggle();
     });
   }
@@ -206,9 +214,7 @@ export class UpgradeShopScene extends Phaser.Scene {
   }
 
   private buy(kind: GearKind): void {
-    if (!buyGear(state, kind)) return;
-    if (kind === 'boat') this.dock.setBoatLook(currentBoatLook());
-    this.bought();
+    if (buyGear(state, kind)) this.bought();
   }
 
   /** A new place to cook. Its story plays the first time, once the purchase is saved. */
@@ -224,6 +230,8 @@ export class UpgradeShopScene extends Phaser.Scene {
     SaveSystem.save();
     audio.click();
     audio.coin();
+    this.dock.setBoatLook(currentBoatLook());
+    this.dock.cats.setLook(catLookOf(state));
     this.set3d.sync();
     this.dock.perkCat();
     this.ui.refresh();

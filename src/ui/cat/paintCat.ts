@@ -35,21 +35,22 @@ export interface CatBuild {
   rim?: number; // evening light on the side facing left
   expression?: ExpressionId; // the player's cat only
   collar?: boolean; // red, with a gold bell
+  hat?: boolean; // straw, with a red band
 }
 
-/** A look that carries the collar with it, for painters that take only a look. */
-export type CollaredLook = CatCosmetics & { collar?: boolean };
+/** A look that carries what he wears with it, for painters that take only a look. */
+export type CollaredLook = CatCosmetics & { collar?: boolean; hat?: boolean };
 
 export function buildCat(l: CollaredLook, collar = !!l.collar): CatBuild {
   const b = BREEDS[l.breed], size = SIZES[l.size], pat = PATTERN_COLORS[l.patternColor];
   const coat = b.hairless ? mix(COAT_COLORS[l.coat].color, 0xe6b4a4, 0.5) : COAT_COLORS[l.coat].color, black = luma(coat) < 0.26, ptn = PATTERNS[l.pattern].id as PatternId;
   return {
-    key: `${l.breed}.${l.size}.${l.coat}.${l.pattern}.${l.patternColor}.${l.expression}${collar ? '.collar' : ''}`,
+    key: `${l.breed}.${l.size}.${l.coat}.${l.pattern}.${l.patternColor}.${l.expression}${collar ? '.collar' : ''}${l.hat ? '.hat' : ''}`,
     coat, soft: black ? mix(coat, 0xffffff, 0.2) : mix(coat, 0xfff8ec, 0.5), paw: black ? mix(coat, 0xffffff, ptn === 'solid' ? 0.12 : 0.7) : mix(coat, 0xfffaf0, ptn === 'solid' ? 0.4 : 0.72),
     mark: pat.color, mark2: luma(pat.color) < 0.3 ? 0xd8782a : 0x35303c, skin: b.hairless ? 0xe88e92 : 0xf29aa0, iris: b.eye,
     ears: b.ears, tail: b.tail, face: b.face, pattern: ptn, bald: !!b.hairless,
     fluff: b.hairless ? 0 : Math.min(3, b.fluff + size.fluff),
-    scale: size.scale, wide: size.wide * (b.hairless || b.face === 'wedge' ? 0.92 : 1), head: size.head, expression: EXPRESSIONS[l.expression].id, collar,
+    scale: size.scale, wide: size.wide * (b.hairless || b.face === 'wedge' ? 0.92 : 1), head: size.head, expression: EXPRESSIONS[l.expression].id, collar, hat: l.hat,
   };
 }
 
@@ -425,6 +426,28 @@ export function paintCat(c: CatBuild, v: CatView): CatSprite {
   } else { P(nx0, ny + 2, dark, 0.8); P(nx0 - 1, ny + 3, dark, 0.75); P(nx0 + 1, ny + 3, dark, 0.75); if (!small) { P(nx0 - 2, ny + 2, dark, 0.45); P(nx0 + 2, ny + 2, dark, 0.45); } }
   if (v.blush) for (const e of [-1, 1]) for (let k = 0; k < 3; k++) P(ex + e * (small ? 5 : 6) + k - 1, ey + 3, 0xff7a92, 0.62);
   if (!c.bald) for (const e of [-1, 1]) { const x0 = Math.round(hx + e * (hw - 0.6) * R), wy = Math.round(my); for (let k = -2; k < 4; k++) { P(x0 + e * k, wy - 1 - (k > 1 ? 1 : 0), 0xfffaf0, k < 0 ? 0.45 : 0.7); P(x0 + e * k, wy + 1 + (k > 1 ? 1 : 0), 0xfffaf0, k < 0 ? 0.4 : 0.6); } }
+
+  // ---------- straw hat ----------
+  if (c.hat) {
+    const bx = hx - dir * 0.5 * R, by = hy - 5 * R, rx = (hw + 2.6) * R, ry = 2.3 * R, cw = hw * 0.62 * R, ch = 6 * R, tip = dir * 0.05 + head.tilt * 0.5;
+    const top = Math.floor(by - ch - 2), low = Math.ceil(by + ry + 2), band = (x: number, y: number) => y - by + (x - bx) * -tip;
+    const straw = (x: number, y: number): number | null => {
+      const u = (x - bx) / rx, v0 = band(x, y), v = v0 / ry, cu = (x - bx) / cw;
+      const crown = Math.abs(cu) <= 1 && v0 <= 0.4 * R && v0 >= -ch * Math.sqrt(1 - Math.pow(Math.abs(cu), 3));
+      if (crown) {
+        if (v0 > -1.9 * R) return cu < -0.35 ? 0xe4584a : 0xc83c3a;
+        return tone(0xecc678, clamp(Math.round(0.9 - cu * 1.3 - ((Math.floor(y) + Math.floor(x)) & 1) * 0.7), -2, 2));
+      }
+      if (u * u + v * v > 1) return null;
+      return tone(0xecc678, clamp(Math.round(0.6 - u * 0.9 - v * 0.9 - (Math.floor(Math.hypot(u, v) * 6) & 1) * 0.6), -2, 2));
+    };
+    const edge = 0x5c3a1e;
+    for (let y = top; y <= low; y++) for (let x = Math.floor(bx - rx - 2); x <= bx + rx + 2; x++) {
+      const col = straw(x, y);
+      if (col !== null) P(x, y, col);
+      else if ([[0, 1], [0, -1], [1, 0], [-1, 0]].some(([dx, dy]) => straw(x + dx, y + dy) !== null)) P(x, y, edge);
+    }
+  }
 
   // Trim to what was drawn.
   let x0 = W, x1 = 0, y0 = H, y1 = 0;

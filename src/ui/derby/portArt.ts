@@ -4,6 +4,7 @@
 // lanterns, windsock and the festival crowd are live, and every one of them answers to the wind.
 import Phaser from 'phaser';
 import { HAIRSTYLES } from '../../config/avatarData';
+import { catLookOf } from '../../systems/CatCare';
 import { state, type AvatarSettings } from '../../state/GameState';
 import type { Zone } from '../../config/derbyData';
 import type { Wind } from '../../systems/DerbyCast';
@@ -390,7 +391,7 @@ export class Port {
     // Your cat has the best seat in the house.
     const cx = 79, cy = 216, happy = this.joy > 0.3;
     px(g, cx, cy - 1, 17, 2, 0x8f7e6c, 0.7);
-    drawCatPose(g, state.catCosmetics, cx, cy - (happy && !this.still ? Math.round(Math.abs(Math.sin(t * 10)) * 3) : 0), { pose: 'sit', blink: t % 4.3 < 0.12, happy, mouth: false, step: false, t: tt });
+    drawCatPose(g, catLookOf(state), cx, cy - (happy && !this.still ? Math.round(Math.abs(Math.sin(t * 10)) * 3) : 0), { pose: 'sit', blink: t % 4.3 < 0.12, happy, mouth: false, step: false, t: tt });
     if (!this.festive) { // a quiet pier: tackle box and a bucket
       px(g, 22, 211, 16, 9, INK); px(g, 23, 212, 14, 7, 0x3c8f7c); px(g, 23, 212, 14, 2, 0x8fd8bc); px(g, 29, 213, 3, 2, 0xffd23e); px(g, 27, 209, 7, 2, INK);
       px(g, 5, 203, 12, 11, INK); px(g, 6, 204, 10, 9, 0x4c8fc0); px(g, 6, 204, 3, 9, 0x9ccfe8); px(g, 6, 204, 10, 2, 0x1c4a6c); px(g, 7, 205, 8, 1, 0x7fd8dc);

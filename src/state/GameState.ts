@@ -17,7 +17,7 @@ import { CUTSCENE_ORDER, type CutsceneId } from '../config/storyData';
 import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCare';
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
 import { creditOldSave, emptyTrophyCounts, sanitizeStreak, sanitizeTrophies, sanitizeTrophyCounts, type TrophyCounts } from '../systems/Trophies';
-import { emptyKeepsakes, emptyPostcards, type Keepsakes, type PostcardState } from '../systems/GoldenRetirement';
+import { emptyKeepsakes, emptyPostcards, sanitizeQuiet, type Keepsakes, type PostcardState } from '../systems/GoldenRetirement';
 import { sanitizeBoatArt, sanitizeFlag } from '../systems/BoatPaint';
 import { emptyGazette, GAZETTE, NEWS_KINDS, type GazetteState, type News } from '../config/gazetteData';
 import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } from '../config/regularsData';
@@ -598,6 +598,7 @@ export class GameState {
     this.journal = sanitizeJournal(d.journal);
     this.rivalsPassed = Array.isArray(d.rivalsPassed) ? d.rivalsPassed.filter((i) => Number.isInteger(i) && i >= 0 && i < RIVALS.length) : [];
     this.oldBox = d.oldBox === 'open' || d.oldBox === 'sailed' ? d.oldBox : 'shut';
+    Object.assign(this, sanitizeQuiet(d, this.oldBox === 'sailed', this.day));
     this.scenesSeen = Array.isArray(d.scenesSeen) ? CUTSCENE_ORDER.filter((id) => d.scenesSeen!.includes(id)) : [];
     this.truckLook = sanitizeTruckLook(d.truckLook);
     this.festivals = { market: whole(d.festivals?.market), surf: whole(d.festivals?.surf) };

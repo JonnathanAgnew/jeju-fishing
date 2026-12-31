@@ -52,6 +52,7 @@
 .fishing-hud .fh-weather { gap: 0.45em; color: var(--glass-text); }
 .fishing-hud .fh-weather[hidden] { display: none; }
 .fishing-hud .fh-weather__time { color: var(--glass-text-soft); font-variant-numeric: tabular-nums; }
+.fishing-hud .fh-day.is-open :is(.fh-sep, .fh-clock) { display: none; }
 .fishing-hud .fh-dot {
   width: 0.62em; height: 0.62em; border-radius: 50%; flex: none; display: inline-block;
   background: var(--dot, #7fdc6a);

@@ -16,6 +16,8 @@ export interface BoatLook {
   /** Hand-painted pictures as the save keeps them (systems/BoatPaint.ts), or null for bare. */
   hullArt: string | null;
   flag: string | null;
+  /** A gilded rail, whatever is painted below it. */
+  trim?: boolean;
 }
 
 export interface Point { x: number; y: number; }
@@ -32,8 +34,8 @@ export interface BoatAnchors {
 const clampLevel = (level: number) => Phaser.Math.Clamp(Math.round(level) || 1, 1, BOAT_MODELS.length);
 
 /** A save's boat at a level, wearing everything its owner gave it. */
-export function boatLookOf(s: Pick<GameState, 'boatLevel' | 'boatCosmetics' | 'rivalsPassed' | 'boatArt' | 'flag'>, level = s.boatLevel): BoatLook {
-  return { level, cosmetics: s.boatCosmetics, stickers: [...s.rivalsPassed], hullArt: s.boatArt[level] ?? null, flag: s.flag };
+export function boatLookOf(s: Pick<GameState, 'boatLevel' | 'boatCosmetics' | 'rivalsPassed' | 'boatArt' | 'flag' | 'keepsakes'>, level = s.boatLevel): BoatLook {
+  return { level, cosmetics: s.boatCosmetics, stickers: [...s.rivalsPassed], hullArt: s.boatArt[level] ?? null, flag: s.flag, trim: s.keepsakes.trim };
 }
 /** The look of the player's current boat, from state. */
 export const currentBoatLook = (): BoatLook => boatLookOf(state);
@@ -81,7 +83,7 @@ export const underPaint = (look: BoatLook): PaintPixels => hullUnder(clampLevel(
 
 /** The painted pixel layers of a look (coat, decal, hull art, stickers), without any texture. */
 export function boatLayers(look: BoatLook, art: PaintPixels | null = unpackPixels(look.hullArt, HULL_PIC)): BoatLayers {
-  return paintBoat(clampLevel(look.level), hullColorOf(look), decalOf(look), stickersOf(look).map(stickerColors), art);
+  return paintBoat(clampLevel(look.level), hullColorOf(look), decalOf(look), stickersOf(look).map(stickerColors), art, look.trim);
 }
 
 /** The texture for each frame of a waving flag, painted once for each flag. */
@@ -99,7 +101,7 @@ function ensureBoatTextures(scene: Phaser.Scene, look: BoatLook): { back: string
   const hull = hullColorOf(look);
   const decal = decalOf(look);
   const stickers = stickersOf(look);
-  const id = `boat2-${level}-${hull.toString(16)}-${decal ? decal.join('.') : 'x'}-${stickers.join('') || 'x'}-${pictureKey(look.hullArt)}`;
+  const id = `boat2-${level}-${hull.toString(16)}-${decal ? decal.join('.') : 'x'}-${stickers.join('') || 'x'}-${pictureKey(look.hullArt)}${look.trim ? '-trim' : ''}`;
   const keys = { back: `${id}-back`, front: `${id}-front` };
   if (scene.textures.exists(keys.front)) return keys;
   const layers = boatLayers(look);

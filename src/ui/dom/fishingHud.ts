@@ -5,11 +5,11 @@
 //            don't fit on one row (big UI Scale, narrow canvas) the cravings drop to their own row.
 //   middle   left: the depth-tier tag for where the hook is (or the view, when it's up).
 //            right: the brass depth finder, five water bands and a live golden marker.
-//   bottom   hint in the center, End day early on the right; the left is kept clear for
+//   bottom   hint in the center, End day (early) on the right; the left is kept clear for
 //            PauseMenu's round pause button.
 //
 // Plus the screen-fixed moments: the morning's Gazette, the Day 1 controls card, catch / snap
-// toasts and the end-of-day card. Only real controls (End day early, the morning card) take the
+// toasts and the end-of-day card. Only real controls (End day, the morning card) take the
 // pointer, so canvas fishing passes straight through everything else. The scene owns the logic;
 // this file only shows what it is told, and touches the DOM only when a value changes.
 import type Phaser from 'phaser';
@@ -27,7 +27,8 @@ import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './fishingHud.css';
 
 export interface FishingHudFrame {
-  timeLeft: number;
+  /** Seconds left on the clock, or null on a day that has none. */
+  timeLeft: number | null;
   caught: number;
   slots: number;
   capacity: number;
@@ -134,8 +135,12 @@ export class FishingHud {
 
   update(f: FishingHudFrame): void {
     const e = this.els;
-    const t = Math.max(0, Math.ceil(f.timeLeft));
-    const clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
+    this.diff('open', String(f.timeLeft === null), () => {
+      e.dayPill.classList.toggle('is-open', f.timeLeft === null);
+      e.end.textContent = f.timeLeft === null ? 'End day' : 'End day early';
+    });
+    const t = Math.max(0, Math.ceil(f.timeLeft ?? Infinity));
+    const clock = f.timeLeft === null ? '' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
     this.diff('clock', clock, () => { e.clock.textContent = clock; });
     this.diff('low', String(t <= 10), () => e.dayPill.classList.toggle('is-low', t <= 10));
 
@@ -243,6 +248,12 @@ export class FishingHud {
     out.push(h('ul', { class: 'fh-brief__list' }, ...rows));
     return out;
   }
+
+  /** The Gazette while it is up. */
+  get paper(): HTMLElement | null { return this.briefing?.querySelector('.gazette') ?? null; }
+
+  /** One more pill under the sea and the weather. */
+  addPill(el: HTMLElement): void { this.layer.querySelector('.fh-left')?.append(el); }
 
   hideBriefing(): void {
     const b = this.briefing;

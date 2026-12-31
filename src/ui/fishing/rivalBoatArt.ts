@@ -53,6 +53,14 @@ export class RivalBoatView {
   /** Where a fish it lands flies to. */
   get landing(): { x: number; y: number } { return { x: this.boat.x - this.boat.anchors.landing.x, y: this.boat.y + this.boat.anchors.landing.y }; }
 
+  /** Homeward bound: it turns about and sails off to the right, with its line in and its tag down. */
+  leave(dt: number): void {
+    if (!this.boat.visible) return;
+    for (const o of [this.line, this.marker, this.tagBg, this.tagName, this.tagScore]) o.setVisible(false);
+    this.boat.setScale(1, 1).setX(this.boat.x + RIVAL_RACE.homeSpeed * dt);
+    if (this.boat.x > GAME_WIDTH + 80) this.boat.setVisible(false);
+  }
+
   /** One frame: the hook follows the target fish (or rests under the boat), and the tag shows both catches. */
   update(dt: number, target: { x: number; y: number } | null, theirs: number, yours: number): void {
     this.t += dt;

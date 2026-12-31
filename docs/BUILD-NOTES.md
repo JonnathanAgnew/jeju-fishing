@@ -350,6 +350,20 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **The shelf** is Phaser, like the Logbook's other pages: `trophySpread()` with plaques from `ui/trophies/plaqueArt.ts`. The Album is on key 7.
 - **Save format v20:** day 0 means won before the shelf was there.
 
+## Spec 10 (built): life after the voyage
+- **Rules** in `systems/GoldenRetirement.ts` (tests in `tests/goldenRetirement.test.ts`), numbers in `config/quietData.ts`. There is no field for the
+  mode: `sailedHome()` is true when `oldBox` is `sailed`. Both files are in the main game, so they keep to plain words.
+- **Keeping it secret:** every word and price is in `config/afterData.ts` and everything a player sees is in `ui/ending/`, in the same lazy chunk as the
+  ending. Screens ask for it with `withOldBox(scene, use)` from `ui/oldBox.ts`, which fetches nothing before sailing. A screen that gets it late dresses up
+  then, and one that never gets it looks as it does for everyone else.
+- **Slow tide:** `SeaDay` in `systems/DayClock.ts` is the day's clock. On an open day weather runs on `weatherLeft`, a mirrored countdown, so
+  the same plan starts 30 to 60 seconds in, and the rival `packUp()`s after the usual length with the race frozen as it stood.
+- **Postcards:** `todaysCard()` picks one wish a day from `CARDS`, only among those today can grant. `wishedFish()` keeps a wished-for species in the water.
+  Fish wishes are granted as the fish lands, evening ones when Night Summary opens, before the day turns.
+- **Golden evening:** `HarborDock.wear()` and `HarborState.evening` take another sky, light and window picture from `ui/ending/evening.ts`.
+- **Keepsakes** are looks only. The trim is part of `BoatLook`, the hat comes with `catLookOf(state)` (use it, not `state.catCosmetics`, to draw the cat), and
+  the lanterns are `ui/pierLights.ts` in 2D and `PaperString` in 3D. The painted title, night and evening scenes have no pier, so no lanterns.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

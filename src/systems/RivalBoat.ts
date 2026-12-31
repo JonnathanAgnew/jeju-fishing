@@ -28,10 +28,23 @@ export class RivalBoat {
   value = 0;
   readonly landed: string[] = [];
   private t = 0;
+  /** What the player had, in $, when it packed up. Null while it is still out. */
+  private metAt: number | null = null;
 
   constructor(readonly race: number, private readonly rng: Rng) { this.def = RIVAL_BOATS[race]; }
 
   static forDay(day: number, race: number): RivalBoat { return new RivalBoat(race, seeded(daySeed(day, 2))); }
+
+  get gone(): boolean { return this.metAt !== null; }
+
+  /** Go home for the day. The race stands as it is now, whatever the player lands later. */
+  packUp(playerValue: number): void {
+    this.metAt ??= playerValue;
+    this.target = null;
+  }
+
+  /** The player's side of the race: what they have now, or had when it left. */
+  raceValue(playerValue: number): number { return this.metAt ?? playerValue; }
 
   /** A fish it may take right now. `counts` holds only fish the player could still catch. */
   private canTake(f: FishView, counts: Record<FishTier, number>, favorites: readonly FishTier[]): boolean {
@@ -45,6 +58,7 @@ export class RivalBoat {
    * which the caller takes out of the water.
    */
   update(dt: number, fish: FishView[], favorites: readonly FishTier[] = []): number | null {
+    if (this.gone) return null;
     const counts = Object.fromEntries(FISH_TIERS.map((t) => [t, 0])) as Record<FishTier, number>;
     for (const f of fish) if (!f.hooked && !f.legendary && !f.festival && !f.away) counts[f.tier] += 1;
     const current = fish.find((f) => f.id === this.target);

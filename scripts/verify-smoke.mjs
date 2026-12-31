@@ -8,6 +8,7 @@
 // Sora, one visit from Family, gets their favorite at the truck beside a Trending Fish, and the wall is read there and at the grill.
 // On the first festival day it lands a festival fish and serves a platter dish by dish, then checks platter tickets everywhere.
 // On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
+// A save that has sailed plays a golden day: the Harbor's late light and its three keepsakes, a day with no clock, and a wish granted at night.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
 // On a v17 save it gets the trophies that save proves in one note, reads the shelf, and wins more on a five-star night.
@@ -39,6 +40,11 @@ const SAVE_FESTIVAL = JSON.stringify({ ...SAVE_V12, day: 12, tonightLocation: 't
 /** The first Summer Surf Festival. */
 const SURF_DAY = 20;
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
+/** Home from the voyage with money for the keepsakes, and Ha-neul's card asking for tonight at the Beach Grill. */
+const SAVE_SAILED = JSON.stringify({
+  ...SAVE_V12, version: 20, day: 61, money: 12400, boatLevel: 6, rodLevel: 6, rivalsPassed: [0, 1, 2, 3], truckOwned: true, sushiOwned: true, tonightLocation: 'grill', oldBox: 'sailed', resumeAt: 'harbor',
+  postcards: { day: 61, wish: 'haneul-grill', granted: false, album: [{ id: 'bora-cat', day: 58 }] },
+});
 /** Sora is one visit from Family and next in line, everything Sora loves is known, and the Food Truck is freshly painted Coral Red (0xe0503a). */
 const TRUCK_PIXELS = 128 * 64;
 const SAVE_REGULARS = JSON.stringify({
@@ -1222,7 +1228,7 @@ async function regularsJourney({ page, scene, shot, click, url }) {
 
 /** Spec 04: the shut box on Day 1, then on a finished save the open box, the crossing (quit partway and skipped), the cove and home. */
 async function boxJourney({ page, scene, shot, click, url }) {
-  const SECRET = /palawan|\bretire\b|retirement|20 feb 2020/i; // whole word: Captain Moon is a "Retired ferry captain"
+  const SECRET = /palawan|\bretire\b|retirement|20 feb 2020|golden years|without a clock/i; // whole word: Captain Moon is a "Retired ferry captain"
   const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2?)$/.test(f)), holds = files.filter((f) => /\.(js|css)$/.test(f) && SECRET.test(readFileSync(`dist/assets/${f}`, 'utf8')));
   const named = files.filter((f) => /palawan|retire|cove|voyage|crossing|ending|tackle|polaroid/i.test(f));
   check(holds.length > 0, 'No built file holds the ending, so this check proves nothing. FIX: update SECRET to match the text in src/config/endingData.ts.');
@@ -1382,6 +1388,96 @@ async function boxJourney({ page, scene, shot, click, url }) {
   check(progress(home) === progress(before), 'Coming home changed something besides the box and where Continue picks up.');
   await click(/^Head out/);
   await scene('Fishing');
+}
+
+/** Spec 10: the Harbor after the voyage, its keepsakes, a day with no clock and a night that grants a postcard's wish. */
+async function goldenJourney({ page, scene, shot, click, url }) {
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('jeju-fishing-save-v1')));
+  await page.goto(url);
+  await scene('Title');
+  await page.locator('.menu .tiny-sun').waitFor();
+  await page.waitForTimeout(400);
+  await shot('golden-title');
+  await click(/^Continue/);
+  await scene('UpgradeShop');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('UpgradeShop').children.list.some((o) => o.texture?.key === 'harbor-dock-bg-late'));
+  await click('Keepsakes');
+  for (const price of ['$5,000', '$2,000', '$3,000']) await page.locator('.ks-buy', { hasText: price }).click();
+  const after = await saved();
+  check(after.money === 2400 && Object.values(after.keepsakes).every(Boolean), `Buying the keepsakes left $${after.money} and ${JSON.stringify(after.keepsakes)}, expected $2400 and all three.`);
+  await page.waitForTimeout(300);
+  await shot('golden-keepsakes');
+  await page.keyboard.press('Escape');
+  check(await page.locator('.ks-scrim').isHidden(), 'Escape left the keepsakes sheet open.');
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const over = await page.evaluate(() => document.querySelector('.ks-open').getBoundingClientRect().right > document.querySelector('.head-out').getBoundingClientRect().left);
+    check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap in keepShop.css.`);
+  }
+  await page.waitForTimeout(600);
+  await shot('golden-harbor');
+
+  await click(/^Head out/);
+  await scene('Transition');
+  await page.waitForTimeout(500);
+  await shot('golden-morning');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.locator('.pc-today').waitFor();
+  await page.waitForTimeout(500);
+  const paper = await page.evaluate(() => { const r = document.querySelector('.gazette').getBoundingClientRect(); return [Math.round(r.top), Math.round(innerHeight - r.bottom)]; });
+  check(Math.min(...paper) >= 0, `The Gazette runs off the screen: ${paper} px left above and below. ROOT CAUSE: the postcard made it taller. FIX: fit() in src/ui/ending/paper.ts.`);
+  await click('Album');
+  check(await page.locator('.pc-card').count() === 1, 'The album does not show the one card kept.');
+  await shot('golden-album');
+  await page.keyboard.press('Escape');
+  check(await page.locator('.pc-album').count() === 0, 'Escape left the album open.');
+  await page.keyboard.press('KeyT');
+  await page.waitForTimeout(300);
+  await shot('golden-gazette');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await page.waitForTimeout(400);
+  await shot('golden-slow-tide');
+  // Four minutes of play, well past the longest day.
+  const sea = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Fishing');
+    let now = s.time.now;
+    for (let i = 0; i < 240 * 20; i++) s.sys.step(now += 50, 50);
+    return { mode: s.mode, atSea: Math.round(s.sea.atSea), clock: document.querySelector('.fh-clock').getClientRects().length, end: document.querySelector('.fh-end').textContent, wish: document.querySelector('.fh-wish').textContent };
+  });
+  check(sea.mode === 'ready' && sea.atSea >= 239 && sea.clock === 0 && sea.end === 'End day' && sea.wish.startsWith('Ha-neul'), `Slow tide after four minutes: ${JSON.stringify(sea)}, expected a day still going, with no clock, an End day button and the wish.`);
+  await page.evaluate(() => { const s = globalThis.__state; s.specialOrders.orders = []; s.caught = []; for (const id of ['sardine', 'anchovy', 'croaker']) s.addCatch(id); });
+  await click('End day');
+
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.some(Boolean));
+  await page.locator('.cook-ticket:not([hidden])').first().click({ position: { x: 20, y: 40 } });
+  await page.waitForFunction(() => {
+    const s = globalThis.__game.scene.getScene('Cooking'), slot = s.grill.slots[0], order = s.seats[slot.seat]?.order;
+    if (!order || !slot.fish) return false;
+    order.doneness = 'Well-Blackened';
+    Object.assign(slot, { cook: 72, seasoning: order.seasoning, topping: order.topping });
+    s.grill.temp = 35;
+    return true;
+  });
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => globalThis.__state.served.length === 1);
+  await page.evaluate(() => globalThis.__game.scene.getScene('Cooking').finish());
+  await scene('NightSummary');
+  await page.locator('.nt-fact').waitFor();
+  const { postcards, day } = await saved();
+  check(day === 62 && postcards.granted && postcards.album.length === 2, `After a night at the grill the save has day ${day} and ${JSON.stringify(postcards)}, expected day 62 and Ha-neul's card in the album.`);
+  await page.waitForTimeout(1000);
+  await shot('golden-night');
+  await click('Visit the shop');
+  await scene('UpgradeShop');
 }
 
 /** True once a plate has landed at the truck and its rating, tips and any award are off the screen. */
@@ -1771,7 +1867,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

@@ -14,6 +14,7 @@ export interface NightView {
 }
 
 export class NightOverlay {
+  private tonight = h('div', {});
   private total = h('b', { class: 'nt-total__num' }, '+$0');
 
   constructor(private scene: Phaser.Scene, v: NightView, onShop: () => void) {
@@ -21,6 +22,7 @@ export class NightOverlay {
     const list = h('ul', { class: 'nt-rows', tabindex: '0', 'aria-label': 'Receipt' }, ...v.rows.map((r) => (r.kind === 'head'
       ? h('li', { class: 'nt-head' }, r.label)
       : h('li', { class: `nt-line${r.tone ? ` is-${r.tone}` : ''}` }, h('span', {}, r.label), h('i', { 'aria-hidden': 'true' }), h('b', {}, r.amount)))));
+    this.tonight.append(h('h2', {}, 'Tonight'), this.stars(v.tonight), ...v.facts.map((f) => h('p', {}, f)));
     layer.append(
       h('section', { class: 'glass nt-card nt-receipt ui-interactive' },
         h('h1', {}, v.title), list,
@@ -29,7 +31,7 @@ export class NightOverlay {
         glassButton('Visit the shop', onShop, { variant: 'primary', class: 'nt-go' })),
       h('div', { class: 'nt-side' },
         h('section', { class: 'glass nt-card nt-score' },
-          h('div', {}, h('h2', {}, 'Tonight'), this.stars(v.tonight), ...v.facts.map((f) => h('p', {}, f))),
+          this.tonight,
           h('div', {}, h('h2', {}, 'Overall rating'), this.stars(v.overall), h('p', { class: `nt-delta is-${v.delta.tone}` }, v.delta.text), v.hungry ? h('p', { class: 'nt-delta is-down' }, v.hungry) : null)),
         h('section', { class: 'glass nt-card nt-reviews ui-interactive' },
           h('h2', {}, 'What guests are saying'),
@@ -47,5 +49,7 @@ export class NightOverlay {
     if (number) el.append(h('b', {}, r.toFixed(1)));
     return el;
   }
+  /** One more line under tonight's stars. */
+  addFact(s: string): void { this.tonight.append(h('p', { class: 'nt-fact' }, s)); }
   setTotal(s: string): void { this.total.textContent = s; }
 }

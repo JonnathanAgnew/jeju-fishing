@@ -5,6 +5,11 @@ import { CoveScene } from '../../scenes/CoveScene';
 import { VoyageScene } from '../../scenes/VoyageScene';
 
 export { openBox as open } from './boxOverlay';
+export { dressPaper, grantedLine, wishPill } from './paper';
+export { dockEvening, setEvening } from './evening';
+export { type KeepSheet, openKeepsakes } from './keepShop';
+export { tinySun } from './tinySun';
+export type { PaperExtras } from './paper';
 /** The scene Continue goes to after quitting ashore. */
 export const SHORE = 'Cove';
 
