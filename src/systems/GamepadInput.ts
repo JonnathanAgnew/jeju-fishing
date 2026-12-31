@@ -133,7 +133,8 @@ export class PadRouter<S extends string> {
     if (!e.down) {
       const wait = this.waiting.get(b), held = this.held.get(b);
       this.waiting.delete(b); this.held.delete(b);
-      if (held) return [{ ...held, down: false, repeat: false }];
+      // Another button for the same thing is still down.
+      if (held) return [...this.held.values()].some((o) => o.id === held.id && o.step === held.step) ? [] : [{ ...held, down: false, repeat: false }];
       if (!wait || wait.step !== step) return [];
       if (now - wait.at >= PAD.holdSec) return this.pair(wait.hold, step);
       return wait.tap ? this.pair(wait.tap, step) : [];

@@ -170,7 +170,8 @@ function keyUp(e: KeyboardEvent): void {
   const h = heldKeys.get(e.code);
   keysDown.delete(e.code);
   heldKeys.delete(e.code);
-  if (h) letGo(h.to, { id: h.id, down: false, device: 'keys', index: 0, repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() });
+  // Another key for the same thing is still down.
+  if (h && ![...heldKeys.values()].some((o) => o.id === h.id && o.to === h.to)) letGo(h.to, { id: h.id, down: false, device: 'keys', index: 0, repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() });
 }
 
 const first = (e: ActionEvent): boolean => [...firsts].some((fn) => fn(e));
