@@ -21,8 +21,9 @@ import { BoatView, currentBoatLook } from '../ui/boatArt';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
 import { onUiScale, uiScale } from '../ui/uiScale';
-import { goTo, money, onKey, onKeyUp } from '../ui/widgets';
-import { FishingHud } from '../ui/dom/fishingHud';
+import { device, isHeld, onAction, padStick, rumble, setSteps } from '../ui/actions';
+import { goTo, money } from '../ui/widgets';
+import { FishingHud, type FishingHint } from '../ui/dom/fishingHud';
 import { withOldBox } from '../ui/oldBox';
 import type { PaperExtras } from '../ui/ending';
 import { createJejuCoast, type JejuCoast } from '../ui/fishing/coastArt';
@@ -87,7 +88,6 @@ export class FishingScene extends Phaser.Scene {
   private hooked: SwimFish | null = null;
   private hookedFromY = 0;
   private minigame: CatchMinigame | null = null;
-  private keys!: Record<'A' | 'D' | 'LEFT' | 'RIGHT' | 'SPACE', Phaser.Input.Keyboard.Key>;
   private pointerSteersFor = 0; // seconds the hook keeps following a pointer that stopped
   private steerSource: 'mouse' | 'keys' = 'mouse'; // whichever moved last steers the catch needle
   private day1Hint = false;
@@ -96,7 +96,7 @@ export class FishingScene extends Phaser.Scene {
   private coast!: JejuCoast;
   private backdrop!: BackdropHandle<FishingState, FishingBackdrop3D>;
   private pause!: PauseMenu;
-  private holdSpace = false;
+  private holdDrop = false; // the drop key or button is down
   private holdMouse = false;
   private hitStop = 0;
   private driftDir: 1 | -1 = 1;
@@ -111,6 +111,7 @@ export class FishingScene extends Phaser.Scene {
   private camKick = 0;
   private zoomKick = 0;
   private camY = 0; // the camera's follow position before kicks are added
+  private growlCue = 0; // s until the pad growls again (legendary dives)
   private sparkCue = 0; // s until the next red strain spark at the hook (legendary dives)
   private lastPhase = 'fight';
   private nextFishId = 1;
@@ -140,11 +141,11 @@ export class FishingScene extends Phaser.Scene {
     this.zoomKick = 0;
     this.camY = 0;
     this.sparkCue = 0;
+    this.growlCue = 0;
     this.lastPhase = 'fight';
     this.hookX = GAME_WIDTH / 2;
     this.hookY = OCEAN.surfaceY;
-    this.holdSpace = false;
-    this.holdMouse = false;
+    this.letGo();
     this.hitStop = 0;
     this.driftDir = Math.random() < 0.5 ? 1 : -1;
     this.steerSource = 'mouse';
@@ -200,21 +201,20 @@ export class FishingScene extends Phaser.Scene {
       scale: { start: 1, end: 0 }, rotate: { min: 0, max: 90 }, emitting: false,
     }).setDepth(23);
 
-    const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('A,D,LEFT,RIGHT,SPACE') as typeof this.keys;
-    // Plain DOM listeners: Phaser's keyboard events re-fired Space when another key landed in the same frame.
-    // Hold Space (or the left mouse button) to drop the hook; release to reel it back up.
-    onKey(this, (e) => {
-      if (this.mode === 'briefing' && this.paper?.key(e.code)) return;
-      if (e.code === 'Escape' || e.code === 'KeyP') { this.pause.toggle(); return; }
-      if (this.pause.paused) return;
-      if (e.code === 'Space') {
-        if (this.mode === 'briefing') this.dismissBriefing();
-        else if (this.mode === 'fighting') { if (!e.repeat) this.tugPop(); } // Tug Bubble
-        else this.holdSpace = true;
+    setSteps(this, () => (this.mode === 'over' ? null : this.mode === 'briefing' ? 'fishing.paper' : this.mode === 'fighting' ? 'fishing.fight' : 'fishing.sea'));
+    onAction(this, (e) => {
+      // Hold to drop the hook; let go to reel it back up.
+      if (e.id === 'drop') this.holdDrop = e.down;
+      if (!e.down) return;
+      switch (e.id) {
+        case 'go': this.dismissBriefing(); break;
+        case 'slowTide': this.paper?.slowTide(); break;
+        case 'postcards': this.paper?.postcards(); break;
+        case 'tug': this.tugPop(); break;
+        case 'endDay': if (this.canEnd) this.endDay(); break;
+        case 'pause': this.pause.toggle(); break;
       }
     });
-    onKeyUp(this, (e) => { if (e.code === 'Space') this.holdSpace = false; });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.pause.paused || over.length || !p.leftButtonDown()) return;
       if (this.mode === 'briefing') this.dismissBriefing();
@@ -224,7 +224,7 @@ export class FishingScene extends Phaser.Scene {
     const release = () => { this.holdMouse = false; };
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
-    const blur = () => { this.holdSpace = false; this.holdMouse = false; };
+    const blur = () => { this.letGo(); };
     window.addEventListener('blur', blur);
     this.input.on('pointermove', () => { this.pointerSteersFor = 1.5; this.steerSource = 'mouse'; });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { window.removeEventListener('blur', blur); audio.stopLoops(); });
@@ -250,7 +250,10 @@ export class FishingScene extends Phaser.Scene {
   private get tipX(): number { return this.boat.x + this.boat.anchors.rodTip.x; }
   private get tipY(): number { return this.boat.y + this.boat.anchors.rodTip.y + this.boat.bobY; }
 
-  private get holding(): boolean { return this.holdSpace || this.holdMouse; }
+  private get holding(): boolean { return this.holdDrop || this.holdMouse; }
+  private letGo(): void { this.holdDrop = this.holdMouse = false; }
+  /** The hook is up or empty, so the day can be ended early. */
+  private get canEnd(): boolean { return this.mode === 'ready' || this.mode === 'sinking' || this.mode === 'reeling'; }
 
   // ---------- world dressing ----------
   private makePlankton() {
@@ -408,11 +411,7 @@ export class FishingScene extends Phaser.Scene {
     // The side tag names the hook's tier while it's down, otherwise the tier in the middle of the view.
     const cam = this.cameras.main;
     const tier = underwater ? tierAt(this.hookY) : tierAt(cam.scrollY + GAME_HEIGHT / 2);
-    const hints: Partial<Record<HookState, string>> = {
-      ready: boatFull(state) ? 'The boat is full. Head in whenever you like.' : 'Hold Space or the mouse to drop the hook',
-      sinking: 'Steer with A/D or the mouse. Let go to reel up.',
-      reeling: 'Reeling up. Steer into a fish to snag it, or hold to drop again.',
-    };
+    const hint: FishingHint = this.mode === 'ready' ? (boatFull(state) ? 'full' : 'ready') : this.mode === 'sinking' || this.mode === 'reeling' ? this.mode : '';
     this.hud.update({
       timeLeft: this.sea.open ? null : this.sea.left,
       caught: state.caught.length,
@@ -421,8 +420,8 @@ export class FishingScene extends Phaser.Scene {
       tier,
       depthM: underwater ? Math.max(0, Math.round((this.hookY - OCEAN.surfaceY) * 0.2)) : null,
       depthFrac: underwater ? Phaser.Math.Clamp((this.hookY - OCEAN.surfaceY) / (OCEAN.bandHeight * 5), 0, 1) : null,
-      hint: hints[this.mode] ?? '',
-      endEnabled: this.mode === 'ready' || this.mode === 'sinking' || this.mode === 'reeling',
+      hint,
+      endEnabled: this.canEnd,
       // Hidden during a fight so the catch bar never shares the bottom of the screen with it.
       endVisible: this.mode !== 'fighting' && this.mode !== 'over',
       weather: this.weatherPill(),
@@ -460,8 +459,7 @@ export class FishingScene extends Phaser.Scene {
     this.hud.hideBriefing();
     this.mode = 'ready';
     // The press that closed the briefing should not also drop the hook.
-    this.holdSpace = false;
-    this.holdMouse = false;
+    this.letGo();
     if (state.day === 1) this.showDay1Hint();
   }
 
@@ -480,7 +478,7 @@ export class FishingScene extends Phaser.Scene {
 
   private startDrop() {
     if (boatFull(state)) {
-      this.holdSpace = this.holdMouse = false;
+      this.letGo();
       this.popup('No room for one more. Let the rest swim.', 'catch');
       return;
     }
@@ -512,13 +510,13 @@ export class FishingScene extends Phaser.Scene {
     this.hooked = f;
     this.hookedFromY = this.hookY;
     this.mode = 'fighting';
-    this.holdSpace = false;
-    this.holdMouse = false;
+    this.letGo();
     // Bite juice: a beat of hit-stop, a splash and a jolt.
     this.hitStop = OCEAN.biteHitStop;
     this.splashFx.explode(14, this.hookX, this.hookY + 4);
     this.cameras.main.shake(120, 0.004);
     audio.bite();
+    rumble('bite');
     if (f.legendary) {
       audio.legendHook();
       this.cameras.main.shake(380, 0.008);
@@ -533,7 +531,7 @@ export class FishingScene extends Phaser.Scene {
   }
 
   /**
-   * Space / click mid-fight pops a Tug Bubble. Feedback scales with the grade (v0.5):
+   * The tug key, button or a click mid-fight pops a Tug Bubble. Feedback scales with the grade (v0.5):
    * Good = snappy yank + splash; Great = 40 ms hitstop, upward camera kick, foam + sparks;
    * Perfect = 65 ms hitstop, white flash, screen-shake + zoom punch, a big yank and spray.
    * (Rings, banners and the panel flash live in CatchMinigame; sound in AudioManager.tugPop.)
@@ -547,6 +545,8 @@ export class FishingScene extends Phaser.Scene {
     this.yank = Math.max(this.yank, B.yank[grade]);
     this.camKick = Math.max(this.camKick, B.camKick[grade]);
     this.zoomKick = Math.max(this.zoomKick, B.zoomKick[grade]);
+    // A growl right after would cut the stronger shake short.
+    if (grade === 'perfect') { rumble('perfect'); this.growlCue = Math.max(this.growlCue, LEGENDARY.growlEvery / 2); }
     const fx = f.sprite.x, fy = f.sprite.y;
     if (grade === 'good') {
       this.splashFx.explode(10, fx, fy - 2);
@@ -583,8 +583,7 @@ export class FishingScene extends Phaser.Scene {
     this.minigame?.destroy();
     this.minigame = null;
     this.hooked = null;
-    this.holdSpace = false;
-    this.holdMouse = false;
+    this.letGo();
     audio.setTension(0);
     if (success) {
       // Fog never starts mid-fight, so a fog catch is one hooked in the fog.
@@ -682,13 +681,14 @@ export class FishingScene extends Phaser.Scene {
       this.updateSea(dt);
     }
 
-    const left = this.keys.A.isDown || this.keys.LEFT.isDown;
-    const right = this.keys.D.isDown || this.keys.RIGHT.isDown;
+    const left = isHeld(this, 'left'), right = isHeld(this, 'right'), stick = padStick(this, 'L').x;
     if (left || right) this.steerSource = 'keys';
+    // With the pad in hand the mouse steers nothing until it moves again.
+    if (device.now === 'pad') { this.steerSource = 'keys'; this.pointerSteersFor = 0; }
     const pointer = this.input.activePointer;
     const pointerX = pointer.x / RENDER_ZOOM; // screen X in world units (the camera never scrolls sideways)
     const steerInput = () => {
-      let steer = (right ? 1 : 0) - (left ? 1 : 0);
+      let steer = (right ? 1 : 0) - (left ? 1 : 0) || stick;
       if (!steer && this.pointerSteersFor > 0) {
         const dx = pointerX - this.hookX;
         if (Math.abs(dx) > 3) steer = Math.sign(dx) * Math.min(1, Math.abs(dx) / 30);
@@ -728,8 +728,8 @@ export class FishingScene extends Phaser.Scene {
       case 'fighting': {
         const mg = this.minigame!;
         mg.weatherChaos = this.weather.effects.fightChaos;
-        // The needle follows the mouse automatically (no click needed) unless A/D or arrows took over.
-        mg.update(dt, { left, right, pointerX: this.steerSource === 'mouse' ? pointerX : null });
+        // The needle follows the mouse automatically (no click needed) unless the keys or the pad took over.
+        mg.update(dt, { left, right, stick, pointerX: this.steerSource === 'mouse' ? pointerX : null });
         audio.setTension(1 - mg.tension / mg.tensionMax + (mg.inZone ? 0 : 0.25));
         if (mg.inZone) audio.ratchet(0.3);
         this.hookY = Phaser.Math.Linear(this.hookedFromY, OCEAN.surfaceY + 6, mg.progress);
@@ -842,6 +842,8 @@ export class FishingScene extends Phaser.Scene {
       if (mg.phase === 'tired') this.shockwave(f.sprite.x, f.sprite.y, 0x5ee8a6, 50, 700);
     }
     if (mg.phase === 'dive') {
+      this.growlCue -= dt;
+      if (this.growlCue <= 0) { this.growlCue = LEGENDARY.growlEvery; rumble('growl'); }
       const on = Math.sin(this.elapsed * 16) > 0;
       f.sprite.setTint(on ? 0xff4a3a : 0xffb03a);
       f.sprite.angle += 18 * Math.sign(Math.sin(this.elapsed * 3)); // nose-down thrash
@@ -865,8 +867,7 @@ export class FishingScene extends Phaser.Scene {
     if (this.mode === 'over') return;
     if (this.minigame) { this.minigame.destroy(); this.minigame = null; }
     this.mode = 'over';
-    this.holdSpace = false;
-    this.holdMouse = false;
+    this.letGo();
     audio.stopLoops();
     this.updateHud();
     const slots = GameState.slotsOf(state.caught);

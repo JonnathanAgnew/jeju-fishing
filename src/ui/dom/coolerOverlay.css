@@ -154,3 +154,17 @@
   .cooler-ui .cl-value__sub { font-size: 0.74em; }
   .cooler-ui .cl-toggle .g-switch { padding-top: 0.2em; padding-bottom: 0.2em; }
 }
+
+/* Both versions are centered, so the longer one never shoves the other aside. */
+.cooler-ui .cl-note .swap > *, .cooler-ui .cl-auto__swap > * { justify-self: center; }
+
+/* ---------- The gamepad's hand ---------- */
+.cooler-ui .cl-hand { position: absolute; z-index: 2; visibility: hidden; pointer-events: none; }
+.pad-mode .cooler-ui .cl-hand { visibility: inherit; }
+/* Its fingertip is on the exact point. Closed, it holds the fish by a corner, so the fish still shows. */
+.cooler-ui .cl-hand canvas {
+  position: absolute; width: calc(42px * var(--k, 1)); height: calc(48px * var(--k, 1)); left: calc(-12px * var(--k, 1)); top: calc(-3px * var(--k, 1));
+  image-rendering: pixelated; filter: drop-shadow(0 calc(3px * var(--k, 1)) 0 rgba(20, 10, 4, 0.35));
+}
+.cooler-ui .cl-hand canvas:last-child { left: calc(-6px * var(--k, 1)); top: calc(-9px * var(--k, 1)); }
+.cooler-ui .cl-hand:not(.is-holding) canvas:last-child, .cooler-ui .cl-hand.is-holding canvas:first-child { display: none; }

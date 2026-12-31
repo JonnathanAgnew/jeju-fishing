@@ -5,7 +5,7 @@
 //   right   DOM Nautical Sea-Glass summary (src/ui/dom/coolerOverlay.ts): Est. Night Value, ice tiles
 //           + Fresh-Packed status, Auto-Pack, Auto-Pack on arrival (Boat Lv.3+), Head to Beach Grill
 //
-// Drag a fish onto the ice; R or right-click while dragging rotates it 90°. v0.5: fish still on the
+// Drag a fish onto the ice, or carry it there with the gamepad's hand; R or right-click while dragging rotates it 90°. v0.5: fish still on the
 // deck tray rotate too (R while hovering, right-click, or the little ↻ badge on each tray fish), and
 // keep that orientation when you drag them onto the ice. A green outline shows a
 // valid snap, red a blocked one (dropping there gives a gentle shake and the fish goes back). Drop a
@@ -26,7 +26,9 @@ import { currentBoatLook, hullColorOf, hullSideOf } from '../ui/boatArt';
 import { BowlCat, offer, REFUSAL } from '../ui/cat/bowlCat';
 import { light, uiFont } from '../ui/screens/shine';
 import { asHud } from '../ui/hud';
-import { goTo, money, onKey, text } from '../ui/widgets';
+import { device, isHeld, onAction, padStick, setSteps, sheetOpen } from '../ui/actions';
+import { onPrompts, promptWord } from '../ui/dom/prompts';
+import { goTo, money, text } from '../ui/widgets';
 
 const DECK_3D = backdropModule<DeckState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DeckSet));
 
@@ -97,6 +99,10 @@ export class CoolerSelectScene extends Phaser.Scene {
   private bowl!: BowlCat;
   private hovered: Piece | null = null; // piece under the pointer (R rotates it)
 
+  /** Where the gamepad's hand is (world). It follows the mouse too, so changing devices never makes it jump. */
+  private hand = { x: 0, y: 0 };
+  private glide = 0; // s the D-pad has been held
+
   constructor() { super('CoolerSelect'); }
 
   create(): void {
@@ -133,12 +139,15 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.bowl = new BowlCat(this, this.shell.y + this.shell.h + 2);
 
     this.trayLabel = uiFont(text(this, TRAY.x + 4, 8, '', { color: 0xfff0da, bold: true }));
-    const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, 'Drag fish onto the ice, or a Tier 1 into the cat’s bowl  ·  R or ↻ rotates  ·  drop on the deck to unpack',
-      { color: GLASS.inkSoft, origin: [0.5, 0.5], scale: 0.82 });
+    const mouseHint = 'Drag fish onto the ice, or a Tier 1 into the cat’s bowl  ·  R or ↻ rotates  ·  drop on the deck to unpack';
+    const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, mouseHint, { color: GLASS.inkSoft, origin: [0.5, 0.5], scale: 0.82 });
     uiFont(hint).setX(Math.round((TRAY.x + AREA.x + AREA.w) / 2));
     const hw = Math.ceil(hint.width) + 14;
     asHud(this.add.graphics().fillStyle(GLASS.night, 0.62).fillRoundedRect(hint.x - hw / 2, hint.y - 6, hw, 12, 6).setDepth(4));
     hint.setDepth(5);
+    const button = (id: 'grab' | 'rotate' | 'putBack') => promptWord(`cooler.pack/${id}`);
+    onPrompts(this, () => hint.setText(device.now === 'pad'
+      ? `${button('grab')} picks up and places  ·  ${button('rotate')} rotates  ·  ${button('putBack')} puts back  ·  the cat takes Tier 1 fish` : mouseHint));
 
     // Pieces: today's catch, best first.
     const caught = [...state.caught].sort((a, b) => b.tier - a.tier || a.species.localeCompare(b.species) || a.id - b.id);
@@ -165,6 +174,9 @@ export class CoolerSelectScene extends Phaser.Scene {
 
     this.bindInput();
     this.refresh();
+    const first = this.pieces.find((p) => p.c.x === TRAY_IN.x && p.c.y === TRAY_IN.y);
+    this.hand = { x: TRAY_IN.x + (first ? cellsSize(first.cells).w * first.size : 40) / 2, y: TRAY_IN.y + (first?.size ?? 40) / 2 };
+    this.glide = 0;
     if (state.boatLevel >= 3 && state.autoPackOnArrival && this.pieces.length) this.time.delayedCall(420, () => this.runAutoPack());
   }
 
@@ -580,13 +592,10 @@ export class CoolerSelectScene extends Phaser.Scene {
         return;
       }
       if (!ptr.leftButtonDown() || this.drag) return;
-      const badge = this.rotBtnAt(ptr.worldX, ptr.worldY);
-      if (badge) { this.rotateTray(badge); return; }
-      const p = this.pieceAt(ptr.worldX, ptr.worldY);
-      if (p) this.startDrag(p, ptr.worldX, ptr.worldY);
-      else if (this.bowl.onCat(ptr.worldX, ptr.worldY)) this.bowl.pet();
+      this.press(ptr.worldX, ptr.worldY);
     });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (ptr: Phaser.Input.Pointer) => {
+      this.hand = { x: ptr.worldX, y: ptr.worldY };
       if (this.drag) this.moveDrag(ptr.worldX, ptr.worldY);
       else this.hover(ptr.worldX, ptr.worldY);
     });
@@ -597,13 +606,78 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.input.on(Phaser.Input.Events.POINTER_UP_OUTSIDE, up);
     this.input.on(Phaser.Input.Events.GAME_OUT, () => this.tip.setVisible(false));
 
-    onKey(this, (e) => {
-      if (e.code === 'KeyR' && this.drag) this.rotateDrag();
-      else if (e.code === 'KeyR' && this.hovered && !this.busy) {
-        if (this.hovered.at) this.rotateInPlace(this.hovered);
-        else this.rotateTray(this.hovered);
-      } else if (e.code === 'Escape' && this.drag) this.cancelDrag();
+    setSteps(this, () => (this.input.enabled ? 'cooler.pack' : null));
+    onAction(this, (e) => {
+      if (!e.down) return;
+      switch (e.id) {
+        case 'rotate':
+          if (this.drag) this.rotateDrag();
+          else if (this.hovered && !this.busy) {
+            if (this.hovered.at) this.rotateInPlace(this.hovered);
+            else this.rotateTray(this.hovered);
+          }
+          break;
+        case 'putBack': this.cancelDrag(); break;
+        case 'grab': this.grab(); break;
+        case 'autoPack': this.cancelDrag(); this.runAutoPack(); break;
+        case 'leave': this.leave(); break;
+        case 'up': this.nudge(0, -1); break;
+        case 'down': this.nudge(0, 1); break;
+        case 'left': this.nudge(-1, 0); break;
+        case 'right': this.nudge(1, 0); break;
+      }
     });
+  }
+
+  /** The left button went down here with nothing in hand. */
+  private press(wx: number, wy: number): void {
+    const badge = this.rotBtnAt(wx, wy);
+    if (badge) { this.rotateTray(badge); return; }
+    const p = this.pieceAt(wx, wy);
+    if (p) this.startDrag(p, wx, wy);
+    else if (this.bowl.onCat(wx, wy)) this.bowl.pet();
+  }
+
+  // ---------------------------------------------------------------- the gamepad's hand
+
+  /** Pick up what's under the hand, let go of what's in it, or press the button it points at. */
+  private grab(): void {
+    if (this.busy) return;
+    const { x, y } = this.hand;
+    if (this.drag) { this.drop(); return; }
+    if (this.ui.pressHand()) return;
+    // A fish's badge is for the mouse: the hand has a button for that.
+    const p = this.pieceAt(x, y) ?? (this.bowl.onCat(x, y) ? null : this.pieceNear(x, y));
+    if (!p) { this.press(x, y); return; }
+    const w = cellsSize(p.cells).w * p.size, h = cellsSize(p.cells).h * p.size;
+    this.startDrag(p, Phaser.Math.Clamp(x, p.c.x + 1, p.c.x + w - 1), Phaser.Math.Clamp(y, p.c.y + 1, p.c.y + h - 1));
+  }
+
+  /** The fish closest to a point that just misses them all. */
+  private pieceNear(x: number, y: number): Piece | null {
+    const { reach } = COOLER_TUNING.hand;
+    for (let r = 2; r <= reach; r++) for (let i = 0; i < 8; i++) {
+      const p = this.pieceAt(x + Math.cos((i * Math.PI) / 4) * r, y + Math.sin((i * Math.PI) / 4) * r);
+      if (p) return p;
+    }
+    return null;
+  }
+
+  private nudge(dx: number, dy: number): void { this.glide = 0; this.moveHand(dx * this.cs, dy * this.cs); }
+
+  private moveHand(dx: number, dy: number): void {
+    const x = this.hand.x = Phaser.Math.Clamp(this.hand.x + dx, 3, GAME_WIDTH - 3), y = this.hand.y = Phaser.Math.Clamp(this.hand.y + dy, 3, GAME_HEIGHT - 3);
+    if (this.drag) this.moveDrag(x, y); else this.hover(x, y);
+  }
+
+  private updateHand(dt: number): void {
+    if (device.now !== 'pad' || !this.input.enabled || sheetOpen()) return;
+    const T = COOLER_TUNING.hand, s = padStick(this, 'L'), push = Math.hypot(s.x, s.y);
+    const hx = Number(isHeld(this, 'right')) - Number(isHeld(this, 'left')), hy = Number(isHeld(this, 'down')) - Number(isHeld(this, 'up'));
+    this.glide = hx || hy ? this.glide + dt : 0;
+    const v = push ? T.speed * push ** (T.curve - 1) : 0, d = this.glide > T.padHold ? T.padSpeed / Math.hypot(hx, hy) : 0;
+    this.moveHand((s.x * v + hx * d) * dt, (s.y * v + hy * d) * dt);
+    if (this.ui.moveHand(this.hand.x, this.hand.y, !!this.drag)) this.tip.setVisible(false);
   }
 
   private pieceAt(wx: number, wy: number): Piece | null {
@@ -627,12 +701,13 @@ export class CoolerSelectScene extends Phaser.Scene {
     if (!p) { this.tip.setVisible(false); return; }
     const sp = speciesById(p.f.species);
     const tiles = p.base.length;
-    this.tipText.setText(badge ? 'Rotate 90°  ·  R or right-click works too'
-      : `${sp.name}  ·  ${money(p.value)}  ·  ${tiles} tile${tiles > 1 ? 's' : ''}${p.craving ? '  ·  2× Craving' : ''}  ·  R rotates`);
+    const pad = device.now === 'pad', turn = promptWord('cooler.pack/rotate');
+    this.tipText.setText(badge && !pad ? 'Rotate 90°  ·  R or right-click works too'
+      : `${sp.name}  ·  ${money(p.value)}  ·  ${tiles} tile${tiles > 1 ? 's' : ''}${p.craving ? '  ·  2× Craving' : ''}  ·  ${turn} rotates`);
     this.tipText.setTint(p.craving ? GLASS.amber : GLASS.ink);
     const w = Math.ceil(this.tipText.width) + 12, h = 14;
     this.tipBg.clear().fillStyle(GLASS.night, 0.88).fillRoundedRect(0, 0, w, h, 7).lineStyle(0.5, 0xa6eef0, 0.45).strokeRoundedRect(0, 0, w, h, 7);
-    this.tip.setPosition(Math.round(Phaser.Math.Clamp(wx + 8, 2, 336 - w)), Math.round(Phaser.Math.Clamp(wy + 10, 2, GAME_HEIGHT - h - 2))).setVisible(true);
+    this.tip.setPosition(Math.round(Phaser.Math.Clamp(wx + (pad ? 17 : 8), 2, 336 - w)), Math.round(Phaser.Math.Clamp(wy + (pad ? 24 : 10), 2, GAME_HEIGHT - h - 2))).setVisible(true);
   }
 
   private startDrag(p: Piece, wx: number, wy: number): void {
@@ -906,6 +981,7 @@ export class CoolerSelectScene extends Phaser.Scene {
       const a = Math.sin(sp.t);
       sp.img.setAlpha(a > 0.55 ? (a - 0.55) / 0.45 : 0);
     }
+    this.updateHand(dt);
     this.glowT += dt;
     this.bowl.update(dt, this.drag && { f: this.drag.p.f, x: this.drag.wx, y: this.drag.wy });
     const pulse = 0.6 + 0.4 * Math.sin(this.glowT * 3.2);

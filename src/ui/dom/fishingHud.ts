@@ -25,8 +25,12 @@ import { festivalNews } from '../../systems/Festivals';
 import { forecast, trendingLine } from '../../systems/Gazette';
 import { portraitCanvas } from '../regulars/regularArt';
 import { gazetteCard } from './gazette';
+import { padTag, prompt, swap } from './prompts';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './fishingHud.css';
+
+/** What the bottom of the screen explains, or '' for nothing. */
+export type FishingHint = 'ready' | 'full' | 'sinking' | 'reeling' | '';
 
 export interface FishingHudFrame {
   /** Seconds left on the clock, or null on a day that has none. */
@@ -40,12 +44,21 @@ export interface FishingHudFrame {
   depthM: number | null;
   /** Hook position down the five bands, 0..1, or null when the hook is up. */
   depthFrac: number | null;
-  hint: string;
+  hint: FishingHint;
   endEnabled: boolean;
   endVisible: boolean;
   /** Weather on its way or under way, or null on a clear sky. */
   weather: { name: string; color: number; label: string } | null;
 }
+
+/** A button inside a sentence that only shows with the pad in hand. */
+const padKey = (p: Parameters<typeof prompt>[0]) => prompt(p, { key: '', read: true });
+const HINTS: Record<Exclude<FishingHint, ''>, () => (Node | string)[]> = {
+  full: () => ['The boat is full. Head in whenever you like.'],
+  ready: () => [swap(['Hold Space or the mouse to drop the hook'], ['Hold ', padKey('fishing.sea/drop'), ' to drop the hook'])],
+  sinking: () => [swap(['Steer with A/D or the mouse. Let go to reel up.'], ['Steer with ', padKey('fishing.sea/stick'), '. Let go to reel up.'])],
+  reeling: () => ['Reeling up. Steer into a fish to snag it, or hold to drop again.'],
+};
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 
@@ -57,7 +70,7 @@ export class FishingHud {
     clock: HTMLElement; dayPill: HTMLElement; cooler: HTMLElement; coolerPill: HTMLElement;
     weather: HTMLElement; weatherDot: HTMLElement; weatherName: HTMLElement; weatherTime: HTMLElement;
     tag: HTMLElement; tagName: HTMLElement; tagDepth: HTMLElement; tagCrave: HTMLElement;
-    finder: HTMLElement; marker: HTMLElement; hint: HTMLElement; end: HTMLButtonElement;
+    finder: HTMLElement; marker: HTMLElement; hint: HTMLElement; end: HTMLButtonElement; endLabel: HTMLElement;
   };
   private toastHost: HTMLElement;
   private briefing: HTMLElement | null = null;
@@ -115,7 +128,8 @@ export class FishingHud {
     const finder = h('div', { class: 'fh-finder', role: 'img', 'aria-label': 'Hook depth' }, h('div', { class: 'fh-finder__tube' }, ...bands, marker));
 
     const hint = h('div', { class: 'glass glass-pill fh-hint' });
-    const end = glassButton('End day early', onEndDay, { variant: 'glass', class: 'fh-end' });
+    const endLabel = h('span', { class: 'fh-end__label' }, 'End day early');
+    const end = glassButton([endLabel, padTag('fishing.sea/endDay')], onEndDay, { variant: 'glass', class: 'fh-end' });
 
     this.layer.append(
       h('div', { class: 'fh-top' },
@@ -125,7 +139,7 @@ export class FishingHud {
       h('div', { class: 'fh-mid' }, tag, finder),
       h('div', { class: 'fh-bottom' }, h('div', { class: 'fh-hint-slot' }, hint), end),
       this.toastHost);
-    this.els = { clock, dayPill, cooler, coolerPill, weather, weatherDot, weatherName, weatherTime, tag, tagName, tagDepth, tagCrave, finder, marker, hint, end };
+    this.els = { clock, dayPill, cooler, coolerPill, weather, weatherDot, weatherName, weatherTime, tag, tagName, tagDepth, tagCrave, finder, marker, hint, end, endLabel };
   }
 
   /** Set a value only when it changed. */
@@ -139,7 +153,7 @@ export class FishingHud {
     const e = this.els;
     this.diff('open', String(f.timeLeft === null), () => {
       e.dayPill.classList.toggle('is-open', f.timeLeft === null);
-      e.end.textContent = f.timeLeft === null ? 'End day' : 'End day early';
+      e.endLabel.textContent = f.timeLeft === null ? 'End day' : 'End day early';
     });
     const t = Math.max(0, Math.ceil(f.timeLeft ?? Infinity));
     const clock = f.timeLeft === null ? '' : `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
@@ -172,13 +186,13 @@ export class FishingHud {
     });
     this.diff('weatherTime', w?.label ?? '', () => { e.weatherTime.textContent = w?.label ?? ''; });
 
-    this.diff('hint', f.hint, () => { e.hint.textContent = f.hint; e.hint.hidden = !f.hint; });
+    this.diff('hint', f.hint, () => { e.hint.replaceChildren(...(f.hint ? HINTS[f.hint]() : [])); e.hint.hidden = !f.hint; });
     this.diff('endOn', String(f.endEnabled), () => { e.end.disabled = !f.endEnabled; });
     this.diff('endVis', String(f.endVisible), () => { e.end.hidden = !f.endVisible; });
   }
 
   // ---------- briefing ----------
-  /** The morning card: the Gazette, or How to Fish on Day 1. Its button (or Space, handled by the scene) heads out. */
+  /** The morning card: the Gazette, or How to Fish on Day 1. Its button (or the key, handled by the scene) heads out. */
   showBriefing(paper: GazetteState | null, rumor: { id: RegularId; text: string } | null, onGo: () => void): void {
     if (!paper) { this.showTutorial(onGo); return; }
     const rows = state.cravings.map((tier) => h('li', { class: 'fh-brief__crave' },
@@ -202,14 +216,17 @@ export class FishingHud {
   }
 
   /**
-   * v0.5 Day 1 morning: a How to Fish card in place of the usual briefing. Only its button (or Space,
+   * v0.5 Day 1 morning: a How to Fish card in place of the usual briefing. Only its button (or the key,
    * handled by the scene) heads out, so a stray click can't skip it before it's read.
    */
   private showTutorial(onGo: () => void): void {
     const sea = state.sea;
     const dot = h('span', { class: 'fh-dot' });
     dot.style.setProperty('--dot', hex(sea.color));
-    const key = (k: string) => h('kbd', { class: 'fh-key' }, k);
+    type Shown = Parameters<typeof prompt>[0];
+    const key = (p: Shown, k?: string) => prompt(p, { class: 'fh-key', read: true, key: k });
+    // Whole sentences, so each version breaks its lines by itself.
+    const either = (keys: (Node | string)[], pad: (Node | string)[]) => { const s = swap(keys, pad); s.classList.add('fh-tut__swap'); return s; };
     const step = (n: number, title: string, ...body: (string | HTMLElement)[]) => h('li', { class: 'fh-tut__step' },
       h('span', { class: 'fh-tut__num', 'aria-hidden': 'true' }, String(n)),
       h('div', { class: 'fh-tut__text' }, h('b', {}, title), h('p', {}, ...body)));
@@ -218,8 +235,12 @@ export class FishingHud {
       h('span', { class: 'fh-tut__eyebrow' }, dot, `Day 1 morning \u00b7 ${sea.name}`),
       h('h2', {}, 'How to Fish'),
       h('ol', { class: 'fh-tut__steps' },
-        step(1, 'Drop the Line', 'Hold ', key('Space'), ' or ', key('Left Click'), ' to sink your hook deeper. Bigger, rarer fish live deeper.'),
-        step(2, 'Hook a Fish', 'Steer with ', key('Mouse'), ' or ', key('A / D'), ', then release to reel up and snag a fish.'),
+        step(1, 'Drop the Line', either(
+          ['Hold ', key('fishing.sea/drop'), ' or ', key('fishing.sea/drop', 'Left Click'), ' to sink your hook deeper. Bigger, rarer fish live deeper.'],
+          ['Hold ', padKey('fishing.sea/drop'), ' to sink your hook deeper. Bigger, rarer fish live deeper.'])),
+        step(2, 'Hook a Fish', either(
+          ['Steer with ', key('fishing.sea/stick', 'Mouse'), ' or ', key('fishing.sea/left', 'A / D'), ', then release to reel up and snag a fish.'],
+          ['Steer with ', padKey('fishing.sea/stick'), ', then release to reel up and snag a fish.'])),
         step(3, 'Reel & Tug', 'Keep the marker inside the green bar to pull the fish up. Pop glowing ', h('b', { class: 'fh-tut__bubble' }, 'Tug Bubbles'),
           ' as the ring tightens for huge ', h('b', { class: 'fh-tut__mult' }, '2\u00d7'), ', ', h('b', { class: 'fh-tut__mult' }, '2.5\u00d7'), ' and ', h('b', { class: 'fh-tut__mult' }, '3\u00d7'), ' pull boosts!')),
       go,
@@ -271,8 +292,8 @@ export class FishingHud {
     this.day1?.remove();
     // v0.4: one hint pill at a time. The Day 1 controls card takes the hint pill's place while it shows.
     this.day1 = h('div', { class: 'glass fh-day1' },
-      h('span', {}, h('b', {}, 'Hold Space'), ' or click to drop'),
-      h('span', {}, h('b', {}, 'Mouse'), ' or ', h('b', {}, 'A/D'), ' to steer'),
+      h('span', {}, swap([h('b', {}, 'Hold Space'), ' or click to drop'], [h('b', {}, 'Hold'), padKey('fishing.sea/drop'), 'to drop'])),
+      h('span', {}, swap([h('b', {}, 'Mouse'), ' or ', h('b', {}, 'A/D'), ' to steer'], [padKey('fishing.sea/stick'), 'to steer'])),
       h('span', {}, h('b', {}, 'Let go'), ' to reel and snag'));
     this.layer.querySelector('.fh-hint-slot')?.append(this.day1);
     this.els.hint.classList.add('is-covered');

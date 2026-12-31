@@ -11,6 +11,9 @@
 .night-ui h2 { font-weight: 600; font-size: 1.1em; }
 .night-ui p { margin: 0; }
 
+.night-ui .nt-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
+.night-ui .nt-card:not(.is-long) .nt-top .prompt { visibility: hidden; }
+
 .night-ui .nt-receipt {
   position: absolute; left: var(--edge); top: var(--edge); bottom: var(--edge); width: calc(346px * var(--k, 1));
   display: flex; flex-direction: column; gap: 0.5em;
