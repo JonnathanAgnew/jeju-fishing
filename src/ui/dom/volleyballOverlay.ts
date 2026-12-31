@@ -122,7 +122,7 @@ export class VolleyballOverlay {
     const hit = touch ? ['Tap'] : [keyCap('volley.play/hit'), ' or click'];
     return h('dl', { class: 'vb-how' },
       h('dt', {}, 'Move'), h('dd', {}, howTo([...move, ' to get into the shadow'], [padCap('volley.play/stick'), 'to get into the shadow'])),
-      h('dt', {}, 'Hit'), h('dd', {}, howTo([...hit, ' as the ring closes'], [padCap('volley.play/hit'), 'as the ring closes'])),
+      h('dt', {}, 'Hit'), h('dd', {}, howTo([...hit, ' as the ring closes'], ['Press', padCap('volley.play/hit'), 'as the ring closes'])),
       h('dt', {}, 'Aim'), h('dd', {}, 'Hold toward the near or far court as you hit'));
   }
 

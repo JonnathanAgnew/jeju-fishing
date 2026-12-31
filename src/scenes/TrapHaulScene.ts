@@ -296,7 +296,7 @@ export class TrapHaulScene extends Phaser.Scene {
     this.paintBits(dt);
   }
 
-  private hint(): void { this.ui.message(HINT, 'hint', ['Hold', padCap('pots.haul/crank'), 'to crank. Ease off when the rope turns red.']); }
+  private hint(): void { this.ui.message(HINT, 'hint', ['Hold', padCap('pots.haul/crank'), 'to crank. Ease off when it turns red.']); }
 
   /** The trolley rolls out over the next pot and its hook drops to the bridle. */
   private runHooking(): void {

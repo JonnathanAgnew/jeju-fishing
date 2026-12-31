@@ -56,6 +56,8 @@
 .detector-ui .md-word[data-tone='red'] { color: #ff9c86; }
 
 .detector-ui .md-leave { position: absolute; top: calc(10px * var(--k, 1)); right: var(--edge); font-size: 0.8em; padding: 0.45em 1.05em; }
+/* Under the button: the control box fills the space beside it at the largest UI Scale. */
+.detector-ui .md-leave .pad-badge { top: calc(100% + 18px * var(--k, 1)); right: 0; }
 
 /* ---------- Dig ---------- */
 .detector-ui .md-dig { flex: none; padding: 0.55em 1.2em; gap: 0.55em; }

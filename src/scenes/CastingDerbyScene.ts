@@ -128,7 +128,7 @@ export class CastingDerbyScene extends Phaser.Scene {
       this.showStandings();
     }
     if (mode === 'best3') this.toReady('Hold Space or the mouse, then let go', ['Hold', padCap('derby.cast/cast'), 'then let go']);
-    else this.toReady('Point at a ring, hold and let go', ['Pick a ring', padCap('derby.cast/ringPrev'), padCap('derby.cast/ringNext'), 'then hold', padCap('derby.cast/cast')]);
+    else this.toReady('Point at a ring, hold and let go', ['Ring', padCap('derby.cast/ringPrev'), padCap('derby.cast/ringNext'), 'Hold', padCap('derby.cast/cast')]);
   }
 
   /** A fresh round in place (playing again never restarts the scene). */

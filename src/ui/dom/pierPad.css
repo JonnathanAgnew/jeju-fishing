@@ -1,4 +1,7 @@
 /* Shared by the pier side games: hints with a gamepad wording, button marks beside corner buttons, and the card that asks before leaving. */
+/* Grid, not inline-grid, and slimmer glyphs, so the line they fill stays as tall as plain words. */
+.pier-say, .how-swap { display: grid; }
+.pier-say .pad-glyph, .how-swap .pad-glyph { margin-block: calc(-9px * var(--k, 1)); }
 .pier-say > * { justify-self: center; }
 .how-swap { align-items: start; }
 .has-badge { position: relative; }
