@@ -2,6 +2,10 @@
 // The game world is laid out in 480x270 units. It renders on a 960x540 canvas: every scene's main
 // camera is zoomed RENDER_ZOOM (2x, integer) from the top-left, so pixel art stays crisp and text,
 // drawn as hi-res vector type, stays sharp at every UI Scale. See src/main.ts.
+import { version } from '../../package.json';
+
+/** The badge on the title screen. */
+export const VERSION_BADGE = `v${version}`;
 export const GAME_WIDTH = 480;
 export const GAME_HEIGHT = 270;
 export const RENDER_ZOOM = 2;

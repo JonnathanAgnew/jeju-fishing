@@ -6,7 +6,12 @@ import { beginRun, continueTo } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
 import { openOldBox, withOldBox } from '../ui/oldBox';
 import { sailedHome } from '../systems/GoldenRetirement';
-import { goTo, money, onKey } from '../ui/widgets';
+import { goTo, money } from '../ui/widgets';
+import { onAction, openSheet, setSteps } from '../ui/actions';
+import { openControlsGuide } from '../ui/dom/controlsGuide';
+import { padRows } from '../ui/dom/padRows';
+import { prompt } from '../ui/dom/prompts';
+import { VERSION_BADGE } from '../config/gameConfig';
 import { boatLookOf } from '../ui/boatArt';
 import { createFloridaLake } from '../ui/lake/lakeArt';
 import { graphicsRow } from '../ui/dom/graphicsRow';
@@ -96,15 +101,18 @@ export class TitleScene extends Phaser.Scene {
       h('div', { class: 'glass glass-pill tagline' }, 'Catch it at dawn. Grill it by moonlight.')));
 
     // Top right: settings gear (popover) and the version pill.
-    const settings = this.buildSettings();
+    const settings = this.buildSettings(() => openControlsGuide(layer, 'fishing.sea'));
+    let giveBack: (() => void) | null = null;
     const gear = glassButton(h('span', { 'aria-hidden': 'true' }, gearIcon()), () => toggleSettings(), { variant: 'icon', class: 'gear', ariaLabel: 'Settings' });
     gear.setAttribute('aria-haspopup', 'dialog');
     gear.setAttribute('aria-expanded', 'false');
     const toggleSettings = (open = settings.hidden) => {
       settings.hidden = !open;
       gear.setAttribute('aria-expanded', String(open));
+      if (open) giveBack ??= openSheet({ step: 'title.menu', el: settings, scene: this, on: (e) => { if (e.down && e.id === 'back') toggleSettings(false); } });
+      else { giveBack?.(); giveBack = null; }
     };
-    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, 'v0.8 Alpha')), settings);
+    layer.append(h('div', { class: 'corner' }, gear, h('div', { class: 'glass glass-pill version' }, VERSION_BADGE)), settings);
     // Click anywhere else closes the popover.
     const outside = (e: PointerEvent) => {
       if (this.sys.isActive() && !settings.hidden && !settings.contains(e.target as Node) && !gear.contains(e.target as Node)) toggleSettings(false);
@@ -130,17 +138,15 @@ export class TitleScene extends Phaser.Scene {
     // Bottom: controls hint (key names in gold) and the credit.
     layer.append(h('div', { class: 'foot' },
       h('div', { class: 'glass glass-pill hint' },
-        'Hold ', h('b', {}, 'Space'), ' or ', h('b', {}, 'click'), ' to drop · Release to reel · ', h('b', {}, 'A/D'), ' steers'),
+        'Hold ', prompt('fishing.sea/drop', { read: true }), ' to drop · Release to reel · ', prompt('fishing.sea/left', { key: 'A/D', read: true }), ' steers'),
       h('div', { class: 'glass glass-pill credit' }, h('span', { class: 'spark', 'aria-hidden': 'true' }, '✦'), 'Vibe Coded by Jay Jay')));
 
-    onKey(this, (e) => {
-      if (e.code === 'Escape') toggleSettings(false);
-      else if ((e.code === 'Enter' || e.code === 'NumpadEnter') && hasSave && !(document.activeElement instanceof HTMLButtonElement)) this.continueGame();
-    });
+    setSteps(this, () => 'title.menu');
+    onAction(this, (e) => { if (e.down && e.id === 'continue' && hasSave && !(document.activeElement instanceof HTMLButtonElement)) this.continueGame(); });
   }
 
-  /** Sound / Music / UI Scale, right from the title. */
-  private buildSettings(): HTMLElement {
+  /** The device's settings, right from the title. */
+  private buildSettings(controls: () => void): HTMLElement {
     const scaleBtn = h('button', { type: 'button', class: 'g-cycle', 'aria-label': 'UI scale' }, uiScaleLabel());
     scaleBtn.addEventListener('click', (e) => {
       if (e.detail > 0) scaleBtn.blur();
@@ -153,7 +159,10 @@ export class TitleScene extends Phaser.Scene {
       glassSwitch('Music', () => !audio.musicMuted, (on) => audio.setMusicMuted(!on)),
       h('div', { class: 'g-divider' }),
       h('div', { class: 'g-row' }, h('span', { class: 'g-row__label' }, 'UI scale'), scaleBtn),
-      graphicsRow());
+      graphicsRow(),
+      h('div', { class: 'g-divider' }),
+      ...padRows(),
+      glassButton('Controls', controls));
     panel.hidden = true;
     return panel;
   }

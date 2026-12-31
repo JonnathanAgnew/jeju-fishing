@@ -1,0 +1,14 @@
+/* Both versions share one grid cell, so the wider one always sets the width. */
+.swap { display: inline-grid; align-items: center; vertical-align: middle; }
+.swap > * { grid-area: 1 / 1; white-space: pre-wrap; }
+.swap__pad { visibility: hidden; display: inline-flex; align-items: center; gap: 0.25em; }
+.prompt > * { justify-self: center; }
+.pad-mode .swap__pad { visibility: inherit; }
+.pad-mode .swap__keys { visibility: hidden; }
+.swap__hold { font-size: 0.8em; opacity: 0.8; }
+/* Two screen px per art pixel at 1280x720, and three real ones on a 1080p handheld at 150%. The margins keep it from making its line taller. */
+.pad-glyph { width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); margin-block: calc(-6px * var(--k, 1)); image-rendering: pixelated; flex: none; }
+
+/* The ring shows whenever the pad is in hand, however the control got its focus. */
+.pad-mode #ui-root :focus { outline: 3px solid #ffd45e; outline-offset: 3px; box-shadow: 0 0 0 3px rgba(20, 12, 24, 0.75); }
+.pad-mode #ui-root [role="dialog"]:focus, .pad-mode #ui-root .ui-layer:focus { outline: none; box-shadow: none; }

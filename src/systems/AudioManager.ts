@@ -40,12 +40,18 @@ class AudioManager {
 
   /** Browsers only allow audio after a gesture: start the context on the first click or key. */
   init(): void {
-    const unlock = () => {
-      this.ensure();
-      if (this.ctx?.state === 'suspended') void this.ctx.resume();
-    };
+    const unlock = () => { void this.unlock(); };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
+  }
+
+  /** Start the sound if the browser lets us now. False when it wants a tap or a key first, true when there is nothing to start. */
+  async unlock(): Promise<boolean> {
+    const ctx = this.ensure();
+    if (ctx?.state !== 'suspended') return true;
+    // A refused resume() may never settle, so it gets a moment and no more.
+    await Promise.race([ctx.resume().catch(() => undefined), new Promise((r) => { setTimeout(r, 400); })]);
+    return (ctx.state as AudioContextState) === 'running';
   }
 
   private ensure(): AudioContext | null {

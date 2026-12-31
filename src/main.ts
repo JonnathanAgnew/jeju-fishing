@@ -28,6 +28,7 @@ import { SaveSystem } from './state/SaveSystem';
 import { audio } from './systems/AudioManager';
 import { initUiOverlay } from './ui/dom/UiOverlay';
 import { initPhotoMode } from './ui/photo/photoMode';
+import { initGamepad } from './ui/gamepad';
 
 // Every scene's main camera shows the 480x270 world at RENDER_ZOOM (2x) from the top-left corner on a
 // 960x540 canvas. Origin (0,0) keeps scrollFactor-0 HUD objects and input in world units.
@@ -60,6 +61,7 @@ const game = new Phaser.Game({
 
 initUiOverlay(game);
 initPhotoMode(game);
+initGamepad(game);
 
 // Debug handles for the browser console (e.g. __state.money = 9999).
 Object.assign(window, { __game: game, __state: state, __audio: audio });

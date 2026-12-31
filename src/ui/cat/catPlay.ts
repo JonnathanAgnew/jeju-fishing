@@ -8,6 +8,7 @@ import { catLookOf, collarOn, feedFish, feedTreat, isFull, petCat, playedWithCat
 import { aimDot, CatChase, type CatAct, type PlayTally, type Strip } from '../../systems/CatChase';
 import { countPet } from '../../systems/Trophies';
 import { uiRoot } from '../dom/UiOverlay';
+import { padStick } from '../actions';
 import type { Pen } from '../shop/catStyle';
 import { type Heart, paintPlay } from './catActs';
 
@@ -36,6 +37,8 @@ const HEART_SEC = 1.4;
 let tally: PlayTally & { day: number } = { day: 0, pounces: 0, rolls: 0 };
 /** Seconds between purrs, so quick petting doesn't stack them. */
 const PURR_GAP = 1.1;
+/** World px per second at full stick. */
+const PAD_DOT_SPEED = 170;
 const CARDS = '.glass, .ui-interactive, button, [role="dialog"]';
 /** Whether a card or a button covers a point of the game's 480x270 screen. */
 function cardAt(x: number, y: number, canvas: DOMRect): boolean {
@@ -100,6 +103,7 @@ export class CatPlay {
   roll(): boolean { return state.catCare.yarn && this.chase.rollYarn(); }
   /** A press on him. Letting go anywhere ends it. */
   press(): void { this.chase.press(); }
+  letGo(): void { this.chase.release(); }
 
   /** His hit box, in this spot's coordinates. */
   box(): Rect {
@@ -111,8 +115,18 @@ export class CatPlay {
     this.t += dt;
     for (const h of this.hearts) { h.age += dt; if (h.age > 0) h.y -= 11 * dt; }
     this.hearts = this.hearts.filter((h) => h.age < HEART_SEC);
+    if (this.laser) this.padAim(dt);
     if (this.laser) this.chase.setDot(this.aim());
     this.chase.update(dt);
+  }
+
+  /** The right stick walks the spot the mouse would point at. It starts at his feet. */
+  private padAim(dt: number): void {
+    const { x, y } = padStick(this.scene, 'R');
+    if (!x && !y) return;
+    const { toScreen, floor } = this.spot, home = toScreen ? toScreen(this.chase.x, floor) : { x: this.chase.x, y: floor }, at = this.pointer ?? home;
+    // Only sideways counts for the dot, so its height stays on the floor he chases along.
+    this.pointer = { x: Math.max(0, Math.min(GAME_WIDTH, at.x + x * PAD_DOT_SPEED * dt)), y: home.y };
   }
 
   private aim(): number | null {

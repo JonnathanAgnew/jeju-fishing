@@ -280,7 +280,7 @@
   color: var(--glass-text-soft);
   min-width: 0; overflow: hidden; text-overflow: ellipsis;
 }
-.title-ui .hint b { color: var(--accent); font-weight: 700; }
+.title-ui .hint kbd { font: inherit; color: var(--accent); font-weight: 700; }
 .title-ui .credit { grid-column: 3; justify-self: end; font-size: 0.8em; font-weight: 700; }
 .title-ui .credit .spark { color: var(--accent); margin-right: 0.35em; }
 
@@ -338,5 +338,5 @@
 .pause-ui .sheet .pair { display: flex; gap: 0.4em; }
 .pause-ui .sheet .pair .g-btn { padding-inline: 0.3em; white-space: nowrap; }
 .pause-ui .sheet .foot { margin-top: 0.45em; text-align: center; font-size: 0.78em; color: var(--glass-text-soft); }
-.pause-ui .sheet .foot b { color: var(--accent); }
+.pause-ui .sheet .foot kbd { font: inherit; font-weight: 700; color: var(--accent); }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

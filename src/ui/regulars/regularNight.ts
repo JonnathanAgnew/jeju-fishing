@@ -10,6 +10,7 @@ import { trendingTonight } from '../../systems/Gazette';
 import type { Award } from '../../systems/JournalSystem';
 import { arrivalLine, rankAward, rankName, rankOf, wallOf, type Visit } from '../../systems/Regulars';
 import { RegularBubble, WallNews, WallReader, type WallCard } from '../dom/regularsUi';
+import { onAction } from '../actions';
 import { mountSceneUi } from '../dom/UiOverlay';
 import { besideBubble, type Seat } from './bubbleSpot';
 import { keepsakeCanvas, polaroidCanvas, portraitCanvas, regularTexture } from './regularArt';
@@ -74,9 +75,10 @@ export class RegularNight {
     const layer = mountSceneUi(scene, 'ember', 'regulars-ui');
     this.bubble = new RegularBubble(layer);
     this.news = new WallNews(layer, place);
-    this.reader = new WallReader(layer, host);
+    this.reader = new WallReader(scene, layer, host);
     const { x, y, w, h } = WALL_AT[place];
     scene.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', (_: Phaser.Input.Pointer, atX: number, atY: number) => this.read(atX, atY));
+    onAction(scene, (e) => { if (e.id === 'wall' && e.down) this.read(); });
     scene.events.once('shutdown', () => { this.bubble.hide(); this.news.hide(); });
   }
 
@@ -89,15 +91,6 @@ export class RegularNight {
     const items = wallOf(state);
     audio.click();
     this.reader.show(items.map(cardFor), x === undefined || y === undefined ? 0 : wallItemAt(this.place, items, x, y));
-  }
-
-  /** Takes a KeyboardEvent.code. True when the kitchen should ignore it. */
-  key(code: string): boolean {
-    if (!this.reading) { if (code === 'KeyN') this.read(); return code === 'KeyN'; }
-    // The scene's onKey() stops Space, so a focused button is pressed here.
-    if (code === 'Space') (document.activeElement as HTMLElement | null)?.click();
-    else this.reader.key(code);
-    return true;
   }
 
   private say(seat: number, id: RegularId, text: string, ms?: number): void {

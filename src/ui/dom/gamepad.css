@@ -1,0 +1,5 @@
+.sound-line { position: absolute; left: 50%; top: 0.7em; transform: translateX(-50%); z-index: 90; padding: 0.35em 1em; font-size: 0.85em; pointer-events: none; white-space: nowrap; }
+.pad-lost { z-index: 95; display: grid; place-items: center; background: rgba(8, 14, 26, 0.55); pointer-events: auto; }
+.pad-lost__card { padding: 1.1em 1.6em; max-width: 24em; text-align: center; }
+.pad-lost__card h2 { margin: 0 0 0.35em; font-size: 1.25em; }
+.pad-lost__card p { margin: 0; line-height: 1.4; }
