@@ -98,11 +98,12 @@ const LASER = [
   act('laser', 'Laser pointer on or off', { keys: ['KeyV'], pad: ['RS'] }),
   act('laserDot', 'Move the laser dot', { mouse: 'Move the mouse', pad: ['R'] }),
 ];
+const TREAT = act('treat', 'Give him a treat', { mouse: 'Click the jar', pad: ['RS'], hold: true });
 /** The cat beside a station, in the step where a guest is picked. */
 const CAT = [
   act('petCat', 'Pet the cat', { mouse: 'Click him', pad: ['LS'] }),
   act('rubCat', 'Belly rub', { mouse: 'Hold on him', pad: ['LS'], hold: true }),
-  act('treat', 'Give him a treat', { mouse: 'Click the jar', pad: ['RS'], hold: true }),
+  TREAT,
   ...LASER,
 ];
 const GUESTS = [
@@ -193,7 +194,7 @@ const TABLE = {
   },
   'truck.bake': {
     title: 'Batch Bake', scenes: ['FoodTruck'], actions: [
-      act('bake', 'Fold, cut, brush and bake', { keys: ['Space'], mouse: 'Click, or hold to brush', pad: ['A'] }), act('quickBake', 'Quick bake', { mouse: 'Click Quick bake', pad: ['X'] }), PAUSE,
+      act('bake', 'Fold, cut, brush and bake', { keys: ['Space'], mouse: 'Click, or hold to brush', pad: ['A'] }), act('quickBake', 'Quick bake', { mouse: 'Click Quick bake', pad: ['X'] }), PAUSE, CLOSE_UP, TREAT, ...LASER,
     ],
   },
   'truck.window': {
@@ -205,7 +206,8 @@ const TABLE = {
   },
   'truck.smoothie': {
     title: 'Smoothie Station', scenes: ['FoodTruck'], actions: [
-      ...fruits, act('fruit', 'Add or take out', { keys: ['Enter'], mouse: 'Click a fruit', pad: ['A'] }), act('blend', 'Hold to blend', { keys: ['Space'], mouse: 'Hold Blend', pad: ['RT'] }),
+      ...fruits, act('fruitUp', 'Pick a fruit', { keys: ['ArrowUp'], pad: ['Up'], row: 'Pick a fruit' }), act('fruitDown', 'Pick a fruit', { keys: ['ArrowDown'], pad: ['Down'], row: 'Pick a fruit' }),
+      act('fruit', 'Add or take out', { keys: ['Enter'], mouse: 'Click a fruit', pad: ['A'] }), act('blend', 'Hold to blend', { keys: ['Space'], mouse: 'Hold Blend', pad: ['RT'] }),
       act('back', 'Back to the window', { keys: ['Escape', 'KeyP', 'KeyS'], pad: ['B', 'View'] }),
     ],
   },

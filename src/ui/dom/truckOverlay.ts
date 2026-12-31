@@ -14,6 +14,7 @@ import { BakeCard, type BakeCardHandlers } from '../truck/bakeCard';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { platterChips } from './platterChips';
 import type { PlatterChip } from '../festival/festivalNight';
+import { prompt, swap } from './prompts';
 import './truckOverlay.css';
 
 export interface TruckHandlers {
@@ -61,7 +62,6 @@ function keyed() {
   let last = '';
   return (key: string) => { if (key === last) return false; last = key; return true; };
 }
-const kbd = (k: string) => h('kbd', { 'aria-hidden': 'true' }, k);
 
 export class TruckOverlay {
   readonly layer: HTMLElement;
@@ -110,8 +110,10 @@ export class TruckOverlay {
     this.smoothieName = h('span', { class: 'truck-unit' });
     this.smoothiePill = h('div', { class: 'glass glass-pill truck-stat truck-smoothie', title: 'A smoothie goes out with every paid plate', hidden: true },
       this.smoothieIcon, h('span', { class: 'truck-num' }, `+$${SMOOTHIE_STATION.tip.min}-${SMOOTHIE_STATION.tip.max}`), this.smoothieName);
-    this.closeBtn = glassButton('Close up', () => this.on.closeUp(), { class: 'truck-close' });
-    this.setClose = textSlot(this.closeBtn);
+    const words = [h('span'), h('span')], [setKeys, setPad] = words.map(textSlot);
+    this.closeBtn = glassButton(swap([words[0]], [words[1], prompt('truck.window/closeUp', { key: '' })]), () => this.on.closeUp(), { class: 'truck-close' });
+    this.setClose = (s) => { setKeys(s); setPad(s); };
+    this.setClose('Close up');
     this.pauseHost = h('div', { class: 'truck-pause' });
     const top = h('div', { class: 'truck-top' },
       h('div', { class: 'truck-top__group' },
@@ -136,25 +138,25 @@ export class TruckOverlay {
     }
 
     // ---------- tray ----------
-    const row = (label: string, names: readonly string[], swatches: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
+    const row = (label: string, button: 'sauce' | 'garnish', names: readonly string[], swatches: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
       const chips = names.map((n, i) => {
         const b = glassButton([h('span', { class: 'truck-swatch', style: `--sw:${swatches[i]}` }), h('span', {}, n)], () => fn(i), { class: 'truck-chip', ariaLabel: n });
         b.setAttribute('aria-pressed', 'false');
         into.push(b);
         return b;
       });
-      return h('div', { class: 'truck-tray__row', role: 'group', 'aria-label': label }, h('span', { class: 'truck-tray__label' }, label), h('div', { class: 'truck-tray__chips' }, ...chips));
+      return h('div', { class: 'truck-tray__row', role: 'group', 'aria-label': label }, h('span', { class: 'truck-tray__label' }, label, prompt(`truck.window/${button}`, { key: '' })), h('div', { class: 'truck-tray__chips' }, ...chips));
     };
-    this.fillBtn = glassButton([h('span', {}, 'Add filling'), kbd('F')], () => this.on.fill(), { class: 'truck-fill', ariaLabel: 'Add filling' });
-    this.serveBtn = glassButton([h('span', {}, 'Serve'), kbd('Enter')], () => this.on.serve(), { variant: 'primary', class: 'truck-serve', ariaLabel: 'Serve' });
+    this.fillBtn = glassButton([h('span', {}, 'Add filling'), prompt('truck.window/fill')], () => this.on.fill(), { class: 'truck-fill', ariaLabel: 'Add filling' });
+    this.serveBtn = glassButton([h('span', {}, 'Serve'), prompt('truck.window/serve')], () => this.on.serve(), { variant: 'primary', class: 'truck-serve', ariaLabel: 'Serve' });
     this.tray = h('div', { class: 'glass truck-tray' },
-      row('Sauce', SAUCES, colors.sauce, this.sauceBtns, (i) => this.on.sauce(i)),
-      row('Garnish', GARNISHES, colors.garnish, this.garnishBtns, (i) => this.on.garnish(i)),
+      row('Sauce', 'sauce', SAUCES, colors.sauce, this.sauceBtns, (i) => this.on.sauce(i)),
+      row('Garnish', 'garnish', GARNISHES, colors.garnish, this.garnishBtns, (i) => this.on.garnish(i)),
       h('div', { class: 'truck-tray__actions' }, this.fillBtn, this.serveBtn));
 
     this.batchTag = h('div', { class: 'glass glass-pill truck-batch', hidden: true });
     this.toast = h('div', { class: 'glass glass-pill truck-toast', role: 'status', 'aria-live': 'polite' });
-    if (station) this.standBtn = glassButton([h('span', {}, 'Smoothie'), kbd('S')], () => this.on.smoothie(), { class: 'truck-stand', ariaLabel: 'Smoothie' });
+    if (station) this.standBtn = glassButton([h('span', {}, 'Smoothie'), prompt('truck.window/smoothies')], () => this.on.smoothie(), { class: 'truck-stand', ariaLabel: 'Smoothie' });
 
     this.layer.append(h('div', { class: 'truck-head' }, top, rail), this.tray, this.batchTag, ...(this.standBtn ? [this.standBtn] : []), this.toast);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));

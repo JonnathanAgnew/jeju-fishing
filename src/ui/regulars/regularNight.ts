@@ -11,6 +11,7 @@ import type { Award } from '../../systems/JournalSystem';
 import { arrivalLine, rankAward, rankName, rankOf, wallOf, type Visit } from '../../systems/Regulars';
 import { RegularBubble, WallNews, WallReader, type WallCard } from '../dom/regularsUi';
 import { onAction } from '../actions';
+import { prompt } from '../dom/prompts';
 import { mountSceneUi } from '../dom/UiOverlay';
 import { besideBubble, type Seat } from './bubbleSpot';
 import { keepsakeCanvas, polaroidCanvas, portraitCanvas, regularTexture } from './regularArt';
@@ -18,6 +19,7 @@ import { WALL_AT, wallItemAt, wallTexture, type WallPlace } from './wallArt';
 
 const WALL_DEPTH: Record<WallPlace, number> = { grill: -10, truck: 4.5, sushi: 4.5 };
 /** A second flat tip waits this long, so the first can be read. */
+const WALL_STEP = { grill: 'grill.cook', truck: 'truck.window', sushi: 'sushi.counter' } as const;
 const TIP_GAP_MS = 1250;
 /** Ha-neul's tune: string pitches in Hz, one note a beat, 0 for a rest. */
 const TUNE = [196, 293.7, 392, 493.9, 392, 293.7, 164.8, 246.9, 329.6, 392, 329.6, 246.9, 130.8, 261.6, 329.6, 392, 329.6, 261.6, 146.8, 293.7, 370, 440, 370, 0];
@@ -118,7 +120,7 @@ export class RegularNight {
     if (visit.hung.length) {
       this.wall.refresh();
       this.host.hung();
-      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => this.news.show('Something new hangs on your wall. Press N to read it.'));
+      this.scene.time.delayedCall((tips.length + (wait ? 1 : 0)) * TIP_GAP_MS, () => this.news.show('Something new hangs on your wall. Press ', prompt(`${WALL_STEP[this.place]}/wall`, { read: true }), ' to read it.'));
     }
     return rankAward(visit);
   }

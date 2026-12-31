@@ -33,8 +33,10 @@ import { catTip } from '../systems/CatCare';
 import { countToward } from '../systems/Trophies';
 import { PauseMenu } from '../ui/PauseMenu';
 import { asHud } from '../ui/hud';
-import { glassPanel, goTo, money, onKey, text } from '../ui/widgets';
-import { BeachShackArt, drawCuttingBoard, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
+import { glassPanel, goTo, money, text } from '../ui/widgets';
+import { device, isHeld, onAction, padStick, rumble, setSteps, type ActionEvent } from '../ui/actions';
+import { promptWord } from '../ui/dom/prompts';
+import { BeachShackArt, drawCuttingBoard, drawKnife, makeBambooFan, makeSauceBottle, makeShaker } from '../ui/cooking/shackArt';
 import { GRATE_Y, GRILL_LAYOUTS, makeGrillTierArt, type GrillLayout, type GrillTierArt } from '../ui/cooking/grillTierArt';
 import { GuestSpotlight } from '../ui/cooking/guestSpotlight';
 import { jugFull, jugLevel, JuicerStand, newJug, STAND_AT, type Jug } from '../ui/cooking/juicerStand';
@@ -68,14 +70,20 @@ interface Prep {
   fish: Phaser.GameObjects.Image;
   lines: { x: number; y0: number; y1: number; cut: boolean; g: Phaser.GameObjects.Graphics }[];
   count: Phaser.GameObjects.Text;
+  hint: Phaser.GameObjects.Text;
+  /** The knife the stick and the arrow keys move. It stays away while a mouse does the cutting. */
+  knife: { x: number; y: number; shown: boolean; g: Phaser.GameObjects.Graphics };
   last: { x: number; y: number } | null;
   done: boolean;
 }
 
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
+/** How far the knife goes: the cutting board, in world px. */
+const KNIFE_AREA = { x0: 148, x1: 348, y0: 78, y1: 158 };
 const GUEST_FEET_Y = 112;
 /** The ledge between the kitchen and the guests, where the cats sit. */
 const LEDGE_Y = 114.5;
+const NOT_COOKING = 'Put their fish on the grill first.';
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
   Raw: 0xe89aa0, 'Light Sear': 0xf0c070, Medium: 0xc8803a, 'Well-Blackened': 0x6a3a20, Burnt: 0x201818,
 };
@@ -97,6 +105,8 @@ export class CookingScene extends Phaser.Scene {
   private seatViews: SeatView[] = [];
   private spotlight!: GuestSpotlight;
   private selected = -1;
+  /** The picked guest's seat, or -1. Their fish may still be waiting: then no slot is selected. */
+  private pick = -1;
   private earnings = 0;
   /** Plates to serve tonight. */
   private total = 0;
@@ -155,6 +165,7 @@ export class CookingScene extends Phaser.Scene {
     this.seats = Array(MAX_SEATED_CUSTOMERS).fill(null);
     this.seatViews = [];
     this.selected = -1;
+    this.pick = -1;
     this.earnings = 0;
     this.fishOnGrill = Array(slots).fill(null);
     this.flames = [];
@@ -191,6 +202,7 @@ export class CookingScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
+    setSteps(this, () => (this.finished ? null : !this.grillReady ? 'night.closed' : this.prep ? 'grill.fillet' : this.juicer?.open ? 'grill.juicer' : 'grill.cook'));
 
     const decorate = () => { this.festival = festivalNight(this, 'grill', state.day, (build) => this.scenery(build)); };
     if (!state.cooler.length) {
@@ -356,20 +368,75 @@ export class CookingScene extends Phaser.Scene {
       popTip: (tip, key) => this.popTip(this.tipX, tip, key, 106),
     });
 
-    onKey(this, (e) => {
-      if (this.regulars?.reading) { this.regulars.key(e.code); return; }
-      if (this.juicer?.open) { this.juicer.key(e.code); return; }
-      if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
-      if (this.pause?.paused || this.prep) return;
-      const digit = Number(/^Digit(\d)$/.exec(e.code)?.[1] ?? 0); // 1..n picks a grill slot
-      if (e.code === 'Space' || e.code === 'KeyL') this.toggleLid();
-      else if (digit > 0 && digit <= this.grill.slots.length) this.select(digit - 1);
-      else if (e.code === 'Enter' && this.selected >= 0) this.serve(this.selected);
-      else if (e.code === 'KeyF') this.flipKey();
-      else if (e.code === 'KeyG') this.toggleGarnish();
-      else if (e.code === 'KeyJ') this.openJuicer();
-      else this.regulars?.key(e.code);
-    });
+    onAction(this, (e) => this.act(e));
+  }
+
+  private act(e: ActionEvent) {
+    if (this.juicer?.open) { this.juicer.act(e); return; }
+    if (!e.down) return;
+    if (e.id === 'pause') { this.pause?.toggle(); return; }
+    if (this.prep) return; // the knife reads what is held in moveKnife()
+    switch (e.id) {
+      case 'guestPrev': this.walk(-1); break;
+      case 'guestNext': this.walk(1); break;
+      case 'slot': if (e.index < this.grill.slots.length) this.select(e.index); break;
+      case 'start': this.startPicked(); break;
+      case 'season': this.applySeasoning(this.next(SEASONINGS, 'seasoning')); break;
+      case 'topping': this.applyTopping(this.next(TOPPINGS, 'topping')); break;
+      case 'lid': this.toggleLid(); break;
+      case 'flip': this.flipKey(); break;
+      case 'fan': this.fanCoals(); break;
+      case 'serve': if (this.selected >= 0) this.serve(this.selected); else if (this.pickedGuest()) this.flash(NOT_COOKING, 'info'); break;
+      case 'garnish': this.toggleGarnish(); break;
+      case 'juicer': this.openJuicer(); break;
+      case 'closeUp': this.finish(); break;
+    }
+  }
+
+  // ---------- picking a guest without the mouse ----------
+  private pickedGuest(): Guest | null { return this.seats[this.pick] ?? null; }
+
+  /** One stop for each fish still wanted, in seat order, so a platter takes one step per dish. */
+  private stops(): { seat: number; id: number }[] {
+    return this.seats.flatMap((g, seat) => (g ? fishWanted(g).map((f) => ({ seat, id: f.id })) : []));
+  }
+
+  private walk(dir: 1 | -1) {
+    const all = this.stops(), at = all.findIndex((s) => s.seat === this.pick && s.id === this.pickedGuest()?.fish.id);
+    if (!all.length) return;
+    const to = all[at < 0 ? (dir > 0 ? 0 : all.length - 1) : (at + dir + all.length) % all.length];
+    if (at < 0 || all.length > 1) audio.click();
+    this.pickDish(to.seat, to.id);
+  }
+
+  private pickDish(seat: number, id: number) {
+    turnToFish(this.seats[seat]!, id);
+    this.pick = seat;
+    this.selected = slotForSeat(this.grill.slots, seat, id);
+  }
+
+  private startPicked() {
+    if (!this.pickedGuest()) this.walk(1);
+    const guest = this.pickedGuest();
+    // A fish that is already cooking stays put: only the serve button may take it off.
+    if (guest && slotForSeat(this.grill.slots, this.pick, guest.fish.id) < 0) this.clickSeat(this.pick);
+  }
+
+  /** With a pad in hand somebody is always picked. When a guest leaves, the next one along is. */
+  private keepPick() {
+    if (device.now !== 'pad') return;
+    if (!this.pickedGuest()) {
+      const from = Math.max(0, this.pick), n = this.seats.length;
+      const seat = Array.from({ length: n }, (_, k) => (from + k) % n).find((i) => this.seats[i]);
+      if (seat === undefined) { this.selected = -1; return; }
+      this.pick = seat;
+    }
+    this.selected = slotForSeat(this.grill.slots, this.pick, this.pickedGuest()!.fish.id);
+  }
+
+  /** The one after what is on the picked fish now, around and around. */
+  private next(all: readonly string[], what: 'seasoning' | 'topping'): number {
+    return (all.indexOf(this.grill.slots[this.selected]?.[what] ?? '') + 1) % all.length;
   }
 
   // ---------- guests ----------
@@ -387,16 +454,16 @@ export class CookingScene extends Phaser.Scene {
   private ticketView(i: number, lit: number | null): TicketView | null {
     const guest = this.seats[i];
     if (!guest) return null;
-    const o = guest.order;
+    const o = guest.order, picked = lit === i;
     const slotIdx = slotForSeat(this.grill.slots, i, guest.fish.id);
-    let status = 'Click to start grilling';
+    let status = '';
     let st: TicketView['state'] = 'waiting';
     if (slotIdx >= 0) {
       st = 'cooking';
       if (this.grill.lidClosed) status = 'Under the lid · watch the smoke';
       else {
         const d = donenessOf(this.grill.slots[slotIdx].cook);
-        if (d === o.doneness) { st = 'ready'; status = 'Ready · double-click to serve'; }
+        if (d === o.doneness) st = 'ready';
         else status = d === 'Raw' ? 'On the grill · still raw' : `On the grill · ${d}`;
       }
     }
@@ -411,6 +478,7 @@ export class CookingScene extends Phaser.Scene {
       seasonColor: hexCss(SEASONING_COLORS[o.seasoning]),
       toppingColor: hexCss(TOPPING_COLORS[o.topping]),
       status,
+      picked,
       state: st,
       light: ticketLight(i, lit),
       platter: platterView(guest.platter, (d) => ({
@@ -548,7 +616,10 @@ export class CookingScene extends Phaser.Scene {
     if (this.paint?.slot === slotIdx) this.paint = null;
     this.fishOnGrill[slotIdx]?.destroy();
     this.fishOnGrill[slotIdx] = null;
-    if (this.selected === slotIdx) this.selected = -1;
+    if (this.selected === slotIdx) {
+      this.selected = -1;
+      if (device.now !== 'pad') this.pick = -1; // keepPick() moves a pad on from here
+    }
 
     if (!more) this.seats[seat] = null;
     const v = this.seatViews[seat];
@@ -668,6 +739,7 @@ export class CookingScene extends Phaser.Scene {
   /** "PERFECT!" stamp slams onto the screen with a coin burst from the guest. */
   private perfectStamp(x: number, y: number) {
     audio.perfect();
+    rumble('perfect');
     this.coinFx.explode(16, x, y);
     // Gold glass pill stamp. `scale: 3` is the font size, so the slam tweens object scale 2 -> 1.
     const stamp = asHud(this.add.container(248, 86).setDepth(45));
@@ -696,12 +768,13 @@ export class CookingScene extends Phaser.Scene {
     const slot = this.grill.slots[i];
     this.selected = slot?.fish ? i : -1;
     const guest = slot?.fish && this.seats[slot.seat];
+    this.pick = guest ? slot.seat : -1;
     if (guest) turnToFish(guest, slot.fish!.id);
   }
 
   private applySeasoning(i: number) {
     if (this.prep) return;
-    if (this.selected < 0) { this.flash('Select a fish on the grill first.', 'info'); return; }
+    if (this.selected < 0) { this.flash(this.pickedGuest() ? NOT_COOKING : 'Select a fish on the grill first.', 'info'); return; }
     const slot = this.grill.slots[this.selected];
     if (slot.seasoning === SEASONINGS[i]) return;
     slot.seasoning = SEASONINGS[i];
@@ -710,7 +783,7 @@ export class CookingScene extends Phaser.Scene {
 
   private applyTopping(i: number) {
     if (this.prep) return;
-    if (this.selected < 0) { this.flash('Select a fish on the grill first.', 'info'); return; }
+    if (this.selected < 0) { this.flash(this.pickedGuest() ? NOT_COOKING : 'Select a fish on the grill first.', 'info'); return; }
     const slot = this.grill.slots[this.selected];
     if (slot.topping === TOPPINGS[i]) return;
     slot.topping = TOPPINGS[i];
@@ -748,6 +821,8 @@ export class CookingScene extends Phaser.Scene {
     if (sea === 'Plain') { this.popText(this.layout.slotX[i], GRATE_Y - 24, 'Plain', GLASS.inkSoft); return; }
     const color = SEASONING_COLORS[sea];
     const fishId = this.grill.slots[i].fish?.id;
+    // Stepping through the shakers quickly leaves only the last one's flakes.
+    const still = () => this.grill.slots[i].fish?.id === fishId && this.grill.slots[i].seasoning === sea;
     const { hw, hh } = this.filletHalf(i);
     const shaker = makeShaker(this, color).setDepth(44).setPosition(this.layout.slotX[i] - 8, GRATE_Y - 34).setAngle(0);
     shaker.setAlpha(0);
@@ -757,16 +832,16 @@ export class CookingScene extends Phaser.Scene {
     audio.shaker();
     for (let k = 0; k < 22; k++) {
       this.time.delayedCall(150 + k * 30, () => {
-        if (this.grill.slots[i].fish?.id !== fishId) return;
+        if (!still()) return;
         const fx = Phaser.Math.FloatBetween(-hw * 0.8, hw * 0.8), fy = Phaser.Math.FloatBetween(-hh * 0.6, hh * 0.6);
         const flake = this.add.image(shaker.x, shaker.y + 2, 'px').setTint(k % 4 === 0 ? shadeColor(color, 0.4) : color).setDepth(43);
         this.tweens.add({
           targets: flake, x: this.layout.slotX[i] + fx, y: GRATE_Y + 3 + fy, duration: 220, ease: 'Quad.easeIn',
-          onComplete: () => { flake.destroy(); if (this.grill.slots[i].fish?.id === fishId) d.specks.push({ x: fx, y: fy, c: k % 4 === 0 ? shadeColor(color, 0.4) : color }); },
+          onComplete: () => { flake.destroy(); if (still()) d.specks.push({ x: fx, y: fy, c: k % 4 === 0 ? shadeColor(color, 0.4) : color }); },
         });
       });
     }
-    this.time.delayedCall(880, () => this.popText(this.layout.slotX[i], GRATE_Y - 24, 'EVEN COAT!', 0xfff0c0));
+    this.time.delayedCall(880, () => { if (still()) this.popText(this.layout.slotX[i], GRATE_Y - 24, 'EVEN COAT!', 0xfff0c0); });
   }
 
   /** Squeeze bottle glides across the fillet drawing a zigzag ribbon of sauce. */
@@ -788,7 +863,7 @@ export class CookingScene extends Phaser.Scene {
     this.tweens.add({ targets: bottle, y: { from: GRATE_Y - 7, to: GRATE_Y - 3 }, duration: 55, yoyo: true, repeat: 4, delay: 60 });
     this.tweens.add({ targets: bottle, alpha: 0, y: GRATE_Y - 16, duration: 150, delay: 600, onComplete: () => bottle.destroy() });
     audio.drizzle();
-    this.time.delayedCall(560, () => this.popText(this.layout.slotX[i], GRATE_Y - 24, 'DRIZZLED!', 0xfff0c0));
+    this.time.delayedCall(560, () => { if (this.grill.slots[i].topping === top) this.popText(this.layout.slotX[i], GRATE_Y - 24, 'DRIZZLED!', 0xfff0c0); });
   }
 
   /** Drag across a sauced fillet to paint more drizzle on it; also drives the cutting board. */
@@ -890,11 +965,14 @@ export class CookingScene extends Phaser.Scene {
       root.add(g);
       lines.push({ x, y0: cy + 2 - fh / 2 - 6, y1: cy + 2 + fh / 2 + 6, cut: false, g });
     }
+    // It rests left of the first line, a short push away from the cuts.
+    const knife = { x: lines[0].x - 16, y: cy + 2, shown: false, g: asHud(this.add.graphics()) };
+    root.add(knife.g);
     root.setAlpha(0);
     this.tweens.add({ targets: root, alpha: 1, duration: 140 });
     board.setScale(0.85);
     this.tweens.add({ targets: board, scale: 1, duration: 200, ease: 'Back.easeOut' });
-    this.prep = { guestSeat: seat, root, fish, lines, count, last: null, done: false };
+    this.prep = { guestSeat: seat, root, fish, lines, count, hint, knife, last: null, done: false };
     this.ui?.setPrepping(true);
     this.prepFrame = this.game.loop.frame;
     this.drawPrepLines();
@@ -922,7 +1000,12 @@ export class CookingScene extends Phaser.Scene {
   private prepPointer(ptr: Phaser.Input.Pointer, down: boolean) {
     const pr = this.prep;
     if (!pr || pr.done || (down && this.game.loop.frame === this.prepFrame)) return;
-    const x = ptr.worldX, y = ptr.worldY;
+    pr.knife.shown = false;
+    this.slice(pr, ptr.worldX, ptr.worldY, down);
+  }
+
+  /** The blade is at (x, y), just put down or dragged there from where it last was. */
+  private slice(pr: Prep, x: number, y: number, down: boolean) {
     const prev = down ? null : pr.last;
     pr.last = { x, y };
     for (const l of pr.lines) {
@@ -930,6 +1013,21 @@ export class CookingScene extends Phaser.Scene {
       const hit = prev ? (prev.x - l.x) * (x - l.x) <= 0 && Math.abs(prev.x - x) > 0.01 : Math.abs(x - l.x) <= 5;
       if (hit) this.cutLine(l);
     }
+  }
+
+  /** The stick or the held arrow keys carry the knife, and it cuts for as long as the cut button is down. */
+  private moveKnife(dt: number) {
+    const pr = this.prep!, k = pr.knife, s = padStick(this, 'L');
+    const held = (a: 'left' | 'right' | 'up' | 'down') => Number(isHeld(this, a));
+    const dx = s.x || held('right') - held('left'), dy = s.y || held('down') - held('up'), cutting = isHeld(this, 'cut') && !pr.done;
+    if (device.now === 'pad' || dx || dy || cutting) k.shown = true;
+    k.x = Phaser.Math.Clamp(k.x + dx * PREP.knifeSpeed * dt, KNIFE_AREA.x0, KNIFE_AREA.x1);
+    k.y = Phaser.Math.Clamp(k.y + dy * PREP.knifeSpeed * dt, KNIFE_AREA.y0, KNIFE_AREA.y1);
+    if (cutting) this.slice(pr, k.x, k.y, !pr.last);
+    else if (k.shown) pr.last = null;
+    k.g.clear().setVisible(k.shown);
+    if (k.shown) drawKnife(k.g, k.x, k.y, cutting);
+    pr.hint.setText(device.now === 'pad' ? `Move the knife with the left stick, hold ${promptWord('grill.fillet/cut')} across the dotted lines` : 'Swipe or click across the dotted lines to fillet it');
   }
 
   private cutLine(l: Prep['lines'][number]) {
@@ -998,7 +1096,7 @@ export class CookingScene extends Phaser.Scene {
     if (!this.grillReady || frozen) return;
     this.elapsed += dt;
     this.fanBusyFor -= deltaMs;
-    if (this.prep) { this.drawPrepLines(); this.updateSmoke(dt); return; } // the grill waits while you fillet
+    if (this.prep) { this.moveKnife(dt); this.drawPrepLines(); this.updateSmoke(dt); return; } // the grill waits while you fillet
     if (this.juicer?.open) { this.juicer.update(dt); return; } // and while you squeeze juice
     if (this.regulars?.reading) return; // and while you read the wall
     this.grill.update(dt);
@@ -1020,12 +1118,13 @@ export class CookingScene extends Phaser.Scene {
       f.setVisible(!this.grill.lidClosed);
     });
 
+    this.keepPick();
     const ui = this.ui!;
     const sel = this.selected >= 0 ? this.grill.slots[this.selected] : null;
     ui.setGauge(this.grill.tempC, heat01, this.grill.lidClosed);
     ui.setTray(sel ? SEASONINGS.indexOf(sel.seasoning) : -1, sel ? TOPPINGS.indexOf(sel.topping) : -1, !!sel);
     ui.setGarnish(this.garnishOn, state.reefLuxuryToppings.abalone, state.reefLuxuryToppings.uni);
-    const lit = litSeat(this.grill.slots, this.selected);
+    const lit = this.pickedGuest() ? this.pick : litSeat(this.grill.slots, this.selected);
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) ui.setTicket(i, this.ticketView(i, lit));
     this.spotlight.show(lit === null ? null : this.seatCX(lit), SEAT_COLORS[lit ?? 0], this.elapsed);
 

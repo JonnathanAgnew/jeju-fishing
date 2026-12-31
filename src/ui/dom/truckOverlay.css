@@ -42,6 +42,11 @@
 .truck-ui .truck-stat--earned .truck-num { color: #ffd46a; }
 .truck-ui .truck-smoothie { align-items: center; }
 .truck-ui .truck-smoothie[hidden] { display: none; }
+/* The drink's name gives way when the bar runs out of room. The pill's title still tells what it does. */
+.truck-ui .truck-top__group > * { flex: none; }
+.truck-ui .truck-top__group > .truck-smoothie { flex: 0 1 auto; min-width: 0; }
+.truck-ui .truck-smoothie > * { flex: none; }
+.truck-ui .truck-smoothie .truck-unit { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .truck-ui .truck-smoothie__icon { height: calc(30px * var(--k, 1)); width: auto; margin: calc(-8px * var(--k, 1)) 0; image-rendering: pixelated; }
 .truck-ui .truck-smoothie .truck-num { color: #ffc04a; }
 /* With a drink to pour and a streak running, the bar is at its fullest beside the cat's buttons. */
@@ -50,13 +55,14 @@
 }
 @container truck-top (max-width: 60em) {
   .truck-ui .truck-smoothie .truck-unit, .truck-ui .truck-top__group:has(.truck-smoothie:not([hidden])) .truck-night__place { display: none; }
-  .truck-ui .truck-top__group:has(.truck-smoothie:not([hidden])) { font-size: 0.94em; gap: 0.3em; }
-  .truck-ui .truck-top__group:has(.truck-smoothie:not([hidden])) .truck-stat--earned .truck-unit, .truck-ui .truck-cat .cat-btn__key { display: none; }
+  .truck-ui .truck-top__group:has(.truck-smoothie:not([hidden])) { font-size: 0.9em; gap: 0.25em; }
+  .truck-ui .truck-top__group:has(.truck-smoothie:not([hidden])) .truck-stat--earned .truck-unit, .truck-ui .truck-cat .cat-btn .prompt, .truck-ui .truck-head:has(.truck-streak.is-on) .truck-close .swap__hold { display: none; }
 }
 .truck-ui .truck-streak { display: none; color: var(--accent-ink); background: linear-gradient(180deg, #fff0a0, #f4c44a); border-color: rgba(255, 248, 210, 0.7); font-weight: 700; }
 .truck-ui .truck-streak.is-on { display: inline-flex; }
 .truck-ui .truck-cat { display: flex; gap: 0.35em; font-size: 0.88em; }
 .truck-ui .truck-cat .cat-btn { font-size: 1em; padding: 0.5em 0.7em; }
+.truck-ui .truck-close .swap { justify-items: center; }
 .truck-ui .truck-close { font-size: 0.88em; padding: 0.5em 1.1em; }
 .truck-ui .truck-close:disabled { opacity: 0.5; cursor: default; }
 .truck-ui .truck-pause { display: flex; }
@@ -137,8 +143,9 @@
 }
 
 /* ---------- tray: sauces, garnishes, filling, serve ------------------------------------------------- */
+.truck-ui .truck-tray .g-btn .prompt { margin-left: auto; }
 .truck-ui .truck-tray kbd, .truck-ui .truck-stand kbd {
-  margin-left: auto; font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
+  font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
   background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(220, 236, 245, 0.25); color: inherit; opacity: 0.8;
 }
 .truck-ui .truck-tray .g-btn:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }

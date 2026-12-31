@@ -44,6 +44,7 @@
 .smoothie-ui .sm-blend, .smoothie-ui .sm-done { min-width: 11em; padding: 0.75em 1.4em; font-size: 1.05em; touch-action: none; }
 .smoothie-ui .sm-blend:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
 .smoothie-ui .sm-blend:active:not(:disabled) { transform: translateY(1px); }
+.smoothie-ui .sm-done .swap { justify-items: center; }
 .smoothie-ui .sm-blend[hidden], .smoothie-ui .sm-done[hidden] { display: none; }
 
 .smoothie-ui .sm-banner {

@@ -16,7 +16,8 @@
 .truck-ui .bake-pip[data-grade='rough'] { background: #c98a6a; border-color: #f0c4a8; }
 .truck-ui .bake-body { display: flex; align-items: center; gap: 0.5em; }
 .truck-ui .bake-hint { flex: 1 1 0; min-width: 0; margin: 0; font-size: 0.92em; font-weight: 600; line-height: 1.25; }
-.truck-ui .bake-body .g-btn { flex: none; font-size: 0.86em; padding: 0.46em 0.9em; gap: 0.55em; white-space: nowrap; }
+.truck-ui .bake-body .g-btn { flex: none; font-size: 0.86em; padding: 0.46em 0.75em; gap: 0.45em; white-space: nowrap; }
+.truck-ui .bake-quick .swap { justify-items: center; }
 .truck-ui .bake-press { touch-action: none; }
 .truck-ui .bake-press kbd {
   font: inherit; font-size: 0.78em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.4em;
