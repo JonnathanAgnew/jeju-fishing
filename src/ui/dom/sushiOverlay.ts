@@ -9,11 +9,14 @@ import Phaser from 'phaser';
 import { FINISHES, FINISH_COLORS, PARTS, STYLES, type Finish, type SushiPart, type SushiStyle } from '../../config/sushiData';
 import { onUiScale } from '../uiScale';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
+import { platterChips } from './platterChips';
+import type { PlatterChip } from '../festival/festivalNight';
 import './sushiOverlay.css';
 
 export interface SushiHandlers {
   closeUp(): void;
   ticket(seat: number): void;
+  dish(seat: number, i: number): void;
   wipe(): void;
   style(s: SushiStyle): void;
   part(p: SushiPart): void;
@@ -38,6 +41,8 @@ export interface SushiTicketView {
   drink: { icon: string; name: string; zeroProof: boolean; done: boolean } | null;
   ready: boolean;
   selected: boolean;
+  /** A festival platter's dishes, or null for a single order. */
+  platter: PlatterChip[] | null;
 }
 
 export interface SushiTopView { night: number; rating: number; earned: string; left: number; streak: number; streakPct: number; }
@@ -240,6 +245,7 @@ export class SushiOverlay {
     ].filter((r): r is HTMLDivElement => !!r);
     root.replaceChildren(
       h('div', { class: 'sushi-tag__head' }, h('span', { class: 'sushi-tag__key', 'aria-hidden': 'true' }, String(i + 1)), h('span', {}, t.guest),
+        t.platter && platterChips(t.platter, (d) => this.on.dish(i, d)),
         t.ready && h('span', { class: 'sushi-tag__ready' }, 'Ready')),
       ...rows);
     for (const r of rows) fitRow(r);

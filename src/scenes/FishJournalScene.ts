@@ -7,11 +7,14 @@
 //   Legendaries  crimson-and-gold trophy plates for the 4 Day 10+ legendaries, sealed once landed
 //   Records      logbook totals and record holders (or the six regulars), and the milestone medal shelf with captions
 //   Rivals       the rival restaurants, their stickers and how far you are from passing each
+//   Festivals    left: the two festivals, nights played and the two fish each brings
+//                right: the picked fish's entry, with the festival it follows where a species has its seals
 //   Album        your Polaroids, six a spread (HTML on the pages, from ui/photo/albumPage.ts)
 // As an overlay (overlay: true) it runs over a paused scene: close with stop() then resume(returnTo).
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/gameConfig';
-import { FISH, LEGENDARIES, LEGENDARY, SPECIES, fishTexture, type FishTier, speciesById, type SpeciesDef } from '../config/fishData';
+import { ALL_FISH, FISH, LEGENDARIES, LEGENDARY, SPECIES, fishTexture, speciesById, type FishTier, type SpeciesDef } from '../config/fishData';
+import { FESTIVALS, FESTIVAL_FISH, type FestivalDef, type FestivalId } from '../config/festivalData';
 import {
   DEPTH_HINT, EXTRA_BADGES, JOURNAL_BADGES, SPECIES_FLAVOR, SPECIES_RANKS, SPECIES_THRESHOLDS, legendId, speciesId, type BadgeDef,
 } from '../config/journalData';
@@ -41,8 +44,8 @@ const DESK_3D = backdropModule<DeskState>(() => import('../render3d/ScreenBackdr
 
 export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
-type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'album';
-const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['album', 'Album']];
+type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'festival' | 'album';
+const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['festival', 'Festivals'], ['album', 'Album']];
 
 // Inks on parchment.
 const INK = 0x3a2614;
@@ -61,6 +64,12 @@ const SPINE_X = 235;
 
 const SEAL_COLORS = { bronze: [0xc07a3a, 0x8a4e1e, 0xe8a868], silver: [0xb8c0c8, 0x7a8490, 0xeef2f6], gold: [0xe0b040, 0x9a7016, 0xfff0a0], legend: [0xb4202a, 0x6a0c14, 0xff6a5a] } as const;
 
+/** Each festival's own inks: the band behind its name, and the lanterns or flags strung over it. */
+const FESTIVAL_INK: Record<FestivalId, { band: number; string: number[] }> = {
+  market: { band: 0x7a2432, string: [0xf0563a, 0xffc04a, 0xf0563a, 0xffe2a0] },
+  surf: { band: 0x1c5a78, string: [0xffd24a, 0xf4fbff, 0xf0705a, 0x5ad0f0] },
+};
+
 function hash(n: number): number { const s = Math.sin(n * 91.7) * 43758.5453; return s - Math.floor(s); }
 const hexCss = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const kgText = (kg: number) => (kg <= 0 ? '—' : kg < 10 ? `${kg.toFixed(2)} kg` : `${kg.toFixed(1)} kg`);
@@ -73,6 +82,7 @@ export class FishJournalScene extends Phaser.Scene {
   private album: AlbumPage | null = null;
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
+  private festPick = FESTIVAL_FISH[0].id;
   /** The Records tab's left page shows the regulars instead of the tallies. */
   private showRegulars = false;
   private page: Phaser.GameObjects.GameObject[] = [];
@@ -92,6 +102,7 @@ export class FishJournalScene extends Phaser.Scene {
     this.showRegulars = false;
     // Open on the most recently relevant fish: the first caught one, else the first species.
     this.pick = SPECIES.find((s) => caughtOf(s.id) > 0)?.id ?? SPECIES[0].id;
+    this.festPick = FESTIVAL_FISH.find((s) => caughtOf(s.id) > 0)?.id ?? FESTIVAL_FISH[0].id;
   }
 
   create(): void {
@@ -119,20 +130,21 @@ export class FishJournalScene extends Phaser.Scene {
     const b = close.getBounds();
     this.brassPlate(plate, b.x - 6, b.y - 2, b.width + 12, b.height + 4);
     close.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.close());
-    const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-5 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
+    const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-6 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
     hint.setShadow(0, 1, '#000', 2, false, true);
 
     onKey(this, (e) => {
       if (this.replays) { if (e.code === 'Escape') { e.stopImmediatePropagation(); this.closeReplays(); } return; }
       if (this.album?.key(e)) { e.stopImmediatePropagation(); return; }
       if (e.code === 'Escape' || e.code === 'KeyJ') { e.stopImmediatePropagation(); this.close(); return; }
-      const d = /^Digit([1-5])$/.exec(e.code);
+      const d = /^Digit([1-6])$/.exec(e.code);
       if (d) { this.setTab(TABS[Number(d[1]) - 1][0]); return; }
-      if (this.tab !== 'species') return;
-      const i = SPECIES.findIndex((s) => s.id === this.pick);
+      const list: SpeciesDef[] = this.tab === 'species' ? SPECIES : this.tab === 'festival' ? FESTIVAL_FISH : [], row = this.tab === 'species' ? 4 : 2;
+      if (!list.length) return;
+      const i = list.findIndex((s) => s.id === this.picked);
       const step = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyD' ? 1
-        : e.code === 'ArrowUp' || e.code === 'KeyW' ? -4 : e.code === 'ArrowDown' || e.code === 'KeyS' ? 4 : 0;
-      if (step) this.select(SPECIES[(i + step + SPECIES.length) % SPECIES.length].id);
+        : e.code === 'ArrowUp' || e.code === 'KeyW' ? -row : e.code === 'ArrowDown' || e.code === 'KeyS' ? row : 0;
+      if (step) this.select(list[(i + step + list.length) % list.length].id);
     });
   }
 
@@ -209,10 +221,13 @@ export class FishJournalScene extends Phaser.Scene {
     this.render();
   }
 
+  /** The fish whose entry is open on this tab. */
+  private get picked(): string { return this.tab === 'festival' ? this.festPick : this.pick; }
+
   private select(id: string): void {
-    if (id === this.pick) return;
+    if (id === this.picked) return;
     audio.click();
-    this.pick = id;
+    if (this.tab === 'festival') this.festPick = id; else this.pick = id;
     this.render();
   }
 
@@ -225,6 +240,7 @@ export class FishJournalScene extends Phaser.Scene {
     else if (this.tab === 'legend') this.legendSpread();
     else if (this.tab === 'records') this.recordsSpread();
     else if (this.tab === 'rivals') this.rivalsSpread();
+    else if (this.tab === 'festival') { this.festivalPage(); this.fieldEntry(); }
     else this.albumSpread();
   }
 
@@ -266,7 +282,8 @@ export class FishJournalScene extends Phaser.Scene {
   }
 
   private fieldEntry(): void {
-    const sp = SPECIES.find((s) => s.id === this.pick) ?? SPECIES[0];
+    const sp = ALL_FISH.find((s) => s.id === this.picked) ?? SPECIES[0];
+    const festival = FESTIVALS.find((f) => f.id === FESTIVAL_FISH.find((s) => s.id === sp.id)?.festival);
     const st = statsOf(sp.id);
     const n = caughtOf(sp.id);
     const known = n > 0;
@@ -287,7 +304,7 @@ export class FishJournalScene extends Phaser.Scene {
     this.depthGauge(g, x0 + 136, py, sp.tier, false);
 
     const ty = py + 56;
-    const flavor = known ? SPECIES_FLAVOR[sp.id] ?? sp.trait : `${DEPTH_HINT[sp.tier]}. Catch one to fill in this page.`;
+    const flavor = known ? SPECIES_FLAVOR[sp.id] ?? sp.trait : `${festival ? `Only comes in for the ${festival.name}` : DEPTH_HINT[sp.tier]}. Catch one to fill in this page.`;
     this.ink(x0, ty, `“${flavor}”`, 6.5, INK_SOFT, { italic: true, wrap: w });
     this.ink(x0, ty + 22, known ? `Fight note: ${sp.trait}. Sells for ${money(sp.price)}.` : 'Fight note: unknown.', 6.5, INK, { wrap: w });
 
@@ -306,8 +323,9 @@ export class FishJournalScene extends Phaser.Scene {
     });
     this.inkRule(g, x0, ry + 40, w);
 
-    // Wax seals: Bronze / Silver / Gold with progress to the next.
     const sy = ry + 46;
+    if (festival) { this.festivalNote(g, festival, x0, sy, w); return; }
+    // Wax seals: Bronze / Silver / Gold with progress to the next.
     const metals = ['bronze', 'silver', 'gold'] as const;
     SPECIES_THRESHOLDS.forEach((goal, r) => {
       const have = state.journal.badges.includes(speciesId(sp.id, r));
@@ -339,6 +357,62 @@ export class FishJournalScene extends Phaser.Scene {
     this.ink(x + 19, my - 4, legend ? 'Sea floor' : FISH[tier].zone, 6, legend ? INK_RED : INK, { bold: true });
     if (tier > 1) this.ink(x + 19, y, 'Surface', 5, INK_FAINT, { italic: true });
     if (tier < 5) this.ink(x + 19, y + bh * 5 - 2, 'Abyss', 5, INK_FAINT, { italic: true });
+  }
+
+  // ------------------------------------------------------------------ Festivals spread
+
+  private festivalPage(): void {
+    const g = this.P(this.add.graphics().setDepth(2));
+    const found = FESTIVAL_FISH.filter((s) => caughtOf(s.id) > 0).length;
+    this.ink(LP.x + 8, LP.y + 5, 'Festival fish', 10, INK, { bold: true });
+    this.ink(LP.x + LP.w - 8, LP.y + 8, `${found} of ${FESTIVAL_FISH.length} caught`, 6.5, INK_RED, { origin: [1, 0], italic: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
+    const x = LP.x + 8, w = LP.w - 16, gap = 6, cw = (w - gap) / 2, ch = 68;
+    FESTIVALS.forEach((f, i) => {
+      const y = LP.y + 25 + i * 102, nights = state.festivals[f.id];
+      g.fillStyle(FESTIVAL_INK[f.id].band, 1).fillRect(x, y, w, 26);
+      g.lineStyle(0.75, 0xe8c070, 0.9).strokeRect(x + 1.5, y + 1.5, w - 3, 23);
+      this.festoon(g, f.id, x + 4, y + 2, w - 8);
+      this.ink(x + 7, y + 12, f.name, 8, 0xffecc4, { bold: true });
+      this.ink(x + w - 7, y + 13, `${nights} night${nights === 1 ? '' : 's'} played`, 6.5, 0xffd890, { origin: [1, 0], italic: true });
+      FESTIVAL_FISH.filter((s) => s.festival === f.id).forEach((sp, k) => this.festivalCard(g, sp, x + k * (cw + gap), y + 29, cw, ch));
+    });
+  }
+
+  private festivalCard(g: Phaser.GameObjects.Graphics, sp: SpeciesDef, x: number, y: number, w: number, h: number): void {
+    const n = caughtOf(sp.id), known = n > 0, on = sp.id === this.festPick;
+    g.fillStyle(on ? 0xf6e8c2 : 0xe2cc98, on ? 1 : 0.55).fillRect(x, y, w, h);
+    g.lineStyle(1, on ? INK_RED : SEPIA, on ? 1 : 0.8).strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    g.lineStyle(0.5, SEPIA, 0.6).strokeRect(x + 2.5, y + 2.5, w - 5, h - 5);
+    const img = this.P(this.add.image(x + w / 2, y + 25, known ? fishTexture(sp.id) : silhouette(this, fishTexture(sp.id), SEPIA)).setDepth(3));
+    img.setScale(img.frame.width * 1.5 <= w - 12 ? 1.5 : 1).setAlpha(known ? 1 : 0.55);
+    this.ink(x + w / 2, y + 45, known ? sp.name : '???', known ? 7 : 8, known ? INK : INK_SOFT, { origin: [0.5, 0], bold: true });
+    this.ink(x + w / 2, y + 55, known ? `Caught ×${n}` : 'Not caught yet', 6, known ? INK_RED : INK_FAINT, { origin: [0.5, 0], italic: true });
+    this.P(this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(4)).on('pointerdown', () => this.select(sp.id));
+  }
+
+  /** What a festival fish has where a species has its seals: the festival it follows. */
+  private festivalNote(g: Phaser.GameObjects.Graphics, f: FestivalDef, x: number, y: number, w: number): void {
+    g.fillStyle(FESTIVAL_INK[f.id].band, 1).fillRect(x, y, w, 40);
+    g.lineStyle(0.75, 0xe8c070, 0.9).strokeRect(x + 1.5, y + 1.5, w - 3, 37);
+    this.festoon(g, f.id, x + 4, y + 2, w - 8);
+    this.ink(x + 7, y + 13, `Comes with the ${f.name}`, 7.5, 0xffecc4, { bold: true });
+    this.ink(x + 7, y + 25, f.blurb, 6, 0xffd890, { italic: true, wrap: w - 14 });
+  }
+
+  /** A sagging string of paper lanterns, or of bunting for the surf. */
+  private festoon(g: Phaser.GameObjects.Graphics, id: FestivalId, x: number, y: number, w: number): void {
+    const swags = 4, colors = FESTIVAL_INK[id].string, sag = (t: number) => Math.round(Math.sin(((t * swags) % 1) * Math.PI) * 3);
+    g.fillStyle(0xe8c890, 0.8);
+    for (let i = 0; i < w; i++) g.fillRect(x + i, y + sag(i / w), 1, 0.5);
+    const n = swags * 4;
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.5) / n, px = Math.round(x + t * w), py = y + sag(t), c = colors[i % colors.length];
+      if (id === 'surf') { g.fillStyle(c, 1).fillTriangle(px - 2.5, py + 0.5, px + 2.5, py + 0.5, px, py + 5); continue; }
+      g.fillStyle(c, 0.25).fillCircle(px, py + 3, 4.5);
+      g.fillStyle(c, 1).fillRect(px - 1.5, py + 1, 3, 4).fillRect(px - 2, py + 1.5, 4, 3);
+      g.fillStyle(0xfff6d8, 0.9).fillRect(px - 0.5, py + 2, 1, 2);
+    }
   }
 
   // ------------------------------------------------------------------ Legendaries spread
@@ -655,17 +729,17 @@ export class FishJournalScene extends Phaser.Scene {
     this.tabObjs = [];
     const g = this.add.graphics().setDepth(1);
     this.tabObjs.push(g);
-    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a, 0x5c3a56];
+    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a, 0x8a5416, 0x5c3a56];
     TABS.forEach(([t, label], i) => {
       const on = t === this.tab;
-      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 10 + i * 46, w = on ? 26 : 22, h = 42;
+      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 7 + i * 39, w = on ? 26 : 22, h = 38;
       const c = leathers[i];
       g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 1.5, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
       g.fillStyle(c, 1).fillRoundedRect(x, y, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
       g.fillStyle(0xffffff, on ? 0.18 : 0.08).fillRect(x, y + 1, w - 3, 2);
       // Stitching.
       for (let k = 3; k < h - 2; k += 3) g.fillStyle(0xe8c890, on ? 0.9 : 0.55).fillRect(x + w - 4, y + k, 0.75, 1.5);
-      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 8 ? 6 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
+      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 5.2 : label.length > 8 ? 5.8 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
         .setOrigin(0.5).setAngle(90).setDepth(2);
       this.tabObjs.push(txt);
       const z = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(2);

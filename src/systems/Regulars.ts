@@ -109,6 +109,26 @@ export function recordVisit(s: GameState, id: RegularId, v: VisitFacts): Visit {
   return { id, points, rank, rankUp, tip: v.pay > 0 ? RANKS[rank - 1]?.tip ?? 0 : 0, found, hung: giftsOf(s, id).slice(wall) };
 }
 
+/** A visit, with what they say about it. */
+export type SpokenVisit = Visit & { says: string };
+
+/**
+ * A plate has gone out to `guest`. A regular's visit counts once, with their last plate (`more` is false): a platter's dishes
+ * are taken together, and it is perfect only when every one of them is. Null for everyone else, and until then.
+ */
+export function countPlate(s: GameState, guest: { regular?: RegularId; plates?: VisitFacts[] }, facts: VisitFacts, more: boolean, rng: Rng = Math.random): SpokenVisit | null {
+  if (!guest.regular) return null;
+  const plates = (guest.plates ??= []);
+  plates.push(facts);
+  if (more) return null;
+  const eaten = plates.filter((p) => !p.burnt);
+  const visit: VisitFacts = {
+    species: eaten.flatMap((p) => p.species), fruits: eaten.flatMap((p) => p.fruits), drink: facts.drink,
+    perfect: plates.every((p) => p.perfect), burnt: !eaten.length, pay: plates.reduce((sum, p) => sum + p.pay, 0),
+  };
+  return { ...recordVisit(s, guest.regular, visit), says: servedLine(guest.regular, visit, rng) };
+}
+
 /** The toast for a new rank. */
 export function rankAward(v: Visit): Award[] {
   if (!v.rankUp) return [];

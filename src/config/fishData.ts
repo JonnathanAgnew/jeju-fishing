@@ -1,6 +1,8 @@
 // Fish tiers (depth bands), the 16 species that swim in them, prices and catch-fight tuning.
 // A tier sets the depth band, cooler slot size and the base fight. Each species then scales that
 // fight with its own traits: darters move the green zone fast, heavy fish drain line strength faster.
+import { FESTIVAL_FISH } from './festivalData';
+
 export type FishTier = 1 | 2 | 3 | 4 | 5;
 
 export interface FightStats {
@@ -182,13 +184,16 @@ export const LEGENDARY = {
   weightKg: [180, 520] as [number, number], // record weights
 };
 
-const BY_ID = new Map([...SPECIES, ...LEGENDARIES].map((s) => [s.id, s]));
+/** Everything that can be landed: everyday species, Legendaries and festival fish. */
+export const ALL_FISH: SpeciesDef[] = [...SPECIES, ...LEGENDARIES, ...FESTIVAL_FISH];
+const BY_ID = new Map(ALL_FISH.map((s) => [s.id, s]));
 /** Species by id (falls back to the tier-1 classic so bad save data can't crash a scene). */
 export const speciesById = (id: string): SpeciesDef => BY_ID.get(id) ?? BY_ID.get('jeju-mackerel')!;
 export const speciesOfTier = (tier: FishTier): SpeciesDef[] => SPECIES.filter((s) => s.tier === tier);
 /** The original v0.2 species of each tier (used for save migration and tier icons). */
 export const CLASSIC_SPECIES: Record<FishTier, string> = { 1: 'jeju-mackerel', 2: 'red-tilefish', 3: 'black-rockfish', 4: 'giant-hairtail', 5: 'bluefin-tuna' };
 export const fishTexture = (speciesId: string) => `fish-${speciesId}`;
+export const isFestivalFish = (speciesId: string): boolean => FESTIVAL_FISH.some((s) => s.id === speciesId);
 export const isLegendary = (speciesId: string): boolean => BY_ID.get(speciesId)?.isLegendary === true;
 
 /** Realistic weight ranges (kg) by tier, for journal records. Heavier species roll toward the top. */
@@ -200,7 +205,7 @@ export function rollWeightKg(speciesId: string): number {
   // Bigger-priced species within a tier skew heavier; a soft bell around the middle, rare trophies.
   const peers = s.isLegendary ? LEGENDARIES : speciesOfTier(s.tier);
   const prices = peers.map((p) => p.price);
-  const rank = (s.price - Math.min(...prices)) / Math.max(1, Math.max(...prices) - Math.min(...prices));
+  const rank = Math.min(1, (s.price - Math.min(...prices)) / Math.max(1, Math.max(...prices) - Math.min(...prices)));
   const bell = (Math.random() + Math.random() + Math.random()) / 3;
   const k = Math.min(1, Math.max(0, bell * 0.8 + rank * 0.2 + (Math.random() < 0.05 ? 0.25 : 0)));
   const kg = lo + (hi - lo) * k;

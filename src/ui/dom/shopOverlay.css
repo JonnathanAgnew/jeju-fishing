@@ -72,6 +72,20 @@
 .shop-ui .wallet__coin svg { width: 1em; height: 1em; display: block; }
 .shop-ui .wallet.is-spent { animation: shop-wallet-spent 700ms ease-out, shop-lantern-glow 3.2s ease-in-out 700ms infinite; }
 
+/* The festival's name, or news of the next one, in the open middle of the header. */
+.shop-ui .fest-sign {
+  flex: 0 1 auto; min-width: 0; margin: 0;
+  display: flex; align-items: center; gap: 0.5em;
+  font-weight: 700; font-size: max(0.84em, 9.5px); line-height: 1.15; white-space: nowrap;
+  color: #ffe9c4;
+}
+.shop-ui .fest-sign canvas { flex: none; width: 1.375em; height: 1.875em; image-rendering: pixelated; }
+.shop-ui .fest-sign--tonight {
+  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-size: 1.1em; font-weight: 600;
+  color: #fff3dc; text-shadow: 0 0 0.7em rgba(255, 180, 90, 0.6);
+}
+
 /* ---------- Gear cards ----------------------------------------------------------------------------- */
 .shop-ui .shop-cards {
   flex: 1 1 auto;

@@ -8,7 +8,7 @@ import { planGuests } from '../src/systems/FoodTruck';
 import { GrillMinigame } from '../src/systems/GrillMinigame';
 import { guestNames } from '../src/systems/GuestLine';
 import { litSeat, slotForSeat, ticketLight } from '../src/systems/TicketLink';
-import cookingScene from '../src/scenes/CookingScene.ts?raw';
+import { planGrillGuests } from '../src/systems/GrillLine';
 
 const bream = (id: number): CaughtFish => ({ id, tier: 3, species: 'sea-bream' });
 const SEATS = Array.from({ length: MAX_SEATED_CUSTOMERS }, (_, i) => i);
@@ -75,9 +75,9 @@ describe('everyday names', () => {
   });
 
   it('the truck and the grill both use the list', () => {
-    const line = planGuests(Array.from({ length: 40 }, (_, i) => bream(i + 1)), 0, () => 0.42).map((g) => g.name);
-    expect(new Set(line.slice(0, 32))).toEqual(new Set(GUEST_NAMES));
-    expect(cookingScene).toMatch(/guestNames\(/);
-    expect(cookingScene).not.toMatch(/GUEST_NAMES\s*=/);
+    const cooler = Array.from({ length: 40 }, (_, i) => bream(i + 1));
+    for (const line of [planGuests(cooler, 0, () => 0.42), planGrillGuests(cooler, false, () => 0.42)]) {
+      expect(new Set(line.slice(0, 32).map((g) => g.name))).toEqual(new Set(GUEST_NAMES));
+    }
   });
 });

@@ -12,11 +12,14 @@ import Phaser from 'phaser';
 import { GARNISHES, SAUCES, SMOOTHIE_STATION, type BatchDef, type Garnish, type Sauce } from '../../config/truckData';
 import { BakeCard, type BakeCardHandlers } from '../truck/bakeCard';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
+import { platterChips } from './platterChips';
+import type { PlatterChip } from '../festival/festivalNight';
 import './truckOverlay.css';
 
 export interface TruckHandlers {
   closeUp(): void;
   ticket(seat: number): void;
+  dish(seat: number, i: number): void;
   fill(): void;
   sauce(i: number): void;
   garnish(i: number): void;
@@ -40,6 +43,8 @@ export interface TruckTicketView {
   done: { filling: boolean; sauce: Sauce | null; garnish: Garnish | null };
   ready: boolean;
   selected: boolean;
+  /** A festival platter's dishes, or null for a single order. */
+  platter: PlatterChip[] | null;
 }
 
 export interface TruckTopView { night: number; rating: number; earned: string; left: number; streak: number; streakPct: number; }
@@ -202,6 +207,7 @@ export class TruckOverlay {
     const parts: Node[] = [
       h('div', { class: 'truck-ticket__head' },
         h('span', { class: 'truck-ticket__guest' }, t.guest),
+        t.platter && platterChips(t.platter, (d) => this.on.dish(i, d)),
         t.craving ? h('span', { class: 'truck-ticket__crave', title: 'Taste of the Day pays double' }, '×2') : null),
       h('div', { class: 'truck-ticket__line' },
         h('img', { class: 'truck-ticket__icon', src: t.icon, alt: '', draggable: 'false' }),

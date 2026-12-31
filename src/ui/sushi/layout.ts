@@ -8,6 +8,7 @@ import type { CatStage } from '../cat/nightCat';
 import type { WallItem } from '../../config/regularsData';
 import type { LegendMount } from '../../systems/LegendWall';
 import type { TruckLook } from '../../systems/TruckLook';
+import type { FestivalDress } from '../festival/state';
 
 /** The open front of the restaurant. The sea, the sun and the guests show through it. */
 export const OPENING = { x: 0, y: 14, w: 480, h: 98 };
@@ -47,4 +48,4 @@ export const HUD_Y = 226;
 export interface SushiLive { /** Tonight's service so far, 0-1: the sun sinks with it. */ dusk: number; }
 
 /** What the 3D set builds from. Changes come through the backdrop handle's sync(). */
-export interface SushiSetState { live: SushiLive; cat: CatStage; fullBar: boolean; /** The paint on the truck parked outside the side window. */ truck: TruckLook | null; /** What the regulars gave you, in the order it stands. */ wall: WallItem[]; /** The trophy wall's mounts, null for a bare board. */ trophies: (LegendMount | null)[]; }
+export interface SushiSetState { live: SushiLive; cat: CatStage; fullBar: boolean; /** The paint on the truck parked outside the side window. */ truck: TruckLook | null; /** Tonight's festival out on the pier, or null on an ordinary night. */ festival: FestivalDress | null; /** What the regulars gave you, in the order it stands. */ wall: WallItem[]; /** The trophy wall's mounts, null for a bare board. */ trophies: (LegendMount | null)[]; }

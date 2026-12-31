@@ -34,7 +34,7 @@ On a new computer, run `npx playwright install chromium` once.
   `SAVE_VERSION`, a step in `migrate()`, a clamp in `fromSave()` and a migration test.
 - Guests never have patience timers. Cooking is about precision, not panic.
 - Payout = list price x craving (2x) x accuracy, times one sum of streak, Fresh-Packed and Crispy Flip bonuses. Flat tips
-  (juice, reef garnish, regulars, Trending Fish) come after and never multiply. A Burnt plate pays $0.
+  (juice, reef garnish, regulars, Trending Fish, platters) come after and never multiply. A Burnt plate pays $0.
 - A grill tier changes the slot count and the art, nothing else.
 - Without a graphics card or WebGL 2 the game runs in 2D Lite, with everything playable.
 

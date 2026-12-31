@@ -7,23 +7,26 @@
 import Phaser from 'phaser';
 import {
   AUTO_END_NIGHT_DELAY, DONENESS, DOUBLE_CLICK_MS, FAN, FLIP, PREP, SERVE_FLY_MS, DONENESS_THRESHOLDS, GRILL,
-  JUICE_TIP, MAX_SEATED_CUSTOMERS, ORDERABLE_DONENESS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, SEASONING_WEIGHTS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, TOPPING_WEIGHTS, type Doneness,
+  JUICE_TIP, MAX_SEATED_CUSTOMERS, PERFECT_ACCURACY, REEF_GARNISH_TIP, SEASONINGS, SEASONING_COLORS, STREAK_BONUS_PER_PLATE, TOPPINGS, TOPPING_COLORS, type Doneness,
 } from '../config/cookingData';
 import { fishTexture, isLegendary, speciesById, type FishTier } from '../config/fishData';
 import { fruitById } from '../config/fruitStandData';
 import { GLASS, PALETTE } from '../config/gameConfig';
-import { state, type CaughtFish } from '../state/GameState';
+import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { GrillMinigame, donenessOf, type FlipGrade } from '../systems/GrillMinigame';
+import { festivalOn } from '../systems/Festivals';
+import { fishWanted, planGrillGuests, turnToFish, type GrillGuest } from '../systems/GrillLine';
 import type { RegularId } from '../config/regularsData';
 import { trendingPay } from '../systems/Gazette';
-import { guestNames } from '../systems/GuestLine';
 import { recordPlate } from '../systems/JournalSystem';
+import { plateDish, tableOrders, unfed } from '../systems/Platters';
 import { cookedFish } from '../ui/art';
 import { makeAvatar } from '../ui/avatarArt';
+import { FESTIVAL_HINT, festivalNight, platterView, type FestivalNight } from '../ui/festival/festivalNight';
 import { showAwards } from '../ui/milestonePopup';
-import { accuracy, platePay, receiptPieces, type Order } from '../systems/RatingSystem';
-import { recordVisit, seatRegular, servedLine, wallOf } from '../systems/Regulars';
+import { accuracy, platePay, receiptPieces } from '../systems/RatingSystem';
+import { countPlate, seatRegular, wallOf } from '../systems/Regulars';
 import { litSeat, slotForSeat, ticketLight } from '../systems/TicketLink';
 import { fogTip } from '../systems/Weather';
 import { catTip } from '../systems/CatCare';
@@ -45,7 +48,7 @@ import { JuicerOverlay } from '../ui/dom/juicerOverlay';
 
 const GRILL_3D = backdropModule<GrillSetState>(() => import('../render3d/GrillBackdrop3D').then((m) => m.GrillBackdrop3D));
 
-interface Guest { name: string; regular?: RegularId; order: Order; fish: CaughtFish; tex: string; status: 'waiting' | 'cooking' | 'leaving'; }
+interface Guest extends GrillGuest { tex: string; regular?: RegularId; }
 interface SeatView { sprite: Phaser.GameObjects.Image; }
 interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
 /** v0.5 what's been done to a fillet, drawn over it (fish-local px, origin at the fish centre). */
@@ -84,13 +87,6 @@ const shadeColor = (c: number, t: number) => {
   return (f((c >> 16) & 255) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
 };
 
-function weighted<T>(items: readonly T[], weights: number[]): T {
-  const total = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * total;
-  for (let i = 0; i < items.length; i++) { r -= weights[i]; if (r <= 0) return items[i]; }
-  return items[items.length - 1];
-}
-
 export class CookingScene extends Phaser.Scene {
   private grill!: GrillMinigame;
   private layout!: GrillLayout; // slot and prop positions for the owned grill
@@ -101,7 +97,10 @@ export class CookingScene extends Phaser.Scene {
   private spotlight!: GuestSpotlight;
   private selected = -1;
   private earnings = 0;
+  /** Plates to serve tonight. */
   private total = 0;
+  private festival: FestivalNight | null = null;
+  private icons = new Map<string, string>();
   private grillG!: Phaser.GameObjects.Graphics;
   private fishOnGrill: (Phaser.GameObjects.Image | null)[] = [];
   private flames: Phaser.GameObjects.Image[] = [];
@@ -173,6 +172,8 @@ export class CookingScene extends Phaser.Scene {
     this.pause = null;
     this.ui = null;
     this.flatArt = [];
+    this.festival = null;
+    this.icons.clear();
     this.set3d = null;
     this.in3d = false;
     this.lastTap = { key: '', at: -1e9 };
@@ -190,8 +191,10 @@ export class CookingScene extends Phaser.Scene {
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
 
+    const decorate = () => { this.festival = festivalNight(this, 'grill', state.day, (build) => this.scenery(build)); };
     if (!state.cooler.length) {
       this.art = this.scenery(() => new BeachShackArt(this, null, !!this.jug));
+      decorate();
       this.makeStand();
       this.wall = this.scenery(() => new WallView(this, 'grill'));
       this.makeCat();
@@ -200,29 +203,15 @@ export class CookingScene extends Phaser.Scene {
       return;
     }
     this.art = this.scenery(() => new BeachShackArt(this, { left: this.layout.left, right: this.layout.right, grateY: GRATE_Y, slotX: this.layout.slotX }, !!this.jug));
+    decorate();
     this.makeStand();
     this.wall = this.scenery(() => new WallView(this, 'grill'));
     // The player's avatar runs the grill from behind the counter, between the first two guests.
     makeAvatar(this, 162, 116, { anim: 'idle' });
 
-    // Every fish in the cooler becomes one guest's order.
-    const fish = Phaser.Utils.Array.Shuffle([...state.cooler]);
-    const names = guestNames(fish.length);
-    this.queue = fish.map((f, i) => ({
-      name: names[i],
-      fish: f,
-      tex: `cust-${Phaser.Math.Between(0, 5)}`,
-      status: 'waiting' as const,
-      order: {
-        tier: f.tier,
-        species: f.species,
-        doneness: Phaser.Utils.Array.GetRandom(ORDERABLE_DONENESS),
-        seasoning: weighted(SEASONINGS, SEASONING_WEIGHTS),
-        topping: weighted(TOPPINGS, TOPPING_WEIGHTS),
-      },
-    }));
-    seatRegular(state, this.queue, (g) => [g.fish.species]);
-    this.total = this.queue.length;
+    this.queue = planGrillGuests(state.cooler, !!festivalOn(state.day)).map((g) => ({ ...g, tex: `cust-${Phaser.Math.Between(0, 5)}` }));
+    seatRegular(state, this.queue, (g) => tableOrders(g).map((o) => o.species));
+    this.total = state.cooler.length;
 
     this.makeSeats();
     this.makeCat();
@@ -236,6 +225,7 @@ export class CookingScene extends Phaser.Scene {
     this.grillReady = true;
     this.attach3d();
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) this.time.delayedCall(300 + i * 450, () => this.seatNext(i));
+    if (this.queue.some((g) => g.platter)) this.flash(FESTIVAL_HINT, 'info', 4500);
   }
 
   // ---------- 3D set ----------
@@ -252,7 +242,7 @@ export class CookingScene extends Phaser.Scene {
       module: GRILL_3D,
       state: () => ({
         level: state.grillLevel, lit: this.grillReady, lidClosed: this.grill.lidClosed, cat: this.cat.stage, surfboard: state.lastSurfboard,
-        juicer: this.jug && { fruit: this.jug.fruit, level: jugLevel(this.jug) }, neon: canvas('shack-neon-v1'), wall: wallOf(state),
+        juicer: this.jug && { fruit: this.jug.fruit, level: jugLevel(this.jug) }, neon: canvas('shack-neon-v1'), festival: this.festival?.dress ?? null, wall: wallOf(state),
       }),
       on3d: (on) => {
         this.in3d = on;
@@ -344,6 +334,7 @@ export class CookingScene extends Phaser.Scene {
       season: (i) => this.applySeasoning(i),
       topping: (i) => this.applyTopping(i),
       ticket: (i) => this.clickSeat(i),
+      dish: (seat, i) => this.clickDish(seat, i),
       garnish: () => this.toggleGarnish(),
       juicer: () => this.openJuicer(),
     }, SEASONINGS.map((s) => hexCss(SEASONING_COLORS[s])), TOPPINGS.map((t) => hexCss(TOPPING_COLORS[t])),
@@ -396,7 +387,7 @@ export class CookingScene extends Phaser.Scene {
     const guest = this.seats[i];
     if (!guest) return null;
     const o = guest.order;
-    const slotIdx = slotForSeat(this.grill.slots, i);
+    const slotIdx = slotForSeat(this.grill.slots, i, guest.fish.id);
     let status = 'Click to start grilling';
     let st: TicketView['state'] = 'waiting';
     if (slotIdx >= 0) {
@@ -412,7 +403,7 @@ export class CookingScene extends Phaser.Scene {
       guest: guest.name,
       fish: speciesById(o.species).shortName,
       tier: o.tier,
-      craving: state.isCraving(o.tier),
+      craving: state.craves(o),
       doneness: o.doneness,
       seasonIdx: SEASONINGS.indexOf(o.seasoning),
       toppingIdx: TOPPINGS.indexOf(o.topping),
@@ -421,6 +412,9 @@ export class CookingScene extends Phaser.Scene {
       status,
       state: st,
       light: ticketLight(i, lit),
+      platter: platterView(guest.platter, (d) => ({
+        name: speciesById(d.fish.species).shortName, icon: this.icon(fishTexture(d.fish.species)), started: slotForSeat(this.grill.slots, i, d.fish.id) >= 0,
+      })),
     };
   }
 
@@ -451,8 +445,8 @@ export class CookingScene extends Phaser.Scene {
   private clickSeat(i: number) {
     if (this.pause?.paused || this.finished || this.prep) return;
     const guest = this.seats[i];
-    if (!guest || guest.status === 'leaving') return;
-    const slot = slotForSeat(this.grill.slots, i);
+    if (!guest) return;
+    const slot = slotForSeat(this.grill.slots, i, guest.fish.id);
     if (slot >= 0) {
       // Single click on a guest whose fish is cooking just selects it (safe); a double-click serves.
       if (this.isDoubleClick(this.tapKey(slot))) this.serve(slot);
@@ -466,6 +460,20 @@ export class CookingScene extends Phaser.Scene {
     this.putOnGrill(i);
   }
 
+  /** A dish on a platter's ticket: put it on the grill, or select it there. */
+  private clickDish(seat: number, i: number) {
+    const guest = this.seats[seat], dish = guest?.platter?.dishes[i];
+    if (this.pause?.paused || this.finished || this.prep || !guest || !dish) return;
+    turnToFish(guest, dish.fish.id);
+    this.clickSeat(seat);
+  }
+
+  private icon(key: string): string {
+    let src = this.icons.get(key);
+    if (!src) this.icons.set(key, src = this.textures.getBase64(key));
+    return src;
+  }
+
   /** Lay a guest's fish on the first free grate. */
   private putOnGrill(i: number) {
     const guest = this.seats[i];
@@ -473,7 +481,6 @@ export class CookingScene extends Phaser.Scene {
     const placed = this.grill.place(guest.fish, i);
     if (placed < 0) { this.flash('The grill is full. Serve a fish first.', 'warn'); return; }
     this.dressing[placed] = emptyDressing();
-    guest.status = 'cooking';
     const img = this.add.image(this.layout.slotX[placed], GRATE_Y - 2, cookedFish(this, guest.fish.species, 'Raw', grillSize(guest.fish)));
     this.fishOnGrill[placed] = img;
     this.grillG.setDepth(0); img.setDepth(1);
@@ -492,6 +499,8 @@ export class CookingScene extends Phaser.Scene {
     }
     const seat = slot.seat;
     const guest = this.seats[seat]!;
+    turnToFish(guest, slot.fish.id);
+    const { order } = guest; // plateDish() moves a platter on to its next one
     const done = donenessOf(slot.cook);
     // Guard against accidental serves: a fish must reach at least Light Sear before it can leave the grill.
     if (done === 'Raw') {
@@ -500,8 +509,8 @@ export class CookingScene extends Phaser.Scene {
     }
     const fish = slot.fish;
     const burnt = done === 'Burnt';
-    const acc = accuracy({ tier: fish.tier, species: fish.species, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, guest.order);
-    const craving = state.isCraving(fish.tier);
+    const acc = accuracy({ tier: fish.tier, species: fish.species, doneness: done, seasoning: slot.seasoning, topping: slot.topping }, order);
+    const craving = state.craves(fish);
     // Perfect-plate streak: plate 2 of a streak earns +10%, plate 3 +20%, and so on. Any miss resets it.
     const perfect = acc >= PERFECT_ACCURACY;
     this.streak = perfect ? this.streak + 1 : 0;
@@ -518,16 +527,18 @@ export class CookingScene extends Phaser.Scene {
     const cat = catTip(state, pay, state.served.length);
     const list = speciesById(fish.species).price;
     const trending = trendingPay(state, pay, [{ species: fish.species, list }], acc);
+    const { bonus: platter, more } = plateDish(guest, acc, 1), platterOut = !!guest.platter && !more;
+    if (more) guest.fish = guest.platter!.now.fish;
     const facts = { species: [fish.species], fruits: juice ? [this.jug!.fruit] : [], drink: null, perfect, burnt, pay };
-    const visit = guest.regular ? { ...recordVisit(state, guest.regular, facts), says: servedLine(guest.regular, facts) } : null;
+    const visit = countPlate(state, guest, facts, more);
     const extra = { trending, regular: visit?.tip ?? 0, visit };
-    const total = pay + garnish + juice + fog + cat + extra.trending + extra.regular;
+    const total = pay + garnish + juice + fog + cat + platter + extra.trending + extra.regular;
     if (reef) {
       state.reefLuxuryToppings[reef] -= 1;
       if (this.reefLeft() < 1) this.garnishOn = false;
     }
-    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: total, craving, doneness: done, targetDoneness: guest.order.doneness, streak: this.streak });
-    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, fog, cat, perfect, trending, regular: extra.regular });
+    state.served.push({ tier: fish.tier, species: fish.species, accuracy: acc, payout: total, craving, doneness: done, targetDoneness: order.doneness, streak: this.streak });
+    this.recordReceipt(fish.species, { acc, burnt, base, pay, streakBonus, flipTip, juice, garnish, fog, cat, platter, perfect, trending, regular: extra.regular });
     this.earnings += total;
     if (juice) { this.jug!.poured += 1; this.showJug(); }
     const awards = recordPlate(pay + garnish, perfect, fish.species); // plate records leave the drink out
@@ -538,8 +549,7 @@ export class CookingScene extends Phaser.Scene {
     this.fishOnGrill[slotIdx] = null;
     if (this.selected === slotIdx) this.selected = -1;
 
-    guest.status = 'leaving';
-    this.seats[seat] = null;
+    if (!more) this.seats[seat] = null;
     const v = this.seatViews[seat];
 
     // Plate it: the fish flies from the grill to its guest, then the rating pops.
@@ -559,7 +569,8 @@ export class CookingScene extends Phaser.Scene {
       },
       onComplete: () => {
         plate.destroy();
-        this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus });
+        this.ratePlate(seat, { acc, pay, perfect, burnt, streakBonus, more });
+        if (platterOut && this.festival) this.flash(this.festival.platterDone(platter), 'good', 2600);
         this.tipX = tx;
         const ranks = this.regulars!.served(seat, extra, !!juice || !!reef); // first, so the tips keep clear of what they say
         if (reef) this.popTip(tx, garnish, netKey(reef), juice ? 126 : 106);
@@ -570,8 +581,8 @@ export class CookingScene extends Phaser.Scene {
     });
   }
 
-  /** Rating popup over the guest once their plate lands, then they leave and the seat refills. */
-  private ratePlate(seat: number, r: { acc: number; pay: number; perfect: boolean; burnt: boolean; streakBonus: number }) {
+  /** Rating popup over the guest once their plate lands. Unless there is `more` to come, they leave and the seat refills. */
+  private ratePlate(seat: number, r: { acc: number; pay: number; perfect: boolean; burnt: boolean; streakBonus: number; more: boolean }) {
     const v = this.seatViews[seat];
     const { acc, pay, perfect, burnt, streakBonus } = r;
     const mood = burnt ? 'Burnt!' : perfect ? 'Perfect!' : acc >= 0.85 ? 'Great' : acc >= 0.6 ? 'Nice' : acc >= 0.35 ? 'Hmm...' : 'Yikes';
@@ -593,6 +604,10 @@ export class CookingScene extends Phaser.Scene {
       audio.coin();
     }
     if (perfect) this.perfectStamp(v.sprite.x, v.sprite.y - 30);
+    if (r.more) {
+      this.tweens.add({ targets: v.sprite, y: GUEST_FEET_Y - 5, duration: 110, yoyo: true, ease: 'Quad.easeOut' });
+      return;
+    }
     this.tweens.add({
       targets: v.sprite, alpha: 0, x: v.sprite.x + 30, duration: 500, delay: burnt ? 700 : 500,
       onComplete: () => { v.sprite.setVisible(false).setX(this.seatCX(seat)); this.time.delayedCall(500, () => this.seatNext(seat)); },
@@ -677,7 +692,10 @@ export class CookingScene extends Phaser.Scene {
   }
 
   private select(i: number) {
-    this.selected = this.grill.slots[i]?.fish ? i : -1;
+    const slot = this.grill.slots[i];
+    this.selected = slot?.fish ? i : -1;
+    const guest = slot?.fish && this.seats[slot.seat];
+    if (guest) turnToFish(guest, slot.fish!.id);
   }
 
   private applySeasoning(i: number) {
@@ -700,9 +718,9 @@ export class CookingScene extends Phaser.Scene {
 
   // ---------- v0.5 receipt ----------
   /** Split one plate's payout into receipt lines. The pieces always add up to `pay` plus the flat tips. */
-  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; fog: number; cat: number; trending: number; regular: number; perfect: boolean }) {
+  private recordReceipt(species: string, r: { acc: number; burnt: boolean; base: number; pay: number; streakBonus: number; flipTip: number; juice: number; garnish: number; fog: number; cat: number; platter: number; trending: number; regular: number; perfect: boolean }) {
     const pieces = receiptPieces({ ...r, list: speciesById(species).price, tightPack: state.tightPack });
-    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, fog: r.fog, cat: r.cat, trending: r.trending, regular: r.regular, perfect: r.perfect, missed: !r.perfect });
+    state.ledgerPlate({ species, ...pieces, juice: r.juice, garnish: r.garnish, fog: r.fog, cat: r.cat, platter: r.platter, trending: r.trending, regular: r.regular, perfect: r.perfect, missed: !r.perfect });
   }
 
   // ---------- v0.5 hands-on grill ----------
@@ -952,11 +970,11 @@ export class CookingScene extends Phaser.Scene {
     this.ui?.setCloseEnabled(false);
     this.regulars?.close();
     audio.stopLoops();
-    state.unserved = this.queue.length + this.seats.filter((s) => s).length;
+    const here = [...this.seats.filter((s): s is Guest => !!s), ...this.queue], cooking = new Set(this.grill.slots.map((s) => s.fish?.id));
+    state.unserved = here.filter(unfed).length;
     // v0.6: fish that never reached the grill stay raw in the cooler until you head out again, so the
     // Harbor's Special Orders board can take them. Everything else from today is gone.
-    const raw = [...this.seats.filter((s): s is Guest => !!s && s.status === 'waiting'), ...this.queue];
-    state.cooler = raw.map((g) => g.fish);
+    state.cooler = here.flatMap(fishWanted).filter((f) => !cooking.has(f.id));
     state.caught = [];
     goTo(this, 'NightSummary');
   }
@@ -973,6 +991,7 @@ export class CookingScene extends Phaser.Scene {
         guests: this.seatViews.map((v) => (v.sprite.visible ? v.sprite.alpha : 0)),
       });
     } else this.art.update(frozen ? 0 : dt, this.grillReady ? this.heat01() : 0, this.grill.lidClosed);
+    if (!frozen) this.festival?.update(dt, this.in3d);
     if (!frozen) this.cat.update(deltaMs / 1000);
     if (!this.grillReady || frozen) return;
     this.elapsed += dt;

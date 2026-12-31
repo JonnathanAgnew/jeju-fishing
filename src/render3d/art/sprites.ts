@@ -1,6 +1,6 @@
 // Pixel sprites drawn to plain canvases for the 3D sets (and shared with demo.html's Phaser version). Boats, fish and people come from the game's own painters.
 import type Phaser from 'phaser';
-import { LEGENDARIES, SPECIES } from '../../config/fishData';
+import { ALL_FISH } from '../../config/fishData';
 import type { AvatarSettings } from '../../state/GameState';
 import { makeFish } from '../../ui/art';
 import { FH, FW, renderFrame, type FramePose } from '../../ui/avatar/render';
@@ -101,7 +101,7 @@ export function fish(id: string): Canvas {
   let out: Canvas | null = null;
   // makeFish only needs a texture factory, so hand it one that keeps the canvas.
   const shim = { textures: { createCanvas: (_k: string, w: number, h: number) => { out = makeCanvas(w, h); return { getContext: () => out!.getContext('2d')!, refresh: () => undefined }; } } };
-  const sp = [...SPECIES, ...LEGENDARIES].find((s) => s.id === id)!;
+  const sp = ALL_FISH.find((s) => s.id === id)!;
   makeFish(shim as unknown as Phaser.Scene, id, sp.art);
   fishCache.set(id, out!);
   return out!;

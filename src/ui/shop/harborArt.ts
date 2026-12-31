@@ -18,6 +18,8 @@ import { paintFish } from '../fish/paintFish';
 import { dot, mix, raster } from '../fish/raster';
 import { catRuns, drawCat, drawRuns, idle, type Pen, runsOf } from './catStyle';
 import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
+import { FestivalDecor } from '../festival/decor';
+import type { FestivalDress } from '../festival/state';
 import { drawRodPreview } from '../gearPreview';
 import { HARBOR_HOMES } from '../../config/catCareData';
 import { OLD_BOX } from '../../config/oldBoxData';
@@ -766,6 +768,8 @@ export interface HarborDockOptions {
   catLook?: CatCosmetics;
   /** The old box's latch hangs loose. */
   boxOpen?: boolean;
+  /** The festival coming tonight, or null. The dock hangs its decorations in the morning. */
+  festival?: FestivalDress | null;
   /** The player's side of the cat: laser, treats, petting. */
   play: CatPlay;
 }
@@ -791,6 +795,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
   const syncBoards = () => { paintBoards(boardsTex.getContext()); boardsTex.refresh(); };
   syncBoards();
   scene.add.image(0, 0, BOARDS_KEY).setOrigin(0).setDepth(1.4);
+  const party = opts.festival ? new FestivalDecor(scene, 'harbor', opts.festival) : null;
   const boat = new BoatView(scene, 0, WATER, currentBoatLook());
   boat.setRodVisible(false).setDepth(2);
   for (const open of [false, true]) if (!scene.textures.exists(`${OLD_BOX_KEY}-${open}`)) addHiResTexture(scene, `${OLD_BOX_KEY}-${open}`, paintOldBox(open));
@@ -877,6 +882,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
     const dt = Math.min(deltaMs, 100) / 1000;
     t += dt;
     cats.update(dt);
+    party?.update(dt);
     if (shake > 0) {
       shake = Math.max(0, shake - dt);
       boxImg.x = OLD_BOX_AT.x + (shake > 0 ? Math.round(Math.sin(shake * 60)) / SPRITE_DENSITY : 0);

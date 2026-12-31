@@ -7,7 +7,9 @@ import type { NightLocation } from '../../config/truckData';
 import type { AvatarSettings } from '../../state/GameState';
 import type { TruckLook } from '../../systems/TruckLook';
 import type { BoatLook } from '../../ui/boatArt';
+import type { FestivalDress } from '../../ui/festival/state';
 import type { PhaserView } from '../backdrop';
+import { Festival3D } from '../festival3d';
 import { box, contactShadow, darkWood, deck, halo, type Lantern, lightRig, piling, setRim, rigWater, shack, Smoke, U, wire } from '../kit3d';
 import { Boat, type Cat, Dusk, type Fisher, kettle, ScreenSet, stars } from './base';
 import { foodTruck3D } from './foodTruck';
@@ -16,7 +18,7 @@ import { sushiHouse3D } from './sushiHouse';
 
 interface ShoreLook { boat: BoatLook; avatar: AvatarSettings; cat: CatCosmetics }
 /** `location` is what stands on the pier in the evening, and `truck` the paint on the Food Truck. At night it's always the shack. */
-export type ShoreState = ShoreLook & ({ mode: 'night' } | { mode: 'evening'; location: NightLocation; truck: TruckLook | null });
+export type ShoreState = ShoreLook & ({ mode: 'night'; /** The festival that has just closed. */ festival?: FestivalDress | null } | { mode: 'evening'; location: NightLocation; truck: TruckLook | null });
 
 const DY = 1.25, HOUSE = 6.9, GRILL = new THREE.Vector3(7.6, DY, -0.2);
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -46,6 +48,7 @@ export class ShoreSet extends ScreenSet<ShoreState> {
   private pane: { m: THREE.MeshBasicMaterial; c: THREE.Color }[] = [];
   private houseLamp: THREE.PointLight | null = null;
   private wake = 0;
+  private festival: Festival3D | null = null;
   /** The camera's drift: where it looks along the pier at the start and the end, and how close it gets. */
   private lean = { from: -0.4, to: 2.8, scale: 27.5 };
 
@@ -65,6 +68,7 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     for (let x = 0.2; x < end; x += 4.4) for (const z of [2.7, -6.4]) { posts.push([x, z, 0.24]); this.scene.add(piling(x, z, DY + (z > 0 ? 0.55 : 0.1))); }
     this.water = this.add(rigWater('sunset', { w: 300, d: 230, z: -70, posts }));
     this.bed(); this.peaks({ hallasan: [-22, -88], seongsan: [25, -62], tint: 0x8a6480, near: 0x6c4a66 });
+    if (s.mode === 'night' && s.festival) this.afterglow(s.festival);
     this.dusk = new Dusk(this.rig, this.water, this.grade, this.scene.fog as THREE.Fog);
     this.scene.add(this.sky);
 
@@ -110,6 +114,16 @@ export class ShoreSet extends ScreenSet<ShoreState> {
     this.scene.add(this.fireLight, this.fireGlow, contactShadow(1.7, 0.9, fire.g.position.x, DY + 0.02, fire.g.position.z, 0.5));
   }
 
+  /** After a festival: its strings still lit over the shack, a stall shut for the night, and one couple on the way home. */
+  private afterglow(dress: FestivalDress): void {
+    const f = this.festival = new Festival3D(dress, { tint: 0xa898c8, power: 0.9, seed: 5 }), p = (x: number, z: number, y = DY) => new THREE.Vector3(x, y, z);
+    const back = [f.mast(p(HOUSE - 5.4, -1.2), 7.6), f.mast(p(HOUSE + 4.6, -1.2), 7.6)], front = [f.mast(p(HOUSE - 5.2, 2.2), 4.4), f.mast(p(HOUSE + 4.4, 2.2), 6.6)];
+    f.string(back[0], back[1], { count: 9, sag: 0.9, scale: 0.8 }).string(front[1], back[0], { count: 9, sag: 0.5, scale: 0.8 });
+    f.planter(p(HOUSE + 2.2, 0.4), 0.9).planter(p(HOUSE - 2.9, 0.5), 0.9).boards(p(HOUSE - 3.4, -0.9), 0.85, 2).stall(p(HOUSE - 5.4, -0.2), 0.9, { keeper: false }).heart(p(HOUSE + 5, 0), 0.8);
+    f.petalsIn(p(HOUSE, 0, 5), new THREE.Vector3(13, 9, 5), 34);
+    this.scene.add(f.finish());
+  }
+
   private park(look: TruckLook | null): void {
     const t = foodTruck3D(look); this.glow = t.glow; t.g.position.set(HOUSE + 0.6, DY, -2.6); this.scene.add(t.g);
     this.stop.copy(t.g.position).add(t.step); this.rise.copy(t.g.position).add(t.vent);
@@ -140,6 +154,7 @@ export class ShoreSet extends ScreenSet<ShoreState> {
 
   protected tick(dt: number, t: number, v: PhaserView): void {
     if (this.mode === 'night') {
+      this.festival?.tick(t, v.reducedMotion);
       this.boat.position.y = Math.sin(t * 1.3) * 0.06; this.boat.rotation.z = Math.sin(t) * 0.02;
       this.tom.show({ pose: 'nap', t });
       // Coals dying down: a slow breath of light.

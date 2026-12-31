@@ -107,7 +107,11 @@ export async function printPhoto(picture: Blob | HTMLCanvasElement, caption: str
   return printCard(picture instanceof Blob ? await createImageBitmap(picture) : picture, caption);
 }
 
-export const toPng = (c: HTMLCanvasElement): Promise<Blob> => new Promise((ok, no) => { c.toBlob((b) => (b ? ok(b) : no(new Error('The picture could not be made into a PNG'))), 'image/png'); });
+/** Encoded at once: toBlob() waits for the browser to be idle, which takes seconds on a busy computer, and the album would give up first. */
+export async function toPng(c: HTMLCanvasElement): Promise<Blob> {
+  const data = atob(c.toDataURL('image/png').split(',')[1]);
+  return new Blob([Uint8Array.from(data, (ch) => ch.charCodeAt(0))], { type: 'image/png' });
+}
 
 /** Hand the finished card to the browser as a download. */
 export async function savePng(picture: Blob | HTMLCanvasElement, caption: string, name: string): Promise<void> {

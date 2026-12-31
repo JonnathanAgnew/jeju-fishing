@@ -79,7 +79,7 @@ describe('a Legendary that was never landed', () => {
 /** The named pictures each graphics mode hangs on its wall. */
 const SETS: Record<string, () => string[]> = {
   '2D Lite': () => { const f = fakeScene(); new SushiCounterArt(f.scene, { fullBar: true, truck: null, trophies: wall() }); return f.textures; },
-  '3D': () => { const s = new SushiBackdrop3D(); s.mount({ live: { dusk: 0 }, cat: { area: { x: 240, y: 60, w: 120, h: 60 }, paint: () => {} }, fullBar: true, truck: null, wall: [], trophies: wall() }); return texturesIn(s.scene); },
+  '3D': () => { const s = new SushiBackdrop3D(); s.mount({ live: { dusk: 0 }, cat: { area: { x: 240, y: 60, w: 120, h: 60 }, paint: () => {} }, festival: null, fullBar: true, truck: null, wall: [], trophies: wall() }); return texturesIn(s.scene); },
 };
 describe.each(Object.keys(SETS))('the wall in %s', (mode) => {
   const hung = () => SETS[mode]().filter((k) => k.startsWith('trophy-mount'));
