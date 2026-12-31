@@ -515,6 +515,20 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await exact('Done');
   await page.waitForTimeout(400);
   await shot('truck-service');
+  // The type stops shrinking in a small window while the seats keep moving closer.
+  await page.setViewportSize({ width: 640, height: 360 });
+  for (let i = 0; i < UI_SCALES; i++) {
+    await nextUiScale(page);
+    const over = await page.evaluate(() => {
+      const all = [...document.querySelectorAll('.truck-ticket')], hidden = all.map((t) => t.hidden);
+      for (const t of all) t.hidden = false;
+      const b = all.map((t) => t.getBoundingClientRect()).sort((x, y) => x.left - y.left);
+      all.forEach((t, j) => { t.hidden = hidden[j]; });
+      return { seats: b.length, px: Math.max(...b.slice(1).map((r, j) => Math.round(b[j].right - r.left))) };
+    });
+    check(over.seats === 3 && over.px <= 0, `Food Truck tickets overlap by ${over.px} px in a 640x360 window at UI Scale step ${i}. ROOT CAUSE: the ticket is wider than the space between two seats. FIX: cap .truck-ticket's width by var(--k) in truckOverlay.css.`);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
   const roll = await colorAt(page, 24, 158);
   check(isBrown(roll), `A Golden Batch roll is drawn in rgb(${roll}), not golden brown. ROOT CAUSE: it is colored with a tint, which Phaser ignores without WebGL. FIX: use dyed() from src/ui/dye.ts.`);
 

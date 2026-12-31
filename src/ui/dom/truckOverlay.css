@@ -76,8 +76,8 @@
 /* ---------- paper tickets, clipped to the rail over each guest --------------------------------------- */
 .truck-ui .truck-ticket {
   position: absolute; top: 0;
-  /* Room for the longest name in the smallest type the ticket may use. */
-  width: max(15em, calc(var(--tiny) * 21));
+  /* Room for the longest name in the smallest type the ticket may use, but never past the next seat, 312 canvas px away. */
+  width: min(max(15em, calc(var(--tiny) * 21)), calc(304px * var(--k, 1)));
   font-size: min(1em, calc(var(--cap) * 1.03));
   transform: translateX(-50%);
   padding: 0.5em 0.7em 0.45em 0.9em;
