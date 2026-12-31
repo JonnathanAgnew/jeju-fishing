@@ -1,6 +1,6 @@
 // Crab & shrimp pots. With pots on deck this scene is the placement game (ui/traps/potPlacement.ts);
 // with a haul waiting, you winch last night's wire pots up at dawn. Hold (or tap) Space or the mouse
-// to crank; tension climbs while you crank and falls when you ease off, and swells yank the rope. Keep
+// to crank, or A or RT on a gamepad; tension climbs while you crank and falls when you ease off, and swells yank the rope. Keep
 // it in the sweet band to reel fast, let it max out and the rope snaps (the catch is lost, never the
 // pot). Then sell the haul. Physics: systems/TrapHaul.ts. Tuning and loot: config/trapData.ts.
 // Money and save rules: systems/PierActivities.ts.
@@ -21,7 +21,9 @@ import { CRITTER, MINI, POT_H, POT_W, ensureTrapSprites } from '../ui/traps/crit
 import { BOOM_Y, DECK_Y, DawnSea, POT_SPOTS, SEA } from '../ui/traps/dawnArt';
 import { PotPlacement } from '../ui/traps/potPlacement';
 import { drawRope, drawSnappedRope } from '../ui/traps/ropeArt';
-import { goTo, onKey, onKeyUp } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { guardCard, LeaveCard, padCap } from '../ui/dom/pierPad';
+import { goTo } from '../ui/widgets';
 
 const HOOK_Y = BOOM_Y + 10; // where the rope leaves the trolley block
 const BRIDLE = 8; // rope bridle above the pot frame
@@ -36,6 +38,7 @@ const WINCH = { x: 50, y: 62, r: 11 };
 const LAND = { up: 0.2, over: 0.52, down: 0.68 };
 const POP = { gap: 0.045, fly: 0.26, rest: 0.32 }; // the catch tumbling out, and the look at it after
 const HINT = 'Hold to crank. Ease off when the rope turns red.';
+const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the winch
 
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -58,6 +61,7 @@ export class TrapHaulScene extends Phaser.Scene {
   private ui!: TrapOverlay;
   private sea!: DawnSea;
   private placing: PotPlacement | null = null;
+  private leaveCard!: LeaveCard;
   private ropeG!: Phaser.GameObjects.Graphics;
   private rigG!: Phaser.GameObjects.Graphics;
   private fxG!: Phaser.GameObjects.Graphics;
@@ -101,6 +105,8 @@ export class TrapHaulScene extends Phaser.Scene {
     this.count = null; this.swellSeen = 0; this.wasSwell = 'calm';
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.placing = null;
+    this.leaveCard = new LeaveCard(this);
+    setSteps(this, () => (this.leaving ? null : this.placing ? this.placing.step : this.phase === 'summary' ? 'pier.card' : 'pots.haul'));
     if (!trapsReady()) {
       if (canDropPots()) this.startPlacing(); else { this.leaving = true; goTo(this, 'UpgradeShop', { pots: true }); }
       return;
@@ -122,7 +128,7 @@ export class TrapHaulScene extends Phaser.Scene {
       onLeave: () => this.stop(), onSell: () => this.sell(), onDrop: () => this.dropAgain(), onHarbor: () => this.exit(),
     });
     this.ui.setPot(0, this.pots.length);
-    this.ui.message(HINT);
+    this.hint();
     this.bindInput();
   }
 
@@ -151,15 +157,13 @@ export class TrapHaulScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', releaseAll);
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pagehide', pageHide);
-    onKey(this, (e) => {
-      if (e.code === 'Escape') { this.stop(); return; }
-      if (e.code !== 'Space') return;
-      if (this.phase === 'summary') { if (this.u > 0.35) this.ui.pressFocused(); } else this.held.key = true;
-    });
-    onKeyUp(this, (e) => {
-      if (e.code !== 'Space') return;
-      this.held.key = false;
-      e.preventDefault(); // the press was already handled; don't let the browser click a focused button too
+    guardCard(this, () => this.phase === 'summary' && this.u <= CARD_GUARD);
+    onAction(this, (e) => {
+      if (e.id === 'crank') {
+        this.held.key = e.down;
+        if (!e.down) e.prevent(); // the press was already handled; don't let the browser click a focused button too
+      } else if (e.down && e.id === 'main') this.ui.pressFocused();
+      else if (e.down && e.id === 'leave') { if (e.device === 'pad' && this.phase !== 'summary') this.askLeave(); else this.stop(); }
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       releaseAll();
@@ -226,6 +230,14 @@ export class TrapHaulScene extends Phaser.Scene {
     this.showSummary();
   }
 
+  private askLeave(): void {
+    audio.click();
+    audio.stopLoops();
+    this.leaveCard.ask(this.begun
+      ? { title: 'Stop here?', text: 'Any pot that is not up yet loses its catch. The rest is yours to sell.', stay: 'Keep cranking', leave: 'Stop here' }
+      : { title: 'Head back now?', text: 'You have not cranked yet, so the whole haul waits for you.', stay: 'Stay here', leave: 'Back to the harbor' }, () => this.stop());
+  }
+
   private exit(): void {
     if (this.leaving) return;
     this.leaving = true;
@@ -260,7 +272,7 @@ export class TrapHaulScene extends Phaser.Scene {
   update(_t: number, dms: number): void {
     const dt = Math.min(dms / 1000, 0.05);
     if (this.placing) { this.placing.update(dt); return; }
-    if (!this.pots.length) return;
+    if (!this.pots.length || this.leaveCard.open) return;
     this.t += dt;
     this.u += dt;
     const holding = this.held.key || this.held.mouse;
@@ -283,6 +295,8 @@ export class TrapHaulScene extends Phaser.Scene {
     this.paintRig();
     this.paintBits(dt);
   }
+
+  private hint(): void { this.ui.message(HINT, 'hint', ['Hold', padCap('pots.haul/crank'), 'to crank. Ease off when the rope turns red.']); }
 
   /** The trolley rolls out over the next pot and its hook drops to the bridle. */
   private runHooking(): void {
@@ -318,7 +332,7 @@ export class TrapHaulScene extends Phaser.Scene {
     if (h.swell !== this.wasSwell) {
       if (h.swell === 'coming' && this.swellSeen++ < 2) this.ui.message('Swell coming. Let go until it passes.', 'warn');
       if (lifting) audio.splash(0.35);
-      if (h.swell === 'calm') this.ui.message(this.idx === 0 ? HINT : '');
+      if (h.swell === 'calm') { if (this.idx === 0) this.hint(); else this.ui.message(''); }
       this.wasSwell = h.swell;
     }
 

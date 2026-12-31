@@ -21,12 +21,15 @@ import { RivalCrew } from '../ui/derby/rivalArt';
 import { DECK, project, screenDir } from '../ui/derby/view';
 import { DerbyOverlay } from '../ui/dom/derbyOverlay';
 import { asHud } from '../ui/hud';
-import { goTo, onKey, onKeyUp } from '../ui/widgets';
+import { onAction, rumble, setSteps } from '../ui/actions';
+import { guardCard, LeaveCard, padCap, type Words } from '../ui/dom/pierPad';
+import { goTo } from '../ui/widgets';
 
 const DERBY_3D = backdropModule<DerbyState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.DerbyBackdrop3D));
 const WHIP = 0.2; // seconds from the angle press to the bobber leaving the rod
 const SHOW = 0.8; // a landing stays on show this long
 const REEL = 0.4;
+const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the rod
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
 const ease = (v: number) => { const u = clamp01(v); return u * u * (3 - 2 * u); };
@@ -43,6 +46,7 @@ export class CastingDerbyScene extends Phaser.Scene {
   private round!: DerbyRound;
   private rivals: DerbyRivals | null = null; // null in practice
   private crew!: RivalCrew;
+  private leaveCard!: LeaveCard;
   private me!: Phaser.GameObjects.Sprite;
   private bay!: Phaser.GameObjects.Graphics; // rings, ripples
   private aimG!: Phaser.GameObjects.Graphics;
@@ -94,6 +98,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.rod = this.add.graphics().setDepth(16);
     this.air = this.add.graphics().setDepth(18);
     this.ui = new DerbyOverlay(this, { onMode: (m) => this.play(m), onLeave: () => this.stop(), onMain: () => this.main(), onAgain: () => this.again(), onFreshWind: () => this.freshWind() }, this.still);
+    this.leaveCard = new LeaveCard(this);
     this.menu();
     this.bindInput();
   }
@@ -122,7 +127,8 @@ export class CastingDerbyScene extends Phaser.Scene {
       this.set3d.sync();
       this.showStandings();
     }
-    this.toReady(mode === 'best3' ? 'Hold Space or the mouse, then let go' : 'Point at a ring, hold and let go');
+    if (mode === 'best3') this.toReady('Hold Space or the mouse, then let go', ['Hold', padCap('derby.cast/cast'), 'then let go']);
+    else this.toReady('Point at a ring, hold and let go', ['Pick a ring', padCap('derby.cast/ringPrev'), padCap('derby.cast/ringNext'), 'then hold', padCap('derby.cast/cast')]);
   }
 
   /** A fresh round in place (playing again never restarts the scene). */
@@ -163,15 +169,20 @@ export class CastingDerbyScene extends Phaser.Scene {
     window.addEventListener('blur', drop);
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pagehide', pageHide);
-    onKey(this, (e) => {
-      if (e.code === 'Escape') { this.stop(); return; }
-      if (e.code === 'Space') { if (this.phase === 'summary' || this.phase === 'menu') { if (this.u > 0.35) this.ui.pressMain(); } else this.press('key'); return; }
-      const step = ['KeyD', 'KeyW', 'ArrowRight', 'ArrowUp'].includes(e.code) ? 1 : ['KeyA', 'KeyS', 'ArrowLeft', 'ArrowDown'].includes(e.code) ? -1 : 0;
-      if (step && this.phase !== 'summary' && this.phase !== 'menu') { e.preventDefault(); this.setAim(Math.max(0, Math.min(RINGS.length - 1, this.round.aim + step))); }
-      const n = /^Digit([1-3])$/.exec(e.code);
-      if (n) this.setAim(Number(n[1]) - 1);
+    const onCard = () => this.phase === 'menu' || this.phase === 'summary';
+    setSteps(this, () => (this.leaving ? null : onCard() ? 'pier.card' : 'derby.cast'));
+    guardCard(this, () => onCard() && this.u <= CARD_GUARD);
+    onAction(this, (e) => {
+      if (e.id === 'cast') {
+        if (e.down) this.press('key');
+        else { e.prevent(); this.release('key'); } // the press was handled; don't also click a focused button
+      } else if (!e.down) return;
+      else if (e.id === 'main') this.ui.pressMain();
+      else if (e.id === 'ringPrev' || e.id === 'ringNext') { e.prevent(); this.setAim(Math.max(0, Math.min(RINGS.length - 1, this.round.aim + (e.id === 'ringNext' ? 1 : -1)))); }
+      else if (e.id === 'ring') this.setAim(e.index);
+      else if (e.id === 'newWind') this.freshWind();
+      else if (e.id === 'leave') { if (e.device === 'pad' && !onCard()) this.askLeave(); else this.stop(); }
     });
-    onKeyUp(this, (e) => { if (e.code === 'Space') { e.preventDefault(); this.release('key'); } }); // the press was handled; don't also click a focused button
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('pointerdown', down);
       window.removeEventListener('pointerup', up);
@@ -221,7 +232,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     audio.click();
     this.setPhase('arc');
     this.ui.selector.step('arc');
-    this.ui.message('Press again to set the angle');
+    this.ui.message('Press again to set the angle', 'hint', ['Press', padCap('derby.cast/cast'), 'again to set the angle']);
   }
 
   /** The window lost focus: put the rod down, nothing is spent. */
@@ -243,15 +254,15 @@ export class CastingDerbyScene extends Phaser.Scene {
 
   private setPhase(p: Phase): void { this.phase = p; this.u = 0; }
   /** Ready for a cast. Without a message, the last landing's lesson stays up. */
-  private toReady(msg?: string): void {
+  private toReady(msg?: string, pad?: Words): void {
     this.setPhase('ready');
     this.fill = 0;
     this.ui.selector.step('ready');
-    if (msg) this.ui.message(msg);
+    if (msg) this.ui.message(msg, 'hint', pad);
   }
 
   update(_t: number, dms: number): void {
-    if (!this.round || !this.ui || !this.me?.active) return;
+    if (!this.round || !this.ui || !this.me?.active || this.leaveCard.open) return;
     const real = Math.min(dms / 1000, 0.05);
     this.t += real;
     this.freeze = Math.max(0, this.freeze - real);
@@ -338,6 +349,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     if (this.derby) { this.port.judge(r.zone); if (hit) { const joy = gold ? 1 : r.zone === 'inner' ? 0.62 : 0.34; this.port.cheer(joy); audio.cheer(joy); } }
     if (gold) {
       audio.perfect();
+      rumble('perfect');
       this.freeze = this.still ? 0 : 0.09;
       if (!this.still) this.cameras.main.shake(170, 0.0024);
       for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28, v = 30 + Math.random() * 80; this.bits.push({ x: p.x, y: p.y - 3, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.7 - 40, g: 90, life: 1.1, max: 1.1, c: i % 3 ? 0xffd23e : 0xfff6c0, s: i % 3 ? 1 : 2 }); }
@@ -438,6 +450,14 @@ export class CastingDerbyScene extends Phaser.Scene {
     if (this.phase === 'menu' || this.phase === 'summary') { this.exit(); return; }
     audio.click();
     if (this.round.mode === 'best3' && this.begun) this.showSummary(); else this.menu();
+  }
+
+  private askLeave(): void {
+    this.cancel();
+    audio.click();
+    this.leaveCard.ask(this.round.mode === 'practice' ? { title: 'Leave practice?', text: 'Nothing here is scored, so you can come back any time.', stay: 'Keep casting', leave: 'Change mode' }
+      : this.begun ? { title: 'Finish the round?', text: 'Your best casts so far are scored, and the round ends.', stay: 'Keep casting', leave: 'Finish' }
+        : { title: 'Change mode?', text: 'You have not cast yet, so nothing is lost.', stay: 'Keep casting', leave: 'Change mode' }, () => this.stop());
   }
 
   private exit(): void {

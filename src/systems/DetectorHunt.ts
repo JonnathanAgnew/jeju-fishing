@@ -170,12 +170,12 @@ export class DetectorHunt {
     return clamp((HUNT.range - n.d) / (HUNT.range - HUNT.clean), 0, 1) ** HUNT.signalCurve;
   }
 
-  /** Steer with the keys: a tap is a small step, holding builds up to a full walk, no faster on a diagonal. */
+  /** Steer by hand: a tap is a small step, holding builds up to a full walk, no faster on a diagonal. A stick tilted halfway walks at half the pace. */
   walkKeys(dt: number, dx: number, dy: number): void {
     const len = Math.hypot(dx, dy);
     if (len) this.goal = null;
     this.held = len ? this.held + dt : 0;
-    const pace = len ? Math.min(1, 0.4 + this.held * 1.8) / len : 0;
+    const pace = len ? (Math.min(1, 0.4 + this.held * 1.8) * Math.min(1, len)) / len : 0;
     this.move(dt, dx * pace, dy * pace);
   }
 

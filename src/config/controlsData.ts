@@ -291,15 +291,15 @@ const TABLE = {
 
   // ---------- pier side games ----------
   'pier.card': { title: 'Side game cards', scenes: PIER_GAMES, focus: true, actions: [...MENU, act('main', 'The gold button', { keys: ['Space'], alias: 'choose' }), LEAVE] },
-  'pots.place': { title: 'Placing crab pots', scenes: ['TrapHaul'], actions: [stick('Steer the boat'), ...around('Steer the boat'), act('dropPot', 'Drop a pot', { keys: ['Space'], mouse: 'Click', pad: ['A', 'RT'] }), LEAVE] },
+  'pots.place': { title: 'Placing crab pots', scenes: ['TrapHaul'], actions: [stick('Steer the boat'), ...around('Steer the boat'), act('dropPot', 'Drop a pot', { keys: ['Space'], mouse: 'Click', pad: ['A', 'RT'] }), act('undo', 'Take back the last pot', { keys: ['KeyZ', 'Backspace'], mouse: 'Click Take back', pad: ['X'] }), LEAVE] },
   'pots.haul': { title: 'Hauling crab pots', scenes: ['TrapHaul'], actions: [act('crank', 'Hold to crank', { keys: ['Space'], mouse: 'Hold the button', pad: ['A', 'RT'] }), LEAVE] },
   'beach.sweep': { title: 'Metal detector', scenes: ['MetalDetector'], actions: [stick('Walk', 'Click the sand'), ...around('Walk'), act('dig', 'Dig', { keys: ['Space'], mouse: 'Click Dig', pad: ['A', 'RT'] }), LEAVE] },
-  'reef.dive': { title: 'Reef dive', scenes: ['ReefDive'], actions: [stick('Swim'), ...around('Swim'), act('pry', 'Hold, let go on the gold', { keys: ['Space'], mouse: 'Hold the button', pad: ['A', 'RT'] }), LEAVE] },
+  'reef.dive': { title: 'Reef dive', scenes: ['ReefDive'], actions: [stick('Swim'), ...around('Swim'), act('pry', 'Hold, let go on the gold', { keys: ['Space'], mouse: 'Hold the button', pad: ['A', 'RT'] }), act('swimUp', 'Swim up for air', { mouse: 'Click Swim up', pad: ['Y'] }), LEAVE] },
   'derby.cast': {
     title: 'Casting Derby', scenes: ['CastingDerby'], actions: [
       act('cast', 'Hold for power, press again for the angle', { keys: ['Space'], mouse: 'Hold the button', pad: ['A', 'RT'] }),
       act('ringPrev', 'Pick a ring in Practice', { keys: [...LEFT_KEYS, ...DOWN_KEYS], pad: ['Left', 'Down'], row: 'Pick a ring in Practice' }), act('ringNext', 'Pick a ring in Practice', { keys: [...RIGHT_KEYS, ...UP_KEYS], pad: ['Right', 'Up'], row: 'Pick a ring in Practice' }),
-      act('ring', 'Pick a ring', { keys: ['Digit1', 'Digit2', 'Digit3'], keyText: '1-3', indexed: true, alias: 'ringNext' }), LEAVE,
+      act('ring', 'Pick a ring', { keys: ['Digit1', 'Digit2', 'Digit3'], keyText: '1-3', indexed: true, alias: 'ringNext' }), act('newWind', 'New wind in Practice', { mouse: 'Click New wind', pad: ['X'] }), LEAVE,
     ],
   },
   'volley.play': { title: 'Beach volleyball', scenes: ['Volleyball'], actions: [stick('Move and aim', 'Point'), ...sideways('Move and aim'), act('hit', 'Hit and serve', { keys: ['Space'], mouse: 'Click', pad: ['A'] }), LEAVE] },

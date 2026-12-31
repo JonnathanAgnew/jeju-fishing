@@ -16,10 +16,14 @@ import { ensureCritters, itemFrame, jellyFrame, netKey } from '../ui/reef/critte
 import { Diver, type DiverPose } from '../ui/reef/diverArt';
 import { Reef } from '../ui/reef/reefArt';
 import { asHud } from '../ui/hud';
-import { goTo, onKey, onKeyUp, text } from '../ui/widgets';
+import { onAction, padStick, setSteps } from '../ui/actions';
+import { guardCard, LeaveCard, padCap, type Words } from '../ui/dom/pierPad';
+import { Steering } from '../ui/steering';
+import { goTo, text } from '../ui/widgets';
 
 const REEF_3D = backdropModule<ReefState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.ReefBackdrop3D));
 const VIEW_W = 480, VIEW_H = 270, FLOAT_Y = REEF.water + 1, FLOAT_GAP = 25;
+const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for a shell
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 const turn = (a: number, b: number, k: number) => a + (((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * k;
@@ -41,7 +45,9 @@ export class ReefDiveScene extends Phaser.Scene {
   private phase: Phase = 'ready';
   private u = 0;
   private t = 0;
-  private keys = { left: false, right: false, up: false, down: false };
+  private steering!: Steering;
+  private leaveCard!: LeaveCard;
+  private stickRests = true; // the stick has been let go since the swim up was asked for
   private steer: 'keys' | 'mouse' | 'none' = 'none';
   private mouse = { x: 0, y: 0 }; // 0-1 across the canvas
   private nudge = 0; // mouse travel since the keys were let go
@@ -69,7 +75,7 @@ export class ReefDiveScene extends Phaser.Scene {
   create(): void {
     this.input.enabled = true;
     this.phase = 'ready'; this.u = this.t = this.beat = this.ringOn = this.msgFor = this.lift = 0; this.puffIn = 1; this.gasp = 9;
-    this.keys = { left: false, right: false, up: false, down: false }; this.held = { key: false, mouse: false }; this.steer = 'none';
+    this.steering = new Steering(this); this.leaveCard = new LeaveCard(this); this.stickRests = true; this.held = { key: false, mouse: false }; this.steer = 'none';
     this.begun = this.paid = this.leaving = this.quit = false;
     this.keep = { abalone: 0, uni: 0 };
     this.items = new Map(); this.jellies = []; this.loose = []; this.pops = []; this.count = null; this.ringAt = null; this.tolds.clear();
@@ -101,12 +107,12 @@ export class ReefDiveScene extends Phaser.Scene {
   // ------------------------------------------------------------------ input
 
   private bindInput(): void {
-    const release = () => { this.keys = { left: false, right: false, up: false, down: false }; this.held = { key: false, mouse: false }; this.steer = 'none'; };
+    const release = () => { this.steering.clear(); this.held = { key: false, mouse: false }; this.steer = 'none'; };
     const aim = (e: PointerEvent) => { const r = this.game.canvas.getBoundingClientRect(); this.mouse = { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
     const move = (e: PointerEvent) => {
       if (this.phase !== 'dive' || (e.pointerType === 'touch' && !this.held.mouse) || (!e.movementX && !e.movementY && e.pointerType !== 'touch')) return;
       aim(e);
-      if (Object.values(this.keys).some(Boolean)) { this.nudge = 0; return; }
+      if (this.pushed) { this.nudge = 0; return; }
       this.nudge += Math.abs(e.movementX) + Math.abs(e.movementY);
       if (this.steer !== 'keys' || this.nudge > 40) this.steer = 'mouse'; // a bumped mouse doesn't take over from the keys
     };
@@ -115,7 +121,7 @@ export class ReefDiveScene extends Phaser.Scene {
       if (this.phase === 'blackout') { this.skipBlackout(); return; }
       if (this.phase !== 'dive') return;
       aim(e); this.held.mouse = true;
-      if (!Object.values(this.keys).some(Boolean)) this.steer = 'mouse';
+      if (!this.pushed) this.steer = 'mouse';
       if (this.sim.homing) this.wake();
     };
     const up = (e: PointerEvent) => { if (e.button <= 0 || e.pointerType === 'touch') this.held.mouse = false; if (e.pointerType === 'touch' && this.steer === 'mouse') this.steer = 'none'; };
@@ -129,20 +135,19 @@ export class ReefDiveScene extends Phaser.Scene {
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', release);
     window.addEventListener('pagehide', pageHide);
-    const DIRS: Record<string, keyof ReefDiveScene['keys']> = { KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down' };
-    onKey(this, (e) => {
-      if (e.code === 'Escape') { this.stop(); return; }
-      const d = DIRS[e.code];
-      if (d) { if (this.phase === 'dive') { e.preventDefault(); this.keys[d] = true; this.nudge = 0; this.steer = 'keys'; if (this.sim.homing) this.wake(); } return; }
-      if (e.code !== 'Space') return;
-      if (this.phase === 'dive') this.held.key = true;
-      else if (this.phase === 'blackout') this.skipBlackout();
-      else if ((this.phase === 'ready' || this.phase === 'summary') && this.u > 0.35) this.ui.press();
-    });
-    onKeyUp(this, (e) => {
-      const d = DIRS[e.code];
-      if (d) this.keys[d] = false;
-      if (e.code === 'Space') { this.held.key = false; e.preventDefault(); } // the press was already handled; don't also click a focused button
+    const onCard = () => this.phase === 'ready' || this.phase === 'summary';
+    setSteps(this, () => (this.leaving ? null : onCard() ? 'pier.card' : 'reef.dive'));
+    guardCard(this, () => onCard() && this.u <= CARD_GUARD);
+    onAction(this, (e) => {
+      if (this.steering.hear(e)) { if (e.down && this.phase === 'dive') { e.prevent(); this.byHand(); } return; }
+      if (e.id === 'pry') {
+        if (!e.down) { this.held.key = false; e.prevent(); } // the press was already handled; don't also click a focused button
+        else if (this.phase === 'dive') this.held.key = true;
+        else if (this.phase === 'blackout') this.skipBlackout();
+      } else if (!e.down) return;
+      else if (e.id === 'main') this.ui.press();
+      else if (e.id === 'swimUp') { if (this.phase === 'dive' && !this.sim.top && !this.sim.homing) this.stop(); }
+      else if (e.id === 'leave') { if (e.device === 'pad' && this.phase === 'dive') this.askLeave(); else this.stop(); }
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('pointermove', move);
@@ -170,7 +175,7 @@ export class ReefDiveScene extends Phaser.Scene {
     this.sim.x = this.pos.x; this.sim.y = FLOAT_Y;
     this.reef.puff(this.sim.x, this.sim.y + 14, 18);
     this.setPhase('dive');
-    this.say(window.matchMedia('(pointer: coarse)').matches ? 'Hold where you want to swim' : 'Swim down. Come up for air any time', 'hint', 4);
+    this.say(window.matchMedia('(pointer: coarse)').matches ? 'Hold where you want to swim' : 'Swim down. Come up for air any time', 'hint', 4, ['Swim down. Come up for air any time']);
   }
 
   private get n(): Record<ReefKind, number> { const c = { uni: 0, abalone: 0, pearl: 0 }; for (const i of this.sim.haul) c[i.kind]++; return c; }
@@ -226,8 +231,26 @@ export class ReefDiveScene extends Phaser.Scene {
     audio.click();
     if (this.sim.top) this.finish();
     else if (this.sim.homing) { this.quit = true; this.say('Finishing at the surface'); }
-    else { this.sim.homing = true; this.sim.unlatch(); this.say('Swimming up'); }
+    else { this.swimHome(); this.say('Swimming up'); }
   }
+  private askLeave(): void {
+    audio.click();
+    this.held = { key: false, mouse: false };
+    const up = this.sim.top;
+    this.leaveCard.ask({
+      title: 'Finish the dive?', text: up ? 'You keep what is in your net, and today\'s dive is over.' : 'You swim up with your net, and today\'s dive is over.', stay: 'Keep diving', leave: 'Finish the dive',
+    }, () => {
+      if (this.sim.top) { this.finish(); return; }
+      this.swimHome();
+      this.quit = true;
+      this.say('Finishing at the surface');
+    });
+  }
+  private swimHome(): void { this.sim.homing = true; this.stickRests = false; this.sim.unlatch(); }
+
+  private get pushed(): boolean { const { x, y } = this.steering.push; return !!(x || y); }
+  /** The keys, the D-pad or the stick lead from here, not the mouse. */
+  private byHand(): void { this.nudge = 0; this.steer = 'keys'; if (this.sim.homing) this.wake(); }
   /** Steering again takes over from the swim up. */
   private wake(): void { this.sim.homing = this.quit = false; this.say(''); }
   private finish(): void { this.sim.finish(); if (this.sim.over) this.home(); }
@@ -245,11 +268,11 @@ export class ReefDiveScene extends Phaser.Scene {
 
   private pos = { x: REEF.startX, y: FLOAT_Y };
   private setPhase(p: Phase): void { this.phase = p; this.u = 0; }
-  private say(s: string, tone: 'hint' | 'good' | 'warn' = 'hint', secs = 4): void { this.ui.message(s, tone); this.msgFor = secs; }
-  private tell(id: string, s: string, tone: 'hint' | 'good' | 'warn' = 'hint', secs = 4): void { if (!this.tolds.has(id)) { this.tolds.add(id); this.say(s, tone, secs); } }
+  private say(s: string, tone: 'hint' | 'good' | 'warn' = 'hint', secs = 4, pad?: Words): void { this.ui.message(s, tone, pad); this.msgFor = secs; }
+  private tell(id: string, s: string, tone: 'hint' | 'good' | 'warn' = 'hint', secs = 4, pad?: Words): void { if (!this.tolds.has(id)) { this.tolds.add(id); this.say(s, tone, secs, pad); } }
 
   update(_t: number, dms: number): void {
-    if (!this.sim || !this.ui || !this.diver?.img.active || (this.leaving && !this.begun)) return;
+    if (!this.sim || !this.ui || !this.diver?.img.active || (this.leaving && !this.begun) || this.leaveCard.open) return;
     const dt = Math.min(dms / 1000, 0.05);
     this.t += dt; this.u += dt;
     if (this.msgFor > 0 && (this.msgFor -= dt) <= 0) this.ui.message('');
@@ -275,7 +298,10 @@ export class ReefDiveScene extends Phaser.Scene {
   private runDive(dt: number): void {
     const s = this.sim;
     let sx = 0, sy = 0;
-    if (this.steer === 'keys') { sx = Number(this.keys.right) - Number(this.keys.left); sy = Number(this.keys.down) - Number(this.keys.up); } else if (this.steer === 'mouse') {
+    const push = this.steering.push, tilted = padStick(this, 'L');
+    if (!tilted.x && !tilted.y) this.stickRests = true;
+    else if (!s.homing || this.stickRests) this.byHand();
+    if (this.steer === 'keys') { sx = push.x; sy = push.y; } else if (this.steer === 'mouse') {
       const cam = this.cameras.main, dx = cam.scrollX + this.mouse.x * VIEW_W - s.x, dy = cam.scrollY + this.mouse.y * VIEW_H - s.y, d = Math.hypot(dx, dy);
       const k = Math.max(0, Math.min(1, (d - SWIM.stopAt) / SWIM.slowAt));
       sx = (dx / (d || 1)) * k; sy = (dy / (d || 1)) * k;
@@ -285,7 +311,7 @@ export class ReefDiveScene extends Phaser.Scene {
     if (this.phase !== 'dive') return;
     this.ride(dt);
     this.ui.corner(s.top ? 'finish' : s.homing ? 'homing' : 'up');
-    if (!had && !s.latched && s.near()) this.tell('near', window.matchMedia('(pointer: coarse)').matches ? 'Hold, then let go on the gold' : 'Hold Space or the mouse button, let go on the gold', 'hint', 5);
+    if (!had && !s.latched && s.near()) this.tell('near', window.matchMedia('(pointer: coarse)').matches ? 'Hold, then let go on the gold' : 'Hold Space or the mouse button, let go on the gold', 'hint', 5, ['Hold', padCap('reef.dive/pry'), 'and let go on the gold']);
 
     // How the air is doing against the swim up, unless the clock will end the dive first.
     const spare = s.top || s.safeToStay ? Infinity : s.breath - s.need, warn = spare < BREATH.warn, late = spare < 0;

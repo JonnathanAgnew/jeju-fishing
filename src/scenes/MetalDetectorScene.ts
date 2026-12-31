@@ -16,12 +16,16 @@ import { Crowd, LAYER } from '../ui/detector/crowd';
 import { ensureLootSprites, findKey } from '../ui/detector/lootArt';
 import { playerSheet, playMove } from '../ui/detector/people';
 import { DetectorOverlay } from '../ui/dom/detectorOverlay';
-import { goTo, onKey, onKeyUp } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { guardCard, LeaveCard, padCap } from '../ui/dom/pierPad';
+import { Steering } from '../ui/steering';
+import { goTo } from '../ui/widgets';
 
 const BEACH_3D = backdropModule<BeachState>(() => import('../render3d/MinigameBackdrops3D').then((m) => m.BeachBackdrop3D));
 const INK = 0x17151f;
 const VIEW_W = 480, VIEW_H = 270;
 const REPATH = 0.12; // seconds between looks at where a held press points
+const CARD_GUARD = 0.35; // seconds a new card ignores a press meant for the scoop
 const SCOOP = 0.6; // seconds per dig
 const LOOT_HOLD = 1.15, RELIC_HOLD = 3.1;
 const SAND = [0xa3774a, 0xc09460, 0xb0844f, 0xfff6d8], WATER = [0xffffff, 0xb8f2e2, 0x7be0d8, 0xe4fbf4];
@@ -47,7 +51,8 @@ export class MetalDetectorScene extends Phaser.Scene {
   private u = 0; // seconds in this phase
   private t = 0;
   private walked = 0; // seconds of actual sweeping
-  private keys = { left: false, right: false, up: false, down: false };
+  private steering!: Steering;
+  private leaveCard!: LeaveCard;
   private press: { x: number; y: number; since: number } | null = null; // a held press on the sand, in canvas fractions
   private repath = 0;
   private flag = { x: 0, y: 0, u: 9 }; // where the last click sent us
@@ -73,10 +78,11 @@ export class MetalDetectorScene extends Phaser.Scene {
   create(): void {
     this.input.enabled = true;
     this.phase = 'sweep'; this.u = this.t = this.walked = this.lamp = this.shownSignal = 0;
-    this.keys = { left: false, right: false, up: false, down: false }; this.press = null; this.flag.u = 9; this.left = false;
+    this.steering = new Steering(this); this.leaveCard = new LeaveCard(this); this.press = null; this.flag.u = 9; this.left = false;
     this.begun = this.paid = this.leaving = this.scooped = false;
     this.hit = null; this.loot = null; this.count = null; this.bits = []; this.tolds.clear(); this.why = 'stopped';
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setSteps(this, () => (this.leaving ? null : this.phase === 'summary' ? 'pier.card' : 'beach.sweep'));
     if (playedToday('metalDetectorDay')) { this.leaving = true; goTo(this, 'UpgradeShop', { pier: true }); return; }
 
     this.cameras.main.fadeIn(300, 236, 248, 246);
@@ -95,7 +101,7 @@ export class MetalDetectorScene extends Phaser.Scene {
     this.crowd = new Crowd(this, () => this.ui.covered());
     this.ui.signal(0);
     this.ui.power(this.hunt.battery);
-    this.ui.message(window.matchMedia('(pointer: coarse)').matches ? 'Tap the sand to walk there. Follow the beeps.' : 'Walk with WASD, or click the sand. Follow the beeps.');
+    this.ui.message(window.matchMedia('(pointer: coarse)').matches ? 'Tap the sand to walk there. Follow the beeps.' : 'Walk with WASD, or click the sand. Follow the beeps.', 'hint', ['Walk with', padCap('beach.sweep/stick'), 'and follow the beeps.']);
     this.bindInput();
     attachBackdrop<BeachState>(this, {
       module: BEACH_3D,
@@ -107,7 +113,7 @@ export class MetalDetectorScene extends Phaser.Scene {
   // ------------------------------------------------------------------ input
 
   private bindInput(): void {
-    const release = () => { this.keys = { left: false, right: false, up: false, down: false }; this.press = null; };
+    const release = () => { this.steering.clear(); this.press = null; };
     // Follow the press from the window, so it keeps leading while it passes over a DOM button.
     const aim = (e: PointerEvent) => { const r = this.game.canvas.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
     const down = (e: PointerEvent) => {
@@ -129,18 +135,13 @@ export class MetalDetectorScene extends Phaser.Scene {
     window.addEventListener('blur', release);
     document.addEventListener('visibilitychange', release);
     window.addEventListener('pagehide', pageHide);
-    const side = (c: string) => (c === 'KeyA' || c === 'ArrowLeft' ? 'left' : c === 'KeyD' || c === 'ArrowRight' ? 'right' : c === 'KeyW' || c === 'ArrowUp' ? 'up' : c === 'KeyS' || c === 'ArrowDown' ? 'down' : null);
-    onKey(this, (e) => {
-      if (e.code === 'Escape') { this.stop(); return; }
-      const s = side(e.code);
-      if (s) { if (e.code.startsWith('Arrow') && this.phase !== 'summary') e.preventDefault(); this.keys[s] = true; this.press = null; return; }
-      if (e.code !== 'Space') return;
-      if (this.phase === 'summary') { if (this.u > 0.35) this.ui.pressMain(); } else this.dig();
-    });
-    onKeyUp(this, (e) => {
-      const s = side(e.code);
-      if (s) this.keys[s] = false;
-      if (e.code === 'Space') e.preventDefault(); // the press was already handled; don't also click a focused button
+    guardCard(this, () => this.phase === 'summary' && this.u <= CARD_GUARD);
+    onAction(this, (e) => {
+      if (this.steering.hear(e)) { if (e.down) { e.prevent(); this.press = null; } return; }
+      if (!e.down) { if (e.id === 'dig') e.prevent(); return; } // the press was already handled; don't also click a focused button
+      if (e.id === 'dig') this.dig();
+      else if (e.id === 'main') this.ui.pressMain();
+      else if (e.id === 'leave') { if (e.device === 'pad' && this.phase !== 'summary') this.askLeave(); else this.stop(); }
     });
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('pointermove', move);
@@ -194,6 +195,13 @@ export class MetalDetectorScene extends Phaser.Scene {
     this.showSummary();
   }
 
+  private askLeave(): void {
+    audio.click();
+    this.leaveCard.ask(this.begun
+      ? { title: 'Stop here?', text: 'You cash in what you found. The tide buries the rest until tomorrow.', stay: 'Keep sweeping', leave: 'Stop here' }
+      : { title: 'Head back now?', text: 'You have not started yet, so you can still come back today.', stay: 'Stay here', leave: 'Back to the harbor' }, () => this.stop());
+  }
+
   private exit(): void {
     if (this.leaving) return;
     this.leaving = true;
@@ -225,7 +233,7 @@ export class MetalDetectorScene extends Phaser.Scene {
   }
 
   update(_t: number, dms: number): void {
-    if (!this.beach || !this.hunt || !this.ui || !this.me?.active) return;
+    if (!this.beach || !this.hunt || !this.ui || !this.me?.active || this.leaveCard.open) return;
     const dt = Math.min(dms / 1000, 0.05);
     this.t += dt;
     this.u += dt;
@@ -250,7 +258,8 @@ export class MetalDetectorScene extends Phaser.Scene {
   }
 
   private runSweep(dt: number): void {
-    const h = this.hunt, dx = Number(this.keys.right) - Number(this.keys.left), dy = Number(this.keys.down) - Number(this.keys.up);
+    const h = this.hunt, { x: dx, y: dy } = this.steering.push;
+    if (dx || dy) this.press = null;
     // A click walks there by itself; holding the press keeps leading the way.
     if (this.press && (this.repath -= dt) <= 0) {
       this.repath = REPATH;
