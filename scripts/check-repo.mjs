@@ -51,7 +51,7 @@ function checkClaudeMd() {
 
 /** Every queue entry needs a spec with acceptance tests, and a ticked entry needs those tests to exist. */
 function checkQueue() {
-  const smoke = ['scripts/verify-smoke.mjs', ...readdirSync('scripts/smoke').map((f) => `scripts/smoke/${f}`)].map((f) => readFileSync(f, 'utf8')).join('\n');
+  const smoke = ['scripts/verify-smoke.mjs', ...(existsSync('scripts/smoke') ? readdirSync('scripts/smoke') : []).map((f) => `scripts/smoke/${f}`)].map((f) => readFileSync(f, 'utf8')).join('\n');
   const entries = [...readFileSync('docs/QUEUE.md', 'utf8').matchAll(/^- \[([ x])\] `(docs\/specs\/[^`]+)`/gm)];
   if (!entries.length) problems.push('docs/QUEUE.md has no entries. ROOT CAUSE: the checklist format changed. FIX: write entries as - [ ] `docs/specs/NN-name.md` — title.');
   // A built spec can retire an earlier one's picture by saying "`name.png` is retired". Maps each name to that spec's place.
