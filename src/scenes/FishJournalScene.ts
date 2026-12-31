@@ -686,13 +686,14 @@ export class FishJournalScene extends Phaser.Scene {
     }
 
     this.inkRule(g, x0, foot - 2, w);
-    const name = this.ink(x0 + 2, foot + 1.5, '', 7.5, INK, { bold: true }), how = this.ink(x0 + 2, foot + 12, '', 6.5, INK_SOFT, { italic: true });
+    // The ribbon's end crosses the corner of the page.
+    const name = this.ink(x0 + 13, foot + 1.5, '', 7.5, INK, { bold: true }), how = this.ink(x0 + 13, foot + 12, '', 6.5, INK_SOFT, { italic: true });
     const line = this.ink(x0 + w - 2, foot + 2, '', 6.5, INK_RED, { origin: [1, 0], bold: true });
     this.showTrophy = (i) => {
       this.trophyPick = i;
       const t = TROPHIES[i], { x, y } = this.plaques[i];
       frame.clear().lineStyle(1.5, INK_RED, 1).strokeRect(x - 0.75, y - 0.75, PLAQUE.w + 1.5, PLAQUE.h + 1.5);
-      fit(name.setText(t.name), 110); fit(how.setText(t.how), w - 4); line.setText(trophyLine(state, t));
+      fit(name.setText(t.name), 100); fit(how.setText(t.how), w - 15); line.setText(trophyLine(state, t));
     };
     this.showTrophy(this.trophyPick);
   }
@@ -811,7 +812,7 @@ export class FishJournalScene extends Phaser.Scene {
       g.fillStyle(0xffffff, on ? 0.18 : 0.08).fillRect(x, y + 1, w - 3, 2);
       // Stitching.
       for (let k = 3; k < h - 2; k += 3) g.fillStyle(0xe8c890, on ? 0.9 : 0.55).fillRect(x + w - 4, y + k, 0.75, 1.5);
-      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 4.8 : label.length > 8 ? 5.2 : label.length > 7 ? 5.6 : 6.6, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
+      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 4.6 : label.length > 8 ? 5.2 : label.length > 7 ? 5.6 : 6.6, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
         .setOrigin(0.5).setAngle(90).setDepth(2);
       this.tabObjs.push(txt);
       const z = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(2);

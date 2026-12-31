@@ -338,6 +338,18 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
   `ui/paint/boatStudio.ts` is the studio, on the truck studio's layer, hand and tray. `systems/BoatMatch.ts` picks the four matching colors.
 - **Save format v17:** `legendRecords`, `boatArt`, `flag`. Older saves hang their logbook records with no day.
 
+## Spec 10: trophies
+- **Rules:** `systems/Trophies.ts`, names and goals in `config/trophyData.ts`. `HAVE` reads each trophy's progress from the save, so `trophyCounts` holds only
+  what nothing else keeps. `checkTrophies()` is the one way to win: the Night Summary calls it through `settleTrophyNight()`, and the Logbook as it opens.
+- **Counting:** flips in `CookingScene.doFlip()`, pours in `barOverlay.ts`, the cat in `catPlay.ts`, photos in `photoMode.ts`, weather in `FishingScene.endFight()`.
+  Everything about a whole night (stars, streak, Fresh-Packed, Golden Batch, Trending Fish, platters) is read from the night's receipt in one place.
+- **Five-star nights** go by the stars as shown, to one decimal: 4.8 with 3 plates or more.
+- **Notes:** `ui/trophies/trophyNotes.ts`, in the award toasts' queue. A won trophy sits in `trophyCounts.waiting` until its note comes up at the Night Summary, so
+  leaving early loses none. An older save is told once, at the Harbor or on the morning's briefing.
+- **"Odd jobs"** counts `sideActivityDays`, and a test keeps that list equal to `pierActivities()`. A new side game needs both, and then counts by itself.
+- **The shelf** is Phaser, like the Logbook's other pages: `trophySpread()` with plaques from `ui/trophies/plaqueArt.ts`. The Album is on key 7.
+- **Save format v20:** day 0 means won before the shelf was there.
+
 ## Economy & Balance (Keep Tunable in `src/config/`)
 - **Cooler Slot Size = Fish Tier** (`Lv.1 = 1 slot` ... `Lv.5 = 5 slots`).
 - **Non-Linear Base Sell Prices (Lv.5 ≈ 21× Lv.1), 16 species (v0.4 retune):**

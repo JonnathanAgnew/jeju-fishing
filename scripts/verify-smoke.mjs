@@ -1717,6 +1717,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
     const s = globalThis.__state, plate = (species, tier, payout) => ({ species, tier, payout, accuracy: 1, craving: false, doneness: 'Medium', targetDoneness: 'Medium', streak: 1 });
     s.startDay();
     s.served = [plate('sardine', 1, 9), plate('red-tilefish', 2, 24), plate('sea-bream', 3, 60)];
+    s.ledger.fishSold = s.served.map((p) => ({ speciesId: p.species, name: { sardine: 'Sardine', 'red-tilefish': 'Red Tilefish', 'sea-bream': 'Red Sea Bream' }[p.species], count: 1, baseEarned: p.payout }));
     globalThis.__game.scene.getScene('UpgradeShop').scene.start('NightSummary');
   });
   await scene('NightSummary');
