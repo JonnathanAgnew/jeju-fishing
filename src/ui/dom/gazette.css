@@ -62,11 +62,12 @@
 .gz-headline { font-family: var(--serif); font-weight: 700; font-size: 2.05em; line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; }
 .gazette .gz-buzz { margin-top: 0.3em; font-size: 1.05em; text-wrap: pretty; color: var(--ink-soft); }
 
+.gz-dates { display: flex; justify-content: space-between; gap: 1em; border-bottom: 1px solid var(--rule); }
 .gz-festival {
-  display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0;
-  border-bottom: 1px solid var(--rule); font-family: var(--serif); font-weight: 700; font-size: 1.15em; line-height: 1.15; color: var(--spot);
+  display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0; font-family: var(--serif); font-weight: 700; font-size: 1.15em; line-height: 1.15; color: var(--spot);
 }
 .gz-festival canvas { flex: none; width: 1.1em; height: 1.5em; image-rendering: pixelated; }
+.gz-cup canvas { width: 1.3em; height: 1.3em; }
 
 /* ---------- Stories ---------- */
 .gz-cols { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); padding: 0.6em 0 1.1em; }

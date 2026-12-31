@@ -21,6 +21,7 @@ import { BoatView, boatDims, currentBoatLook, type BoatLook } from '../boatArt';
 import { FestivalDecor } from '../festival/decor';
 import type { FestivalDress } from '../festival/state';
 import { drawRodPreview } from '../gearPreview';
+import { placeHarborCup, type HarborCup } from '../volleyball/harborCup';
 import { HARBOR_HOMES } from '../../config/catCareData';
 import { OLD_BOX } from '../../config/oldBoxData';
 import { collarOn } from '../../systems/CatCare';
@@ -768,6 +769,8 @@ export interface HarborDockOptions {
   catLook?: CatCosmetics;
   /** The old box's latch hangs loose. */
   boxOpen?: boolean;
+  /** The volleyball cup on its counter, and the banner of a tournament day. */
+  cup?: HarborCup;
   /** The festival coming tonight, or null. The dock hangs its decorations in the morning. */
   festival?: FestivalDress | null;
   /** The player's side of the cat: laser, treats, petting. */
@@ -801,6 +804,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
   for (const open of [false, true]) if (!scene.textures.exists(`${OLD_BOX_KEY}-${open}`)) addHiResTexture(scene, `${OLD_BOX_KEY}-${open}`, paintOldBox(open));
   const boxImg = scene.add.image(OLD_BOX_AT.x, OLD_BOX_AT.y, `${OLD_BOX_KEY}-${opts.boxOpen === true}`).setOrigin(0, 1).setDepth(2.5);
   paintFingerDock(scene.add.graphics().setDepth(2.6));
+  if (opts.cup) placeHarborCup(scene, opts.cup);
   const topG = scene.add.graphics().setDepth(3), catsG = scene.add.graphics().setDepth(3.1);
   const drawCats = () => { catsG.clear(); cats.draw(catsG, t); };
   const catMode = ((Math.floor(opts.catMode ?? 0) % 4) + 4) % 4 as CatMode;

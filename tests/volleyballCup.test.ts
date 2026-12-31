@@ -1,5 +1,6 @@
 // Spec 09b, part 3 (docs/specs/09b-beach-volleyball-and-tournaments.md): tournament dates, the draw, prizes and the save.
 import { beforeEach, describe, expect, it } from 'vitest';
+import { fakeScene } from './fakeScene';
 import v18Save from './fixtures/save-v18.json';
 import { DERBY_EVERY } from '../src/config/derbyData';
 import { BALLS, CUP_PRIZES, TEAMS } from '../src/config/volleyballData';
@@ -10,6 +11,7 @@ import { pierActivities } from '../src/systems/PierActivities';
 import { raceOnDay } from '../src/systems/RivalBoat';
 import { beginPaidMatch } from '../src/systems/Volleyball';
 import { ballsOwned, boardFor, bracketToday, cupNews, cupOpen, drawFor, enterCup, isCupDay, nextCupDay, opponentsFor, recordCupMatch } from '../src/systems/VolleyballCup';
+import { harborCup, placeHarborCup } from '../src/ui/volleyball/harborCup';
 
 const DAYS = Array.from({ length: 2000 }, (_, i) => i + 1);
 const CUPS = DAYS.filter(isCupDay);
@@ -124,6 +126,21 @@ describe('a tournament', () => {
     expect(card()).toMatchObject({ status: 'TOURNAMENT!', tone: 'derby', canOpen: true });
     playCup(1);
     expect(card()).toMatchObject({ status: 'DONE TODAY', canOpen: true });
+  });
+});
+
+describe('the Harbor', () => {
+  it('flies the banner on tournament days only', () => {
+    for (const day of DAYS) expect(harborCup({ day, volleyball: { titles: 0 } }).banner, `day ${day}`).toBe(CUPS.includes(day));
+  });
+
+  it('draws the banner and the trophy only when there is one', () => {
+    const shown = (titles: number, banner: boolean) => {
+      const f = fakeScene();
+      placeHarborCup(f.scene, { titles, banner });
+      return ['cup', 'banner'].filter((k) => f.textures.includes(`harbor-dock-${k}`));
+    };
+    expect([shown(0, false), shown(2, false), shown(0, true)]).toEqual([[], ['cup'], ['banner']]);
   });
 });
 

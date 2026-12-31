@@ -1,6 +1,6 @@
 // The Harbor's pier buttons for the boardwalk strip, each with a live status pill: Special Orders opens
 // its board, Crab & Shrimp Pots opens a small sheet with the pot shelf, and Pier Activities opens the
-// sheet with the four side games. Rules come from systems/PierActivities.ts.
+// sheet with the five side games. Rules come from systems/PierActivities.ts.
 import { TRAP_COSTS } from '../../config/trapData';
 import { state } from '../../state/GameState';
 import { buyTrap, nextTrapCost, ordersActivity, pierActivities, pierHighlights, potsActivity, recallPots, trapsReady, type PierActivity } from '../../systems/PierActivities';
@@ -14,7 +14,7 @@ interface Sheet { readonly isOpen: boolean; open(): void; /** Returns true if it
 
 export interface PierHub {
   buttons: HTMLButtonElement[];
-  /** The four side games. */
+  /** The five side games. */
   activities: Sheet;
   /** Buy, drop and haul crab & shrimp pots. */
   pots: Sheet;

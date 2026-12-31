@@ -18,6 +18,7 @@ import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, per
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { Festival3D } from './festival3d';
 import { Billboard, Bits, boatHull, box, columns, contactShadow, darkWood, deck, Embers, flat, type Grade, ground, hexGrid, Lantern, lightRig, piling, pixTex, rimLit, RIGS, rigWater, shack, Smoke, tex, U, waterTime, wire, wood } from './kit3d';
+import { bannerCanvas, COUNTER_TALL, counterCanvas, type HarborCup } from '../ui/volleyball/harborCup';
 import { paintOldBox } from '../ui/shop/oldBoxArt';
 import { disposeTree } from './RenderCore';
 import { SurfRack3D } from './surfRack3d';
@@ -26,7 +27,7 @@ import { toPhaser } from './windowCamera';
 interface Common { boat: BoatLook; rodLevel: number; avatar: AvatarSettings; surfboard: SurfboardDesign | null; /** The rack outside the shop. */ boards: (CustomSurfboardData | null)[] }
 export type HarborState = Common & (
   /** `cats`: the live 2D pier cats. They keep their routine, sounds and pets; the set only shows them. */
-  | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean; /** Today's festival being set up, or null on an ordinary day. */ festival: FestivalDress | null }
+  | { mode: 'harbor'; cats: HarborCats; /** The old box's latch hangs loose. */ boxOpen: boolean; /** Today's festival being set up, or null on an ordinary day. */ festival: FestivalDress | null; cup: HarborCup }
   | { mode: 'title'; cat: CatCosmetics });
 
 const DECK_Y = 1.8;
@@ -42,6 +43,7 @@ const FRAMES = {
 const CATS = { x: 216, y: 116, w: 130, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
 /** The old box, on a crate at the back of the pier between the fisher and the surfboard rack. */
+const CUP_COUNTER = { x: 2.2, z: 0.2, scale: 0.75 }, CUP_BANNER = { y: 3.9, z: -1.2, scale: 0.62 };
 const OLD_BOX = { x: -0.55, z: -0.8, crate: 0.86 };
 
 const css = new Map<number, string>();
@@ -119,7 +121,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     // Where the fisher and the cats stand.
     this.scene.add(contactShadow(1.7, 0.75, -1.75, DECK_Y + 0.02, 1.0, 0.5), contactShadow(2.4, 0.7, s.mode === 'title' ? 0.55 : CATS_X, DECK_Y + 0.02, s.mode === 'title' ? 1.4 : CATS_Z - 0.35, 0.4));
     this.refit(s);
-    if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); if (s.festival) this.buildFestival(s.festival); }
+    if (s.mode === 'harbor') { this.buildCats(s.cats); this.buildOldBox(s.boxOpen); if (s.festival) this.buildFestival(s.festival); this.buildCup(s.cup); }
     else {
       const cat = this.titleCat = new Billboard(playerCat(s.cat), 0.55, DECK_Y, 1.35, 0.45, 1.05 / CAT_DENSITY); this.scene.add(cat); this.faces.push(cat);
       for (const [name, c] of swish((i) => playerCat(s.cat, { t: i / 5 + 0.01 }))) cat.add2(name, c);
@@ -336,6 +338,15 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     this.oldBox = this.stand(art, x, z + 0.24, y, k, 0.34);
     // A tin body behind the painted front gives it a top and a side.
     this.scene.add(stand, box(w * 0.9, h * 0.82, 0.42, flat(0x46543f), x, y + h * 0.41, z), contactShadow(w * 1.2, 0.8, x, y + 0.01, z, 0.5));
+  }
+  /** The champions' cup on its counter, and the tournament's banner over the pier. */
+  private buildCup(cup: HarborCup): void {
+    if (cup.titles) {
+      const { x, z, scale } = CUP_COUNTER;
+      this.stand(counterCanvas(cup.titles, COUNTER_TALL), x, z, DECK_Y, scale, 0.4);
+      this.scene.add(contactShadow(1.3, 0.6, x, DECK_Y + 0.02, z, 0.5));
+    }
+    if (cup.banner) this.stand(bannerCanvas(), 0, CUP_BANNER.z, CUP_BANNER.y, CUP_BANNER.scale, 0.5);
   }
   // ---------- festival ----------
   /** The morning of a festival, in the column between the cards: strings overhead, and a stall going up behind the pier. */

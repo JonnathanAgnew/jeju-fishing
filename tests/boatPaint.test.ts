@@ -222,7 +222,7 @@ describe('the same hull and flag everywhere', () => {
     s.mount(st as never);
     return in3dNames(s.scene);
   };
-  const harbor = (mode: string) => () => in3d(new HarborBackdrop3D(), { mode, boat: currentBoatLook(), rodLevel: 1, ...who(), surfboard: null, boards: [], cats: { mode: 0, draw() {} }, boxOpen: false });
+  const harbor = (mode: string) => () => in3d(new HarborBackdrop3D(), { mode, boat: currentBoatLook(), rodLevel: 1, ...who(), surfboard: null, boards: [], cats: { mode: 0, draw() {} }, boxOpen: false, cup: { titles: 0, banner: false } });
   const places: Record<string, () => string[]> = {
     'every 2D scene (one BoatView)': () => onStage(),
     'the Harbor in 3D': harbor('harbor'),
@@ -252,7 +252,7 @@ describe('the same hull and flag everywhere', () => {
   it('every 3D set that is already up repaints when the paint changes', () => {
     state.boatLevel = 6;
     const pier = new PierSet(), dock = new HarborBackdrop3D(), st = () => ({ mode: 'boat', boat: currentBoatLook(), avatar: state.avatar, zoom: 2 });
-    const dockState = () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: 1, ...who(), surfboard: null, boards: [], cats: { mode: 0, draw() {} }, boxOpen: false });
+    const dockState = () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: 1, ...who(), surfboard: null, boards: [], cats: { mode: 0, draw() {} }, boxOpen: false, cup: { titles: 0, banner: false } });
     pier.mount(st() as never); dock.mount(dockState() as never);
     state.boatArt[6] = paintedHull(6); state.flag = paintedFlag();
     pier.syncState(st() as never); dock.syncState(dockState() as never);
