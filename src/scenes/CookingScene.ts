@@ -66,7 +66,7 @@ interface Prep {
 const SEAT_COLORS = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a];
 const GUEST_FEET_Y = 112;
 /** The ledge between the kitchen and the guests, where the cats sit. */
-const LEDGE_Y = 117;
+const LEDGE_Y = 114.5;
 const DONENESS_BAR_COLORS: Record<Doneness, number> = {
   Raw: 0xe89aa0, 'Light Sear': 0xf0c070, Medium: 0xc8803a, 'Well-Blackened': 0x6a3a20, Burnt: 0x201818,
 };

@@ -5,6 +5,7 @@
 // Pier Sunset Restaurant and its Full Bar, then slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
+// On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
 // every run overwrites them, and report.json lists the ones that belong to the latest run.
@@ -19,6 +20,7 @@ const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
 const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
+const SAVE_V14 = readFileSync('tests/fixtures/save-v14.json', 'utf8');
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
@@ -125,6 +127,23 @@ async function play(browser, url, run, save, label, journey) {
   }
   await context.close();
   return { run: `${run.name} ${label}`, passed: !failure && !errors.length, failure, errors, shots };
+}
+
+/** The cat is painted beside tonight's station: his spot looks different without the scene's drawn layers. */
+async function findCat(page, key) {
+  const seen = await page.evaluate(async (k) => {
+    const s = globalThis.__game.scene.getScene(k), b = s.catPlay.box(), layer = s.cat.g;
+    const grab = () => new Promise((done) => { globalThis.__game.renderer.snapshotArea(b.x * 2, b.y * 2, b.w * 2, b.h * 2, (img) => done(img.src)); });
+    s.scene.pause();
+    const shown = await grab();
+    layer.setVisible(false);
+    const bare = await grab();
+    layer.setVisible(true);
+    s.scene.resume();
+    return { box: b, act: s.catPlay.chase.act, drawn: shown !== bare };
+  }, key);
+  await page.waitForFunction((k) => globalThis.__game.scene.isActive(k), key);
+  check(seen.drawn, `The cat isn't drawn beside the station in ${key}: ${JSON.stringify(seen)}. ROOT CAUSE: NightCat leaves him to a 3D set that isn't there. FIX: call set3d() only from the scene's on3d callback.`);
 }
 
 const EVERYDAY_FISH = ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail'];
@@ -412,6 +431,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await bakeGoldenBatch({ page, shot });
   await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('FoodTruck'); return s.serving && s.night.seats.every(Boolean); });
   await waitForMinutes('to order');
+  await findCat(page, 'FoodTruck');
 
   // The first guest asks for the longest sauce and garnish names, so the ticket's width gets tested.
   const order = await page.evaluate(() => {
@@ -778,6 +798,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
     return { was, now: seen() };
   }, GUEST_WAIT_MINUTES);
   check(waited.was === waited.now, `Sushi guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.was} After: ${waited.now}`);
+  await findCat(page, 'Sushi');
   // The other two ask for the other styles and the longest words, so the tags' width gets tested.
   await page.evaluate(() => {
     const { seats } = globalThis.__game.scene.getScene('Sushi').night;
@@ -1042,6 +1063,110 @@ async function boxJourney({ page, scene, shot, click, url }) {
   await scene('Fishing');
 }
 
+/** v14 save: a treat, the laser, a belly rub, a shell in the morning, a fish at the bowl and a chase at the grill. */
+async function catJourney({ page, scene, shot, click, url }) {
+  const go = async (x, y, steps = 1) => {
+    const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+    await page.mouse.move(at.x + x * at.k, at.y + y * at.k, { steps });
+  };
+  /** Wait until the cat in scene `key` is doing one of `acts`, `sec` into it. With `name`, take that very frame's picture. */
+  const doing = async (key, acts, sec = 0, name = '') => {
+    await page.waitForFunction(([k, list, at, stop]) => {
+      const c = globalThis.__game.scene.getScene(k).catPlay.chase;
+      if (!list.includes(c.act) || c.t < at) return false;
+      if (stop) globalThis.__game.loop.sleep();
+      return true;
+    }, [key, acts, sec, Boolean(name)], { polling: 'raf' });
+    if (!name) return;
+    await shot(name);
+    await page.evaluate(() => globalThis.__game.loop.wake());
+  };
+  const care = () => page.evaluate(() => { const s = globalThis.__state; return { money: s.money, ...s.catCare }; });
+
+  await page.goto(url);
+  await scene('Title');
+  await page.evaluate(() => { globalThis.__catMode = 3; }); // both cats sit in the clear
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const start = await care();
+  check(start.bond === 0 && start.treats === 3, `An older save starts with ${start.bond} bond points and ${start.treats} treats, expected 0 and 3.`);
+  await click(/^Serve tonight at Beach Grill/);
+
+  await page.locator('.cat-card__buy--treat').click();
+  const bought = await care();
+  check(bought.treats === 4 && bought.money === start.money - 3, `Buying a treat left ${bought.treats} treats and $${bought.money}, expected 4 and $${start.money - 3}.`);
+  await page.locator('.cat-btn--treat').click();
+  await doing('UpgradeShop', ['eat'], 0.45, 'cat-treat');
+  const fed = await care();
+  check(fed.treats === 3 && fed.bond === 2 && fed.today.food, `After a treat the cat has ${JSON.stringify(fed)}, expected 3 treats, 2 bond points and food today.`);
+
+  await doing('UpgradeShop', ['happy']);
+  await page.keyboard.press('v');
+  const strip = await page.evaluate(() => globalThis.__game.scene.getScene('UpgradeShop').catPlay.spot.strip);
+  for (let n = 0; n < 3; n++) {
+    await go(n % 2 ? strip.x1 - 14 : strip.x0 + 14, 170, 8);
+    if (n === 2) await doing('UpgradeShop', ['pounce'], 0.12, 'cat-laser-harbor');
+    await page.waitForFunction((had) => globalThis.__game.scene.getScene('UpgradeShop').catPlay.chase.pounces > had, n);
+  }
+  const played = await care();
+  check(played.today.play && played.bond === 4, `Three pounces after real pointer moves gave ${JSON.stringify(played)}, expected play today and 4 bond points.`);
+  await page.keyboard.press('v');
+  await doing('UpgradeShop', ['sit', 'trot', 'routine']);
+  const him = await page.evaluate(() => { const b = globalThis.__game.scene.getScene('UpgradeShop').dock.cats.info().hitboxes.tom; return [b.x + b.w / 2, b.y + b.h / 2]; });
+  await go(...him);
+  await page.mouse.down();
+  await doing('UpgradeShop', ['belly'], 0.5, 'cat-belly-rub');
+  await page.mouse.up();
+  check((await care()).bond === 5, 'A belly rub did not add its bond point.');
+
+  // Tomorrow's gift is a roll of the day's own dice, so a shell is wrapped for it here.
+  await page.evaluate(() => { const s = globalThis.__state; s.catCare.rolledDay = s.day; s.catCare.gift = { day: s.day, kind: 'shell', shell: 1, cash: 0, given: false }; });
+  await page.locator('.head-out').click();
+  await page.waitForFunction(() => {
+    const s = globalThis.__game.scene.getScene('Transition');
+    if (!s.scene.isActive() || s.t < 1.25) return false;
+    globalThis.__game.loop.sleep();
+    return true;
+  }, null, { polling: 'raf' });
+  await shot('cat-gift');
+  await page.evaluate(() => globalThis.__game.loop.wake());
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  check((await care()).shells.join() === '1', 'Skipping the morning lost the shell. ROOT CAUSE: the gift is handed over when the scene ends. FIX: call takeGift() in TransitionScene.create().');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click });
+
+  await scene('CoolerSelect');
+  await page.waitForFunction(() => !globalThis.__game.scene.getScene('CoolerSelect').busy);
+  const before = await page.evaluate(() => {
+    const p = globalThis.__game.scene.getScene('CoolerSelect').pieces.find((q) => q.f.tier === 1);
+    globalThis.__state.catCare.today.food = false; // he had today's meal at the Harbor
+    return { caught: globalThis.__state.caught.length, at: [p.c.x + p.size / 2, p.c.y + p.size / 2] };
+  });
+  await go(...before.at);
+  await page.mouse.down();
+  await go(262, 226, 10);
+  await page.waitForTimeout(250);
+  await shot('cat-bowl');
+  await page.mouse.up();
+  await page.waitForFunction((n) => globalThis.__state.caught.length === n - 1 && globalThis.__state.catCare.today.food, before.caught);
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.some(Boolean));
+  await findCat(page, 'Cooking');
+  await page.keyboard.press('v');
+  await go(352, 112, 6);
+  await doing('Cooking', ['pounce']);
+  await go(284, 112, 6);
+  await doing('Cooking', ['chase'], 0.35, 'cat-laser-grill');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1055,7 +1180,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_V14, 'cat', catJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

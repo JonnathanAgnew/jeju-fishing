@@ -91,7 +91,7 @@ export class CatPlay {
     if (isFull(state)) this.chase.sniff();
     return false;
   }
-  private ate(): void { this.chase.feed(); this.spot.changed?.(); }
+  private ate(): void { this.chase.feed(); this.puff(2); this.spot.changed?.(); }
 
   roll(): boolean { return state.catCare.yarn && this.chase.rollYarn(); }
   /** A press on him. Letting go anywhere ends it. */
