@@ -31,6 +31,7 @@ export class Tip {
     this.sized = new ResizeObserver(() => this.update());
     this.sized.observe(layer);
     this.sized.observe(host);
+    this.sized.observe(this.el);
     this.off = device.onChange(() => this.update());
   }
   stop(): void { this.sized.disconnect(); this.off(); }

@@ -198,8 +198,8 @@ export class DerbyOverlay {
       h('div', { class: 'cd-result' }, h('h2', {}, FINISH[place]), o.purse && h('p', { class: 'cd-line' }, copy.line), list,
         h('div', { class: 'cd-bests', 'aria-label': 'Your best cast at each ring' }, ...r.best.map((c, i) =>
           h('span', {}, h('small', {}, RINGS[i].name), h('span', {}, h('i', { class: 'cd-bob', 'data-zone': c?.points ? c.zone : 'none' }), h('b', {}, c ? num(c.points) : '–'))))),
-        h('div', { class: 'cd-purse' }, ...purse),
-        foot)));
+        h('div', { class: 'cd-purse' }, ...purse)),
+      foot));
     this.leave.el.hidden = true;
   }
   private setCard(card: HTMLElement): void {

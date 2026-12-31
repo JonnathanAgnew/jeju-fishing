@@ -161,6 +161,8 @@
 .derby-ui .cd-pursename small { display: block; margin-top: 0.1em; font-size: max(0.8em, var(--tiny)); font-weight: 600; color: var(--glass-text-soft); }
 .derby-ui .cd-purse > b { font-family: 'Fredoka', system-ui, sans-serif; font-size: 1.7em; line-height: 1.1; color: var(--gold); }
 .derby-ui .cd-result > .g-foot { margin-top: 0.6em; }
+.derby-ui .cd-final { display: grid; grid-template-columns: auto auto; row-gap: 0.6em; }
+.derby-ui .cd-final > .g-foot { grid-column: 1 / -1; margin-top: 0; }
 .derby-ui .cd-card > .cd-result:first-child { margin-left: 0.3em; }
 .derby-ui .cd-start .cd-result { width: 27em; }
 .derby-ui .cd-how { display: grid; grid-template-columns: auto 1fr; gap: 0.4em 0.9em; margin: 0.7em 0 0; padding-top: 0.65em; border-top: 1px solid var(--glass-rim); font-size: max(0.9em, var(--tiny)); line-height: 1.35; }
