@@ -285,7 +285,8 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **The album** lives in IndexedDB through `state/PhotoStore.ts`, per device, and never in the save. `systems/PhotoFrame.ts` decides which photos a save
   shows (`group`), what counts toward 60, and the file names.
 - **Trophy wall:** `systems/LegendWall.ts` keeps `state.legendRecords`; `ui/sushi/trophyWallArt.ts` draws the boards for both 2D and 3D. The plates on
-  the wall have room for the weight only. Name, weight and day are on the large view (`ui/dom/trophyWallOverlay.ts`).
+  the wall have room for the weight only. Name, weight and day are on the
+  large view (`ui/dom/trophyWallOverlay.ts`), which shows one catch big and all four in a row below it.
 - **Hull and flag:** pictures are packed by `systems/BoatPaint.ts` with one "painted" bit a pixel, so the coat and decal underneath survive.
   `currentBoatLook()` carries them to every scene. `ui/boat/boatModels.ts` says which pixels take paint and where each boat flies its flag.
   `ui/paint/boatStudio.ts` is the studio, on the truck studio's layer, hand and tray. `systems/BoatMatch.ts` picks the four matching colors.

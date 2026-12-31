@@ -10,6 +10,19 @@ export function polaroid(picture: HTMLElement, words: HTMLElement): HTMLElement 
   return h('figure', { class: 'polaroid' }, picture, words);
 }
 
+/** Shrink a caption that is wider than its card. Call it once the card is on the page. */
+export function fitWords(card: HTMLElement): void {
+  const words = card.querySelector<HTMLElement>('.polaroid__words')!;
+  const fit = () => {
+    words.style.fontSize = '';
+    const { scrollWidth, clientWidth } = words;
+    if (scrollWidth > clientWidth) words.style.fontSize = `${(parseFloat(getComputedStyle(words).fontSize) / card.clientWidth) * 100 * (clientWidth / scrollWidth) * 0.97}cqw`;
+  };
+  fit();
+  // The handwriting may arrive after the page is up, and it is not as wide as what stood in for it.
+  void document.fonts.ready.then(() => { if (words.isConnected) fit(); });
+}
+
 /** A stored photo. Call free() once it is off the page. */
 export function photoCard(photo: Photo, words: HTMLElement = h('figcaption', {}, photo.caption)): Card {
   const url = URL.createObjectURL(photo.picture);

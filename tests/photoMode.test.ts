@@ -301,6 +301,25 @@ describe('a full album', () => {
     expect(JSON.stringify([...shelf.rows.keys()])).toBe(before);
     expect(button('Save as PNG')).toBeTruthy();
   });
+  it.each([['Escape', () => press('Escape', 'Escape')], ['Done', () => button('Done').click()], ['Take another', () => button('Take another').click()]])('%s pressed before the album has answered still gets the question', async (_, hurry) => {
+    await fill(new PhotoStore(async () => shelf), 60);
+    let answer = () => {};
+    const all = shelf.all.bind(shelf), slow = new Promise<void>((ok) => { answer = ok; });
+    shelf.all = async () => { await slow; return all(); };
+    await take(); hurry(); await settle();
+    expect(document.querySelector('.is-developed'), 'ROOT CAUSE: the photo left the screen before anyone knew the album was full, so it was lost without a word. FIX: go() in photoMode.ts waits for the answer.').not.toBeNull();
+    answer(); await settle();
+    expect(document.querySelectorAll('.ph-pick')).toHaveLength(60);
+    button('Keep all 60').click(); await settle();
+    expect([shelf.rows.size, note()!.includes('Save as PNG')]).toEqual([60, true]);
+  });
+  it('with room in the album, a quick way out is taken as soon as it answers', async () => {
+    let answer = () => {};
+    const all = shelf.all.bind(shelf), slow = new Promise<void>((ok) => { answer = ok; });
+    shelf.all = async () => { await slow; return all(); };
+    await take(); press('Escape', 'Escape'); answer(); await settle();
+    expect([isOpen(), shelf.rows.size]).toEqual([false, 1]);
+  });
   it('Escape keeps them all too, and picking one swaps just that one', async () => {
     await fill(new PhotoStore(async () => shelf), 60);
     await take(); press('Escape', 'Escape'); await settle();

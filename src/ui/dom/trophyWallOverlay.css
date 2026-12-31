@@ -12,14 +12,15 @@
 
 .trophy-ui .trophy-veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(16, 8, 24, 0.55); }
 .trophy-ui .trophy-card {
-  width: min(24em, calc(520px * var(--k, 1))); padding: 1em 1em 0.9em; border-radius: 1em; text-align: center;
+  width: min(33em, calc(760px * var(--k, 1))); max-height: 98%; overflow-y: auto; padding: 1em 1em 0.9em; border-radius: 1em; text-align: center;
   --glass-bg: rgba(38, 28, 44, 0.88);
   animation: trophy-up 160ms ease-out both;
 }
-.trophy-ui .trophy-art { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.trophy-ui .trophy-art { width: 58%; margin: 0 auto; }
+.trophy-ui canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 /* The brass plate overlaps the board's foot, screwed on at both ends. */
 .trophy-ui .trophy-plate {
-  position: relative; width: 78%; margin: -0.9em auto 0; padding: 0.45em 1.6em 0.55em; color: #3a2008;
+  position: relative; width: 50%; margin: -0.9em auto 0; padding: 0.45em 1.6em 0.55em; color: #3a2008;
   border: 0.12em solid #6b4516; border-radius: 0.25em;
   background:
     radial-gradient(circle at 0.75em 50%, #5c3a14 0 0.2em, transparent 0.23em),
@@ -30,6 +31,13 @@
 .trophy-ui .trophy-plate h2 { margin: 0; font: 700 1.35em/1.2 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; }
 .trophy-ui .trophy-plate p { margin: 0.1em 0 0; display: flex; justify-content: center; gap: 1.2em; font-weight: 700; }
 .trophy-ui .trophy-plate.is-bare { margin-top: 0.7em; color: var(--glass-text); border-color: transparent; background: none; box-shadow: none; }
+.trophy-ui .trophy-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6em; margin-top: 0.9em; }
+.trophy-ui .trophy-mini { display: flex; flex-direction: column; font: inherit; font-size: 0.8em; line-height: 1.25; padding: 0.45em; border: 0.12em solid transparent; border-radius: 0.6em; background: rgba(255, 236, 200, 0.08); color: var(--glass-text); cursor: pointer; }
+.trophy-ui .trophy-mini b { margin-top: 0.4em; }
+.trophy-ui .trophy-mini span { color: var(--glass-text-soft); }
+.trophy-ui .trophy-mini:hover { background: rgba(255, 236, 200, 0.16); }
+.trophy-ui .trophy-mini[aria-pressed='true'] { border-color: #f6cf52; }
+.trophy-ui .trophy-mini:focus-visible { outline: 2px solid #f6cf52; outline-offset: 2px; }
 .trophy-ui .trophy-close { margin-top: 0.8em; font-size: 0.9em; padding: 0.45em 1.1em; }
 .trophy-ui kbd { margin-left: 0.5em; font: inherit; font-size: 0.8em; font-weight: 700; padding: 0.02em 0.42em; border-radius: 0.3em; border: 1px solid currentColor; opacity: 0.7; }
 @keyframes trophy-up { from { opacity: 0; transform: translateY(0.5em); } }

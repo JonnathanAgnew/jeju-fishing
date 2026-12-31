@@ -8,7 +8,7 @@ import { loadPenFont } from '../dom/penFont';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import { onPhotosTaken } from './photoMode';
 import { savePng } from './picture';
-import { captionBox, photoCard, type Card } from './polaroid';
+import { captionBox, fitWords, photoCard, type Card } from './polaroid';
 import './photo.css';
 
 /** How each place on the spread is tilted, in degrees. */
@@ -63,6 +63,7 @@ export class AlbumPage {
       b.style.setProperty('--tilt', `${TILT[i]}deg`);
       b.addEventListener('click', () => this.open(p));
       this.cards.push(card); this.spread.append(b);
+      fitWords(card.el);
     });
     if (pages < 2) return;
     const turn = (label: string, by: number, off: boolean) => { const b = h('button', { type: 'button', class: 'album-turn', disabled: off }, label); b.addEventListener('click', () => { b.blur(); this.turn(by); }); return b; };
@@ -117,6 +118,9 @@ export class AlbumPage {
 
   /** True when the album used the key. */
   key(e: KeyboardEvent): boolean {
+    // onKey() cancels Space, so a focused button never gets its own click from it. Enter still does.
+    const at = document.activeElement;
+    if (e.code === 'Space' && at instanceof HTMLButtonElement && this.layer.contains(at)) { at.click(); return true; }
     const by = e.code === 'ArrowLeft' || e.code === 'KeyA' ? -1 : e.code === 'ArrowRight' || e.code === 'KeyD' ? 1 : 0;
     if (this.large) {
       if (e.code === 'Escape') this.shut();

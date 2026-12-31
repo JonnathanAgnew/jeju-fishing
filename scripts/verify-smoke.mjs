@@ -23,6 +23,7 @@ const SAVE_V11 = readFileSync('tests/fixtures/save-v11.json', 'utf8');
 const SAVE_V10 = readFileSync('tests/fixtures/save-v10.json', 'utf8');
 const SAVE_V14 = JSON.parse(readFileSync('tests/fixtures/save-v14.json', 'utf8'));
 const SAVE_V12 = JSON.parse(readFileSync('tests/fixtures/save-v12.json', 'utf8'));
+const SAVE_DAY12 = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 12 });
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
@@ -706,6 +707,8 @@ async function photoJourney({ page, scene, shot, click, url }) {
   const camera = async () => { await page.keyboard.press('c'); await page.waitForSelector('.photo-ui .polaroid canvas'); };
   const take = async () => { await page.keyboard.press('Space'); await page.getByRole('button', { name: 'Save as PNG' }).waitFor(); };
   const words = page.getByLabel('Caption');
+  const saved = async () => { const coming = page.waitForEvent('download'); await click('Save as PNG'); return coming; };
+  const named = async (name) => { const got = (await saved()).suggestedFilename(); check(got === name, `The photo was saved as ${got}, expected ${name}.`); };
   await page.goto(url);
   await scene('Title');
   await click(/Continue/);
@@ -717,9 +720,11 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await page.waitForTimeout(300);
   await shot('photo-viewfinder');
   await take();
+  await named('jeju-day-12.png');
   await click('Take another');
   await page.keyboard.press('2');
   await take();
+  await named('jeju-day-12-2.png');
   await click('Done');
   check(await page.evaluate(() => JSON.stringify(globalThis.__state.toSave())) === before, 'Taking photos changed the game.');
 
@@ -748,10 +753,8 @@ async function photoJourney({ page, scene, shot, click, url }) {
   check(orange(await colorAt(page, 240, ringY)), 'The ring under the picked guest is not on screen, so the photo proves nothing about the HUD.');
   await camera();
   await take();
-  await words.fill('Three regulars and a full cooler');
-  const coming = page.waitForEvent('download');
-  await click('Save as PNG');
-  const png = readFileSync(await (await coming).path()).toString('base64');
+  await words.fill('Three regulars and a full cooler tonight');
+  const png = readFileSync(await (await saved()).path()).toString('base64');
   const print = await page.evaluate(async ([data, y]) => {
     const img = new Image();
     img.src = `data:image/png;base64,${data}`;
@@ -778,7 +781,14 @@ async function photoJourney({ page, scene, shot, click, url }) {
   const captions = await page.locator('.album-photo').allInnerTexts();
   check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
   await page.waitForTimeout(400);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
+  check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
+  const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
+  check(tabs.length === 5 && tabs.every((w) => w <= 38), `A Logbook tab's label fills its 42 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
   await shot('photo-album');
+  await page.locator('.album-photo').first().focus();
+  await page.keyboard.press('Space');
+  await page.waitForSelector('.album-large', { timeout: 5000 });
 }
 
 /** Spec 09: two Legendaries and two bare boards on the restaurant's wall, each up close, by mouse and by keyboard. */
@@ -787,18 +797,24 @@ async function trophyWall({ page, shot }) {
   const night = () => page.evaluate(() => { const s = globalThis.__game.scene.getScene('Sushi'); return JSON.stringify([s.selected, s.night.plates, s.pause.paused, globalThis.__state.served.length]); });
   const before = await night();
   await page.mouse.move(640, 640);
-  await shot('trophy-wall');
+  await shot('trophy-wall-room');
   const WANT = [['Goliath Grouper', '210 kg', 'Before the wall'], ['Bare board'], ['Bare board'], ['Tiger Shark', '412.7 kg', 'Day 23']];
   for (const [i, words] of WANT.entries()) {
     await spots.nth(i).click();
-    const said = `${await card.innerText()} ${await card.getAttribute('aria-label')} ${await spots.nth(i).getAttribute('aria-label')}`;
+    const said = `${await card.locator('.trophy-plate').innerText()} ${await card.getAttribute('aria-label')} ${await spots.nth(i).getAttribute('aria-label')}`;
     check(words.every((w) => said.includes(w)), `Mount ${i + 1} says ${JSON.stringify(said)}, expected ${JSON.stringify(words)}.`);
     check(words.length > 1 || !/bluefin|tuna|swordfish|legend|kg|day/i.test(said), `A bare board gives a hint: ${JSON.stringify(said)}. ROOT CAUSE: something besides null reached the wall for a Legendary that wasn't landed. FIX: legendMounts() must return null for it.`);
-    const cut = await card.evaluate((el) => [...el.querySelectorAll('h2, p')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
+    const cut = await card.evaluate((el) => [...el.querySelectorAll('h2, p, b, span')].filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent));
     check(!cut.length, `A trophy plate's words are cut off: ${JSON.stringify(cut)}.`);
     await page.waitForTimeout(250);
     if (i < 2) await shot(i ? 'trophy-wall-bare' : 'trophy-wall-before');
-    if (i === 3) await shot('trophy-wall-close');
+    if (i === 3) {
+      const row = await card.locator('.trophy-mini').allInnerTexts();
+      check(row.length === 4 && row.every((t, k) => (k % 3 ? t.trim() === 'Bare board' : WANT[k].every((w) => t.includes(w)))), `The row under the open mount says ${JSON.stringify(row)}.`);
+      const box = await card.evaluate((el) => el.scrollHeight - el.clientHeight);
+      check(box <= 1, `The trophy card needs ${box}px more height than it has.`);
+      await shot('trophy-wall');
+    }
     if (i % 2) await page.mouse.click(640, 460); // the cutting board, under the veil
     else await page.keyboard.press('Escape');
     await card.waitFor({ state: 'hidden' });
@@ -1228,7 +1244,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_V11, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY12, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]];
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

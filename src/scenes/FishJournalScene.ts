@@ -630,7 +630,7 @@ export class FishJournalScene extends Phaser.Scene {
       g.fillStyle(0xffffff, on ? 0.18 : 0.08).fillRect(x, y + 1, w - 3, 2);
       // Stitching.
       for (let k = 3; k < h - 2; k += 3) g.fillStyle(0xe8c890, on ? 0.9 : 0.55).fillRect(x + w - 4, y + k, 0.75, 1.5);
-      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 8 ? 6.5 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
+      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 8 ? 6 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
         .setOrigin(0.5).setAngle(90).setDepth(2);
       this.tabObjs.push(txt);
       const z = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(2);
