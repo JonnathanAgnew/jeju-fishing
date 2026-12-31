@@ -1,0 +1,18 @@
+/* Shared by the pier side games: hints with a gamepad wording, button marks beside corner buttons, and the card that asks before leaving. */
+/* Grid, not inline-grid, and slimmer glyphs, so the line they fill stays as tall as plain words. */
+.pier-say, .how-swap { display: grid; }
+.pier-say .pad-glyph, .how-swap .pad-glyph { margin-block: calc(-9px * var(--k, 1)); }
+.pier-say > * { justify-self: center; }
+.how-swap { align-items: start; }
+.has-badge { position: relative; }
+/* Beside the button, on whichever side has room. */
+.pad-badge { position: absolute; top: 50%; translate: 0 -50%; left: calc(100% + 4px * var(--k, 1)); pointer-events: none; }
+.has-badge.is-right .pad-badge { left: auto; right: calc(100% + 4px * var(--k, 1)); }
+.pad-badge .pad-glyph { margin-block: 0; }
+
+.leave-ask { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; background: rgba(6, 16, 30, 0.5); }
+.ui-layer .leave-ask__card { width: min(22em, 92cqw); padding: 1.1em 1.3em 1.2em; border-radius: 1.3em; --glass-bg: rgba(8, 34, 52, 0.92); }
+.leave-ask__card h2 { margin: 0 0 0.35em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
+.leave-ask__card p { margin: 0; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.leave-ask__row { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 1em; }
+.leave-ask__row .g-btn { flex: 1 1 auto; padding-inline: 0.9em; }

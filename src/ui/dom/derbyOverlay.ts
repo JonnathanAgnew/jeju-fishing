@@ -8,6 +8,7 @@ import type { Standing } from '../../systems/DerbyRivals';
 import { GlassSelector, svg } from '../derby/glassSelector';
 import { Podium } from '../derby/podiumArt';
 import { money } from '../widgets';
+import { badgedButton, howTo, keyCap, padCap, type Words } from './pierPad';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './derbyOverlay.css';
 
@@ -45,6 +46,7 @@ export class DerbyOverlay {
   private rows = new Map<string, HTMLElement>();
   private mode: DerbyMode = 'best3';
   private leaveBtn: HTMLButtonElement;
+  private leaveWords: ReturnType<typeof badgedButton>;
   private card: HTMLElement | null = null;
   private podium: Podium | null = null;
 
@@ -58,15 +60,19 @@ export class DerbyOverlay {
       svg('path', { d: 'M41 24 L28.5 14.5 V20.4 H8 V27.6 H28.5 V33.5 Z', class: 'cd-ptr' })));
     this.windEl = h('div', { class: 'glass cd-wind', role: 'img' }, this.arrow, h('div', { class: 'cd-windtext' }, h('span', { class: 'cd-kn' }, this.knots, ' knots'), this.windWord, this.windTip));
     this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'cd-leave' });
+    this.leaveWords = badgedButton(this.leaveBtn, 'derby.cast/leave', 'left');
+    const fresh = glassButton('New wind', hooks.onFreshWind, { class: 'cd-fresh' });
+    badgedButton(fresh, 'derby.cast/newWind', 'left');
     this.hud = h('div', { class: 'cd-hud' },
-      h('div', { class: 'cd-air' }, this.windEl, glassButton('New wind', hooks.onFreshWind, { class: 'cd-fresh' })),
+      h('div', { class: 'cd-air' }, this.windEl, fresh),
       this.boardEl, this.selector.el, this.leaveBtn);
     this.layer.append(this.hud);
   }
 
   /** The welcome card: how it works, and the two ways to play. */
   showStart(o: { purse: boolean; best: number; nextDay: number }): void {
-    const touch = window.matchMedia('(pointer: coarse)').matches, key = (k: string) => h('kbd', {}, k);
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const hold = touch ? ['Hold'] : ['Hold ', keyCap('derby.cast/cast'), ' or the mouse'];
     const mode = (m: DerbyMode, name: string, note: string, cls: string) => {
       const b = glassButton('', () => this.hooks.onMode(m), { variant: m === 'best3' ? 'primary' : 'glass', class: `cd-mode ${cls}` });
       b.append(h('b', {}, name), h('span', {}, note));
@@ -79,7 +85,7 @@ export class DerbyOverlay {
         h('h2', {}, o.purse ? 'Derby day' : 'Casting Derby'),
         h('p', { class: 'cd-line' }, `Three rings, up to ${DERBY.chances} casts at each. Your best cast at a ring counts, and a gold center moves you on at once. A miss costs nothing.${o.best ? ` Your best score is ${num(o.best)}.` : ''}`),
         h('dl', { class: 'cd-how' },
-          h('dt', {}, 'Power'), h('dd', {}, ...(touch ? ['Hold'] : ['Hold ', key('Space'), ' or the mouse']), ', then let go'),
+          h('dt', {}, 'Power'), h('dd', {}, howTo([...hold, ', then let go'], ['Hold', padCap('derby.cast/cast'), 'then let go'])),
           h('dt', {}, 'Angle'), h('dd', {}, 'Press once more. Low casts skip, high ones drift'),
           h('dt', {}, 'Wind'), h('dd', {}, 'Stays the same at a ring, then changes for the next'),
           h('dt', {}, 'Points'), h('dd', {}, h('span', { class: 'cd-legend' }, h('span', { class: 'z-outer' }, String(pt.outer)), h('span', { class: 'z-inner' }, String(pt.inner)), h('span', { class: 'z-gold' }, String(pt.gold))),
@@ -87,7 +93,7 @@ export class DerbyOverlay {
         h('div', { class: 'cd-modes' },
           mode('best3', 'Three rings', o.purse ? `Against ${field}. Your score wins up to ${money(PURSES[0].cash)}` : `Against ${field}. Purses return on day ${o.nextDay}`, 'cd-main'),
           mode('practice', 'Practice', 'Any ring, as long as you like. Nothing is scored', '')))));
-    this.leaveBtn.textContent = 'Back to the harbor';
+    this.leaveWords.say('Back to the harbor');
   }
 
   /** A mode was picked, or it is played again: the card goes and the HUD starts over. */
@@ -96,7 +102,7 @@ export class DerbyOverlay {
     this.card?.remove(); this.card = null; this.podium = null;
     this.hud.classList.remove('is-card');
     this.hud.dataset.mode = mode;
-    this.leaveBtn.textContent = 'Change mode';
+    this.leaveWords.say('Change mode');
     this.leaveBtn.hidden = false;
     this.leaveBtn.classList.remove('is-finish');
     this.rows.clear();
@@ -106,7 +112,7 @@ export class DerbyOverlay {
     this.list = list;
   }
   /** The first scored cast is in the air: leaving now ends the round. */
-  setStarted(): void { this.leaveBtn.textContent = 'Finish'; this.leaveBtn.classList.add('is-finish'); }
+  setStarted(): void { this.leaveWords.say('Finish'); this.leaveBtn.classList.add('is-finish'); }
 
   /** Show the wind. `fresh` marks one that has just changed. */
   wind(w: Wind, dir: { x: number; y: number }, fresh = false): void {
@@ -155,7 +161,8 @@ export class DerbyOverlay {
     }
   }
 
-  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void { this.selector.message(text, tone); }
+  /** `pad` is the same hint for a gamepad. */
+  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint', pad?: Words): void { this.selector.message(text, tone, pad); }
 
   /** Score where the bobber landed (world px); `kept` is your best at that ring. */
   pop(x: number, y: number, r: CastResult, kept: number): void {

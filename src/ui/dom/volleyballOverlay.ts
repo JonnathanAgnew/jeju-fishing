@@ -6,6 +6,7 @@ import type { Grade, MatchMode, Side } from '../../systems/Volleyball';
 import { ballsOwned, type BoardMatch, type Bracket, type CupResult, type Entry } from '../../systems/VolleyballCup';
 import { ballIcon, trophyCanvas } from '../volleyball/ballArt';
 import { money } from '../widgets';
+import { badgedButton, howTo, keyCap, padCap, sayIn, type Words } from './pierPad';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './volleyballOverlay.css';
 
@@ -70,6 +71,7 @@ export class VolleyballOverlay {
   private sides!: Record<Side, HTMLElement>;
   private msg = h('p', { class: 'glass vb-msg', role: 'status', hidden: true });
   private leaveBtn: HTMLButtonElement;
+  private leaveWords: ReturnType<typeof badgedButton>;
   private leaveNote = h('span', { class: 'vb-note' });
   /** Where the leave button sits during a match. On the start card it is in the card's own corner. */
   private corner: HTMLElement;
@@ -78,6 +80,7 @@ export class VolleyballOverlay {
   constructor(scene: Phaser.Scene, private hooks: VolleyHooks, still: boolean) {
     this.layer = mountSceneUi(scene, 'nautical', `volley-ui${still ? ' is-still' : ''}`);
     this.leaveBtn = glassButton('Leave match', () => hooks.onLeave(), { class: 'vb-leave' });
+    this.leaveWords = badgedButton(this.leaveBtn, 'volley.play/leave', 'left');
     this.hud = h('div', { class: 'vb-hud' }, this.boardBar, this.msg);
     this.corner = h('div', { class: 'vb-corner' }, this.leaveBtn, this.leaveNote);
     this.layer.append(this.hud, this.corner);
@@ -96,7 +99,7 @@ export class VolleyballOverlay {
     const line = !cup ? `You and Nico against ${c.team.name}. First to 7, two clear. ${tomorrow ? 'There is a tournament tomorrow.' : `The next tournament is on day ${c.nextCup}.`}`
       : playing ? `Eight teams, three rounds, and ${money(CUP_PRIZES[3])} for the champions. The board waits for you until you sleep.`
         : `You finished as ${CUP_FINISH[cup.bracket?.won ?? 0].toLowerCase()}. The next tournament is on day ${c.nextCup}.`;
-    this.leaveBtn.textContent = 'Back to the harbor';
+    this.leaveWords.say('Back to the harbor');
     this.setCard(h('section', { class: `glass vb-card vb-menu${cup ? ' has-board' : ''}`, role: 'dialog', 'aria-label': 'Beach volleyball' },
       h('header', { class: 'vb-head' }, h('h2', {}, title), this.leaveBtn),
       h('div', { class: 'vb-about' }, h('p', { class: 'vb-line' }, line), c.best > 0 && h('span', { class: 'vb-best' }, 'Your best', starRow(c.best, `Your best is ${c.best} of 3 stars`))),
@@ -114,10 +117,12 @@ export class VolleyballOverlay {
   }
 
   private howTo(): HTMLElement {
-    const touch = window.matchMedia('(pointer: coarse)').matches, key = (k: string) => h('kbd', {}, k);
+    const touch = window.matchMedia('(pointer: coarse)').matches;
+    const move = touch ? ['Touch the sand'] : [keyCap('volley.play/left', 'A'), ' ', keyCap('volley.play/right', 'D'), ' or point'];
+    const hit = touch ? ['Tap'] : [keyCap('volley.play/hit'), ' or click'];
     return h('dl', { class: 'vb-how' },
-      h('dt', {}, 'Move'), h('dd', {}, ...(touch ? ['Touch the sand'] : [key('A'), ' ', key('D'), ' or point']), ' to get into the shadow'),
-      h('dt', {}, 'Hit'), h('dd', {}, ...(touch ? ['Tap'] : [key('Space'), ' or click']), ' as the ring closes'),
+      h('dt', {}, 'Move'), h('dd', {}, howTo([...move, ' to get into the shadow'], [padCap('volley.play/stick'), 'to get into the shadow'])),
+      h('dt', {}, 'Hit'), h('dd', {}, howTo([...hit, ' as the ring closes'], ['Press', padCap('volley.play/hit'), 'as the ring closes'])),
       h('dt', {}, 'Aim'), h('dd', {}, 'Hold toward the near or far court as you hit'));
   }
 
@@ -148,7 +153,7 @@ export class VolleyballOverlay {
     this.sides = { us: side(OUR_TEAM), them: side(team) };
     this.boardBar.replaceChildren(this.sides.us, h('span', { class: 'vb-kind' }, round ?? (mode === 'friendly' ? 'Friendly' : 'First to 7')), this.sides.them);
     this.message('');
-    this.leaveBtn.textContent = 'Leave match';
+    this.leaveWords.say('Leave match');
     this.leaveNote.textContent = mode === 'cup' ? 'This match will start over' : mode === 'paid' ? 'Counts as a loss' : '';
   }
 
@@ -165,8 +170,9 @@ export class VolleyballOverlay {
     }
   }
 
-  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void {
-    this.msg.textContent = text;
+  /** `pad` is the same hint for a gamepad. */
+  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint', pad?: Words): void {
+    sayIn(this.msg, text, pad);
     this.msg.dataset.tone = tone;
     this.msg.hidden = !text;
   }

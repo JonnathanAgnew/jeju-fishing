@@ -3,6 +3,7 @@
 // down, leave early). PotPlacement owns all state; this only paints it.
 import type Phaser from 'phaser';
 import { GRADE_NAME, SPOT, type SpotGrade } from '../../config/trapData';
+import { badgedButton, sayIn, type Words } from './pierPad';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './potSpotOverlay.css';
 
@@ -32,13 +33,16 @@ export class PotSpotOverlay {
     this.msg = h('p', { class: 'glass sp-msg', 'aria-live': 'polite' });
     this.slots = Array.from({ length: total }, () => h('span', { class: 'sp-slot' }));
     this.undoBtn = glassButton('Take back the last pot', hooks.onUndo, { class: 'sp-undo' });
+    badgedButton(this.undoBtn, 'pots.place/undo', 'right');
+    const leave = glassButton('Back to the harbor', hooks.onLeave, { class: 'sp-leave' });
+    badgedButton(leave, 'pots.place/leave', 'right');
     this.fill = h('span', { class: 'sp-fill' });
     this.word = h('span', { class: 'sp-word' });
     const mark = (at: number) => { const el = h('span', { class: 'sp-mark' }); el.style.left = pct(at); return el; };
     this.meter = h('div', { class: 'glass sp-sonar', role: 'meter', 'aria-label': 'Sonar', 'aria-valuemin': '0', 'aria-valuemax': '100' },
       h('span', { class: 'sp-label' }, 'Sonar'), h('span', { class: 'sp-bar' }, this.fill, mark(SPOT.good), mark(SPOT.perfect)), this.word);
     this.hud = h('div', { class: 'sp-hud' },
-      h('div', { class: 'sp-top' }, this.msg, glassButton('Back to the harbor', hooks.onLeave, { class: 'sp-leave' })),
+      h('div', { class: 'sp-top' }, this.msg, leave),
       h('div', { class: 'sp-bottom' }, h('div', { class: 'glass sp-pots', 'aria-label': 'Pots' }, ...this.slots), this.meter, this.undoBtn));
     this.layer.append(this.hud);
     this.pots([], 0);
@@ -68,10 +72,11 @@ export class PotSpotOverlay {
     if (word !== this.last.word) { this.last.word = word; this.word.textContent = word; }
   }
 
-  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void {
+  /** `pad` is the same hint for a gamepad. */
+  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint', pad?: Words): void {
     if (text === this.last.msg) return;
     this.last.msg = text;
-    if (text) { this.msg.textContent = text; this.msg.dataset.tone = tone; }
+    if (text) { sayIn(this.msg, text, pad); this.msg.dataset.tone = tone; }
     this.msg.classList.toggle('is-off', !text);
   }
 

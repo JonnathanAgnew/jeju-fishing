@@ -152,7 +152,10 @@ function keyDown(e: KeyboardEvent): void {
     const b = STEPS[step].actions.find((a) => a.keys?.includes(e.code));
     if (e.repeat && !(b?.repeat && heldKeys.get(e.code)?.id === b.id)) continue;
     // preventDefault() above takes Space away from the focused button, so a menu gives it back.
-    if ((!b || b.alias === 'choose') && e.code === 'Space' && STEPS[step].focus && at instanceof HTMLButtonElement) { at.click(); continue; }
+    if ((!b || b.alias === 'choose') && e.code === 'Space' && STEPS[step].focus && at instanceof HTMLButtonElement) {
+      if (!first({ id: 'choose', down: true, device: 'keys', index: 0, repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() })) at.click();
+      continue;
+    }
     if (!b || (b.id === 'photo' && !plain)) continue;
     const id = b.id as ActionId;
     const ev: ActionEvent = { id, down: true, device: 'keys', index: b.keys!.indexOf(e.code), mod: !plain, repeat: e.repeat, shift: e.shiftKey, stamp: e.timeStamp, prevent: () => e.preventDefault() };

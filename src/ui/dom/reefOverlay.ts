@@ -5,6 +5,7 @@ import type Phaser from 'phaser';
 import { BREATH, DIVE, GARNISH_PERCENT, LOOT, type ReefKind } from '../../config/reefData';
 import { critterImage } from '../reef/critterArt';
 import { money } from '../widgets';
+import { badgedButton, howTo, keyCap, padCap, sayIn, type Words } from './pierPad';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './reefOverlay.css';
 
@@ -27,6 +28,7 @@ export class ReefOverlay {
   private chips = {} as Record<ReefKind, HTMLElement>;
   private hud: HTMLElement;
   private leaveBtn: HTMLButtonElement;
+  private leaveWords: ReturnType<typeof badgedButton>;
   private msg: HTMLElement;
   private card: HTMLElement | null = null;
   private last = { secs: -1, fill: -1, need: -1, state: '', msg: '', left: -1, corner: '' };
@@ -49,6 +51,7 @@ export class ReefOverlay {
     this.chips.pearl.hidden = true;
     this.hud = h('div', { class: 'rf-hud is-off' }, this.bar, this.time, net);
     this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'rf-leave' });
+    this.leaveWords = badgedButton(this.leaveBtn, 'reef.dive/leave', 'right');
     this.msg = h('p', { class: 'rf-msg is-off', 'aria-live': 'polite' });
     this.layer.append(this.hud, this.leaveBtn, this.msg);
   }
@@ -60,12 +63,14 @@ export class ReefOverlay {
   }
 
   showStart(pantry: { abalone: number; uni: number }): void {
-    const key = (k: string) => h('kbd', {}, k), touch = window.matchMedia('(pointer: coarse)').matches;
+    const touch = window.matchMedia('(pointer: coarse)').matches, cap = (id: 'up' | 'left' | 'down' | 'right', key: string) => keyCap(`reef.dive/${id}`, key);
+    const swim = touch ? ['Hold where you want to go'] : [cap('up', 'W'), cap('left', 'A'), cap('down', 'S'), cap('right', 'D'), ' or follow the mouse'];
+    const pry = touch ? ['Hold a shell, let go on the gold'] : ['Hold ', keyCap('reef.dive/pry'), ' or click, let go on the gold'];
     this.setCard('Haenyeo reef dive', '', [
       h('p', { class: 'rf-lead' }, `No tank, just your breath. You have ${DIVE.seconds} seconds to fill the net, and you can come up for air whenever you like.`),
       h('dl', { class: 'rf-how' },
-        h('dt', {}, 'Swim'), h('dd', {}, ...(touch ? ['Hold where you want to go'] : [key('W'), key('A'), key('S'), key('D'), ' or follow the mouse'])),
-        h('dt', {}, 'Pry'), h('dd', {}, ...(touch ? ['Hold a shell, let go on the gold'] : ['Hold ', key('Space'), ' or click, let go on the gold'])),
+        h('dt', {}, 'Swim'), h('dd', {}, howTo(swim, [padCap('reef.dive/stick'), 'Left stick or D-pad'])),
+        h('dt', {}, 'Pry'), h('dd', {}, howTo(pry, ['Hold', padCap('reef.dive/pry'), 'let go on the gold'])),
         h('dt', {}, 'Breathe'), h('dd', {}, 'Touch the surface to refill your air'),
         h('dt', {}, 'Avoid'), h('dd', {}, 'Jellyfish cost air. Run out below and the net is lost')),
       this.pantry(pantry),
@@ -84,7 +89,8 @@ export class ReefOverlay {
   corner(what: keyof typeof CORNER): void {
     if (what === this.last.corner) return;
     this.last.corner = what;
-    this.leaveBtn.textContent = CORNER[what];
+    this.leaveWords.say(CORNER[what]);
+    this.leaveWords.badge(what === 'up' ? 'reef.dive/swimUp' : 'reef.dive/leave');
     this.leaveBtn.classList.toggle('is-finish', what === 'finish');
   }
   /** The dive is done; the way up to the card is short. */
@@ -121,10 +127,11 @@ export class ReefOverlay {
     c.classList.remove('is-bump'); void c.offsetWidth; if (n) c.classList.add('is-bump');
   }
 
-  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint'): void {
+  /** `pad` is the same hint for a gamepad. */
+  message(text: string, tone: 'hint' | 'good' | 'warn' = 'hint', pad?: Words): void {
     if (text === this.last.msg) return;
     this.last.msg = text;
-    if (text) { this.msg.textContent = text; this.msg.dataset.tone = tone; }
+    if (text) { sayIn(this.msg, text, pad); this.msg.dataset.tone = tone; }
     this.msg.classList.toggle('is-off', !text);
   }
 

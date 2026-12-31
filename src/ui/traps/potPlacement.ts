@@ -3,13 +3,16 @@
 // confirmed, so leaving early drops nothing. Runs inside TrapHaulScene. Rules: systems/PotSpots.ts.
 import Phaser from 'phaser';
 import { CLOTH_COLORS, HAIR_COLORS, SKIN_TONES } from '../../config/avatarData';
+import type { StepId } from '../../config/controlsData';
 import { SPOT, type SpotGrade } from '../../config/trapData';
 import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { FLOOR, TILT, gradeOf, makeSeafloor, tooClose, yieldAt, type Point, type Seafloor } from '../../systems/PotSpots';
 import { PotSpotOverlay } from '../dom/potSpotOverlay';
 import { asHud } from '../hud';
-import { onKey, onKeyUp } from '../widgets';
+import { onAction, rumble } from '../actions';
+import { padCap } from '../dom/pierPad';
+import { Steering } from '../steering';
 import { SKIFF_H, SKIFF_W, SeafloorView, ensureSpotSprites } from './seafloorArt';
 
 const LIFT = 30; // the skiff floats this far up the screen from the ground beneath it
@@ -18,7 +21,6 @@ const PING_REACH = 92;
 const HINT = 'Look for kelp cracks, crab tracks, bubbles and shrimp. The more in one place, the better.';
 const RANK: Record<SpotGrade, number> = { low: 0, good: 1, perfect: 2 };
 const GLOW: Record<SpotGrade, number[]> = { low: [0xcfe0b2, 0x86bf9f], good: [0xeafcf6, 0x8df0c4], perfect: [0xffe9a0, 0xffc24a, 0xffffff] };
-const KEYS: Record<string, [number, number]> = { KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0], KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1] };
 
 interface Dropped extends Point { grade: SpotGrade; age: number; landed: boolean; img: Phaser.GameObjects.Image; buoy: Phaser.GameObjects.Image; }
 interface Bit { x: number; y: number; vx: number; vy: number; g: number; life: number; max: number; c: number; s: number; }
@@ -44,7 +46,7 @@ export class PotPlacement {
   private pos: Point; // the ground under the skiff
   private vel: Point = { x: 0, y: 0 };
   private mouse: Point | null = null;
-  private held = new Set<string>();
+  private steering: Steering;
   private pending: Point | null = null; // a click out of reach: sail there, then drop
   private reading: number = SPOT.sand;
   private hot = false;
@@ -58,6 +60,7 @@ export class PotPlacement {
   constructor(private scene: Phaser.Scene, private total: number, private hooks: PlacementHooks, private still: boolean) {
     const look = state.avatar;
     ensureSpotSprites(scene, { skin: (SKIN_TONES[look.skin] ?? SKIN_TONES[3]).color, hair: (HAIR_COLORS[look.hairColor] ?? HAIR_COLORS[0]).color, shirt: (CLOTH_COLORS[look.top] ?? CLOTH_COLORS[0]).color });
+    this.steering = new Steering(scene);
     this.map = makeSeafloor(state.day);
     this.pos = { ...this.map.start };
     this.view = new SeafloorView(scene, this.map, still);
@@ -75,7 +78,7 @@ export class PotPlacement {
 
   private bindInput(): void {
     const { scene } = this;
-    const clear = () => this.held.clear();
+    const clear = () => this.steering.clear();
     const at = (p: Phaser.Input.Pointer): Point => ({ x: clamp(p.worldX, FLOOR.x0, FLOOR.x1), y: clamp(p.worldY, FLOOR.y0, FLOOR.y1) });
     scene.input.on('pointermove', (p: Phaser.Input.Pointer) => { this.mouse = at(p); });
     scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
@@ -83,18 +86,18 @@ export class PotPlacement {
       this.mouse = at(p);
       this.pending = { ...this.mouse };
     });
-    onKey(scene, (e) => {
-      if (e.code === 'Escape') { this.askLeave(); return; }
-      if (this.ui.cardOpen) { if (e.code === 'Space') this.ui.pressFocused(); return; }
-      if (KEYS[e.code]) { e.preventDefault(); this.held.add(e.code); this.mouse = null; this.pending = null; } else if (e.code === 'Space') { this.pending = null; this.drop(); } else if (e.code === 'KeyZ' || e.code === 'Backspace') this.undo();
-    });
-    onKeyUp(scene, (e) => {
-      this.held.delete(e.code);
-      if (e.code === 'Space') e.preventDefault(); // the press was already handled; don't click a focused button too
+    onAction(scene, (e) => {
+      if (this.steering.hear(e)) { if (e.down) { e.prevent(); this.mouse = null; this.pending = null; } return; }
+      if (!e.down) { if (e.id === 'dropPot') e.prevent(); return; } // the press was already handled; don't click a focused button too
+      if (e.id === 'leave') this.askLeave();
+      else if (e.id === 'main') this.ui.pressFocused();
+      else if (e.id === 'dropPot') { this.pending = null; this.drop(); } else if (e.id === 'undo') this.undo();
     });
     window.addEventListener('blur', clear);
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.removeEventListener('blur', clear));
   }
+
+  get step(): StepId | null { return this.over ? null : this.ui.cardOpen ? 'pier.card' : 'pots.place'; }
 
   // ---------------------------------------------------------------- choices
 
@@ -126,6 +129,7 @@ export class PotPlacement {
     if (p.grade === 'low') audio.dig();
     else {
       audio.tugPop(big ? 'perfect' : 'good');
+      if (big) rumble('perfect');
       this.view.lure(p.x, p.y);
       for (let i = 0; i < (big ? 3 : 1); i++) this.rings.push({ x: p.x, y: p.y, r: 6 - i * 13, speed: big ? 95 : 70, max: big ? 62 : 38, c: GLOW[p.grade][1], flat: TILT });
       if (big && !this.still) this.scene.cameras.main.shake(140, 0.002);
@@ -165,7 +169,7 @@ export class PotPlacement {
     if (this.ui.cardOpen === 'leave') { audio.click(); this.ui.closeCard(); return; }
     if (this.pots.length === this.total && this.pots.every((p) => p.landed)) { if (!this.ui.cardOpen) this.doneIn = 0; return; } // the closing card has every choice
     audio.click();
-    this.held.clear();
+    this.steering.clear();
     this.pending = null;
     this.ui.showLeave(this.pots.length);
   }
@@ -195,10 +199,11 @@ export class PotPlacement {
     const { pos, vel } = this;
     let wx = 0, wy = 0;
     const free = !this.over && !this.ui.cardOpen;
-    for (const k of this.held) { wx += KEYS[k]?.[0] ?? 0; wy += KEYS[k]?.[1] ?? 0; }
+    const push = this.steering.push;
+    if (push.x || push.y) { this.mouse = this.pending = null; wx = push.x; wy = push.y; }
     const goal = this.pending ?? this.mouse;
     if (!free) wx = wy = 0;
-    else if (wx || wy) { const n = Math.hypot(wx, wy); wx *= SPOT.speed / n; wy *= SPOT.speed / n; } else if (goal) {
+    else if (wx || wy) { const n = Math.max(1, Math.hypot(wx, wy)); wx *= SPOT.speed / n; wy *= SPOT.speed / n; } else if (goal) {
       const dx = goal.x - pos.x, dy = goal.y - pos.y, d = Math.hypot(dx, dy);
       if (d > 1) { const v = Math.min(SPOT.speed * 1.25, d * 2.4) / d; wx = dx * v; wy = dy * v; }
       if (this.pending && d < 4) { this.pending = null; this.drop(); }
@@ -207,7 +212,7 @@ export class PotPlacement {
     vel.x += (wx - vel.x) * k; vel.y += (wy - vel.y) * k;
     pos.x = clamp(pos.x + vel.x * dt, FLOOR.x0, FLOOR.x1);
     pos.y = clamp(pos.y + vel.y * dt, FLOOR.y0, FLOOR.y1);
-    if (!this.hinted && this.t > 7 && !this.pots.length) { this.hinted = true; this.ui.message('Watch the sonar. Click or press Space to drop a pot.'); }
+    if (!this.hinted && this.t > 7 && !this.pots.length) { this.hinted = true; this.ui.message('Watch the sonar. Click or press Space to drop a pot.', 'hint', ['Watch the sonar. Press', padCap('pots.place/dropPot'), 'to drop a pot.']); }
   }
 
   private sonar(dt: number): void {
