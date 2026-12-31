@@ -4,6 +4,7 @@ import { bubbleSpan, type Seat } from '../regulars/bubbleSpot';
 import { loadPenFont } from './penFont';
 import type Phaser from 'phaser';
 import { openSheet } from '../actions';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h } from './UiOverlay';
 import './regularsUi.css';
 
@@ -73,7 +74,7 @@ export class WallReader {
   private readonly nextBtn = glassButton('Next', () => this.next(), { variant: 'primary' });
   private readonly closeBtn = glassButton('Close', () => this.close());
   private readonly dialog = h('div', { class: 'wr-dialog', role: 'dialog', 'aria-modal': 'true' },
-    this.stage, h('div', { class: 'wr-bar' }, this.prevBtn, this.count, this.nextBtn, this.closeBtn));
+    this.stage, sheetFoot(this.closeBtn, this.nextBtn, this.prevBtn, this.count));
   private readonly scrim = h('div', { class: 'wall-reader ui-interactive' }, this.dialog);
   private cards: WallCard[] = [];
   private at = 0;
@@ -130,7 +131,8 @@ export class WallReader {
     this.count.hidden = !card;
     this.prevBtn.hidden = this.cards.length < 2;
     this.prevBtn.disabled = this.at === 0;
-    this.nextBtn.hidden = last;
+    // Out of sight but still in its place, so the others don't move on the last card.
+    this.nextBtn.style.visibility = last ? 'hidden' : '';
     (last ? this.closeBtn : this.nextBtn).focus({ preventScroll: true });
   }
 }

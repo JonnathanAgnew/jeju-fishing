@@ -1,0 +1,8 @@
+/* The name tag from tip.ts. */
+.ui-layer .tip {
+  position: absolute; z-index: 5; pointer-events: none;
+  display: flex; align-items: center; gap: 0.5em; width: max-content; max-width: 17em; padding: 0.3em 0.75em 0.35em; border-radius: 0.6em;
+  --glass-bg: rgba(12, 24, 34, 0.95);
+  font-size: max(0.88em, var(--tiny)); font-weight: 700; line-height: 1.25; color: #fff6e8;
+}
+.ui-layer .tip[hidden] { display: none; }

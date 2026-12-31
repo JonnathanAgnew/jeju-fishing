@@ -2,10 +2,12 @@
 // part is what the swim up needs from right here, the session clock, the net so far, one message line, and the start
 // and sorting cards. The scene owns all state; this only paints it and reports the buttons.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { BREATH, DIVE, GARNISH_PERCENT, LOOT, type ReefKind } from '../../config/reefData';
 import { critterImage } from '../reef/critterArt';
 import { money } from '../widgets';
-import { badgedButton, howTo, keyCap, padCap, sayIn, type Words } from './pierPad';
+import { cornerLeave, howTo, keyCap, padCap, sayIn, type Words } from './pierPad';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './reefOverlay.css';
 
@@ -27,8 +29,7 @@ export class ReefOverlay {
   private counts = {} as Record<ReefKind, HTMLElement>;
   private chips = {} as Record<ReefKind, HTMLElement>;
   private hud: HTMLElement;
-  private leaveBtn: HTMLButtonElement;
-  private leaveWords: ReturnType<typeof badgedButton>;
+  private leave: ReturnType<typeof cornerLeave>;
   private msg: HTMLElement;
   private card: HTMLElement | null = null;
   private last = { secs: -1, fill: -1, need: -1, state: '', msg: '', left: -1, corner: '' };
@@ -50,10 +51,10 @@ export class ReefOverlay {
     }
     this.chips.pearl.hidden = true;
     this.hud = h('div', { class: 'rf-hud is-off' }, this.bar, this.time, net);
-    this.leaveBtn = glassButton('Back to the harbor', hooks.onLeave, { class: 'rf-leave' });
-    this.leaveWords = badgedButton(this.leaveBtn, 'reef.dive/leave', 'right');
+    this.leave = cornerLeave(COPY.toHarbor, hooks.onLeave, 'reef.dive/leave');
+    this.leave.el.classList.add('rf-leave');
     this.msg = h('p', { class: 'rf-msg is-off', 'aria-live': 'polite' });
-    this.layer.append(this.hud, this.leaveBtn, this.msg);
+    this.layer.append(this.hud, this.leave.el, this.msg);
   }
 
   private sprite(kind: ReefKind): HTMLElement {
@@ -74,7 +75,7 @@ export class ReefOverlay {
         h('dt', {}, 'Breathe'), h('dd', {}, 'Touch the surface to refill your air'),
         h('dt', {}, 'Avoid'), h('dd', {}, 'Jellyfish cost air. Run out below and the net is lost')),
       this.pantry(pantry),
-      glassButton('Dive in', this.hooks.onStart, { variant: 'primary', class: 'rf-main' })]);
+      this.foot('Dive in', this.hooks.onStart)]);
   }
   private pantry(p: { abalone: number; uni: number }): HTMLElement | null {
     if (!p.abalone && !p.uni) return null;
@@ -89,12 +90,12 @@ export class ReefOverlay {
   corner(what: keyof typeof CORNER): void {
     if (what === this.last.corner) return;
     this.last.corner = what;
-    this.leaveWords.say(CORNER[what]);
-    this.leaveWords.badge(what === 'up' ? 'reef.dive/swimUp' : 'reef.dive/leave');
-    this.leaveBtn.classList.toggle('is-finish', what === 'finish');
+    this.leave.say(CORNER[what]);
+    this.leave.badge(what === 'up' ? 'reef.dive/swimUp' : 'reef.dive/leave');
+    this.leave.el.classList.toggle('is-finish', what === 'finish');
   }
   /** The dive is done; the way up to the card is short. */
-  over(): void { this.leaveBtn.hidden = true; this.message(''); }
+  over(): void { this.leave.el.hidden = true; this.message(''); }
 
   air(left: number, need: number, st: '' | 'fill' | 'warn' | 'late'): void {
     const f = Math.round((left / BREATH.seconds) * 400) / 4, n = Math.round((Math.min(BREATH.seconds, need) / BREATH.seconds) * 400) / 4, s = Math.ceil(left);
@@ -142,17 +143,17 @@ export class ReefOverlay {
     this.setCard('The float line pulled you in', left ? 'is-left' : '', [
       h('p', { class: 'rf-lead' }, lost ? `You ran out of air. You are safe, but the ${lost === 1 ? 'shell' : `${lost} shells`} in your net drifted back to the reef.` : 'You ran out of air, but you are safe.'),
       h('p', { class: 'rf-note' }, 'Next time, go up for a breath before your air shrinks to the coral part of the bar.'),
-      glassButton('Back to the harbor', this.hooks.onMain, { variant: 'primary', class: 'rf-main' })]);
+      this.foot(COPY.toHarbor, this.hooks.onMain)]);
   }
   showEmpty(left: boolean): void {
     this.endHud();
     this.setCard('An empty net today', left ? 'is-left' : '', [
       h('p', { class: 'rf-lead' }, 'Swim close to a shell until a ring shows, then hold and let go on the gold.'),
       h('p', { class: 'rf-note' }, 'Uni sits up in the shallows. Abalone and pearls hide deeper.'),
-      glassButton('Back to the harbor', this.hooks.onMain, { variant: 'primary', class: 'rf-main' })]);
+      this.foot(COPY.toHarbor, this.hooks.onMain)]);
   }
 
-  private endHud(): void { this.hud.hidden = true; this.leaveBtn.hidden = true; this.message(''); }
+  private endHud(): void { this.hud.hidden = true; this.leave.el.hidden = true; this.message(''); }
 
   private rows: Partial<Record<'abalone' | 'uni', { keep: HTMLElement; amt: HTMLElement; less: HTMLButtonElement; more: HTMLButtonElement }>> = {};
   showSorting(s: Sorting, left: boolean): void {
@@ -173,7 +174,7 @@ export class ReefOverlay {
         row('abalone'), row('uni')),
       s.abalone || s.uni ? h('p', { class: 'rf-note' }, `Sell for cash now, or keep some: each one adds +${GARNISH_PERCENT}% to a plate at the grill. `, h('span', { class: 'rf-pantry' })) : null,
       h('p', { class: 'rf-total' }, h('span', {}, 'You get'), h('span', { class: 'rf-sum' })),
-      glassButton('', this.hooks.onMain, { variant: 'primary', class: 'rf-main' })]);
+      this.foot('', this.hooks.onMain)]);
     this.sorting(s);
   }
   sorting(s: Sorting): void {
@@ -199,12 +200,14 @@ export class ReefOverlay {
     c.querySelector('.rf-total')!.replaceChildren(h('span', {}, 'In your jar'), jar);
     const note = c.querySelector<HTMLElement>('.rf-note'), pantry = c.querySelector('.rf-pantry')?.textContent ?? '';
     if (note) { note.style.minHeight = `${note.offsetHeight}px`; note.textContent = kept ? pantry.replace(' after this', '') : 'The reef grows back by tomorrow.'; }
-    this.main!.textContent = 'Back to the harbor';
+    this.main!.textContent = COPY.toHarbor;
     this.main!.focus({ preventScroll: true });
     if (kept && cash) c.querySelector('h2')!.textContent += `, ${kept} kept`;
     return (n) => { jar.textContent = money(n); };
   }
 
+  /** Every card here has one way on, so Escape does it too. */
+  private foot(label: string, press: () => void): HTMLElement { return sheetFoot(null, glassButton(label, press, { variant: 'primary', class: 'rf-main' })); }
   private setCard(title: string, cls: string, body: (HTMLElement | null)[]): void {
     this.card?.remove();
     this.card = h('section', { class: `glass rf-card ${cls}`.trim(), role: 'dialog', 'aria-label': title }, h('h2', {}, title), ...body);

@@ -24,7 +24,7 @@ import { goTo } from '../ui/widgets';
 
 const { w: W, h: H } = TRUCK_PIC, Z = STUDIO_ZOOM, TRUCK_KEY = 'truck-studio-truck', ROOM_KEY = 'truck-studio-room';
 /** How far the hand may go: the truck and a little around it, above the tray. */
-const REACH = { x0: 40, x1: 440, y0: 34, y1: 206 };
+const REACH = { x0: 40, x1: 440, y0: 34, y1: 198 };
 interface Bit { x: number; y: number; vx: number; vy: number; life: number; c: number }
 
 export class TruckStudioScene extends Phaser.Scene {

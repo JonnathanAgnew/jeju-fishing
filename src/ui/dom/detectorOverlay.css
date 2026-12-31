@@ -55,12 +55,8 @@
 .detector-ui .md-word[data-tone='amber'] { color: #ffd27a; }
 .detector-ui .md-word[data-tone='red'] { color: #ff9c86; }
 
-.detector-ui .md-leave { position: absolute; top: calc(10px * var(--k, 1)); right: var(--edge); font-size: max(0.8em, var(--tiny)); padding: 0.45em 1.05em; }
-/* Under the button: the control box fills the space beside it at the largest UI Scale. */
-.detector-ui .md-leave .side-badge { top: calc(100% + 18px * var(--k, 1)); right: 0; }
-
 /* ---------- Dig ---------- */
-.detector-ui .md-dig { flex: none; padding: 0.55em 1.2em; gap: 0.55em; }
+.detector-ui .md-dig { flex: none; min-height: var(--tap); padding: 0.45em 1.2em; gap: 0.55em; }
 .detector-ui .md-dig kbd { font: inherit; font-size: max(0.72em, var(--tiny)); padding: 0.08em 0.5em; border-radius: 0.4em; background: rgba(2, 40, 50, 0.38); }
 .detector-ui .md-dig.is-hot { background: linear-gradient(180deg, #ff8a5c, #d8432e); border-color: #ffd9c4; box-shadow: 0 0 0 0.22em rgba(255, 120, 80, 0.4), 0 0 1.4em rgba(255, 90, 50, 0.75); }
 .detector-ui .md-dig.is-busy { opacity: 0.45; }
@@ -125,13 +121,13 @@
 .detector-ui .md-note { margin: 0.35em 0 0; font-size: max(0.82em, var(--tiny)); font-weight: 500; color: var(--glass-text-soft); }
 .detector-ui .md-empty p { margin: 0 0 0.6em; }
 .detector-ui .md-empty p + p { color: var(--glass-text-soft); font-weight: 500; }
-.detector-ui .md-main { width: 100%; margin-top: 0.8em; }
+.detector-ui .md-card .g-foot { margin-top: 0.8em; }
 
 @container (max-height: 30em) {
   .detector-ui .md-card { padding: 0.75em 1.2em 0.85em; }
   .detector-ui .md-card h2 { margin-bottom: 0.15em; font-size: 1.4em; }
   .detector-ui .md-rows li { padding: 0.08em 0; }
-  .detector-ui .md-main { margin-top: 0.55em; }
+  .detector-ui .md-card .g-foot { margin-top: 0.55em; }
 }
 @media (prefers-reduced-motion: reduce) {
   .detector-ui .md-card, .detector-ui .md-pop.is-relic, .detector-ui .md-slot.is-full { animation: none; }

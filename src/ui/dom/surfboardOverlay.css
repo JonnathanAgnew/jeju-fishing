@@ -49,10 +49,7 @@
 }
 .surf-ui .sf-bubble[data-tone='good'] { color: #14624e; }
 
-/* ---------- Ways out, above the rack ---------- */
-.surf-ui .sf-exits { position: absolute; right: var(--edge); top: var(--edge); display: flex; flex-direction: column; align-items: stretch; gap: 0.45em; font-size: min(1em, calc(18 * var(--p))); }
-.surf-ui .sf-finish { padding: 0.5em 1.2em; }
-.surf-ui .sf-leave { font-size: max(0.82em, var(--tiny)); padding: 0.42em 1.05em; }
+/* ---------- The rack's name tag ---------- */
 .surf-ui .sf-tag {
   position: absolute; right: calc(86 * var(--p)); top: calc(119 * var(--p)); translate: 50% 0; margin: 0; padding: 0.1em 0.6em; border-radius: 0.3em;
   font-size: min(0.92em, calc(15 * var(--p))); color: #2a2a3c; background: #f7edd8; box-shadow: 0 0.15em 0.4em rgba(20, 12, 10, 0.55); white-space: nowrap;
@@ -62,7 +59,8 @@
 .surf-ui .sf-box {
   /* The type is capped so both trays fit between the board and the bottom edge. */
   font-size: min(1em, calc(14.2 * var(--p)));
-  position: absolute; left: 0; right: 0; bottom: calc(7 * var(--p)); margin: 0 auto; width: max-content;
+  /* Clears the footer: its gap from the edge, a button in the largest type, and air. */
+  position: absolute; left: 0; right: 0; bottom: calc((8 + 33 + 6) * var(--p)); margin: 0 auto; width: max-content;
   display: flex; gap: 1em; padding: 0.55em 1em 0.6em 0.6em; border-radius: 1.1em;
 }
 .surf-ui .sf-tabs { display: flex; flex-direction: column; gap: 0.35em; }
@@ -115,22 +113,25 @@
 .surf-ui .sf-group--patterns .sf-opts { display: grid; grid-template-columns: repeat(4, auto); }
 .surf-ui .sf-group--stamps .sf-opts { display: grid; grid-template-columns: repeat(2, auto); }
 .surf-ui .sf-group--stamps canvas { height: 1.9em; }
-.surf-ui .sf-undo { display: flex; flex-direction: column; justify-content: flex-end; gap: 0.4em; }
 .surf-ui .sf-small { font-size: max(0.9em, var(--tiny)); padding: 0.5em 1em; }
 .surf-ui .sf-small:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+/* ---------- Footer ---------- */
+.surf-ui .sf-foot { position: absolute; left: var(--edge); right: var(--edge); bottom: calc(8 * var(--p)); font-size: min(1em, calc(16 * var(--p))); }
+.surf-ui .sf-foot .g-btn { min-height: var(--tap); padding-block: 0.3em; white-space: nowrap; }
+.surf-ui .sf-foot .g-btn:disabled { opacity: 0.5; cursor: default; transform: none; filter: none; }
+.surf-ui .sf-foot .g-foot__mid .g-btn { font-size: max(0.9em, var(--tiny)); padding-inline: 1em; }
+.surf-ui .sf-foot .g-btn { max-height: calc(33 * var(--p)); }
 
 /* ---------- With a gamepad ---------- */
 /* What the D-pad is on. The left stick has the brush, so this is not the browser's focus. */
 .pad-mode .surf-ui .is-lit, .pad-mode .bl-tabs .is-lit { outline: 3px solid #ffd45e; outline-offset: 2px; box-shadow: 0 0 0 2px rgba(20, 12, 24, 0.75); }
-/* Glyphs hang on the corner of their button and take no room of their own. */
+/* Glyphs hang on the corner of their button and take no room of their own. In the footer the tray is too near above, so they stand beside it. */
 .g-btn:has(> .sf-badge), .bl-tab:has(> .sf-badge) { position: relative; }
 .sf-badge { position: absolute; right: calc(-9px * var(--k, 1)); top: calc(-5px * var(--k, 1)); z-index: 1; pointer-events: none; }
+.surf-ui .sf-foot .sf-badge { right: auto; left: calc(100% + 2 * var(--p)); top: 50%; translate: 0 -50%; }
+.pad-mode .surf-ui .sf-foot .g-foot__mid { gap: calc(var(--glyph) + 6 * var(--p)); margin-right: var(--glyph); }
 .sf-badge .swap__hold { display: none; }
-.surf-ui .sf-undo .sf-badge { right: auto; left: calc(var(--glyph) * -0.58); top: 50%; translate: 0 -50%; }
-/* The words make way for the glyph without making the button any wider. */
-.surf-ui .sf-undo .sf-small { padding-inline: var(--side, 1em); }
-.pad-mode .surf-ui .sf-undo .sf-small { padding-inline: calc(var(--side, 1em) + 0.4em) calc(var(--side, 1em) - 0.4em); }
-.surf-ui .sf-undo .g-btn > .swap:not(.sf-badge) .swap__pad { width: 0; justify-self: center; justify-content: center; font-size: max(0.7em, var(--tiny)); white-space: nowrap; }
 .surf-ui .sf-legend {
   --glyph: var(--glyph-full);
   position: absolute; left: 1em; bottom: calc(100% + 4 * var(--p)); display: flex; gap: 1em; margin: 0; padding: 0.15em 0.8em; border-radius: 999px; visibility: hidden;
@@ -147,23 +148,24 @@
 .surf-ui .sf-card--ask h2 { font-size: 1.5em; margin-bottom: 0.4em; }
 .surf-ui .sf-card--ask p { margin: 0 0 1em; }
 .surf-ui .sf-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5em; }
-.surf-ui .sf-card--ask .g-btn { flex: 1 1 auto; padding-inline: 1em; }
+.surf-ui .sf-card--ask .g-btn { padding-inline: 1em; white-space: nowrap; }
+.surf-ui .sf-card--ask .g-foot__mid .g-btn { min-height: var(--tap); }
 
 /* Sold: the money on the left, the three places on the right. The rack itself stays in view beside the card. */
 .surf-ui .sf-card--result {
   font-size: min(1em, calc(15 * var(--p)));
   left: var(--edge); right: calc(172 * var(--p)); bottom: var(--edge); padding: 1.1em 1.3em 1.2em;
-  display: grid; grid-template-columns: 15em 1fr; gap: 1.6em; animation: sf-card 300ms ease-out both;
+  display: grid; grid-template-columns: 15em 1fr; gap: 0.9em 1.6em; animation: sf-card 300ms ease-out both;
 }
 @keyframes sf-card { from { opacity: 0; translate: 0 0.8em; } }
+.surf-ui .sf-card--result > .g-foot { grid-column: 1 / -1; }
 .surf-ui .sf-sale { display: flex; flex-direction: column; }
 .surf-ui .sf-sale h2 { font-size: 2em; color: var(--accent); }
 .surf-ui .sf-quote { margin: 0.25em 0 0.55em; font-size: 0.92em; color: var(--glass-text-soft); text-wrap: balance; }
-.surf-ui .sf-money { margin: 0 0 0.9em; }
+.surf-ui .sf-money { margin: 0; }
 .surf-ui .sf-money div { display: flex; justify-content: space-between; gap: 1em; padding: 0.12em 0; }
 .surf-ui .sf-money dd { margin: 0; font-weight: 700; }
 .surf-ui .sf-money .is-total { margin-top: 0.25em; padding-top: 0.35em; border-top: 1px solid rgba(255, 210, 140, 0.3); font-size: 1.12em; font-weight: 700; }
-.surf-ui .sf-sale .sf-main { margin-top: auto; }
 .surf-ui .sf-keep header { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 0.8em; }
 .surf-ui .sf-keep h3 { margin: 0; font: 600 1.15em/1.2 'Fredoka', system-ui, sans-serif; white-space: nowrap; }
 .surf-ui .sf-name {

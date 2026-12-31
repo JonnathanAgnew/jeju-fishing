@@ -2,6 +2,7 @@
 // bubble by the window, and one toolbox along the bottom with two trays (Board: blank and fins; Paint: every
 // color, brush, pattern and stamp). The scene owns all state; this only paints it and reports picks.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import {
   FINS, PAY, SHAPES, STAMPS, shapeName,
   type BoardSale, type BoardWish, type BrushId, type FinId, type ShapeId, type StampId,
@@ -12,7 +13,8 @@ import { boardThumb, finThumb } from '../surf/boardArt';
 import { stampThumb } from '../paint/patterns';
 import { money } from '../widgets';
 import { PaintTray, press, swatch, trayOption, type PaintMode, type TrayHooks } from './paintTray';
-import { badged, legend, StudioHud } from './studioHud';
+import { sheetFoot } from './sheetFoot';
+import { legend, StudioHud } from './studioHud';
 import { glassButton, h } from './UiOverlay';
 import './surfboardOverlay.css';
 
@@ -25,7 +27,6 @@ interface Start { shape: ShapeId; fins: FinId; paint: number; brush: BrushId; op
 export class SurfboardOverlay extends StudioHud<StampId> {
   private bubble: HTMLElement;
   private wishes: HTMLElement[];
-  private leaveBtn: HTMLButtonElement;
   private toolbox: HTMLElement;
   private tag: HTMLElement;
   private shapes: HTMLButtonElement[];
@@ -37,7 +38,6 @@ export class SurfboardOverlay extends StudioHud<StampId> {
   constructor(scene: Phaser.Scene, private wish: BoardWish, start: Start, private hooks: SurfUiHooks) {
     super(scene, 'surf-ui');
     this.bubble = h('p', { class: 'sf-bubble', 'aria-live': 'polite' });
-    this.leaveBtn = badged(glassButton('Back to the harbor', () => hooks.onLeave(), { class: 'sf-leave' }), 'studio.paint/leave');
     this.tag = h('p', { class: 'sf-tag', hidden: true });
 
     const wishRow = (k: string, ...v: (Node | string)[]) => h('div', {}, h('dt', {}, k), h('dd', {}, ...v), h('i', { class: 'sf-tick', 'aria-hidden': 'true' }));
@@ -46,8 +46,8 @@ export class SurfboardOverlay extends StudioHud<StampId> {
       h('h2', {}, `${wish.surfer.name}'s wish`), h('dl', {}, ...this.wishes), h('p', {}, 'The rest is up to you.'));
 
     // Board tray
-    this.shapes = SHAPES.map((s, i) => trayOption(s.name, boardThumb({ shape: s.id, baseColor: '', stripeColor: '', decal: '', fins: '' }, Math.round(s.len / 6), true), () => { press(this.shapes, i); hooks.onShape(s.id); }, true));
-    this.finOpts = FINS.map((f, i) => trayOption(f.name, finThumb(f.id), () => { press(this.finOpts, i); hooks.onFins(f.id); }, true));
+    this.shapes = SHAPES.map((s, i) => trayOption(s.name, boardThumb({ shape: s.id, baseColor: '', stripeColor: '', decal: '', fins: '' }, Math.round(s.len / 6), true), () => { press(this.shapes, i); hooks.onShape(s.id); }, { labelled: true }));
+    this.finOpts = FINS.map((f, i) => trayOption(f.name, finThumb(f.id), () => { press(this.finOpts, i); hooks.onFins(f.id); }, { labelled: true }));
     press(this.shapes, SHAPES.findIndex((s) => s.id === start.shape));
     press(this.finOpts, FINS.findIndex((f) => f.id === start.fins));
     const boardTray = h('div', { class: 'sf-tray sf-tray--board' },
@@ -64,9 +64,8 @@ export class SurfboardOverlay extends StudioHud<StampId> {
       return b;
     });
     this.toolbox = h('section', { class: 'glass sf-box ui-interactive', 'aria-label': 'Toolbox' }, legend(), h('div', { class: 'sf-tabs' }, ...tabs), boardTray, this.tray.root);
-    this.hud.append(ticket, this.bubble,
-      h('div', { class: 'sf-exits' }, glassButton('Finish board', () => hooks.onFinish(), { variant: 'primary', class: 'sf-finish' }), this.leaveBtn),
-      this.toolbox);
+    this.hud.append(ticket, this.bubble, this.toolbox,
+      this.foot(glassButton(COPY.toHarbor, () => hooks.onLeave()), glassButton('Finish board', () => hooks.onFinish(), { variant: 'primary' })));
     this.layer.append(this.hud, this.tag);
     this.showTray('board');
   }
@@ -77,6 +76,8 @@ export class SurfboardOverlay extends StudioHud<StampId> {
 
   private showTray(id: 'board' | 'paint'): void {
     this.toolbox.dataset.tray = id;
+    // Undo and Clear are about the paint, so they wait while the blank and fins are open.
+    for (const b of this.tray.wholes) b.style.visibility = id === 'paint' ? '' : 'hidden';
     press([...this.toolbox.querySelectorAll<HTMLElement>('.sf-tab')], id === 'board' ? 0 : 1);
   }
 
@@ -95,21 +96,18 @@ export class SurfboardOverlay extends StudioHud<StampId> {
     this.tag.hidden = !text;
   }
 
-  /** The first paint is down: from here the way out is to finish. */
-  setStarted(): void { this.leaveBtn.hidden = true; badged(this.hud.querySelector<HTMLElement>('.sf-finish')!, 'studio.paint/leave'); this.showTray('paint'); }
+  setStarted(): void { this.showTray('paint'); }
 
   // ------------------------------------------------------------------ cards
 
   confirmFinish(painted: boolean): void {
-    const who = this.wish.surfer.name;
+    const who = this.wish.surfer.name, stay = glassButton('Keep painting', () => this.hooks.onKeep());
     const card = h('section', { class: 'glass sf-card sf-card--ask', role: 'dialog', 'aria-label': 'Finish the board?' },
       h('h2', {}, 'Finish the board?'),
       h('p', {}, painted ? `${who} takes it just the way it is.` : `There is no paint on it yet. ${who} is happy with bare foam too.`),
-      h('div', { class: 'sf-actions' },
-        glassButton('Keep painting', () => this.hooks.onKeep(), { variant: 'primary', class: 'sf-main' }),
-        glassButton('Finish board', () => this.hooks.onSell())));
+      sheetFoot(stay, glassButton('Finish board', () => this.hooks.onSell(), { variant: 'primary' })));
     this.showCard(card, () => this.hooks.onKeep());
-    card.querySelector<HTMLElement>('.sf-main')!.focus({ preventScroll: true });
+    stay.focus({ preventScroll: true });
   }
 
   showResult(sale: BoardSale, made: SurfboardDesign, exit: () => void): void {
@@ -127,11 +125,11 @@ export class SurfboardOverlay extends StudioHud<StampId> {
           line('Custom board', money(PAY.board)),
           sale.build ? line('Shape and fins as wished', `+${money(sale.build)}`) : null,
           sale.color ? line(`${this.wish.color.name} on the board`, `+${money(sale.color)}`) : null,
-          line('Total', money(sale.total), 'is-total')),
-        glassButton('Back to the harbor', exit, { variant: 'primary', class: 'sf-main' })),
+          line('Total', money(sale.total), 'is-total'))),
       h('div', { class: 'sf-keep' },
         h('header', {}, h('h3', {}, 'Keep a copy on your rack'), input),
-        this.places));
+        this.places),
+      sheetFoot(null, glassButton(COPY.toHarbor, exit, { variant: 'primary' })));
     this.fillPlaces(made, input, -1, -1);
     this.showCard(card, () => {
       if (document.activeElement === input) { input.blur(); this.places!.querySelector('button')?.focus({ preventScroll: true }); } else if (!this.cancelReplace()) exit();
@@ -150,7 +148,7 @@ export class SurfboardOverlay extends StudioHud<StampId> {
         ? i === saved ? [h('p', { class: 'sf-saved', tabindex: '-1', role: 'status' }, 'Saved')] : []
         : asking === i
           ? [h('p', { class: 'sf-ask' }, `Replace ${b!.name}?`), h('div', { class: 'sf-actions' },
-            glassButton('Replace', () => save(i), { variant: 'danger', class: 'sf-small' }), glassButton('Cancel', () => redraw(-1, -1, i), { class: 'sf-small sf-cancel' }))]
+            glassButton('Cancel', () => redraw(-1, -1, i), { class: 'sf-small sf-cancel' }), glassButton('Replace', () => save(i), { variant: 'danger', class: 'sf-small' }))]
           : [glassButton('Save here', () => { if (b) redraw(i, -1, i); else save(i); }, { class: 'sf-small', ariaLabel: `Save in place ${i + 1}` })];
       return h('article', { class: `sf-place${i === saved ? ' is-saved' : ''}` },
         b ? boardThumb(b.design, 84, false) : h('div', { class: 'sf-empty' }),

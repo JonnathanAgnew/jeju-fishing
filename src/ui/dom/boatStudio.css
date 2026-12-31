@@ -5,9 +5,6 @@
   box-sizing: border-box; margin: 0; padding: 0.35em 0.9em; border-radius: 0.9em; background: rgba(26, 16, 36, 0.72);
   font: 600 min(1em, calc(15 * var(--p)))/1.25 'Fredoka', system-ui, sans-serif; color: #fff0d8; text-align: center; text-wrap: balance;
 }
-.boat-studio-ui .sf-exits { flex-direction: row; font-size: min(1em, calc(15 * var(--p))); }
-.boat-studio-ui .bs-save { padding: 0.45em 1em; }
-.boat-studio-ui .bs-save:disabled { opacity: 0.55; cursor: default; transform: none; filter: none; }
 .boat-studio-ui .sf-box { font-size: min(1em, calc(12.1 * var(--p))); padding: 0.55em 0.7em 0.6em; }
 .boat-studio-ui .sf-tray { gap: 0.75em; }
 .boat-studio-ui .sf-opt { width: 2.45em; }
@@ -16,5 +13,3 @@
 .boat-studio-ui .sf-group--match .sf-opt { width: 3.3em; }
 .boat-studio-ui .sf-group--match canvas { height: auto; width: 2.7em; }
 .boat-studio-ui .sf-none { display: block; width: 9em; font-size: max(0.84em, var(--tiny)); line-height: 1.35; color: var(--glass-text-soft); text-wrap: pretty; }
-.boat-studio-ui .sf-undo { gap: 0.25em; }
-.boat-studio-ui .sf-undo .sf-small { --side: 0.8em; padding-block: 0.32em; white-space: nowrap; }

@@ -1,11 +1,11 @@
-// Fish Journal, v0.5 Pass 2: the Worn Navigator's Logbook. A leather-bound journal lies open across
+// Fish Journal: a leather-bound journal lies open across
 // two aged parchment pages on a dark wooden ship's desk: worn edges, a stitched spine shadow, a faint
 // compass-rose watermark and a crimson ribbon bookmark. Leather tabs on the right edge switch spreads:
 //   Species      left: 4x4 grid of ink-framed cards (uncaught = sepia silhouette, "???", depth hint)
 //                right: the picked species' field-guide entry (sprite, depth gauge, flavor and fight
 //                note, Total Caught / Heaviest / Fastest / Best Plate, Bronze-Silver-Gold wax seals)
 //   Legendaries  crimson-and-gold trophy plates for the 4 Day 10+ legendaries, sealed once landed
-//   Records      logbook totals and record holders (or the six regulars), and the milestone medal shelf with captions
+//   Records      totals and record holders (or the six regulars), and the milestone medal shelf with captions
 //   Rivals       the rival restaurants, their stickers and how far you are from passing each
 //   Festivals    left: the two festivals, nights played and the two fish each brings
 //                right: the picked fish's entry, with the festival it follows where a species has its seals
@@ -34,7 +34,7 @@ import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
 import { silhouette } from '../ui/dye';
 import { device, onAction, openSheet, setSteps, type ActionEvent } from '../ui/actions';
-import { PadBar, type Hint } from '../ui/dom/padHints';
+import { padSpots, PadBar, type Hint } from '../ui/dom/padHints';
 import { onPrompts } from '../ui/dom/prompts';
 import { replayList } from '../ui/dom/replayList';
 import { asHud } from '../ui/hud';
@@ -75,6 +75,8 @@ const BOOK = { x: 22, y: 10, w: 426, h: 246 };
 const LP = { x: 32, y: 17, w: 200, h: 232 }; // left page
 const RP = { x: 238, y: 17, w: 200, h: 232 }; // right page
 const SPINE_X = 235;
+// The brass plates on the desk below the book: the way out at the bottom left, and one more beside it on the Records tab.
+const PLATE = { y: 252, h: 17, close: { x: 8, w: 52 }, replays: { x: 66, w: 92 } };
 
 const SEAL_COLORS = { bronze: [0xc07a3a, 0x8a4e1e, 0xe8a868], silver: [0xb8c0c8, 0x7a8490, 0xeef2f6], gold: [0xe0b040, 0x9a7016, 0xfff0a0], legend: [0xb4202a, 0x6a0c14, 0xff6a5a] } as const;
 
@@ -96,6 +98,7 @@ export class FishJournalScene extends Phaser.Scene {
   private closing = false;
   private replays: { layer: HTMLElement; giveBack(): void } | null = null;
   private bar!: PadBar;
+  private signs!: ReturnType<typeof padSpots>;
   private album: AlbumPage | null = null;
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
@@ -146,19 +149,17 @@ export class FishJournalScene extends Phaser.Scene {
     this.add.image(0, 0, 'logbook-book').setOrigin(0);
     this.drawRibbon();
     this.bar = new PadBar('logbook-bar');
+    // The plates have the left of the desk.
+    Object.assign(this.bar.el.style, { left: 'auto', right: '2.6%' });
     mountSceneUi(this, 'nautical', 'logbook-ui').append(this.bar.el);
+    this.signs = padSpots(this, 'nautical');
     this.drawTabs();
     this.render();
     this.lampOnBook();
     this.attachDesk(under);
 
-    // Close: a brass plate on the desk.
-    const close = asHud(this.add.text(GAME_WIDTH - 12, GAME_HEIGHT - 4, 'Close  ✕', this.font(8, INK, { bold: true })).setOrigin(1, 1).setDepth(6));
-    const plate = asHud(this.add.graphics().setDepth(5));
-    const b = close.getBounds();
-    this.brassPlate(plate, b.x - 6, b.y - 2, b.width + 12, b.height + 4);
-    close.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.close());
-    const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-7 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
+    this.deskPlate(PLATE.close, 'Close', () => this.close()).setName('foot-back');
+    const hint = asHud(this.add.text(GAME_WIDTH - 12, GAME_HEIGHT - 4, 'Esc to close · 1-7 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(1, 1).setDepth(6));
     hint.setShadow(0, 1, '#000', 2, false, true);
     onPrompts(this, () => { hint.setVisible(device.now !== 'pad'); if (this.medalPick < 0) this.setCaption(null, false); this.showKeys(); });
 
@@ -185,11 +186,13 @@ export class FishJournalScene extends Phaser.Scene {
 
   /** What the pad's buttons do on this tab, along the edge of the desk. */
   private showKeys(): void {
-    const at = this.tab, hints: Hint[] = [[at === 'album' ? 'logbook.album/back' : 'logbook.pages/back', 'Close'], [['logbook.pages/tabPrev', 'logbook.pages/tabNext'], 'Tabs']];
+    const at = this.tab, hints: Hint[] = [[['logbook.pages/tabPrev', 'logbook.pages/tabNext'], 'Tabs']];
     if (at === 'album') { if (this.album?.size) hints.push(['logbook.album/choose', 'Open'], ['logbook.album/savePng', 'Save as PNG'], ['logbook.album/caption', 'Caption'], ['logbook.album/deletePhoto', 'Delete']); }
     else if (at !== 'legend' && at !== 'rivals') hints.push([['logbook.pages/left', 'logbook.pages/right'], 'Browse']);
-    if (at === 'records') hints.push(['logbook.pages/swap', this.showRegulars ? 'Records' : 'Regulars'], ['logbook.pages/replays', 'Cutscenes']);
+    if (at === 'records') hints.push(['logbook.pages/swap', this.showRegulars ? 'Records' : 'Regulars']);
     this.bar.show(hints);
+    this.signs.show([[at === 'album' ? 'logbook.album/back' : 'logbook.pages/back', PLATE.close.x + 2, PLATE.y + 2],
+      ...(at === 'records' ? [['logbook.pages/replays', PLATE.replays.x + 2, PLATE.y + 2] as const] : [])] as Parameters<typeof this.signs.show>[0]);
   }
 
   /** Lamplight falling across the open pages from the top left, the far corner left in the cool dark. */
@@ -516,10 +519,7 @@ export class FishJournalScene extends Phaser.Scene {
     if (this.showRegulars) this.regularsPage(g); else this.tallyPage(g);
     const other = this.ink(LP.x + LP.w - 8, LP.y + 7, this.showRegulars ? 'Your records ›' : 'Your regulars ›', 7.5, INK_RED, { origin: [1, 0], bold: true });
     other.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.turnRecords());
-    // A brass plate on the desk, beside Close.
-    const replay = asHud(this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6)), b = replay.getBounds();
-    this.brassPlate(asHud(this.P(this.add.graphics().setDepth(5))), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
-    replay.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openReplays());
+    this.P(this.deskPlate(PLATE.replays, 'Replay cutscenes', () => this.openReplays()));
 
     // Right page: the medal shelf.
     const x0 = RP.x + 10, w = RP.w - 20;
@@ -824,6 +824,14 @@ export class FishJournalScene extends Phaser.Scene {
       g.fillStyle(hi, 0.8).fillCircle(cx - s * 0.8, cy - s * 0.15, 0.6);
     }
     g.fillStyle(hi, 0.55).fillEllipse(cx - r * 0.35, cy - r * 0.45, r * 0.5, r * 0.25);
+  }
+
+  /** A brass plate to press, on the desk below the book. */
+  private deskPlate({ x, w }: { x: number; w: number }, label: string, press: () => void): Phaser.GameObjects.Container {
+    const g = this.add.graphics(), words = this.add.text(w / 2, PLATE.h / 2, label, this.font(8, INK, { bold: true })).setOrigin(0.5);
+    this.brassPlate(g, 0, 0, w, PLATE.h);
+    const zone = this.add.zone(w / 2, PLATE.h / 2, w, PLATE.h).setInteractive({ useHandCursor: true }).on('pointerdown', press);
+    return asHud(this.add.container(x, PLATE.y, [g, words, zone]).setDepth(6));
   }
 
   private brassPlate(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {

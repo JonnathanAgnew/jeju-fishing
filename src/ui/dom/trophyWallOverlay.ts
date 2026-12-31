@@ -7,6 +7,7 @@ import { audio } from '../../systems/AudioManager';
 import { mountAt } from '../sushi/layout';
 import { CLOSE_UP, paintCloseUp } from '../sushi/trophyWallArt';
 import { prompt } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './trophyWallOverlay.css';
 
@@ -58,8 +59,8 @@ export class TrophyWallOverlay {
       b.addEventListener('click', (e) => { e.stopPropagation(); audio.click(); this.pick(i); });
       return b;
     });
-    this.closeBtn = glassButton(['Close', prompt('wall.trophies/back')], () => this.close(), { class: 'trophy-close', ariaLabel: 'Close' });
-    this.card = h('div', { class: 'glass trophy-card', role: 'dialog', 'aria-modal': 'true' }, this.art, this.plate, h('div', { class: 'trophy-row', role: 'group', 'aria-label': 'The whole wall' }, ...this.row), this.closeBtn);
+    this.closeBtn = glassButton(['Close', prompt('wall.trophies/back')], () => this.close(), { ariaLabel: 'Close' });
+    this.card = h('div', { class: 'glass trophy-card', role: 'dialog', 'aria-modal': 'true' }, this.art, this.plate, h('div', { class: 'trophy-row', role: 'group', 'aria-label': 'The whole wall' }, ...this.row), sheetFoot(this.closeBtn));
     this.veil = h('div', { class: 'trophy-veil ui-interactive', hidden: true }, this.card);
     this.veil.addEventListener('click', () => this.close());
     // Enter opens the card and lands on Close, so while it is still held its repeats must not press that.

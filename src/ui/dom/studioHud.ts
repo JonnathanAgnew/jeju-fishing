@@ -1,10 +1,12 @@
-// What the three paint studios' HUDs have in common: the tray, the card that asks a question, and the gamepad's highlight,
+// What the three paint studios' HUDs have in common: the tray, the footer, the card that asks a question, and the gamepad's highlight,
 // which the D-pad walks over everything the mouse could click while the left stick moves the brush.
 import type Phaser from 'phaser';
 import { prompt, type Prompt } from './prompts';
 import { openSheet } from '../actions';
 import { closestSpot, controlsIn, nextSpot, type Box, type Dir } from './focus';
 import type { PaintTray } from './paintTray';
+import { sheetFoot } from './sheetFoot';
+import { Tip } from './tip';
 import { h, mountSceneUi } from './UiOverlay';
 
 const spot = (el: HTMLElement) => ({ box: el.getBoundingClientRect() as Box });
@@ -25,10 +27,19 @@ export abstract class StudioHud<S extends string> {
   private giveBack: (() => void) | null = null;
   private lit: HTMLElement | null = null;
   private litBox: Box | null = null;
+  private readonly tip: Tip;
 
   constructor(private scene: Phaser.Scene, className: string) {
     this.layer = mountSceneUi(scene, 'boathouse', className);
-    scene.events.once('shutdown', () => this.release());
+    this.tip = new Tip(this.layer, this.hud);
+    scene.events.once('shutdown', () => { this.release(); this.tip.stop(); });
+  }
+
+  /** The way out, what the tray does to the whole picture, and the button that ends the job. */
+  protected foot(back: HTMLElement, main: HTMLElement): HTMLElement {
+    const foot = sheetFoot(badged(back, 'studio.paint/leave'), main, ...this.tray.wholes);
+    foot.classList.add('sf-foot');
+    return foot;
   }
 
   // ---------- the gamepad's highlight ----------
@@ -50,6 +61,7 @@ export abstract class StudioHud<S extends string> {
     this.lit = el;
     this.litBox = el.getBoundingClientRect();
     el.classList.add('is-lit');
+    this.tip.light(el);
   }
 
   /** Move the highlight. A paint it lands on is in hand at once, and on the opacity slider left and right slide it. */
@@ -94,8 +106,9 @@ export abstract class StudioHud<S extends string> {
     this.hud.inert = true;
     this.card = card;
     this.layer.append(card);
+    this.tip.update();
     this.giveBack = openSheet({ step: 'sheet.open', el: card, scene: this.scene, on: (e) => { if (e.id === 'back' && e.down) back(); } });
   }
-  closeCard(): void { this.release(); this.card?.remove(); this.card = null; this.hud.inert = false; }
+  closeCard(): void { this.release(); this.card?.remove(); this.card = null; this.hud.inert = false; this.tip.update(); }
   private release(): void { this.giveBack?.(); this.giveBack = null; }
 }

@@ -22,6 +22,7 @@ import { BoatStudio } from '../ui/paint/boatStudio';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
 import { onAction, setSteps } from '../ui/actions';
+import { laneNote } from '../ui/dom/toastLane';
 import { goTo, money } from '../ui/widgets';
 
 const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
@@ -195,10 +196,10 @@ export class BoatCustomizeScene extends Phaser.Scene {
       if (tab === 'paint') state.boatCosmetics.ownedPaints.push(i);
       else state.decalsFor(this.level).owned.push(i);
       audio.coin();
-      this.ui.toast(`Bought ${name}`);
+      laneNote(this, `Bought ${name}`);
     } else {
       audio.click();
-      this.ui.toast(i < 0 ? (tab === 'paint' ? 'Back to the factory finish' : 'Decal removed') : `${name} on`);
+      laneNote(this, i < 0 ? (tab === 'paint' ? 'Back to the factory finish' : 'Decal removed') : `${name} on`);
     }
     if (tab === 'paint') state.boatCosmetics.paints[this.level] = i;
     else state.decalsFor(this.level).active = i;

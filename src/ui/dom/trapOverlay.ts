@@ -1,14 +1,16 @@
-// Crab-pot haul HUD in HTML glass (theme-nautical): pot counter and leave button on top, a brass
-// spring-scale tension gauge on the right, haul so far and one message line along the bottom, then
+// Crab-pot haul HUD in HTML glass (theme-nautical): pot counter and haul so far on top, a brass
+// spring-scale tension gauge on the right, the way out and one message line along the bottom, then
 // the summary card. The scene owns the haul; this only paints it, reading the Food Truck's pantry for the
 // summary. Only buttons take the pointer, so holding the mouse anywhere on the water cranks the winch.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { GRADE_NAME, HAUL, LOOT, LOOT_KINDS, type LootKind, type SpotGrade } from '../../config/trapData';
 import { SHRIMP } from '../../config/truckData';
 import type { Loot } from '../../systems/TrapHaul';
 import { money } from '../widgets';
 import { critterImage } from '../traps/critters';
-import { badgedButton, sayIn, type Words } from './pierPad';
+import { cornerLeave, sayIn, type Words } from './pierPad';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './trapOverlay.css';
 
@@ -34,7 +36,7 @@ export class TrapOverlay {
   private layer: HTMLElement;
   private hud: HTMLElement;
   private potEl: HTMLElement;
-  private leaveBtn: ReturnType<typeof badgedButton>;
+  private leave: ReturnType<typeof cornerLeave>;
   private gauge: HTMLElement;
   private needle: HTMLElement;
   private fill: HTMLElement;
@@ -49,8 +51,7 @@ export class TrapOverlay {
   constructor(private scene: Phaser.Scene, private hooks: TrapUiHooks) {
     this.layer = mountSceneUi(scene, 'nautical', 'trap-ui');
     this.potEl = h('span', { class: 'glass glass-pill tr-pot' });
-    const leave = glassButton('Back to the harbor', hooks.onLeave, { class: 'tr-leave' });
-    this.leaveBtn = badgedButton(leave, 'pots.haul/leave', 'right');
+    this.leave = cornerLeave(COPY.toHarbor, hooks.onLeave, 'pots.haul/leave');
 
     this.needle = h('span', { class: 'tr-needle' });
     this.fill = h('span', { class: 'tr-fill' });
@@ -74,11 +75,9 @@ export class TrapOverlay {
     });
     this.msg = h('p', { class: 'glass tr-msg', 'aria-live': 'polite' });
     this.hud = h('div', { class: 'tr-hud' },
-      h('div', { class: 'tr-top' }, this.potEl, leave),
+      h('div', { class: 'tr-top' }, this.potEl, h('div', { class: 'glass tr-haul', 'aria-label': 'Haul so far' }, ...chips, this.cashEl)),
       this.gauge,
-      h('div', { class: 'tr-bottom' },
-        h('div', { class: 'glass tr-haul', 'aria-label': 'Haul so far' }, ...chips, this.cashEl),
-        this.msg));
+      h('div', { class: 'tr-bottom' }, this.leave.el, this.msg));
     this.layer.append(this.hud);
   }
 
@@ -92,7 +91,7 @@ export class TrapOverlay {
   }
 
   setPot(i: number, total: number): void { this.potEl.textContent = total > 1 ? `Pot ${i + 1} of ${total}` : 'Your pot'; }
-  setStarted(): void { this.leaveBtn.say('Stop here'); }
+  setStarted(): void { this.leave.say('Stop here'); }
 
   tension(v: number, state: 'slack' | 'sweet' | 'high' | 'danger' | 'idle', swell: boolean): void {
     const y = Math.round(v * 200) / 200;
@@ -169,7 +168,7 @@ export class TrapOverlay {
       h('h2', {}, empty ? 'Nothing this morning' : 'Morning haul'), body, actions);
     this.layer.append(card);
     if (empty) this.nextSteps(actions);
-    else actions.append(glassButton(`Sell the haul for ${money(s.total)}`, this.hooks.onSell, { variant: 'primary', class: 'tr-main' }));
+    else actions.append(sheetFoot(null, glassButton(`Sell the haul for ${money(s.total)}`, this.hooks.onSell, { variant: 'primary', class: 'tr-main' })));
     this.focusMain();
   }
 
@@ -186,7 +185,7 @@ export class TrapOverlay {
   }
 
   private nextSteps(el: HTMLElement): void {
-    el.replaceChildren(glassButton('Drop the pots again', this.hooks.onDrop, { variant: 'primary', class: 'tr-main' }), glassButton('Back to the harbor', this.hooks.onHarbor, { class: 'tr-second' }));
+    el.replaceChildren(sheetFoot(glassButton(COPY.toHarbor, this.hooks.onHarbor), glassButton('Drop the pots again', this.hooks.onDrop, { variant: 'primary', class: 'tr-main' })));
   }
 
   private focusMain(): void { this.card?.querySelector<HTMLButtonElement>('.tr-main')?.focus({ preventScroll: true }); }

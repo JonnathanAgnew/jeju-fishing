@@ -6,4 +6,5 @@
   display: flex; flex-direction: column; align-items: center; gap: 0.45em; font-size: 1em; white-space: normal;
 }
 .pause-ui .replay__scene canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 0.55em; }
-.pause-ui .sheet .g-btn.replay__back { width: 12em; }
+.pause-ui .replay .g-foot { width: 100%; }
+.pause-ui .sheet.replay .g-foot > .g-btn { width: auto; min-width: 7em; margin: 0; }

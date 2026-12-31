@@ -29,7 +29,7 @@ import { studioAction } from './studioControls';
 export type BoatSurface = 'hull' | 'flag';
 const ROOM_KEY = 'truck-studio-room', BOAT_KEY = 'boat-studio-boat', CLOTH_KEY = 'boat-studio-cloth', FLAG_KEY = 'boat-studio-flag';
 /** How far the hand may go: everything above the tray. */
-const REACH = { x0: 20, x1: 460, y0: 34, y1: 206 };
+const REACH = { x0: 20, x1: 460, y0: 34, y1: 198 };
 /** The flag laid flat to paint: its top left corner, and screen pixels per picture pixel. */
 const CLOTH = { x: 48, y: 46, zoom: 7 };
 const HELP: Record<BoatSurface, string> = {

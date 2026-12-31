@@ -1,9 +1,11 @@
-// HUD for placing crab pots, in HTML glass (theme-nautical): one message line and the way out on top,
-// the pots and the sonar reading along the bottom, a stamp where each pot lands, and two cards (all
+// HUD for placing crab pots, in HTML glass (theme-nautical): one message line and the undo button on top,
+// the way out, the pots and the sonar reading along the bottom, a stamp where each pot lands, and two cards (all
 // down, leave early). PotPlacement owns all state; this only paints it.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { GRADE_NAME, SPOT, type SpotGrade } from '../../config/trapData';
-import { badgedButton, sayIn, type Words } from './pierPad';
+import { badgedButton, cornerLeave, sayIn, type Words } from './pierPad';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './potSpotOverlay.css';
 
@@ -34,16 +36,15 @@ export class PotSpotOverlay {
     this.slots = Array.from({ length: total }, () => h('span', { class: 'sp-slot' }));
     this.undoBtn = glassButton('Take back the last pot', hooks.onUndo, { class: 'sp-undo' });
     badgedButton(this.undoBtn, 'pots.place/undo', 'right');
-    const leave = glassButton('Back to the harbor', hooks.onLeave, { class: 'sp-leave' });
-    badgedButton(leave, 'pots.place/leave', 'right');
+    const leave = cornerLeave(COPY.toHarbor, hooks.onLeave, 'pots.place/leave').el;
     this.fill = h('span', { class: 'sp-fill' });
     this.word = h('span', { class: 'sp-word' });
     const mark = (at: number) => { const el = h('span', { class: 'sp-mark' }); el.style.left = pct(at); return el; };
     this.meter = h('div', { class: 'glass sp-sonar', role: 'meter', 'aria-label': 'Sonar', 'aria-valuemin': '0', 'aria-valuemax': '100' },
       h('span', { class: 'sp-label' }, 'Sonar'), h('span', { class: 'sp-bar' }, this.fill, mark(SPOT.good), mark(SPOT.perfect)), this.word);
     this.hud = h('div', { class: 'sp-hud' },
-      h('div', { class: 'sp-top' }, this.msg, leave),
-      h('div', { class: 'sp-bottom' }, h('div', { class: 'glass sp-pots', 'aria-label': 'Pots' }, ...this.slots), this.meter, this.undoBtn));
+      h('div', { class: 'sp-top' }, this.msg, this.undoBtn),
+      h('div', { class: 'sp-bottom' }, leave, h('div', { class: 'glass sp-pots', 'aria-label': 'Pots' }, ...this.slots), this.meter));
     this.layer.append(this.hud);
     this.pots([], 0);
   }
@@ -95,26 +96,26 @@ export class PotSpotOverlay {
   showDone(grades: SpotGrade[]): void {
     this.open('done', 'Pots are down',
       h('ul', { class: 'sp-rows' }, ...grades.map((g) => { const li = h('li', {}, this.potImg(), h('b', {}, GRADE_NAME[g]), h('span', {}, GRADE_NOTE[g])); li.dataset.grade = g; return li; })),
-      glassButton('Leave them to soak', this.hooks.onConfirm, { variant: 'primary', class: 'sp-main' }),
-      glassButton('Take back the last pot', this.hooks.onUndo));
+      glassButton('Take back the last pot', this.hooks.onUndo),
+      glassButton('Leave them to soak', this.hooks.onConfirm, { variant: 'primary', class: 'sp-first' }));
   }
 
   showLeave(down: number): void {
     this.open('leave', 'Head back now?',
       h('p', {}, down ? 'The pots you dropped come back aboard, and nothing soaks tonight. This ground will look the same if you return today.'
         : 'Nothing has been dropped, so nothing soaks tonight. This ground will look the same if you return today.'),
-      glassButton('Keep looking', this.hooks.onStay, { variant: 'primary', class: 'sp-main' }),
-      glassButton('Back to the harbor', this.hooks.onLeaveSure));
+      glassButton('Keep looking', this.hooks.onStay, { class: 'sp-first' }),
+      glassButton(COPY.toHarbor, this.hooks.onLeaveSure, { variant: 'primary' }));
   }
 
-  private open(kind: 'done' | 'leave', title: string, body: HTMLElement, ...buttons: HTMLElement[]): void {
+  private open(kind: 'done' | 'leave', title: string, body: HTMLElement, back: HTMLElement, main: HTMLElement): void {
     this.closeCard();
     this.cardOpen = kind;
     this.hud.inert = true;
     this.hud.classList.add('is-back');
-    this.card = h('section', { class: 'glass sp-card', role: 'dialog', 'aria-label': title }, h('h2', {}, title), body, h('div', { class: 'sp-actions' }, ...buttons));
+    this.card = h('section', { class: 'glass sp-card', role: 'dialog', 'aria-label': title }, h('h2', {}, title), body, sheetFoot(back, main));
     this.layer.append(this.card);
-    this.main()?.focus({ preventScroll: true });
+    this.first()?.focus({ preventScroll: true });
   }
 
   closeCard(): void {
@@ -125,11 +126,12 @@ export class PotSpotOverlay {
     this.hud.classList.remove('is-back');
   }
 
-  private main(): HTMLButtonElement | null { return this.card?.querySelector<HTMLButtonElement>('.sp-main') ?? null; }
+  /** The button a card opens on: the one that loses nothing. */
+  private first(): HTMLButtonElement | null { return this.card?.querySelector<HTMLButtonElement>('.sp-first') ?? null; }
 
-  /** Space on a card: press the focused button, or the main one. */
+  /** Space on a card: press the focused button, or the one it opened on. */
   pressFocused(): void {
     const at = document.activeElement;
-    (this.card?.contains(at) && at instanceof HTMLButtonElement ? at : this.main())?.click();
+    (this.card?.contains(at) && at instanceof HTMLButtonElement ? at : this.first())?.click();
   }
 }

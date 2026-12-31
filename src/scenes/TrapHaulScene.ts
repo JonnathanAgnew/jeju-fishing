@@ -5,6 +5,7 @@
 // pot). Then sell the haul. Physics: systems/TrapHaul.ts. Tuning and loot: config/trapData.ts.
 // Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { COPY } from '../config/copy';
 import { PAD } from '../config/controlsData';
 import { SKIN_TONES } from '../config/avatarData';
 import { HAUL, LOOT_KINDS, type LootKind, type SpotGrade } from '../config/trapData';
@@ -235,7 +236,7 @@ export class TrapHaulScene extends Phaser.Scene {
     audio.stopLoops();
     this.leaveCard.ask(this.begun
       ? { title: 'Stop here?', text: 'Any pot that is not up yet loses its catch. The rest is yours to sell.', stay: 'Keep cranking', leave: 'Stop here' }
-      : { title: 'Head back now?', text: 'You have not cranked yet, so the whole haul waits for you.', stay: 'Stay here', leave: 'Back to the harbor' }, () => this.stop());
+      : { title: 'Head back now?', text: 'You have not cranked yet, so the whole haul waits for you.', stay: 'Stay here', leave: COPY.toHarbor }, () => this.stop());
   }
 
   private exit(): void {

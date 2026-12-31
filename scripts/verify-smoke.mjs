@@ -23,6 +23,7 @@ import { chromium } from 'playwright';
 import { preview } from 'vite';
 import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
 import { harborChecks } from './smoke/harbor.mjs';
+import { fisherFooter, footersInPlace } from './smoke/footers.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -369,7 +370,7 @@ async function paintTruck({ page, scene, click }) {
   const go = (x, y, steps = 1) => page.mouse.move(at.x + x * at.k, at.y + y * at.k, { steps });
   const drag = async (y, x0 = 44, x1 = 436) => { await go(x0, y); await page.mouse.down(); await go(x1, y, 10); await page.waitForTimeout(60); await page.mouse.up(); };
   const layer = () => page.evaluate(() => { const l = globalThis.__game.scene.getScene('TruckStudio').truck.layer; return { worn: l.worn, painted: l.painted }; });
-  check((await layer()).worn && await button('Sanding (key Q)').getAttribute('aria-pressed') === 'true', 'A rusty truck should open the studio with the sanding block in hand.');
+  check((await layer()).worn && await button('Sanding block').getAttribute('aria-pressed') === 'true', 'A rusty truck should open the studio with the sanding block in hand.');
   for (let y = 38; y <= 178; y += 14) await drag(y);
   await page.waitForTimeout(500); // the last stroke is laid on the next frame
   check(!(await layer()).worn, 'Sanding across the whole truck left rust on it. ROOT CAUSE: a stroke skips pixels, or worn pixels sit where the hand can\'t reach. FIX: PaintLayer strokes, or REACH in TruckStudioScene.ts.');
@@ -386,6 +387,7 @@ async function paintTruck({ page, scene, click }) {
     await page.mouse.up();
   }
   await go(240, 20);
+  await footersInPlace(page, 'the truck studio');
   await click('Save look');
   const kept = await page.evaluate(() => ({ look: globalThis.__state.truckLook, saved: JSON.parse(localStorage.getItem('jeju-fishing-save-v1')).truckLook }));
   check(kept.look && JSON.stringify(kept.look) === JSON.stringify(kept.saved), 'Save look did not put the truck\'s paint in the save.');
@@ -445,7 +447,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await paintTruck({ page, scene, click });
   await page.waitForTimeout(400);
   await shot('truck-studio-after');
-  await exact('Leave');
+  await exact('Back to harbor');
   await scene('UpgradeShop');
   await click(/Buy Smoothie Station/);
   const bought = await page.evaluate(() => { const s = globalThis.__state; return [s.money, s.truckOwned, s.hasSmoothieStation, s.nightScene]; });
@@ -615,10 +617,12 @@ async function pierJourney({ page, scene, shot, click, url }) {
   check(await page.evaluate(() => globalThis.__state.catCosmetics.expression) === 3, 'Picking Grumpy did not change the cat.');
   await page.waitForTimeout(300);
   await shot('cat-expressions');
+  await footersInPlace(page, 'Your Cat');
   await click('Back to harbor');
   await scene('UpgradeShop');
   await page.waitForTimeout(1500);
   await shot('cat-grumpy-harbor');
+  await fisherFooter({ page, scene, shot });
 
   await derbyRound({ page, scene, shot, click });
 }
@@ -780,7 +784,8 @@ async function derbyRound({ page, scene, shot, click }) {
   check(casts >= 3 && round.rows === 4, `The derby round ended after ${casts} casts with ${round.rows} places: ${JSON.stringify(round)}`);
   await page.waitForTimeout(400);
   await shot('derby-results');
-  await page.getByRole('button', { name: 'Back to the harbor' }).last().click();
+  await footersInPlace(page, 'the derby results');
+  await page.getByRole('button', { name: 'Back to harbor' }).last().click();
   await backAtHarbor();
 }
 
@@ -789,7 +794,7 @@ const FILLET = { x: 150, y: 166, w: 180, h: 46 };
 const THIN_LINES = [1, 2, 3, 4, 5, 6].map((i) => FILLET.x + (FILLET.w * i) / 7);
 const thinX = (at, y) => at - (y - FILLET.y - FILLET.h / 2) * Math.tan((24 * Math.PI) / 180);
 
-/** Spec 09, part 1: photos of the Harbor and the grill, one of them downloaded, and the Logbook's album. */
+/** Spec 09, part 1: photos of the Harbor and the grill, one of them downloaded, and the Fish Journal's album. */
 async function photoJourney({ page, scene, shot, click, url }) {
   const camera = async () => { await page.keyboard.press('c'); await page.waitForSelector('.photo-ui .polaroid canvas'); };
   const take = async () => { await page.keyboard.press('Space'); await page.getByRole('button', { name: 'Save as PNG' }).waitFor(); };
@@ -875,7 +880,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
   check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
   const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
-  check(tabs.length === 7 && tabs.every((w) => w <= 30), `A Logbook tab's label fills its 32 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
+  check(tabs.length === 7 && tabs.every((w) => w <= 30), `A Fish Journal tab's label fills its 32 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
   await shot('photo-album');
   await page.locator('.album-photo').first().focus();
   await page.keyboard.press('Space');
@@ -947,7 +952,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await click('Customize');
   await exact('Paint the Food Truck');
   await paintTruck({ page, scene, click });
-  await exact('Leave');
+  await exact('Back to harbor');
   await scene('UpgradeShop');
   // The old save can't afford both the restaurant and the bar.
   await page.evaluate(() => { globalThis.__state.money = 8450; });
@@ -964,6 +969,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await exact('Replay cutscenes');
   await page.waitForTimeout(300);
   await shot('replay-list');
+  await footersInPlace(page, 'the replay list');
   await exact('Needs love');
   await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cutscene'); return s.scene.isActive() && s.player.clock > 0.6; });
   const kept = await page.evaluate(() => localStorage.getItem('jeju-fishing-save-v1'));
@@ -1564,6 +1570,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   await click(/Continue/);
   await scene('UpgradeShop');
   await toBeach();
+  await footersInPlace(page, 'the volleyball card');
   await page.locator('.vb-main').click();
   await phase('play');
 
@@ -1607,8 +1614,9 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   const quarter = await finish();
   check(quarter.winner === 'us' && quarter.volleyball.cup.won === 1, `Perfect hits in the quarter-final gave ${JSON.stringify(quarter)}, expected a win.`);
   await fits('tournament board');
+  await footersInPlace(page, 'the tournament board');
   await shot('volleyball-bracket');
-  await click('Take a break');
+  await click('Back to harbor');
   await scene('UpgradeShop');
   await page.locator('.pier-row', { hasText: 'Beach volleyball' }).getByRole('button').click();
   await scene('Volleyball');
@@ -1622,7 +1630,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
     if (round === 3) check(r.volleyball.titles === 1 && r.money === quarter.money + 200, `Winning the tournament gave ${JSON.stringify(r)}, expected one title and $200.`);
   }
   await fits('champions\' card');
-  await page.locator('.vb-main').click();
+  await click('Back to harbor');
   await scene('UpgradeShop');
   await page.locator('.pier-scrim:not([hidden]) .pier-close').click();
   await page.waitForTimeout(600);
@@ -1842,25 +1850,28 @@ async function boatJourney({ page, scene, shot, click, url }) {
   await click('Customize');
   await exact('Boat Look');
   await scene('BoatCustomize');
+  await footersInPlace(page, 'Boat Look');
   const money = await page.evaluate(() => globalThis.__state.money);
   await tab('Hull');
   await exact('Match your truck');
   const shelf = await page.getByRole('group', { name: 'Color' }).getByRole('button').evaluateAll((b) => b.slice(0, 4).map((e) => e.getAttribute('aria-label')));
   check(shelf.join() === 'Coral,Canola,Navy,Tea green', `Matching the truck put ${shelf} first on the shelf, expected Coral, Canola, Navy, Tea green. ROOT CAUSE: mainPaints() counts something other than the paint. FIX: src/systems/BoatMatch.ts.`);
   await exact('Paint to match');
+  await footersInPlace(page, 'the boat studio');
   // One stroke by hand along the hull, and the same drag over the cabin's windows, which must miss.
   const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
   const drag = async (y) => { await page.mouse.move(at.x + 110 * at.k, at.y + y * at.k); await page.mouse.down(); await page.mouse.move(at.x + 260 * at.k, at.y + y * at.k, { steps: 8 }); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(150); };
   const art = () => page.evaluate(() => JSON.stringify(globalThis.__game.scene.getScene('BoatCustomize').studio.art));
-  await click('Medium (key 2)');
+  await click('Medium brush');
   const matched = await art();
   await drag(96);
   check(await art() === matched, 'A stroke over the cabin windows painted the hull. ROOT CAUSE: hullTones() lets paint land off the hull. FIX: src/ui/boat/boatModels.ts.');
   await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Shell white', exact: true }).click();
   await drag(136);
   check(await art() !== matched, "A stroke along the hull left no paint. ROOT CAUSE: BoatStudio's hand and the drawn hull disagree about where it is. FIX: local() and berth in src/ui/paint/boatStudio.ts.");
-  await exact('Leave');
+  await exact('Back to harbor');
   await page.getByRole('dialog', { name: 'Leave without saving?' }).waitFor();
+  await footersInPlace(page, 'the boat studio\'s question');
   await exact('Keep painting');
   await exact('Undo');
   check(await art() === matched, 'Undo did not take back the stroke.');
@@ -1870,7 +1881,7 @@ async function boatJourney({ page, scene, shot, click, url }) {
   await page.mouse.move(at.x + 20 * at.k, at.y + 20 * at.k);
   await page.waitForTimeout(300);
   await shot('boat-hull-flag');
-  await exact('Leave');
+  await exact('Back to harbor');
   await scene('UpgradeShop');
   const moored = await page.evaluate(() => { const { hullArt, flag } = globalThis.__game.scene.getScene('UpgradeShop').dock.boat.look; return JSON.stringify({ hullArt, flag }); });
   check(moored === matched, 'The boat at the dock does not wear the hull and flag that were saved.');
@@ -2016,6 +2027,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
   check(!wide.length, `Words run off their plaques: ${JSON.stringify(wide)}. FIX: fit() in FishJournalScene.ts.`);
   await page.mouse.move(640, 715);
   await shot('logbook-trophies');
+  await footersInPlace(page, 'the Fish Journal');
   await page.keyboard.press('Escape');
   await scene('UpgradeShop');
 
