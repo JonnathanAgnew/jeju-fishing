@@ -19,6 +19,9 @@ function el(tag: string, className: string, ...inside: (Node | string)[]): HTMLE
   return e;
 }
 
+/** A key cap, for pages that list keys straight from the table. */
+export const keyCap = (text: string): HTMLElement => el('kbd', '', text);
+
 /** Two versions of the same words in the same spot: `keys` for the keyboard and mouse, `pad` for the gamepad. */
 export function swap(keys: (Node | string)[], pad: (Node | string)[]): HTMLElement {
   return el('span', 'swap', el('span', 'swap__keys', ...keys), el('span', 'swap__pad', ...pad));

@@ -5,8 +5,8 @@ import { audio } from '../../systems/AudioManager';
 import { SaveSystem } from '../../state/SaveSystem';
 import { state } from '../../state/GameState';
 import { openSheet } from '../actions';
-import { padGlyph } from './padGlyphs';
-import { prompt, swap } from './prompts';
+import { dpadGlyph, padGlyph } from './padGlyphs';
+import { keyCap, prompt, swap } from './prompts';
 import { glassButton, h } from './UiOverlay';
 import './controlsGuide.css';
 
@@ -24,7 +24,8 @@ export function guidePages(sailed: boolean): GuidePage[] {
     steps: g.steps.filter((id) => sailed || !STEPS[id].later).map((id) => {
       const rows = new Map<string, GuideRow>();
       for (const b of STEPS[id].actions) {
-        if (b.later && !sailed) continue;
+        // Photo Mode is the same everywhere, so the guide says it once, at the bottom.
+        if (b.id === 'photo' || (b.later && !sailed)) continue;
         const label = b.row ?? b.label, row = rows.get(label) ?? { label, keys: [], mouse: [], pad: [], hold: !!b.hold };
         rows.set(label, row);
         plus(row.keys, b.keyText ? [b.keyText] : [...new Set((b.keys ?? []).map(keyName))]);
@@ -34,6 +35,14 @@ export function guidePages(sailed: boolean): GuidePage[] {
       return { id, title: STEPS[id].title, rows: [...rows.values()] };
     }),
   }));
+}
+
+const ARROWS: readonly PadInput[] = ['Up', 'Down', 'Left', 'Right'];
+/** The pictures for a row: one D-pad for all four directions, and words for a row that takes any button. */
+function glyphs(pad: readonly PadInput[]): (Node | string)[] {
+  if (pad.length > 6) return ['Any button'];
+  if (!ARROWS.every((a) => pad.includes(a))) return pad.map(padGlyph);
+  return [...pad.filter((b) => !ARROWS.includes(b)).map(padGlyph), dpadGlyph()];
 }
 
 /** Open it over `host`, on the page for `step`. */
@@ -50,8 +59,8 @@ export function openControlsGuide(host: HTMLElement, step: StepId | null): void 
       const sec = h('section', { class: 'cg-step', 'data-focus': true, tabindex: '-1', 'aria-label': s.title }, h('h3', {}, s.title), h('dl', {}, ...s.rows.flatMap((r) => [
         h('dt', {}, r.label),
         h('dd', {}, swap(
-          [...r.keys.map((k) => h('kbd', {}, k)), ...(r.mouse.length ? [h('span', { class: 'cg-mouse' }, r.mouse.join(', '))] : [])],
-          [...(r.hold ? [h('small', { class: 'swap__hold' }, 'Hold')] : []), ...r.pad.slice(0, 4).map(padGlyph), ...(r.pad.length > 4 ? [h('small', {}, 'any button')] : [])])),
+          [...r.keys.map((k) => keyCap(k)), ...(r.mouse.length ? [h('span', { class: 'cg-mouse' }, r.mouse.join(', '))] : [])],
+          [...(r.hold ? [h('small', { class: 'swap__hold' }, 'Hold')] : []), ...glyphs(r.pad)])),
       ])));
       sec.dataset.step = s.id;
       return sec;
@@ -63,7 +72,8 @@ export function openControlsGuide(host: HTMLElement, step: StepId | null): void 
   };
   const sheet = h('div', { class: 'glass cg-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Controls' },
     h('header', { class: 'cg-head' }, h('h2', {}, 'Controls'), glassButton(['Back', prompt('guide.pages/back')], () => close(), { class: 'cg-back', ariaLabel: 'Back' })),
-    h('nav', { class: 'cg-tabs', 'aria-label': 'Parts of the game' }, prompt('guide.pages/tabPrev'), h('div', { class: 'cg-tablist' }, ...tabs), prompt('guide.pages/tabNext')), body);
+    h('nav', { class: 'cg-tabs', 'aria-label': 'Parts of the game' }, prompt('guide.pages/tabPrev'), h('div', { class: 'cg-tablist' }, ...tabs), prompt('guide.pages/tabNext')), body,
+    h('p', { class: 'cg-foot' }, 'Photo Mode opens almost anywhere: ', prompt('fishing.sea/photo', { read: true })));
   const scrim = h('div', { class: 'cg-scrim ui-interactive' }, sheet);
   const under = [...host.children];
   for (const el of under) el.toggleAttribute('inert', true);

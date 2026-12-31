@@ -17,3 +17,4 @@
 .cg-step .swap__keys { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0.25em; }
 .cg-sheet kbd { font: inherit; font-weight: 700; padding: 0 0.42em; border-radius: 0.35em; background: rgba(255, 255, 255, 0.14); border: 1px solid var(--glass-rim); }
 .cg-mouse { color: var(--glass-text-soft); }
+.cg-foot { margin: 0.5em 0 0; text-align: center; font-size: 0.85em; color: var(--glass-text-soft); }

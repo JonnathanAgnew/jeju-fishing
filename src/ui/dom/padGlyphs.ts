@@ -6,7 +6,7 @@ export const GLYPH = 16;
 export const PAD_INPUTS: readonly PadInput[] = [...PAD_BUTTONS, 'L', 'R'];
 
 /** Color letters used in the art below. A space is clear. */
-const INK = '#141c2c', FACE = '#2f3d56', LIT = '#53668a', WHITE = '#fff6e4', DIM = '#8493ad';
+const INK = '#141c2c', FACE = '#2f3d56', LIT = '#53668a', WHITE = '#fff6e4', DIM = '#8493ad', GOLD = '#ffd45e';
 
 /** 5 rows each, 3 to 5 wide. */
 const FONT: Record<string, string[]> = {
@@ -69,40 +69,49 @@ export function glyphArt(b: PadInput, set: GlyphSet): (string | null)[][] {
     body((x, y) => (x >= 5 && x <= 10 && y >= 0 && y <= 15) || (y >= 5 && y <= 10 && x >= 0 && x <= 15));
     const tip = { Up: ['.##.', '####'], Down: ['####', '.##.'], Left: ['.#', '##', '##', '.#'], Right: ['#.', '##', '##', '#.'] }[b];
     const [x, y] = { Up: [6, 2], Down: [6, 12], Left: [2, 6], Right: [12, 6] }[b];
-    stamp(tip, x, y, '#ffd45e');
+    stamp(tip, x, y, GOLD);
   } else {
     const pressed = b === 'LS' || b === 'RS';
     body(disc(7.95), pressed ? '#1e2940' : FACE);
-    if (pressed) { word(WORDS[set][b]!, 3); stamp(['#####', '.###.', '..#..'], 5, 10, '#ffd45e'); } else {
+    if (pressed) { word(WORDS[set][b]!, 3); stamp(['#####', '.###.', '..#..'], 5, 10, GOLD); } else {
       word(WORDS[set][b]!, 5);
-      for (const [px0, py0] of [[7, 1], [8, 1], [7, 14], [8, 14], [1, 7], [1, 8], [14, 7], [14, 8]]) put(px0, py0, '#ffd45e');
+      for (const [px0, py0] of [[7, 1], [8, 1], [7, 14], [8, 14], [1, 7], [1, 8], [14, 7], [14, 8]]) put(px0, py0, GOLD);
     }
   }
   return px;
 }
 
+/** The D-pad with all four arms lit. */
+function dpadArt(set: GlyphSet): (string | null)[][] {
+  const arms = (['Up', 'Down', 'Left', 'Right'] as const).map((b) => glyphArt(b, set));
+  return arms[0].map((row, y) => row.map((c, x) => arms.find((a) => a[y][x] === GOLD)?.[y][x] ?? c));
+}
+
 const urls = new Map<string, string>();
-function glyphUrl(b: PadInput, set: GlyphSet): string {
+type Picture = PadInput | 'Dpad';
+function glyphUrl(b: Picture, set: GlyphSet): string {
   const key = `${set}-${b}`;
   let url = urls.get(key);
   if (url === undefined) {
     const c = Object.assign(document.createElement('canvas'), { width: GLYPH, height: GLYPH }), g = c.getContext('2d');
-    if (g) glyphArt(b, set).forEach((row, y) => row.forEach((color, x) => { if (color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); } }));
+    if (g) (b === 'Dpad' ? dpadArt(set) : glyphArt(b, set)).forEach((row, y) => row.forEach((color, x) => { if (color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); } }));
     urls.set(key, (url = g ? c.toDataURL() : ''));
   }
   return url;
 }
 
 /** One button's picture. It repaints when the player picks the other set. */
-export function padGlyph(b: PadInput): HTMLImageElement {
+export const padGlyph = (b: PadInput): HTMLImageElement => picture(b);
+export const dpadGlyph = (): HTMLImageElement => picture('Dpad');
+function picture(b: Picture): HTMLImageElement {
   const img = Object.assign(document.createElement('img'), { className: 'pad-glyph', draggable: false });
   img.dataset.pad = b;
   dress(img);
   return img;
 }
 function dress(img: HTMLImageElement): void {
-  const b = img.dataset.pad as PadInput;
-  img.src = glyphUrl(b, glyphSet()); img.alt = padName(b);
+  const b = img.dataset.pad as Picture;
+  img.src = glyphUrl(b, glyphSet()); img.alt = b === 'Dpad' ? 'D-pad' : padName(b);
 }
 /** After the player picks the other set. */
 export function redressGlyphs(): void { document.querySelectorAll<HTMLImageElement>('img.pad-glyph').forEach(dress); }
