@@ -119,6 +119,25 @@
 .surf-ui .sf-small { font-size: 0.9em; padding: 0.5em 1em; }
 .surf-ui .sf-small:disabled { opacity: 0.4; cursor: default; transform: none; }
 
+/* ---------- With a gamepad ---------- */
+/* What the D-pad is on. The left stick has the brush, so this is not the browser's focus. */
+.pad-mode .surf-ui .is-lit, .pad-mode .bl-tabs .is-lit { outline: 3px solid #ffd45e; outline-offset: 2px; box-shadow: 0 0 0 2px rgba(20, 12, 24, 0.75); }
+/* Glyphs hang on the corner of their button and take no room of their own. */
+.g-btn:has(> .sf-badge), .bl-tab:has(> .sf-badge) { position: relative; }
+.sf-badge { position: absolute; right: calc(-9px * var(--k, 1)); top: calc(-5px * var(--k, 1)); z-index: 1; pointer-events: none; }
+.sf-badge .swap__hold { display: none; }
+.surf-ui .sf-undo .sf-badge { right: auto; left: calc(-14px * var(--k, 1)); top: 50%; translate: 0 -50%; }
+.pad-mode .surf-ui .sf-undo .sf-small { padding-inline: 1.25em 0.35em; }
+.surf-ui .sf-undo .swap__pad { justify-content: center; }
+.surf-ui .sf-legend {
+  position: absolute; left: 1em; bottom: calc(100% + 4 * var(--p)); display: flex; gap: 1em; margin: 0; padding: 0.15em 0.8em; border-radius: 999px; visibility: hidden;
+  font-size: calc(12 * var(--p)); font-weight: 600; white-space: nowrap; color: #fff0d8; background: rgba(26, 16, 36, 0.72);
+}
+.surf-ui .sf-legend > span { display: inline-flex; align-items: center; gap: 0.35em; }
+.pad-mode .surf-ui .sf-legend { visibility: inherit; }
+.surf-ui .sf-shoulders { display: inline-flex; margin-left: auto; }
+.surf-ui .sf-shoulders .sf-badge { position: static; }
+
 /* ---------- Cards ---------- */
 .surf-ui .sf-card { position: absolute; border-radius: 1.3em; --glass-bg: rgba(14, 38, 50, 0.9); outline: none; }
 .surf-ui .sf-card--ask { left: 50%; top: 50%; translate: -50% -50%; width: min(24em, 90cqw); padding: 1.2em 1.4em 1.3em; }

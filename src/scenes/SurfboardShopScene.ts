@@ -20,7 +20,9 @@ import { STAMP_R, inStamp } from '../ui/paint/patterns';
 import { SurferBust } from '../ui/surf/surferArt';
 import { WorkBoard } from '../ui/surf/workBoard';
 import { asHud } from '../ui/hud';
-import { goTo, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { studioAction } from '../ui/paint/studioControls';
+import { goTo } from '../ui/widgets';
 
 /** build: shaping and painting. finish: the clear coat runs and the board is lifted up. card: sold, rack open. */
 type Phase = 'build' | 'finish' | 'card';
@@ -110,37 +112,20 @@ export class SurfboardShopScene extends Phaser.Scene {
   private bindInput(): void {
     this.hand = new PaintHand(this, {
       target: {
-        local: (x, y) => this.board.local(x, y), over: (p) => this.board.over(p), begin: () => this.board.begin(this.ink),
+        local: (x, y) => this.board.local(x, y), over: (p) => this.board.over(p), begin: () => this.board.begin(this.ink), flow: (k) => this.board.flow(k),
         drag: (ax, ay, bx, by, r) => this.board.drag(ax, ay, bx, by, r), mist: (ax, ay, bx, by, r, n) => this.board.mist(ax, ay, bx, by, r, n),
       },
       home: BOARD, bounds: { x0: 80, x1: 398, y0: 124, y1: 204 }, live: () => this.canPaint, taken: (p) => this.bay.rackAt(p.x, p.y) >= 0,
     });
     const pageHide = (e: PageTransitionEvent) => { if (!e.persisted) this.settle(); };
     window.addEventListener('pagehide', pageHide);
-    onKey(this, (e) => this.keyDown(e));
+    setSteps(this, () => (this.phase === 'build' && !this.leaving ? 'studio.paint' : null));
+    onAction(this, (e) => studioAction(e, this.hand, this.ui, { live: () => this.canPaint, undo: () => this.undo(), leave: () => { if (this.begun) this.ask(); else this.exit(); } }));
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.removeEventListener('pagehide', pageHide);
       audio.stopLoops();
       this.settle(); // whatever way we left, the board is paid for
     });
-  }
-
-  private keyDown(e: KeyboardEvent): void {
-    if (this.leaving) return;
-    if (e.code === 'Space' && this.ui.pressFocused()) return;
-    if (e.code === 'Escape') {
-      if (this.asking) this.keepPainting();
-      else if (this.phase === 'card') { if (!this.ui.cancelReplace()) this.exit(); } else if (this.phase === 'build') { if (this.begun) this.ask(); else this.exit(); }
-      return;
-    }
-    if (!this.canPaint) return;
-    if (e.code === 'KeyZ') { e.preventDefault(); this.undo(); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (this.hand.key(e)) { this.ui.dropFocus(); return; }
-    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-    if (digit) this.ui.pressBrush(Number(digit[1]) - 1);
-    else if (e.code === 'KeyE') this.ui.pressEraser();
-    else if (e.code === 'BracketLeft' || e.code === 'BracketRight') this.ui.stepOpacity(e.code === 'BracketLeft' ? -1 : 1);
   }
 
   private get canPaint(): boolean { return this.phase === 'build' && !this.asking && !this.leaving; }

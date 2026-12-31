@@ -8,6 +8,7 @@
 //
 // The scene owns all state and logic; render() redraws the panel from a plain view model.
 import type Phaser from 'phaser';
+import { badge } from './studioHud';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './boatLook.css';
 
@@ -78,6 +79,8 @@ export class BoatLookOverlay {
       return b;
     };
     this.tabs = { paint: mkTab('paint', 'Paints'), decal: mkTab('decal', 'Decals'), hull: mkTab('hull', 'Hull'), flag: mkTab('flag', 'Flag') };
+    this.tabs.hull.append(badge('studio.paint/hullOrFlag')); this.tabs.flag.append(badge('studio.paint/hullOrFlag'));
+    this.tabs.paint.append(badge('boat.look/tabPrev')); this.tabs.flag.append(badge('boat.look/tabNext'));
     this.tabRow = h('div', { class: 'glass bl-tabs ui-interactive', role: 'tablist', 'aria-label': 'Boat look' }, ...Object.values(this.tabs));
     this.body = h('div', { class: 'bl-body', role: 'tabpanel' });
     this.note = h('p', { class: 'bl-note' });
@@ -93,6 +96,9 @@ export class BoatLookOverlay {
 
     this.layer.append(head, this.tabRow, panel, this.toastEl, foot);
   }
+
+  /** Put the keyboard or gamepad on what is picked in the open tab. */
+  focusPick(): void { (this.body.querySelector<HTMLElement>('.is-selected') ?? this.body.querySelector('button'))?.focus({ preventScroll: true }); }
 
   /** Hull and Flag take the whole screen but the tabs. */
   paintingTab(tab: BoatLookTab): void { this.light(tab); this.layer.classList.add('is-painting'); }

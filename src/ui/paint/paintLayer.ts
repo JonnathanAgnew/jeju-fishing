@@ -38,6 +38,8 @@ export class PaintLayer {
   landed = false;
   /** Something changed since the picture was last drawn. */
   dirty = true;
+  /** How hard the brush is pressed, 0 to 1 of the ink's opacity. Each stroke starts at full. */
+  flow = 1;
   // The stroke in progress. Paint is always `before` with the ink laid over it by `cover`, so a see-through
   // stroke never darkens where it crosses itself.
   private before: Uint32Array;
@@ -60,7 +62,7 @@ export class PaintLayer {
     this.ink = ink;
     this.before.set(this.paint);
     this.cover.fill(0);
-    this.live = true; this.landed = false;
+    this.live = true; this.landed = false; this.flow = 1;
   }
 
   /** The stroke changed the surface: from here undo takes it back. */
@@ -80,7 +82,7 @@ export class PaintLayer {
       this.wear[i] = 0; this.dirty = true;
       return;
     }
-    const c = Math.min(1, this.cover[i] + amount);
+    const c = Math.min(this.flow, this.cover[i] + amount);
     if (c <= this.cover[i]) return;
     this.cover[i] = c;
     if (on) this.land();

@@ -2,7 +2,7 @@
 // the photo by the door: it is this view. Then the credits, and the choice to stay or sail home. Nothing here is
 // worth anything: no money, no records, no day passes.
 import Phaser from 'phaser';
-import { COVE, COVE_ACTIONS, COVE_LEAVE, CREDITS_SEC, LAZY_FISHING, LOOK, PHOTO_VIEW, type CoveSpot } from '../config/endingData';
+import { COVE, COVE_ACTIONS, COVE_HELP, COVE_LEAVE, CREDITS_SEC, LAZY_FISHING, LOOK, PHOTO_VIEW, type CoveSpot } from '../config/endingData';
 import { fishTexture, SPECIES } from '../config/fishData';
 import { GAME_WIDTH, RENDER_ZOOM } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, captureArt, showArt } from '../render3d/backdrop';
@@ -18,7 +18,7 @@ import { BoatView, currentBoatLook, ROD_COLORS } from '../ui/boatArt';
 import { buildCat } from '../ui/cat/paintCat';
 import { paintBeach, paintFar, paintHammock, paintHouse, paintJetty, paintLagoon, paintNear, paintPalms, paintSky, SUN } from '../ui/ending/coveArt';
 import { mountCove, type CoveOverlay } from '../ui/ending/coveOverlay';
-import { PRESS_KEYS, SkipHint } from '../ui/ending/holdSkip';
+import { SkipHint } from '../ui/ending/holdSkip';
 import { photoPicture } from '../ui/ending/keepsakes';
 import { clamp01, lerp, type Piece, smooth } from '../ui/paint/pixels';
 import { addHiResTexture } from '../ui/hires';
@@ -26,7 +26,8 @@ import { PauseMenu } from '../ui/PauseMenu';
 import { light, Shimmer } from '../ui/screens/shine';
 import { drawCat, idle } from '../ui/shop/catStyle';
 import { drawHeart } from '../ui/shop/harborArt';
-import { goTo, onKey, onKeyUp } from '../ui/widgets';
+import { anyKeyDown, isHeld, onAction, padStick, setSteps } from '../ui/actions';
+import { goTo } from '../ui/widgets';
 
 const COVE_3D = backdropModule<CoveState>(() => import('../render3d/Extras3D').then((m) => m.CoveSet));
 
@@ -51,9 +52,6 @@ export class CoveScene extends Phaser.Scene {
   private step = -1;
   private seen = false;
   private moved = false;
-  private held = new Set<string>();
-  /** Press keys that are physically down, paused or not. */
-  private pressing = new Set<string>();
   /** The choice after the credits has taken keyboard focus. */
   private chosen = false;
   private ui!: CoveOverlay;
@@ -71,7 +69,7 @@ export class CoveScene extends Phaser.Scene {
 
   create(): void {
     this.act = 'here'; this.clock = 0; this.t = 0; this.step = -1; this.seen = false; this.moved = false;
-    this.held.clear(); this.pressing.clear(); this.fish = null; this.hearts = [];
+    this.fish = null; this.hearts = [];
     this.walk = new CoveWalk();
     goAshore(state);
     SaveSystem.save();
@@ -132,24 +130,18 @@ export class CoveScene extends Phaser.Scene {
 
   // ---------- input ----------
   private keys(): void {
-    onKey(this, (e) => {
-      if (PRESS_KEYS.has(e.code)) this.pressing.add(e.code);
-      if (e.code === 'Escape' || e.code === 'KeyP') { this.pause.toggle(); return; }
-      if (this.pause.paused) return;
-      this.held.add(e.code);
-      if (e.code === 'KeyE') { this.use(); return; }
-      if (!PRESS_KEYS.has(e.code) || this.act === 'credits') return;
-      // onKey cancels Space, so a focused button never gets its own click from it. Enter still does.
-      const button = document.activeElement;
-      if (!(button instanceof HTMLButtonElement)) this.use();
-      else if (e.code === 'Space') button.click();
+    setSteps(this, () => (this.act === 'leaving' ? null : this.act === 'credits' ? 'far.crossing' : this.act === 'choice' ? 'far.choice' : 'far.shore'));
+    onAction(this, (e) => {
+      if (!e.down) return;
+      if (e.id === 'pause') this.pause.toggle();
+      else if (e.id === 'stand') this.getUp();
+      else if (e.id === 'use') {
+        // E is the action itself. Space and Enter press a focused button instead, and Enter does that by itself.
+        const button = e.device === 'keys' && e.index > 0 ? document.activeElement : null;
+        if (!(button instanceof HTMLButtonElement)) this.use();
+        else if (e.index === 1) button.click();
+      }
     });
-    onKeyUp(this, (e) => { this.held.delete(e.code); this.pressing.delete(e.code); });
-    const drop = () => { this.held.clear(); this.pressing.clear(); };
-    window.addEventListener('blur', drop);
-    // The Journal pauses the scene, and a paused scene never hears the key that opened it come up.
-    this.events.on(Phaser.Scenes.Events.PAUSE, drop);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { window.removeEventListener('blur', drop); this.events.off(Phaser.Scenes.Events.PAUSE, drop); });
   }
 
   private target(p: Phaser.Input.Pointer): CoveSpot | null {
@@ -177,6 +169,12 @@ export class CoveScene extends Phaser.Scene {
     if (w.mode === 'sit') { w.getUp(); return; }
     if (w.mode === 'fish') { this.lift(); return; }
     if (w.near) this.begin(w.near);
+  }
+
+  /** Out of the hammock, or the line back in without a fish. */
+  private getUp(): void {
+    if (this.act !== 'here' || this.fish) return;
+    if (this.walk.mode === 'sit' || this.walk.mode === 'fish') this.walk.getUp();
   }
 
   private begin(spot: CoveSpot): void {
@@ -211,7 +209,7 @@ export class CoveScene extends Phaser.Scene {
 
   // ---------- every frame ----------
   update(_t: number, ms: number): void {
-    if (this.pause.paused) { this.chosen = false; this.held.clear(); this.skip.update(0); return; }
+    if (this.pause.paused) { this.chosen = false; this.skip.update(0); return; }
     const dt = Math.min(ms, 100) / 1000;
     this.t += dt;
     this.glint.update(dt);
@@ -225,14 +223,14 @@ export class CoveScene extends Phaser.Scene {
       if (k >= 1) { this.act = 'choice'; this.chosen = false; this.ui.choice(true); }
     }
     if (this.act !== 'credits') this.skip.update(dt);
-    if (this.act === 'choice' && !this.chosen && !this.pressing.size) { this.chosen = true; this.ui.focusChoice(); }
+    if (this.act === 'choice' && !this.chosen && !anyKeyDown()) { this.chosen = true; this.ui.focusChoice(); }
     this.offer();
     this.place();
   }
 
   private wander(dt: number): void {
     if (this.fish) { this.showFish(dt); return; }
-    const on = (...codes: string[]) => (codes.some((c) => this.held.has(c)) ? 1 : 0), dir = on('ArrowRight', 'KeyD') - on('ArrowLeft', 'KeyA');
+    const dir = Number(isHeld(this, 'right')) - Number(isHeld(this, 'left')) || padStick(this, 'L').x;
     if (dir) this.moved = true;
     const biting = this.walk.bite, reached = this.walk.step(dt, dir);
     if (!biting && this.walk.bite) audio.bubbles(2);
@@ -277,7 +275,7 @@ export class CoveScene extends Phaser.Scene {
       : w.mode === 'sit' ? COVE_LEAVE.sit
         : w.mode === 'fish' ? (w.bite ? COVE_LEAVE.fishOn : COVE_LEAVE.fishWait)
           : w.near ? COVE_ACTIONS[w.near] : null);
-    this.ui.say(this.fish ? this.fish.line : here && !this.moved && this.t > 2.5 ? 'Arrow keys or a click to walk' : null);
+    if (here && !this.moved && this.t > 2.5) this.ui.say(COVE_HELP.keys, COVE_HELP.pad); else this.ui.say(this.fish?.line ?? null);
   }
 
   /** Put everyone where the rules say they are. */

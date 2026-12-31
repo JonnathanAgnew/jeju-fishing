@@ -62,6 +62,8 @@ export const LAZY_FISHING = { nibble: [3, 8] as [number, number], show: 2.6 };
 export const COVE_ACTIONS: Record<CoveSpot, string> = {
   boat: 'Sail home', fish: 'Fish', cat: 'Pet the cat', hammock: 'Lie in the hammock', photo: 'Look at the photo',
 };
+/** How to walk, shown until you have. */
+export const COVE_HELP = { keys: 'Arrow keys or a click to walk', pad: 'Left stick to walk' };
 export const COVE_LEAVE = { sit: 'Get up', fishWait: 'Reel in', fishOn: 'Lift the rod' };
 
 // ---------- the credits ----------
