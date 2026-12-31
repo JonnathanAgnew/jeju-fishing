@@ -74,6 +74,11 @@ export async function fisherFooter({ page, scene, shot }) {
   await footersInPlace(page, 'Your Fisher');
   const gaps = await page.evaluate(() => globalThis.__game.scene.getScene('AvatarCustomize').tabCaps.map(({ word, cap }) => word.getBounds().left - cap.getBounds().right));
   if (gaps.length !== 3 || gaps.some((g) => g < 3)) throw new Error(`The gaps between number and word on the fisher's tabs are ${JSON.stringify(gaps)} world px, expected at least 3 on all three. ROOT CAUSE: the number and the word are drawn as one string, and the font's space is too thin. FIX: placeTabs() in AvatarCustomizeScene.ts.`);
+  const inks = await page.evaluate(() => {
+    const flat = globalThis.__game.renderer.type === 1; // Phaser.CANVAS
+    return globalThis.__game.scene.getScene('AvatarCustomize').tabCaps.map(({ cap }) => { const n = cap.list[1]; return flat ? n.style.color : `#${n.tintTopLeft.toString(16).padStart(6, '0')}`; });
+  });
+  if (inks.some((c) => c !== '#0c2a44')) throw new Error(`The numbers on the fisher's tabs are ${JSON.stringify(inks)} on a cream key, expected navy. ROOT CAUSE: the canvas renderer ignores tints. FIX: draw them with text() in widgets.ts.`);
   await shot('fisher-footer');
   await page.keyboard.press('Escape');
   await scene('UpgradeShop');

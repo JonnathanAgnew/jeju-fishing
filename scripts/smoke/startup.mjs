@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-/** The JavaScript in front of the title, Phaser aside, as the network carries it (gzip, kB). It was 121 when this was set. */
+/** The JavaScript in front of the title, Phaser aside, as the network carries it (gzip, kB). */
 const BUDGET_KB = 135;
 
 function check(ok, message) { if (!ok) throw new Error(message); }

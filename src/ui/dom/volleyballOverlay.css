@@ -13,7 +13,8 @@
 
 /* ---------- Corner ---------- */
 .volley-ui .vb-corner { position: absolute; left: var(--edge); bottom: calc(12px * var(--k, 1)); display: grid; justify-items: start; gap: 0.3em; font-size: min(1em, calc(16px * var(--k, 1))); z-index: 2; }
-.volley-ui .vb-note { padding-left: 0.6em; font-size: max(0.78em, var(--tiny)); font-weight: 700; color: #fff; line-height: 1.15; text-shadow: 0 0 0.3em #2a1440, 0 0.08em 0 #2a1440; }
+.volley-ui .vb-note { padding: 0.25em 0.7em; border-radius: 1em; font-size: max(0.78em, var(--tiny)); font-weight: 700; color: #fff; line-height: 1.15; background: rgba(40, 24, 68, 0.86); }
+.volley-ui .vb-note:empty { display: none; }
 .volley-ui.is-card .vb-hud, .volley-ui.is-card .vb-corner { visibility: hidden; }
 
 /* ---------- Scoreboard ---------- */

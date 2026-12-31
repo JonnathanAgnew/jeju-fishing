@@ -107,3 +107,17 @@ export async function toastsJourney({ page, scene, shot, click, url }) {
     await toastsClear(page, key);
   }
 }
+
+/** At sea with a rival out and news on screen: the news stands clear of the rival, both boats' skippers and the rival's label. */
+export async function noteClearOfRival(page) {
+  await page.locator(TOAST).waitFor();
+  const over = await page.evaluate((sel) => {
+    const s = globalThis.__game.scene.getScene('Fishing'), c = globalThis.__game.canvas.getBoundingClientRect(), k = c.width / 480, t = document.querySelector(sel).getBoundingClientRect();
+    const { tagName, tagScore, boat } = s.rivalView;
+    return [['its boat', boat.getBounds()], ['its name', tagName.getBounds()], ['its catch', tagScore.getBounds()]].filter(([, b]) => {
+      const left = c.left + b.x * k, top = c.top + (b.y - s.cameras.main.scrollY) * k;
+      return t.left < left + b.width * k - 1 && t.right > left + 1 && t.top < top + b.height * k - 1 && t.bottom > top + 1;
+    }).map(([name]) => name);
+  }, TOAST);
+  if (over.length) throw new Error(`News at sea covers the rival: ${over.join(', ')}. ROOT CAUSE: Phaser draws the rival, so the lane can't see it. FIX: keep the Fishing bands in src/config/toastData.ts left of it.`);
+}

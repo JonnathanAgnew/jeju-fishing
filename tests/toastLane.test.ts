@@ -189,6 +189,13 @@ describe('every message a kitchen shows', () => {
     expect(own, 'ROOT CAUSE: a box of its own doesn\'t know what it covers. FIX: laneNote() or queueToast() from ui/dom/toastLane.ts').toEqual([]);
   });
 
+  it('at sea leaves only what happens on the hook to the callout', () => {
+    const sea = readFileSync('src/scenes/FishingScene.ts', 'utf8');
+    const calls = [...sea.matchAll(/this\.popup\((.*)\)/g)].map((m) => m[1]);
+    expect(calls).toHaveLength(3);
+    expect(calls.every((c) => /LEGENDARY|snapped/.test(c)), 'ROOT CAUSE: the callout stands over the middle of the water, rival and all. FIX: laneNote() for weather, rivals and wishes').toBe(true);
+  });
+
   it('is taken down once it no longer holds, up or waiting', () => {
     const s = stage();
     queueToast(s.scene, say('a trophy'));

@@ -276,7 +276,7 @@
 .cook-ui .cook-tray__hint { font-size: max(0.72em, var(--tiny)); color: var(--glass-text-soft); text-align: right; padding: 0 0.4em; }
 .cook-ui .cook-tray__hint::before { content: ''; display: inline-block; width: 0.45em; height: 0.45em; margin-right: 0.45em; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0.45em var(--ember); vertical-align: 0.08em; }
 
-/* ---------- toast + empty night -------------------------------------------------------------------- */
+/* ---------- empty night ---------------------------------------------------------------------------- */
 
 .cook-ui .cook-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);

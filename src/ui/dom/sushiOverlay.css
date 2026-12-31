@@ -165,7 +165,7 @@
 .sushi-ui .sushi-serve { padding: 0.75em 1.3em; border-radius: 0.55em; }
 .sushi-ui .sushi-serve.is-ready { outline: 0.16em solid var(--yuzu); outline-offset: 0.1em; }
 
-/* ---------- toast and empty night ---------------------------------------------------------------------- */
+/* ---------- empty night ---------------------------------------------------------------------------------- */
 
 .sushi-ui .sushi-empty {
   /* Over the worktop, so the sunset and the trophy wall stay in view. */

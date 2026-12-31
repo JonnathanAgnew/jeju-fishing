@@ -28,7 +28,7 @@ import { fisherFooter, footersInPlace } from './smoke/footers.mjs';
 import { endDayAsks, endDayEarly, guideReadable, guideScrolls, pauseBigEnough, titleAsks } from './smoke/controls.mjs';
 import { receiptFits } from './smoke/receipt.mjs';
 import { saveFileWorks } from './smoke/saves.mjs';
-import { toastsJourney } from './smoke/toasts.mjs';
+import { noteClearOfRival, toastsJourney } from './smoke/toasts.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -238,6 +238,7 @@ async function weatherAndRival({ page, shot }) {
     await atSurface();
     const pill = await page.locator('.fh-weather').innerText();
     check(pill.includes(name) && /\d+s left/.test(pill), `The weather pill reads "${pill}", expected "${name}" with its time left.`);
+    if (id === 'squall') await noteClearOfRival(page);
     await shot(picture);
   };
   await weather('squall', 'Rain squall', 'weather-squall');
@@ -871,6 +872,7 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
   const captions = await page.locator('.album-photo').allInnerTexts();
   check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
+  await page.waitForFunction(() => { for (let el = document.querySelector('.album-photo'); el; el = el.parentElement) if (getComputedStyle(el).opacity !== '1') return false; return true; }); // the page fades in
   await page.waitForTimeout(400);
   const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
   check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
@@ -1631,6 +1633,11 @@ async function volleyJourney({ page, scene, shot, click, url }) {
     return ['harbor-dock-cup', 'harbor-dock-banner'].filter((k) => drawn.includes(k));
   });
   check(dock.length === 2, `The champions' Harbor on a tournament day shows only ${JSON.stringify(dock)}. FIX: see placeHarborCup() in harborCup.ts.`);
+  const hangs = await page.evaluate(() => {
+    const c = globalThis.__game.canvas.getBoundingClientRect(), banner = globalThis.__game.scene.getScene('UpgradeShop').children.list.find((o) => o.texture?.key === 'harbor-dock-banner');
+    return { words: c.top + (banner.y + 4) * (c.height / 270), card: document.querySelector('.cat-card').getBoundingClientRect().bottom };
+  });
+  check(hangs.card <= hangs.words, `The cat card's lower edge (${Math.round(hangs.card)}px) covers the tournament banner's words, which start at ${Math.round(hangs.words)}px. FIX: BANNER_AT in harborCup.ts, or a shorter card.`);
   await shot('volleyball-trophy');
 
   await page.evaluate(() => { globalThis.__state.advanceDay(); });

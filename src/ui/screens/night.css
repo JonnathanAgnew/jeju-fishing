@@ -2,7 +2,7 @@
    Type follows UI Scale up to the largest size at which both columns still fit the canvas height. */
 .night-ui {
   --edge: calc(14px * var(--k, 1));
-  font-size: min(1em, calc(14.6px * var(--k, 1)));
+  font-size: min(1em, calc(14px * var(--k, 1)));
   --glass-bg: rgba(20, 20, 40, 0.6);
 }
 /* Plus Jakarta Sans draws a space only 0.175em wide, which runs "1× Spanish Mackerel" together. Fredoka's is wide enough. */
@@ -54,7 +54,9 @@
   position: absolute; right: var(--edge); top: var(--edge); bottom: var(--edge); width: calc(346px * var(--k, 1));
   display: flex; flex-direction: column; gap: 0.6em;
 }
-.night-ui .nt-score { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; font-size: 0.95em; line-height: 1.4; }
+.night-ui .nt-score { flex: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.8em; font-size: 0.95em; line-height: 1.4; }
+/* Whole sentences: in half the card's width they'd wrap, and squeeze the reviews below. */
+.night-ui .nt-facts { grid-column: 1 / -1; }
 .night-ui .nt-delta { font-weight: 700; }
 .night-ui .nt-unserved, .night-ui .is-flat { color: var(--glass-text-soft); }
 .night-ui .nt-stars { display: inline-flex; align-items: center; gap: 0.1em; white-space: nowrap; }

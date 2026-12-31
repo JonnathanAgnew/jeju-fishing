@@ -13,15 +13,21 @@ export async function receiptFits(page) {
       row.querySelector('b').textContent = '+$12,345';
       list.append(row);
     }
-    const [facts, rating] = document.querySelectorAll('.nt-score > div');
-    for (const [box, words] of [[facts, '100% of served guests happy'], [facts, 'Captain Moon waved and will be back'], [rating, '12 guests left unserved']]) box.append(Object.assign(document.createElement('p'), { textContent: words, className: 'nt-extra' }));
+    const [counts, rating, facts] = document.querySelectorAll('.nt-score > div');
+    document.querySelector('.nt-reviews blockquote').lastChild.data = '“Came for the fish, stayed for the bread. Still warm. Still thinking about it.”';
+    document.querySelector('.nt-unserved')?.remove();
+    facts.hidden = true; // the longest set stands in for tonight's own
+    const full = facts.cloneNode();
+    full.hidden = false;
+    facts.after(full);
+    for (const [box, words] of [[full, '100% of served guests happy'], [full, 'Captain Moon waved and will be back'], [full, "Wish granted. Ha-neul's card is in your album."], [rating, '12 guests left unserved'], [counts, 'Best streak 12']]) box.append(Object.assign(document.createElement('p'), { textContent: words, className: 'nt-extra' }));
   }, LONGEST);
   const font = await page.addStyleTag({ content: '/* the wide font goes here */' }), bad = [];
   for (const wide of [false, true]) {
     await font.evaluate((tag, on) => { tag.textContent = on ? ".night-ui * { font-family: 'DejaVu Sans', sans-serif !important; letter-spacing: 0.04em; }" : ''; }, wide);
     for (const scale of [0, 2, 3, 1]) {
       await page.evaluate((i) => globalThis.__ui.setScale(i), scale);
-      bad.push(...(await page.evaluate((space) => {
+      bad.push(...(await page.evaluate(([space, wide]) => {
         const cut = (el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis', out = [], ends = new Set();
         for (const l of document.querySelectorAll('.nt-line')) {
           const label = l.querySelector('span'), amount = l.querySelector('b'), words = label.firstChild, a = amount.getBoundingClientRect(), b = label.getBoundingClientRect();
@@ -37,11 +43,13 @@ export async function receiptFits(page) {
         if (ends.size > 1) out.push(`the amounts end at ${[...ends]} px`);
         const score = document.querySelector('.nt-score').getBoundingClientRect();
         for (const p of document.querySelectorAll('.nt-score p')) if (cut(p) || p.getBoundingClientRect().right > score.right || p.getBoundingClientRect().bottom > score.bottom) out.push(`"${p.textContent}" is cut off`);
+        const said = document.querySelector('.nt-reviews blockquote'), room = document.querySelector('.nt-reviews__list');
+        if (!wide && said.getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1) out.push(`the first review is cut off by ${Math.round(said.getBoundingClientRect().bottom - room.getBoundingClientRect().bottom)}px, as the score card takes its room`);
         return out;
-      }, SPACE)).map((s) => `${s} at UI Scale step ${scale}${wide ? ' in a wide font' : ''}`));
+      }, [SPACE, wide])).map((s) => `${s} at UI Scale step ${scale}${wide ? ' in a wide font' : ''}`));
     }
   }
   await font.evaluate((tag) => tag.remove());
-  await page.evaluate(() => { globalThis.__ui.setScale(1); document.querySelectorAll('.nt-line[data-extra], .nt-extra').forEach((el) => el.remove()); });
+  await page.evaluate(() => { globalThis.__ui.setScale(1); document.querySelectorAll('.nt-line[data-extra], .nt-extra, .nt-facts:not([hidden])').forEach((el) => el.remove()); document.querySelector('.nt-facts').hidden = false; });
   if (bad.length) throw new Error(`On the night receipt ${bad.join('; ')}. ROOT CAUSE: a label can't wrap, its amount does, or the font's own narrow space is showing. FIX: in night.css, let .nt-line span wrap, keep .nt-line b on one line and keep the word-spacing.`);
 }

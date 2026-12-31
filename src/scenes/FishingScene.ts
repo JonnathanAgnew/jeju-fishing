@@ -42,6 +42,7 @@ import { FavoriteShimmer } from '../ui/fishing/favoriteShimmer';
 import { WeatherFx } from '../ui/fishing/weatherArt';
 import { RivalBoatView } from '../ui/fishing/rivalBoatArt';
 import type { FishingBackdrop3D, FishingState } from '../render3d/FishingBackdrop3D';
+import { laneNote } from '../ui/dom/toastLane';
 
 const SEA_3D = backdropModule<FishingState>(() => import('../render3d/FishingBackdrop3D').then((m) => m.FishingBackdrop3D));
 
@@ -75,6 +76,9 @@ const spawnBand = (tier: FishTier) => ({
 });
 const FADE_IN = 0.6; // s
 const tierAt = (y: number): FishTier => Phaser.Math.Clamp(Math.floor((y - OCEAN.surfaceY) / OCEAN.bandHeight) + 1, 1, 5) as FishTier;
+
+/** Long enough to read two lines with a fish on. */
+const NEWS_MS = 3600;
 
 export class FishingScene extends Phaser.Scene {
   private mode: HookState = 'briefing';
@@ -455,7 +459,7 @@ export class FishingScene extends Phaser.Scene {
     this.hud.showBriefing(paper, rumor, () => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
     withOldBox(this, (box) => {
       const pill = box.wishPill(state), sheet = this.hud.paper;
-      if (pill) { this.hud.addPill(pill.el); this.wishDone = () => { pill.granted(); this.popup(box.grantedLine(state), 'craving'); }; }
+      if (pill) { this.hud.addPill(pill.el); this.wishDone = () => { pill.granted(); laneNote(this, box.grantedLine(state), NEWS_MS, 'good'); }; }
       if (sheet) this.paper = box.dressPaper(sheet, state, () => { this.sea = new SeaDay(state.day, slowTideOn(state)); SaveSystem.save(); this.updateHud(); });
     });
   }
@@ -486,7 +490,7 @@ export class FishingScene extends Phaser.Scene {
   private startDrop() {
     if (boatFull(state)) {
       this.letGo();
-      this.popup('No room for one more. Let the rest swim.', 'catch');
+      laneNote(this, 'No room for one more. Let the rest swim.');
       return;
     }
     this.mode = 'sinking';
@@ -648,7 +652,7 @@ export class FishingScene extends Phaser.Scene {
     }
   }
 
-  /** Landing / snap callout (DOM toast: gold for a craving, coral for a snap). */
+  /** What just happened on the hook: gold for a craving, coral for a snap. Any other news goes to the toast lane. */
   private popup(msg: string, kind: 'catch' | 'craving' | 'snap') {
     this.hud.toast(msg, kind);
   }
@@ -680,7 +684,7 @@ export class FishingScene extends Phaser.Scene {
       if (this.sea.over) {
         if (hookedNow && MINIGAME.eventTimeAfterDayEnds) {
           // "Last Cast" grace: hold nightfall until the hooked fish is landed or lost, never drop it silently.
-          if (!this.lastCast && this.mode === 'fighting') { this.lastCast = true; this.popup('Last cast! Sunset waits for this one', 'craving'); }
+          if (!this.lastCast && this.mode === 'fighting') { this.lastCast = true; laneNote(this, 'Last cast! Sunset waits for this one', NEWS_MS, 'good'); }
         } else if (this.mode === 'fighting') {
           this.endFight(false);
         } else if (this.mode !== 'landing') { this.endDay(); return; }
@@ -801,13 +805,13 @@ export class FishingScene extends Phaser.Scene {
     const def = this.weather.def;
     if (change === 'started' && def) {
       for (const tier of this.weather.extraFish) this.addExtra(tier);
-      this.popup(`${def.name}! ${def.blurb}`, 'craving');
-    } else if (change === 'ended' && def) this.popup(`The ${def.name.toLowerCase()} passes`, 'catch');
+      laneNote(this, `${def.name}! ${def.blurb}`, NEWS_MS, 'good');
+    } else if (change === 'ended' && def) laneNote(this, `The ${def.name.toLowerCase()} passes`);
 
     if (!this.rival) return;
     if (this.sea.rivalsGone && !this.rival.gone) {
       this.rival.packUp(catchValue(state.caught));
-      this.popup(`${this.rival.def.name} heads home for the day`, 'catch');
+      laneNote(this, `${this.rival.def.name} heads home for the day`);
     }
     const landed = this.rival.update(dt, this.fishViews(), state.cravings);
     if (landed !== null) this.rivalLands(landed);
@@ -827,7 +831,7 @@ export class FishingScene extends Phaser.Scene {
       targets: f.sprite, x: to.x, y: to.y, angle: -360, scale: 0.5, duration: 600, ease: 'Quad.easeOut',
       onComplete: () => { f.sprite.destroy(); this.splashFx.explode(6, to.x, OCEAN.surfaceY); },
     });
-    this.popup(`${this.rival.def.name} landed a ${speciesById(f.species).name}`, 'catch');
+    laneNote(this, `${this.rival.def.name} landed a ${speciesById(f.species).name}`);
   }
 
   /** Sky, rain and fog, and the rival's boat, line and marker. */

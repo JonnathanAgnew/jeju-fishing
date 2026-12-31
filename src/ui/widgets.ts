@@ -36,6 +36,14 @@ export interface TextOpts {
 
 const luminance = (c: number) => (0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255)) / 255;
 
+/** Phaser's canvas renderer ignores tints, which would leave every word white: there the letters are drawn in the color instead. */
+function inkForTint(t: UIText): void {
+  t.setTint = (color = 0xffffff) => {
+    const ink = `#${color.toString(16).padStart(6, '0')}`;
+    return t.style.color === ink ? t : t.setColor(ink);
+  };
+}
+
 /**
  * Crisp UI text. White glyphs tinted to `color` (so setTint() recolors it later). Light text gets a
  * soft navy shadow for legibility over scenery; dark text on glass gets none unless shadow: true.
@@ -50,6 +58,7 @@ export function text(scene: Phaser.Scene, x: number, y: number, str: string, o: 
     resolution: TEXT_RESOLUTION,
     lineSpacing: -1,
   }));
+  if (scene.sys.renderer?.type === Phaser.CANVAS) inkForTint(t);
   const color = o.color ?? COLORS.text;
   t.setTint(color);
   if (o.maxWidth) t.setWordWrapWidth(o.maxWidth, true);
