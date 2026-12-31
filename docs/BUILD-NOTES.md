@@ -137,7 +137,7 @@ Where sections disagree, the newest one wins, and the code wins over all of them
 
 ## v0.7 Alpha, Pass 1 (built): Beach Grill tiers
 - **Save format v7:** `state.grillLevel` (1-3, getter `state.grill`). Older saves start on Lv.1.
-- **`GRILL_UPGRADES`** (`upgradeData.ts`): Portable Camping Grill (free, 1 slot), Backyard Kettle Grill ($100, 2 slots), Beachfront Charcoal Station ($300, 3 slots). A tier only changes the slot count and the art: heat, lid, fan, flip, seasoning, prep and payout rules are identical, and up to 3 guests are still seated.
+- **`GRILL_UPGRADES`** (`upgradeData.ts`): Portable Camping Grill (free, 1 slot), Backyard Kettle Grill ($70, 2 slots), Beachfront Charcoal Station ($300, 3 slots). A tier only changes the slot count and the art: heat, lid, fan, flip, seasoning, prep and payout rules are identical, and up to 3 guests are still seated.
 - **Grill scene:** `GrillMinigame(slotCount)`; slot positions, props and art per tier live in `src/ui/cooking/grillTierArt.ts` (`GRILL_LAYOUTS`, `makeGrillTierArt`). Never hard-code 3 slots.
 - **Harbor:** the Beach Grill card sits under the Boat card; `fitColumn()` in `shopOverlay.ts` sizes that column. Preview art in `src/ui/shop/grillPreview.ts`.
 
@@ -188,7 +188,7 @@ Every scene now has a 3D set and a 2D Lite version, so "side games and other scr
 - **Save format v9:** `truckOwned`, `tonightLocation`, `shrimpStock`, `hasSmoothieStation`. v8 saves stock the pantry from
   `crabTraps.shrimpLogged` (up to 30); `fromSave` opens at the Beach Grill unless the truck is owned. Hauls keep selling shrimp and
   also stock the pantry (`sellHaul`).
-- **Harbor:** the Locations strip buys the truck ($1,500) and the Smoothie Station ($250) and picks tonight's location
+- **Harbor:** the Locations strip buys the truck ($1,800) and the Smoothie Station ($250) and picks tonight's location
   (`fitStrip()` in `shopOverlay.ts` keeps it inside the view at every UI Scale). Evening Transition drives to the parked truck when
   `next` is `FoodTruck`.
 - **Scene** `FoodTruckScene` (key `FoodTruck`): the view from inside the kitchen through the serving window. Layout shared by the 2D

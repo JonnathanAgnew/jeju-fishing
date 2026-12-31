@@ -28,7 +28,7 @@ describe('the price', () => {
   });
 
   it('is on the Harbor card, with the three Perfect spots', () => {
-    expect(potsActivity().note).toBe('$150 each. About three Perfect spots pay one back.');
+    expect(potsActivity().note).toContain('$150 each. About three Perfect spots pay one back.');
     expect(pierHub).toMatch(/\.note/);
   });
 

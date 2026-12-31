@@ -20,7 +20,7 @@ Po'Boy, and hand it through the window. It finally gives the shrimp from the cra
 
 | Thing | Value |
 | --- | --- |
-| Truck price | $1,500 |
+| Truck price | $1,800 |
 | Oven | 2 rolls at a time. Crust gains 8 a second closed, 3 a second open |
 | Crust bands | Soft 30-50, Golden 50-70, Crunchy 70-85. Under 30 is Doughy and can't be served. 85 and up is Burnt |
 | Burnt roll | Thrown away and replaced free. It never costs the fish or a guest |
@@ -73,4 +73,4 @@ Screenshots, from a smoke run that owns the truck and the station:
 
 ## Choices to confirm
 
-The $1,500 price, the 1.2 price factor, the sauce and garnish lists, and opening one location a night.
+The $1,800 price, the 1.2 price factor, the sauce and garnish lists, and opening one location a night.

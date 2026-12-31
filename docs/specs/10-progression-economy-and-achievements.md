@@ -10,8 +10,17 @@ Needs specs 01 to 09c, since it balances everything they add.
 
 ## Part 1: Economy and unlock pacing
 
-Every upgrade, location and drink station together costs about $22,400, leaving out crab pots, boat paint and decals. Spec 06's truck studio is free, so it doesn't count. A rough estimate puts today's prices at 32 to 42 days to own it
-all, with the longest waits at the very end. The targets below shorten that tail.
+Every upgrade, location and drink station together costs about $37,600, leaving out crab pots, boat paint and decals. Spec 06's truck studio is free, so it doesn't count. At the earlier $22,400 the
+simulator had a typical player owning it all by Day 23, a week too soon, so the dearer half of each ladder went up. The first grill upgrade came down, so there is something to buy on Day 2.
+
+| Price | Was | Is |
+| --- | --- | --- |
+| Backyard Kettle Grill | $100 | $70 |
+| Jeju Skiff · Haenyeo Trawler · Island Cruiser | $1,000 · $2,000 · $3,800 | $1,600 · $4,500 · $8,000 |
+| Graphite · Carbon · Halla Master Rod | $750 · $1,500 · $2,800 | $1,200 · $3,500 · $7,000 |
+| Coastal Food Truck | $1,500 | $1,800 |
+| Pier Sunset Restaurant | $6,000 | $7,000 |
+| Platter bonus for 2 dishes, for 3 | 60%, 80% | 80%, 120% |
 
 **The simulator.** `src/systems/EconomySim.ts` plays whole runs without drawing: catch, pack, cook, tip, side games, regulars, Trending Fish, festivals, volleyball, cat care, shop. It reads
 the real config tables and calls the real pay functions, so a changed price changes its answer. Three players, 200 seeded runs each:
@@ -22,7 +31,7 @@ the real config tables and calls the real pay functions, so a changed price chan
 | Typical | 7 | 87%, rising to 95% by Day 20 | Two days in three | Hits a favorite or Trending Fish one night in three |
 | Skilled | 10 | 97% | Every day | Hits one most nights, finishes every platter |
 
-At the truck the roll's 40% is always earned, so only the sauce and garnish can miss. Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
+At the truck the roll's 40% is always earned, so only the sauce and garnish can miss. Accuracy varies by up to 8 points from night to night, so ratings rise and fall as they would for a person. What the table leaves open, such as which depths they fish, is in `src/config/economySimData.ts`. Each buys whatever is cheapest, but saves for the next location once it costs less than four nights' income.
 
 **Targets (median run):**
 

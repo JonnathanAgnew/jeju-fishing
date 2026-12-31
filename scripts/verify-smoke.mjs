@@ -418,6 +418,8 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await scene('UpgradeShop');
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.truckOwned, s.tonightLocation, s.shrimpStock]; });
   check(JSON.stringify(before) === '[14,1912,false,"grill",6]', `The v8 save came back as [day, money, truck, tonight, shrimp] = ${JSON.stringify(before)}, expected [14,1912,false,"grill",6].`);
+  // The old save can't afford both the truck and the station.
+  await page.evaluate(() => { globalThis.__state.money = 2212; });
   await click(/Buy Food Truck/);
   await storyShot({ page, shot }, 'story-listing', 5.4);
   await scene('TruckStudio'); // nobody pressed Skip: it plays to its end
@@ -914,6 +916,8 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await paintTruck({ page, scene, click });
   await exact('Leave');
   await scene('UpgradeShop');
+  // The old save can't afford both the restaurant and the bar.
+  await page.evaluate(() => { globalThis.__state.money = 8450; });
   await click(/Buy Pier Sunset Restaurant/);
   await storyShot({ page, shot }, 'story-ribbon', 5.7);
   await click('Skip');

@@ -9,7 +9,7 @@ export const TRUCK = {
   name: 'Coastal Food Truck',
   dish: "Fish & Shrimp Po'Boys",
   blurb: "Bake tonight's bread, build the Po'Boy, hand it through the window.",
-  cost: 1500,
+  cost: 1800,
   /** A fish Po'Boy sells for the fish's list price times this, before craving and accuracy. */
   fishPriceFactor: 1.2,
 };

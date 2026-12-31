@@ -346,6 +346,7 @@
 .shop-ui .loc__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.2; }
 .shop-ui .loc__name { max-width: 100%; font-size: max(0.8em, 9.5px); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .shop-ui .loc__status { font-size: max(0.7em, 8.5px); font-weight: 700; color: var(--glass-text-soft); white-space: nowrap; }
+.shop-ui .loc__perk { font-size: max(0.7em, 8.5px); color: var(--glass-text-soft); white-space: nowrap; }
 .shop-ui .loc--tonight .loc__status { color: #ffd78a; }
 .shop-ui .loc__dot {
   flex: none; width: 0.6em; height: 0.6em; border-radius: 50%;

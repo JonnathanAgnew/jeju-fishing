@@ -7,6 +7,7 @@ import { state, type CaughtFish, type SideActivityDays, type SpecialOrder, type 
 import { SaveSystem } from '../state/SaveSystem';
 import { medalFor, type DerbyRound } from './DerbyCast';
 import { stockShrimp } from './FoodTruck';
+import { benefitOf } from './HarborShop';
 
 // ---------- Unlock ladder (v0.8) ----------
 
@@ -39,10 +40,10 @@ export function takeUnlockNews(): (typeof PIER_UNLOCKS)[number] | null {
 export type OrdersFrom = 'harbor' | 'day';
 
 /** Today's orders, rolled once per day (none before the board unlocks). Safe to call anytime. */
-export function ensureOrders(): SpecialOrder[] {
+export function ensureOrders(rng: () => number = Math.random): SpecialOrder[] {
   if (!isUnlocked('orders')) return [];
   if (state.specialOrders.day !== state.day) {
-    state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel) };
+    state.specialOrders = { day: state.day, orders: rollOrders(state.day, state.rodLevel, state.boatLevel, rng) };
   }
   return state.specialOrders.orders;
 }
@@ -58,6 +59,12 @@ export function matchCount(o: SpecialOrder, from: OrdersFrom): number {
 
 export const hasOrderMatch = (from: OrdersFrom): boolean => ensureOrders().some((o) => matchCount(o, from) > 0);
 
+/** What `count` more fish pay on this order. */
+export function orderPay(o: SpecialOrder, count: number): number {
+  const paid = (n: number) => Math.round((o.reward * n) / o.needed);
+  return paid(o.delivered + count) - paid(o.delivered);
+}
+
 /**
  * Hand in every matching fish you hold (up to what's still needed). Each fish pays its share of the
  * reward on the spot, so a part-filled order is never wasted. Saves. Returns what happened.
@@ -67,8 +74,7 @@ export function deliverOrder(o: SpecialOrder, from: OrdersFrom): { count: number
   if (!count) return { count: 0, cash: 0, completed: o.completed };
   const stock = orderStock(from);
   for (let i = 0; i < count; i++) stock.splice(stock.findIndex((f) => f.species === o.speciesId), 1);
-  const paid = (n: number) => Math.round((o.reward * n) / o.needed);
-  const cash = paid(o.delivered + count) - paid(o.delivered);
+  const cash = orderPay(o, count);
   o.delivered += count;
   o.completed = o.delivered >= o.needed;
   state.money += cash;
@@ -226,7 +232,7 @@ export function potsActivity(): PierActivity {
       : !t.owned ? { status: 'NO POTS YET', tone: 'wait', blurb: 'Buy a wire pot, drop it, haul crab and shrimp next morning.' }
         : t.lastHaulDay === state.day ? { status: 'DONE TODAY', tone: 'done', blurb: 'Hauled today. Drop them again for tomorrow.' }
           : { status: 'POTS ON DECK', tone: 'play', blurb: 'Find good ground, drop them, haul tomorrow morning.' };
-  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : POT_PITCH, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
+  return gate({ id: 'traps', scene: 'TrapHaul', name: 'Crab & Shrimp Pots', ...trap, note: nextTrapCost() === null ? undefined : `${benefitOf(state, 'pot')} ${POT_PITCH}`, canOpen: ready || canDropPots(), action: ready ? 'Haul' : 'Drop pots' });
 }
 
 /** The Pier Activities sheet: the four side games, in unlock order. */
