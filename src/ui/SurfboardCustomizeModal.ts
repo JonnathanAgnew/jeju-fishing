@@ -6,6 +6,7 @@ import { BOARD_NAME_MAX, RACK_SLOTS, state, type CustomSurfboardData, type Surfb
 import { audio } from '../systems/AudioManager';
 import { isShowcased, rackBoard, renameRackBoard, saveBoardToRack, showcaseRackBoard, unrackedBoard } from '../systems/SurfboardRack';
 import { glassButton, h, mountSceneUi } from './dom/UiOverlay';
+import { openSheet } from './actions';
 import { paintRack } from './surf/rackArt';
 import './dom/surfRack.css';
 
@@ -35,7 +36,8 @@ export function createSurfboardModal(scene: Phaser.Scene, on: { changed(): void 
   scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(); });
   layer.append(scrim);
 
-  let opener: HTMLElement | null = null;
+  let opener: HTMLElement | null = null, giveBack: (() => void) | null = null;
+  scene.events.once('shutdown', () => giveBack?.());
 
   /** Draw the rack in whole screen pixels per art pixel, so it stays crisp at any size and display scale. */
   const paint = (): void => {
@@ -122,6 +124,14 @@ export function createSurfboardModal(scene: Phaser.Scene, on: { changed(): void 
   function open(): void {
     opener = document.activeElement as HTMLElement | null;
     scrim.hidden = false;
+    giveBack = openSheet({
+      step: 'sheet.open', el: sheet, scene,
+      on: (e) => {
+        if (e.id !== 'back' || !e.down) return;
+        const at = document.activeElement;
+        if (at instanceof HTMLInputElement) { const place = at.closest('.srk-place'); at.blur(); place?.querySelector<HTMLElement>('.srk-name')?.focus(); } else close();
+      },
+    });
     refresh();
     sheet.focus();
   }
@@ -129,6 +139,7 @@ export function createSurfboardModal(scene: Phaser.Scene, on: { changed(): void 
     if (scrim.hidden) return false;
     if (scrim.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); // also keeps a half-typed name
     scrim.hidden = true;
+    giveBack?.(); giveBack = null;
     if (opener?.isConnected) opener.focus();
     return true;
   }

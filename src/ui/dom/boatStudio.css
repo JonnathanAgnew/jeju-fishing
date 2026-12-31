@@ -17,4 +17,4 @@
 .boat-studio-ui .sf-group--match canvas { height: auto; width: 2.7em; }
 .boat-studio-ui .sf-none { display: block; width: 9em; font-size: 0.84em; line-height: 1.35; color: var(--glass-text-soft); text-wrap: pretty; }
 .boat-studio-ui .sf-undo { gap: 0.25em; }
-.boat-studio-ui .sf-undo .sf-small { padding: 0.32em 0.8em; white-space: nowrap; }
+.boat-studio-ui .sf-undo .sf-small { --side: 0.8em; padding-block: 0.32em; white-space: nowrap; }

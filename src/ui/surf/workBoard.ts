@@ -98,6 +98,7 @@ export class WorkBoard {
   // ------------------------------------------------------------------ painting
 
   begin(ink: Ink): void { this.layer.begin(ink); }
+  flow(k: number): void { this.layer.flow = k; }
   drag(ax: number, ay: number, bx: number, by: number, r: number): void { this.layer.drag(ax, ay, bx, by, r); }
   mist(ax: number, ay: number, bx: number, by: number, r: number, n: number): void { this.layer.mist(ax, ay, bx, by, r, n); }
   stamp(id: StampId, x: number, y: number): void { this.layer.stamp(x, y, STAMP_R, (dx, dy) => inStamp(id, dx, dy)); }

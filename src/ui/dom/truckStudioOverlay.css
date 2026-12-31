@@ -12,4 +12,4 @@
 .truck-studio-ui .sf-group--stamps .sf-opts { grid-template-columns: repeat(5, auto); }
 .truck-studio-ui .sf-sand { width: auto; padding: 0 0.6em; }
 .truck-studio-ui .sf-undo { gap: 0.25em; }
-.truck-studio-ui .sf-undo .sf-small { padding: 0.32em 0.9em; }
+.truck-studio-ui .sf-undo .sf-small { --side: 0.9em; padding-block: 0.32em; }

@@ -1,3 +1,5 @@
 /* A story scene has one control and no words. */
 .story-ui .story-skip { position: absolute; right: 0.9em; bottom: 0.8em; padding: 0.45em 1.3em; opacity: 0.82; }
 .story-ui .story-skip:is(:hover, :focus-visible) { opacity: 1; }
+/* The button to press hangs outside the pill, so it doesn't make the pill wider. */
+.story-ui .story-skip .prompt { position: absolute; right: 100%; top: 50%; translate: -0.4em -50%; }

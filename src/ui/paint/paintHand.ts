@@ -1,9 +1,10 @@
-// The hand that paints, at the Surfboard Shop and the truck's studio: it turns the pointer, the arrow keys and the space
-// bar into strokes, and lays them on whatever is being painted. What the strokes do there is the target's business.
+// The hand that paints, at the Surfboard Shop and the truck's and the boat's studios: it turns the pointer, the keys and the
+// gamepad into strokes, and lays them on whatever is being painted. What the strokes do there is the target's business.
 import Phaser from 'phaser';
-import { SPRAY } from '../../config/surfboardData';
+import { PAD, type ActionId } from '../../config/controlsData';
+import { HAND, LIGHT_PULL, SPRAY } from '../../config/surfboardData';
 import { RENDER_ZOOM } from '../../config/gameConfig';
-import { onKeyUp } from '../widgets';
+import { device, padStick, padTrigger, type ActionEvent } from '../actions';
 
 export interface Pt { x: number; y: number }
 /** What is being painted. Every point is in its own pixels. */
@@ -11,12 +12,14 @@ export interface PaintTarget {
   local(x: number, y: number): Pt;
   over(p: Pt): boolean;
   begin(): void;
+  /** How hard the brush is pressed from here on, 0 to 1. */
+  flow(k: number): void;
   drag(ax: number, ay: number, bx: number, by: number, r: number): void;
   mist(ax: number, ay: number, bx: number, by: number, r: number, n: number): void;
 }
 export interface HandOptions {
   target: PaintTarget;
-  /** Where the keyboard's hand starts, and how far it may go. */
+  /** Where the hand starts when the keys or the stick move it, and how far it may go. */
   home: Pt;
   bounds: { x0: number; x1: number; y0: number; y1: number };
   live(): boolean;
@@ -26,24 +29,25 @@ export interface HandOptions {
 /** What is in the hand. `press` replaces dragging, for stamps. */
 export interface Held { r: number; spray: boolean; press: ((p: Pt) => void) | null }
 
-const DIRS: Record<string, [number, number]> = {
-  ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1], ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
-};
-const KEY_SPEED = 120; // world px per second for the keyboard brush
+const DIRS: Partial<Record<ActionId, [number, number]>> = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export class PaintHand {
   at: Pt;
   down = false;
   /** The pointer is over the canvas and not over a button. */
   hover = false;
-  /** The keyboard moved the hand last. */
+  /** Something other than the pointer moves the hand. */
   keys = false;
-  private held = new Set<string>();
-  private space = false;
-  private queue: (Pt & { lift?: boolean })[] = [];
+  private held = new Set<ActionId>();
+  /** The paint button is down. */
+  private pressing = false;
+  /** ...and it is a trigger, which can be pulled more or less. */
+  private trigger = false;
+  private force = 1;
+  private queue: (Pt & { lift?: boolean; force: number })[] = [];
   private prev: Pt | null = null;
 
-  constructor(scene: Phaser.Scene, private o: HandOptions) {
+  constructor(private scene: Phaser.Scene, private o: HandOptions) {
     this.at = { ...o.home };
     const canvas = scene.game.canvas;
     const pos = (e: PointerEvent): Pt => {
@@ -58,14 +62,14 @@ export class PaintHand {
       this.at = p; this.hover = true; this.keys = false;
       if (!o.live() || o.taken?.(p)) return;
       this.down = true;
-      this.queue.push({ ...p, lift: true });
+      this.queue.push({ ...p, lift: true, force: 1 });
     };
     const move = (e: PointerEvent) => {
       this.hover = e.target === canvas || this.down;
-      if (this.keys && !this.down && !(e.movementX || e.movementY)) return;
+      if (this.keys && !this.down && (device.now === 'pad' || !(e.movementX || e.movementY))) return;
       this.keys = false;
       this.at = pos(e);
-      if (this.down) this.queue.push(this.at);
+      if (this.down) this.queue.push({ ...this.at, force: 1 });
     };
     canvas.addEventListener('pointerdown', downOn);
     window.addEventListener('pointermove', move);
@@ -73,7 +77,6 @@ export class PaintHand {
     window.addEventListener('pointercancel', release);
     window.addEventListener('blur', letGo);
     document.addEventListener('visibilitychange', letGo);
-    onKeyUp(scene, (e) => { this.held.delete(e.code); if (e.code === 'Space') { this.space = false; e.preventDefault(); } });
     scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       canvas.removeEventListener('pointerdown', downOn);
       window.removeEventListener('pointermove', move);
@@ -85,30 +88,49 @@ export class PaintHand {
     });
   }
 
-  get pressed(): boolean { return this.down || this.space; }
-  dropKeys(): void { this.held.clear(); this.space = false; }
+  get pressed(): boolean { return this.down || this.pressing; }
+  dropKeys(): void { this.held.clear(); this.pressing = false; }
   /** Lift the hand. Whatever it had already drawn is still waiting for work(). */
-  lift(): void { this.down = this.space = false; }
+  lift(): void { this.down = this.pressing = false; }
 
-  /** Arrow keys, WASD and Space. True when the key was one of the hand's. */
-  key(e: KeyboardEvent): boolean {
-    if (!DIRS[e.code] && e.code !== 'Space') return false;
-    e.preventDefault();
-    if (!this.keys) { this.keys = true; if (!this.o.target.over(this.at)) this.at = { ...this.o.home }; }
-    if (e.code !== 'Space') this.held.add(e.code);
-    else if (!this.down) { this.space = true; this.queue.push({ ...this.at, lift: true }); }
+  /** Moving and painting. True when the action was one of the hand's. */
+  action(e: ActionEvent): boolean {
+    if (!DIRS[e.id] && e.id !== 'paint') return false;
+    e.prevent();
+    if (!e.down) { if (e.id === 'paint') this.pressing = false; else this.held.delete(e.id); return true; }
+    this.wake();
+    if (e.id !== 'paint') this.held.add(e.id);
+    else if (!this.down) {
+      this.pressing = true;
+      this.trigger = e.device === 'pad';
+      this.force = this.trigger ? pull() : 1;
+      this.queue.push({ ...this.at, lift: true, force: this.force });
+    }
     return true;
   }
+  /** Press once where the hand is. */
+  dab(): void { this.wake(); this.queue.push({ ...this.at, lift: true, force: 1 }); }
 
-  /** Move the keyboard's hand. */
+  private wake(): void {
+    if (this.keys) return;
+    this.keys = true;
+    if (!this.o.target.over(this.at)) this.at = { ...this.o.home };
+  }
+
+  /** Move the hand by the keys or the stick, which moves it slower the less it is pushed. */
   step(dt: number): void {
-    if (!this.keys || this.down) return;
+    if (this.down) return;
+    // Held in both hands, a gamepad needs its brush in sight before the first push.
+    if (device.now === 'pad') this.wake();
+    if (!this.keys) return;
     let dx = 0, dy = 0;
-    for (const code of this.held) { dx += DIRS[code][0]; dy += DIRS[code][1]; }
-    const d = Math.hypot(dx, dy), b = this.o.bounds;
-    if (!d) return;
-    this.at = { x: Phaser.Math.Clamp(this.at.x + (dx / d) * KEY_SPEED * dt, b.x0, b.x1), y: Phaser.Math.Clamp(this.at.y + (dy / d) * KEY_SPEED * dt, b.y0, b.y1) };
-    if (this.space) this.queue.push(this.at);
+    for (const id of this.held) { dx += DIRS[id]![0]; dy += DIRS[id]![1]; }
+    const d = Math.hypot(dx, dy), s = padStick(this.scene, 'L'), tilt = Math.hypot(s.x, s.y), b = this.o.bounds;
+    const go = d ? { x: (dx / d) * HAND.keys, y: (dy / d) * HAND.keys } : tilt ? { x: (s.x / tilt) * tilt ** HAND.ease * HAND.stick, y: (s.y / tilt) * tilt ** HAND.ease * HAND.stick } : null;
+    const was = this.force;
+    if (this.pressing && this.trigger) this.force = pull();
+    if (go) this.at = { x: Phaser.Math.Clamp(this.at.x + go.x * dt, b.x0, b.x1), y: Phaser.Math.Clamp(this.at.y + go.y * dt, b.y0, b.y1) };
+    if (this.pressing && (go || this.force > was)) this.queue.push({ ...this.at, force: this.force });
   }
 
   /** Lay down everything drawn since the last call. Returns how far the hand moved, or null when it did nothing. */
@@ -127,9 +149,15 @@ export class PaintHand {
     if (!q.length) stroke(this.prev!, this.prev!);
     for (const p of q) {
       if (p.lift) t.begin();
-      if (tool.press) { if (p.lift) tool.press(p); } else stroke(p.lift ? p : this.prev ?? p, p);
+      if (tool.press) { if (p.lift) tool.press(p); } else { t.flow(p.force); stroke(p.lift ? p : this.prev ?? p, p); }
       this.prev = p;
     }
     return moved;
   }
+}
+
+/** How thick the paint comes out: LIGHT_PULL where the trigger only just counts as pulled, 1 all the way in. */
+function pull(): number {
+  const k = (padTrigger('RT') - PAD.trigger.release) / (1 - PAD.trigger.release);
+  return LIGHT_PULL + (1 - LIGHT_PULL) * Math.max(0, Math.min(1, k));
 }

@@ -12,6 +12,7 @@ import { mainPaints, truckPaintwork } from '../../systems/BoatMatch';
 import { boatDims, boatLayers, currentBoatLook, underPaint } from '../boatArt';
 import { BOAT_MODELS } from '../boat/boatModels';
 import { drawFlag, FLAG_DENSITY, FLAG_FPS, FLAG_FRAMES, FLAG_SHEET, FLAG_STILL } from '../boat/flagArt';
+import type { ActionEvent } from '../actions';
 import { BoatStudioOverlay } from '../dom/boatStudioOverlay';
 import type { PaintMode } from '../dom/paintTray';
 import { addHiResTexture } from '../hires';
@@ -23,6 +24,7 @@ import { truckThumb } from '../truck/truckPicture';
 import { BoatPaint } from './boatPaint';
 import { PaintHand, type Pt } from './paintHand';
 import { brushR, type Ink } from './paintLayer';
+import { studioAction } from './studioControls';
 
 export type BoatSurface = 'hull' | 'flag';
 const ROOM_KEY = 'truck-studio-room', BOAT_KEY = 'boat-studio-boat', CLOTH_KEY = 'boat-studio-cloth', FLAG_KEY = 'boat-studio-flag';
@@ -37,7 +39,7 @@ const HELP: Record<BoatSurface, string> = {
 /** The biggest whole-number size a boat fits the floor at. */
 const hullZoom = (w: number) => Math.min(6, Math.floor(400 / w));
 
-export interface StudioWays { /** Walk out of Boat Look. */ exit(): void; /** The card asking about unsaved paint opened or closed. */ asking(on: boolean): void }
+export interface StudioWays { /** Walk out of Boat Look. */ exit(): void; /** The card asking about unsaved paint opened or closed. */ asking(on: boolean): void; /** Go to the other thing to paint. */ turn(to: BoatSurface): void }
 
 export class BoatStudio {
   private ui: BoatStudioOverlay;
@@ -104,7 +106,7 @@ export class BoatStudio {
     const home = () => this.home, now = () => this.paints[this.on ?? 'hull'];
     this.hand = new PaintHand(scene, {
       target: {
-        local: (x, y) => this.local(x, y), over: (p) => { const q = this.local(p.x, p.y); return now().over(q.x, q.y); }, begin: () => now().begin(this.ink),
+        local: (x, y) => this.local(x, y), over: (p) => { const q = this.local(p.x, p.y); return now().over(q.x, q.y); }, begin: () => now().begin(this.ink), flow: (k) => { now().layer.flow = k; },
         drag: (ax, ay, bx, by, r) => now().drag(ax, ay, bx, by, r), mist: (ax, ay, bx, by, r, n) => now().mist(ax, ay, bx, by, r, n),
       },
       get home() { return home(); }, bounds: REACH, live: () => this.live,
@@ -118,6 +120,7 @@ export class BoatStudio {
     if (this.on) this.flush();
     this.on = on;
     this.hand.dropKeys();
+    this.hand.keys = false; // so it comes back over the new picture
     this.ui.show(on !== null);
     this.room.setVisible(on !== null);
     if (!on) { this.scene.game.canvas.style.cursor = ''; return; }
@@ -176,22 +179,9 @@ export class BoatStudio {
   private get origin(): Pt { return this.on === 'flag' ? { x: CLOTH.x + (FLAG_PIC.w / 2) * CLOTH.zoom, y: CLOTH.y + (FLAG_PIC.h / 2) * CLOTH.zoom } : this.berth; }
   private get home(): Pt { const o = this.origin, m = this.paints[this.on ?? 'hull'].spec.mid; return { x: o.x + m.x * this.zoom, y: o.y + m.y * this.zoom }; }
 
-  /** Every key while painting. False when the scene may use it. */
-  key(e: KeyboardEvent): boolean {
-    if (this.gone) return true;
-    const at = document.activeElement;
-    if (e.code === 'Space' && at instanceof HTMLButtonElement) { at.click(); return true; }
-    if (e.code === 'Escape' && this.asking) { this.stay(); return true; }
-    if (!this.live) return this.asking;
-    if (e.code === 'KeyZ') { e.preventDefault(); this.undo(); return true; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return true;
-    if (this.hand.key(e)) { this.ui.dropFocus(); return true; }
-    const digit = /^(?:Digit|Numpad)([1-4])$/.exec(e.code);
-    if (digit) this.ui.pressBrush(Number(digit[1]) - 1);
-    else if (e.code === 'KeyE') this.ui.pressEraser();
-    else if (e.code === 'BracketLeft' || e.code === 'BracketRight') this.ui.stepOpacity(e.code === 'BracketLeft' ? -1 : 1);
-    else return false;
-    return true;
+  /** Every action while painting. */
+  action(e: ActionEvent): void {
+    studioAction(e, this.hand, this.ui, { live: () => this.live, undo: () => this.undo(), leave: () => this.leave(), turn: () => this.ways.turn(this.on === 'hull' ? 'flag' : 'hull') });
   }
 
   // ---------- tools ----------

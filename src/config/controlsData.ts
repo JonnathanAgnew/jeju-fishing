@@ -292,10 +292,10 @@ const TABLE = {
       act('toolPrev', 'Pick a tool', { mouse: 'Click a tool', pad: ['LB'], row: 'Pick a tool' }), act('toolNext', 'Pick a tool', { mouse: 'Click a tool', pad: ['RB'], row: 'Pick a tool' }),
       act('brush', 'Pick a brush', { keys: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Numpad1', 'Numpad2', 'Numpad3', 'Numpad4'], keyText: '1-4', indexed: true, alias: 'toolNext' }),
       act('eraser', 'Eraser', { keys: ['KeyE'], alias: 'toolNext' }), act('sand', 'Sanding, on the truck', { keys: ['KeyQ'], alias: 'toolNext' }),
-      act('thinner', 'Thinner or thicker paint', { keys: ['BracketLeft'], alias: 'paint', row: 'Thinner or thicker paint' }), act('thicker', 'Thinner or thicker paint', { keys: ['BracketRight'], alias: 'paint', row: 'Thinner or thicker paint' }),
+      act('thinner', 'Thinner or thicker paint', { keys: ['BracketLeft'], alias: 'usePaint', row: 'Thinner or thicker paint' }), act('thicker', 'Thinner or thicker paint', { keys: ['BracketRight'], alias: 'usePaint', row: 'Thinner or thicker paint' }),
       act('swatchUp', 'Pick a paint or decal', { mouse: 'Click one', pad: ['Up'], repeat: true, row: 'Pick a paint or decal' }), act('swatchDown', 'Pick a paint or decal', { mouse: 'Click one', pad: ['Down'], repeat: true, row: 'Pick a paint or decal' }),
       act('swatchLeft', 'Pick a paint or decal', { mouse: 'Click one', pad: ['Left'], repeat: true, row: 'Pick a paint or decal' }), act('swatchRight', 'Pick a paint or decal', { mouse: 'Click one', pad: ['Right'], repeat: true, row: 'Pick a paint or decal' }),
-      act('usePaint', 'Use it', { mouse: 'Click one', pad: ['A'] }),
+      act('usePaint', 'Use it, or stamp a decal', { mouse: 'Click', pad: ['A'] }),
       act('undo', 'Undo', { keys: ['KeyZ'], pad: ['X'] }), act('clear', 'Clear', { mouse: 'Click Clear', pad: ['X'], hold: true }), act('restore', 'Restore all, or Match', { mouse: 'Click the button', pad: ['Y'] }),
       act('hullOrFlag', 'Hull or flag', { mouse: 'Click a tab', pad: ['View'] }), act('leave', 'Save or leave', { keys: ['Escape'], pad: ['Menu', 'B'] }),
     ],
@@ -336,12 +336,13 @@ const TABLE = {
   'pad.lost': { title: 'Controller unplugged', scenes: 'any', actions: [act('resume', 'Resume', { mouse: 'Click', pad: ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'] })] },
 
   // ---------- later ----------
-  'far.crossing': { title: 'The crossing', scenes: ['Voyage'], later: true, actions: [act('skip', 'Hold to skip', { keys: ['Space', 'Enter', 'NumpadEnter'], mouse: 'Hold the button', pad: ['A'] }), PAUSE] },
+  'far.crossing': { title: 'The crossing', scenes: ['Voyage', 'Cove'], later: true, actions: [act('skip', 'Hold to skip', { keys: ['Space', 'Enter', 'NumpadEnter'], mouse: 'Hold the button', pad: ['A'] }), PAUSE] },
   'far.shore': {
     title: 'The shore', scenes: ['Cove'], later: true, actions: [
-      stick('Walk', 'Click where to go'), ...around('Walk'), act('use', 'Sit, cast, or pet the cat', { keys: ['KeyE', 'Space', 'Enter', 'NumpadEnter'], mouse: 'Click', pad: ['A'] }), act('stand', 'Stand up', { mouse: 'Click away', pad: ['B'] }), PAUSE,
+      stick('Walk', 'Click where to go'), ...sideways('Walk'), act('use', 'Sit, cast, or pet the cat', { keys: ['KeyE', 'Space', 'Enter', 'NumpadEnter'], mouse: 'Click', pad: ['A'] }), act('stand', 'Stand up', { mouse: 'Click away', pad: ['B'] }), PAUSE,
     ],
   },
+  'far.choice': { title: 'Stay or go', scenes: ['Cove'], later: true, focus: true, actions: [...MENU, PAUSE] },
 } satisfies Record<string, Step>;
 
 export type StepId = keyof typeof TABLE;
@@ -379,5 +380,5 @@ export const GUIDE: readonly { name: string; steps: readonly StepId[]; later?: t
   { name: 'Studios', steps: ['studio.paint'] },
   { name: 'Pier games', steps: ['pots.place', 'pots.haul', 'beach.sweep', 'reef.dive', 'derby.cast', 'volley.play', 'pier.card'] },
   { name: 'Photos', steps: ['photo.frame', 'photo.print'] },
-  { name: 'The shore', steps: ['far.crossing', 'far.shore'], later: true },
+  { name: 'The shore', steps: ['far.crossing', 'far.shore', 'far.choice'], later: true },
 ];

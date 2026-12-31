@@ -176,3 +176,11 @@
   transition: opacity 200ms ease, transform 260ms cubic-bezier(0.2, 0.8, 0.3, 1.2);
 }
 .boatlook-ui .bl-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
+
+/* The gamepad's glyphs on the tabs: LB and RB switch them, and while you paint View goes to the other picture. */
+.boatlook-ui .bl-tab .sf-badge[data-action='boat.look/tabPrev'] { right: auto; left: calc(-9px * var(--k, 1)); }
+.boatlook-ui.is-painting .bl-tab .sf-badge[data-action^='boat.look'],
+.boatlook-ui:not(.is-painting) .bl-tab .sf-badge[data-action^='studio.paint'],
+.boatlook-ui .bl-tab.is-on .sf-badge[data-action^='studio.paint'] { display: none; }
+/* The list scrolls, so a ring outside its first row or column would be cut off. */
+.pad-mode #ui-root .boatlook-ui .bl-tile:focus { outline-offset: -2px; box-shadow: none; }

@@ -14,6 +14,7 @@ import { ShoreSet } from '../src/render3d/screens/shore';
 import { StorySet } from '../src/render3d/screens/story';
 import { TruckBackdrop3D } from '../src/render3d/TruckBackdrop3D';
 import { currentBoatLook } from '../src/ui/boatArt';
+import { PaintLayer } from '../src/ui/paint/paintLayer';
 import { decalInks, TruckPaint } from '../src/ui/paint/truckPaint';
 import { StoryStage } from '../src/ui/story/storyStage';
 import { TruckArt } from '../src/ui/truck/truckArt';
@@ -192,4 +193,19 @@ describe('where the paint shows', () => {
 
 it('the same strokes on a surfboard give the same board as before the painting rules moved', () => {
   expect(paintedBoards()).toEqual(['dfaf309b', '7c6c2c7b', '3f6dc34a', '7d91ddf8', '6ae3962b', '23d6f3f6', '6ae3962b', '6ae3962b', 'fecb0426', 'cca1ab03', 'false,true,false']);
+});
+
+describe('a light pull of the trigger', () => {
+  it('lays thinner paint than a hard one, and never past the chosen opacity', () => {
+    const blend = (flow: number, opacity: number) => {
+      const n = 9, layer = new PaintLayer({ w: n, h: n, ox: 0, oy: 0, inside: new Uint8Array(n * n).fill(1), bare: () => 0xffffff });
+      layer.begin({ paint: RED, opacity }); layer.flow = flow;
+      for (let i = 0; i < 5; i++) layer.drag(0, 4, 8, 4, 2);
+      return 255 - ((layer.paint[4 * n + 4] >> 8) & 255);
+    };
+    expect(blend(0.4, 1)).toBeLessThan(blend(1, 1));
+    expect(blend(0.4, 1)).toBeGreaterThan(0);
+    expect(blend(1, 0.5)).toBeLessThan(blend(1, 1));
+    expect(blend(0.4, 0.5)).toBeLessThan(blend(0.4, 1));
+  });
 });

@@ -97,6 +97,8 @@
   color: #fffaf0; background: rgba(20, 28, 40, 0.6); white-space: nowrap;
 }
 
+.cove-ui .cove-line .swap { justify-items: center; }
+
 .cove-photo {
   position: absolute;
   font-size: calc(var(--w) / 36 * var(--px));

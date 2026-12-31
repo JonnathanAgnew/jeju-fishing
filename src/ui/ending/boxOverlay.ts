@@ -7,7 +7,8 @@ import { state } from '../../state/GameState';
 import { audio } from '../../systems/AudioManager';
 import { castOff } from '../../systems/TackleBox';
 import { glassButton, h, mountSceneUi, uiRoot } from '../dom/UiOverlay';
-import { goTo, onKey } from '../widgets';
+import { openSheet } from '../actions';
+import { goTo } from '../widgets';
 import { paintOpenBox } from './boxArt';
 import { HAND, paintNecklace, polaroid, polaroidBack } from './keepsakes';
 import './ending.css';
@@ -20,7 +21,7 @@ export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => v
   audio.hinge(true);
 
   const keep = (name: string, label: string, ...art: Node[]) => {
-    const b = h('button', { type: 'button', class: `keep keep--${name}`, 'aria-pressed': 'false', 'aria-label': label }, ...art);
+    const b = h('button', { type: 'button', class: `keep keep--${name}`, 'aria-pressed': 'false', 'aria-label': label, 'data-focus-first': name === 'photo' }, ...art);
     b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); press(b); });
     return b;
   };
@@ -61,6 +62,8 @@ export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => v
     layer.classList.add('is-shutting');
     scene.time.delayedCall(LID_SEC * 1000, () => {
       cover(false);
+      giveBack();
+      window.removeEventListener('keydown', keepTab);
       layer.remove();
       before?.focus?.({ preventScroll: true });
       hooks.closed();
@@ -84,18 +87,16 @@ export function openBox(scene: Phaser.Scene, hooks: { closed(): void }): () => v
 
   function cover(on: boolean): void { for (const el of uiRoot().children) if (el !== layer) el.toggleAttribute('inert', on); }
   cover(true);
-  scene.events.once('shutdown', () => cover(false));
-  onKey(scene, (e) => {
-    if (gone) return;
-    // onKey cancels Space, so a focused button never gets its own click from it.
-    const button = document.activeElement;
-    if (e.code === 'Space' && button instanceof HTMLButtonElement && layer.contains(button)) button.click();
-    if (e.code !== 'Tab') return;
-    // Keep Tab inside the box.
+  const giveBack = openSheet({ step: 'sheet.open', el: layer, scene, on: (e) => { if (e.id === 'back' && e.down) close(); } });
+  window.addEventListener('keydown', keepTab);
+  scene.events.once('shutdown', () => { cover(false); giveBack(); window.removeEventListener('keydown', keepTab); });
+  /** Tab goes around inside the box. */
+  function keepTab(e: KeyboardEvent): void {
+    if (gone || e.key !== 'Tab') return;
     const stops = [photo, ...(turn.hidden ? [] : [turn]), ...things.slice(1), later, go] as HTMLElement[], at = stops.indexOf(document.activeElement as HTMLElement);
     e.preventDefault();
     stops[(at + (e.shiftKey ? stops.length - 1 : 1) + (at < 0 && e.shiftKey ? 1 : 0)) % stops.length].focus({ preventScroll: true });
-  });
+  }
   void document.fonts.load(`24px "${HAND}"`);
   return close;
 }

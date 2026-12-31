@@ -13,6 +13,8 @@ export interface ActionEvent {
   device: Device;
   /** Which of an `indexed` action's keys it was, from 0. */
   index: number;
+  /** Ctrl, Cmd or Alt was down too, so the press may be meant for the browser. */
+  mod?: boolean;
   /** Held down long enough to press again. Only actions marked `repeat` do. */
   repeat: boolean;
   /** Shift was down with the key. */
@@ -51,6 +53,8 @@ const router = new PadRouter<StepId>(STEPS);
 const ring = new FocusRing();
 /** Where each held key or button was sent, so its release goes to the same place. */
 const heldKeys = new Map<string, { id: ActionId; to: Heard }>();
+/** Every key that is physically down, bound to something or not. */
+const keysDown = new Set<string>();
 const heldPad = new Map<ActionId, Heard>();
 let lost: (() => void) | null = null;
 let pressed: (() => void) | null = null;
@@ -76,6 +80,9 @@ export const isHeld = (scene: Phaser.Scene, id: ActionId): boolean => scenes.get
 
 /** The step a scene is in, whatever sheets are open over it. */
 export const stepOf = (scene: Phaser.Scene): StepId | null => scenes.get(scene)?.step() ?? null;
+
+/** Is any key at all down? For a button that takes focus by itself: a key still down would repeat and press it. */
+export const anyKeyDown = (): boolean => keysDown.size > 0;
 
 const binds = (step: StepId | null, input: PadStick | 'RT' | 'LT'): boolean => !!step && STEPS[step].actions.some((a) => a.pad?.includes(input));
 const NONE: Vec = { x: 0, y: 0 };
@@ -135,6 +142,7 @@ export const isTyping = (t: EventTarget | null): boolean => t instanceof HTMLTex
 
 function keyDown(e: KeyboardEvent): void {
   device.key();
+  keysDown.add(e.code);
   if (isTyping(e.target)) return;
   const all = targets();
   if (!e.repeat && all.length && e.code === 'Space') e.preventDefault();
@@ -147,7 +155,7 @@ function keyDown(e: KeyboardEvent): void {
     if ((!b || b.alias === 'choose') && e.code === 'Space' && STEPS[step].focus && at instanceof HTMLButtonElement) { at.click(); continue; }
     if (!b || (b.id === 'photo' && !plain)) continue;
     const id = b.id as ActionId;
-    const ev: ActionEvent = { id, down: true, device: 'keys', index: b.keys!.indexOf(e.code), repeat: e.repeat, shift: e.shiftKey, stamp: e.timeStamp, prevent: () => e.preventDefault() };
+    const ev: ActionEvent = { id, down: true, device: 'keys', index: b.keys!.indexOf(e.code), mod: !plain, repeat: e.repeat, shift: e.shiftKey, stamp: e.timeStamp, prevent: () => e.preventDefault() };
     if (e.repeat) { to(ev); continue; }
     if (first(ev)) return;
     heldKeys.set(e.code, { id, to });
@@ -157,6 +165,7 @@ function keyDown(e: KeyboardEvent): void {
 
 function keyUp(e: KeyboardEvent): void {
   const h = heldKeys.get(e.code);
+  keysDown.delete(e.code);
   heldKeys.delete(e.code);
   if (h) letGo(h.to, { id: h.id, down: false, device: 'keys', index: 0, repeat: false, stamp: e.timeStamp, prevent: () => e.preventDefault() });
 }
@@ -231,7 +240,7 @@ export function initActions(on: { padLost(): void; padPressed(): void }): void {
   window.addEventListener('keydown', keyDown);
   window.addEventListener('keyup', keyUp);
   // Scenes that hold something decide for themselves what losing the window means, so no release is sent.
-  window.addEventListener('blur', () => { heldKeys.clear(); for (const c of scenes.values()) c.held.clear(); });
+  window.addEventListener('blur', () => { heldKeys.clear(); keysDown.clear(); for (const c of scenes.values()) c.held.clear(); });
   /** The hand moved to the mouse. A ring left behind would take the next Space or Enter. */
   const toMouse = (swap: () => void) => {
     const was = device.now, at = document.activeElement;

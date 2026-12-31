@@ -21,7 +21,8 @@ import { BoatLookOverlay, type BoatLookTab } from '../ui/dom/boatLookOverlay';
 import { BoatStudio } from '../ui/paint/boatStudio';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
-import { goTo, money, onKey } from '../ui/widgets';
+import { onAction, setSteps } from '../ui/actions';
+import { goTo, money } from '../ui/widgets';
 
 const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
 
@@ -29,6 +30,7 @@ export interface BoatCustomizeData { returnTo?: string; }
 
 const W = 480, H = 270;
 const WATER_Y = 176; // waterline of the full-screen harbor backdrop
+const TABS: readonly BoatLookTab[] = ['paint', 'decal', 'hull', 'flag'];
 const BOAT_X = 138; // the DOM panel covers the right side of the screen
 
 export class BoatCustomizeScene extends Phaser.Scene {
@@ -37,6 +39,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private ui!: BoatLookOverlay;
   private studio!: BoatStudio;
   private tab: BoatLookTab = 'paint';
+  private leaving = false;
   private selPaint = -1; // paint under consideration (-1 = factory finish)
   private selDecal = -1; // decal under consideration (-1 = none)
   private shimmer!: Shimmer;
@@ -48,6 +51,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
     this.data0 = data ?? {};
     this.backdrop = null;
     this.tab = 'paint';
+    this.leaving = false;
   }
 
   private get level(): number { return state.boatLevel; }
@@ -56,7 +60,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     const zoom = this.level <= 2 ? 3 : 2;
-    this.studio = new BoatStudio(this, { exit: () => this.exit(), asking: (on) => this.ui.freeze(on) });
+    this.studio = new BoatStudio(this, { exit: () => this.exit(), asking: (on) => this.ui.freeze(on), turn: (t) => this.openTab(t) });
     const art = captureArt(this, () => {
       this.ensureBackdrop();
       this.add.image(0, 0, 'boatlook-bg').setOrigin(0);
@@ -86,7 +90,13 @@ export class BoatCustomizeScene extends Phaser.Scene {
       onAct: () => this.act(),
       onBack: () => this.studio.leave(),
     });
-    onKey(this, (e) => { if (!this.studio.key(e) && e.code === 'Escape') this.studio.leave(); });
+    setSteps(this, () => (this.leaving ? null : this.painting ? 'studio.paint' : 'boat.look'));
+    onAction(this, (e) => {
+      if (this.painting) this.studio.action(e);
+      else if (!e.down) return;
+      else if (e.id === 'back') this.studio.leave();
+      else if (e.id === 'tabPrev' || e.id === 'tabNext') { this.openTab(TABS[(TABS.indexOf(this.tab) + (e.id === 'tabNext' ? 1 : TABS.length - 1)) % TABS.length]); if (!this.painting) this.ui.focusPick(); }
+    });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D,
@@ -204,7 +214,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private exit(): void { SaveSystem.save(); goTo(this, this.data0.returnTo ?? 'UpgradeShop'); }
+  private exit(): void { this.leaving = true; SaveSystem.save(); goTo(this, this.data0.returnTo ?? 'UpgradeShop'); }
 
   // ------------------------------------------------------------------ art
 
