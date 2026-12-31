@@ -17,6 +17,9 @@ import { newCatCare, sanitizeCatCare, type CatCareState } from '../systems/CatCa
 import { sanitizeTruckLook, type TruckLook } from '../systems/TruckLook';
 import { sanitizeBoatArt, sanitizeFlag } from '../systems/BoatPaint';
 import { emptyGazette, GAZETTE, NEWS_KINDS, type GazetteState, type News } from '../config/gazetteData';
+import { CUP, MATCH, type Stars } from '../config/volleyballData';
+import { newVolleyball, winnerOf, type VolleyballState } from '../systems/Volleyball';
+import { ballsOwned, closeCup, type Bracket } from '../systems/VolleyballCup';
 import { FAVORITE_KINDS, isRegular, REGULARS, type Friendship, type RegularId } from '../config/regularsData';
 
 /** Save format version. v0.3 saves have none (treated as 3); v0.4 added Lv.1 starter gear;
@@ -272,6 +275,8 @@ export interface SaveData {
   legendRecords?: Record<string, LegendRecord>;
   boatArt?: Record<number, string>;
   flag?: string | null;
+  // v19
+  volleyball?: VolleyballState;
 }
 
 let nextFishId = 1;
@@ -353,6 +358,9 @@ export class GameState {
   /** Hand-painted hulls by boat level, and the flag every boat flies. Pictures from systems/BoatPaint.ts (saved). */
   boatArt: Record<number, string> = {};
   flag: string | null = null;
+
+  /** Beach volleyball: the paid match, titles and today's bracket. Rules live in systems/Volleyball.ts and VolleyballCup.ts (saved). */
+  volleyball: VolleyballState = newVolleyball();
 
   // Per-day, not saved.
   /** The batch baked at the truck tonight, or null. */
@@ -503,6 +511,7 @@ export class GameState {
     const beaten = this.rivalBeatenTonight;
     this.rivalBeatenTonight = -1;
     this.derbyRounds = 0;
+    closeCup(this);
     this.day += 1;
     this.rollCravings();
     this.rollSea();
@@ -531,6 +540,7 @@ export class GameState {
       regulars: this.regulars, regularRound: this.regularRound, gazette: this.gazette,
       catCare: this.catCare,
       legendRecords: this.legendRecords, boatArt: this.boatArt, flag: this.flag,
+      volleyball: this.volleyball,
     };
   }
 
@@ -561,6 +571,7 @@ export class GameState {
     this.regularRound = Array.isArray(d.regularRound) ? [...new Set(d.regularRound.filter(isRegular))] : [];
     this.gazette = sanitizeGazette(d.gazette, this.day, this.cravings);
     this.catCare = sanitizeCatCare(d.catCare);
+    this.volleyball = sanitizeVolleyball(d.volleyball, this.day);
     this.legendRecords = sanitizeLegends(d.legendRecords, this.day);
     this.boatArt = sanitizeBoatArt(d.boatArt, BOATS.length);
     this.flag = sanitizeFlag(d.flag);
@@ -701,6 +712,15 @@ function sanitizeCosmetics(c: Partial<BoatCosmetics> | undefined): BoatCosmetics
   return out;
 }
 
+/** A bracket left from an earlier day was paid when that day ended, so only today's is kept. */
+function sanitizeVolleyball(raw: SaveData['volleyball'], today: number): VolleyballState {
+  const n = (v: unknown, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v)) || 0));
+  const titles = n(raw?.titles, Number.MAX_SAFE_INTEGER), c = raw?.cup;
+  const scores = Array.isArray(c?.scores) ? c.scores.filter((s) => Array.isArray(s) && s.length === 2).map((s): [number, number] => [n(s[0], MATCH.most), n(s[1], MATCH.most)]).filter((s) => winnerOf(...s)).slice(0, CUP.rounds) : [];
+  const lost = scores.findIndex((s) => winnerOf(...s) === 'them'), played = lost < 0 ? scores : scores.slice(0, lost + 1), won = lost < 0 ? played.length : lost;
+  const cup: Bracket | null = c?.day === today ? { day: today, won, out: lost >= 0 || won === CUP.rounds || c.out === true, scores: played } : null;
+  return { paidDay: n(raw?.paidDay, today), bestStars: n(raw?.bestStars, 3) as Stars, titles, ball: n(raw?.ball, ballsOwned(titles) - 1), cup };
+}
 function sanitizeLegends(raw: SaveData['legendRecords'], today: number): Record<string, LegendRecord> {
   const out: Record<string, LegendRecord> = {};
   for (const { id } of LEGENDARIES) {

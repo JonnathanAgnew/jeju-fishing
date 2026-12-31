@@ -5,6 +5,8 @@ export type Zone = 'miss' | 'outer' | 'inner' | 'gold';
 export type RingId = 'near' | 'mid' | 'far';
 export type Medal = 'none' | 'bronze' | 'silver' | 'gold';
 
+/** The Casting Derby runs every 7th day. */
+export const DERBY_EVERY = 7;
 export const DERBY = {
   /** Casts at each ring. The best one counts, and a gold moves on at once. */
   chances: 3,

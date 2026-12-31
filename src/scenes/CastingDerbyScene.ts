@@ -4,7 +4,7 @@
 // Rules and flight: systems/DerbyCast.ts and DerbyRivals.ts. Tuning: config/derbyData.ts. Money: systems/PierActivities.ts.
 import Phaser from 'phaser';
 import { SKIN_TONES } from '../config/avatarData';
-import { CAST, RINGS } from '../config/derbyData';
+import { CAST, DERBY_EVERY, RINGS } from '../config/derbyData';
 import { RENDER_ZOOM } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, showArt, type BackdropHandle } from '../render3d/backdrop';
 import type { DerbyState } from '../render3d/MinigameBackdrops3D';
@@ -12,7 +12,7 @@ import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { DerbyRound, arcAt, calmPower, fillAfter, fillFor, medalFor, powerAt, tri, type CastResult, type DerbyMode } from '../systems/DerbyCast';
 import { DerbyRivals } from '../systems/DerbyRivals';
-import { DERBY_EVERY, beginDaily, derbyOpen, settleDerby } from '../systems/PierActivities';
+import { beginDaily, derbyOpen, settleDerby } from '../systems/PierActivities';
 import { makeAvatar } from '../ui/avatarArt';
 import { ROD_COLORS } from '../ui/boatArt';
 import { drawAimLine, drawArm, drawBobber, drawLine, drawMarker, drawRing, drawRod, drawSmear, type Box, type Pt } from '../ui/derby/castArt';

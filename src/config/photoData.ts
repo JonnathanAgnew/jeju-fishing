@@ -40,6 +40,7 @@ export const PLACE_NAMES: Readonly<Record<string, string>> = {
   SurfboardShop: 'Surf shack',
   ReefDive: 'Haenyeo reef',
   CastingDerby: 'Casting Derby',
+  Volleyball: 'Beach volleyball',
   TruckStudio: 'Paint studio',
   Cutscene: 'Story time',
 };
