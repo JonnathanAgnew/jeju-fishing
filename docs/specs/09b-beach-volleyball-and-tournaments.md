@@ -97,35 +97,35 @@ Online or local two-player, choosing a partner, player stats to level up, injuri
 
 Unit, in `tests/volleyball.test.ts`:
 
-- [ ] A hit at 0.08 s is Perfect, 0.18 s Good, 0.32 s Loose and 0.33 s a Miss, early or late.
-- [ ] A hit from 28 px away counts, and from 29 px is a Miss.
-- [ ] A match ends at 7-5, not at 7-6, and always by 9.
-- [ ] Every ball can be reached from anywhere on your half, across 10,000 seeded shots, and none is in the air for less than 0.8 s.
-- [ ] The same match played at 30, 60 and 144 frames a second ends with the same score.
-- [ ] Over 5,000 seeded matches, a made-up player hitting Good every time beats Easy in 85-96% of them, Medium in 65-80% and Hard in 36-52%. One hitting Perfect beats Hard in at least 90%.
-- [ ] Volleyball opens at the pier on Day 10 and not before, and no other pier activity opens that day.
-- [ ] Waiting ten minutes before a serve changes nothing.
-- [ ] Each row of the rewards table pays its cash and stars, once a day. A friendly pays $0.
-- [ ] Losing changes neither rating, gear nor day.
+- [x] A hit at 0.08 s is Perfect, 0.18 s Good, 0.32 s Loose and 0.33 s a Miss, early or late.
+- [x] A hit from 28 px away counts, and from 29 px is a Miss.
+- [x] A match ends at 7-5, not at 7-6, and always by 9.
+- [x] Every ball can be reached from anywhere on your half, across 10,000 seeded shots, and none is in the air for less than 0.8 s.
+- [x] The same match played at 30, 60 and 144 frames a second ends with the same score.
+- [x] Over 5,000 seeded matches, a made-up player hitting Good every time beats Easy in 85-96% of them, Medium in 65-80% and Hard in 36-52%. One hitting Perfect beats Hard in at least 90%.
+- [x] Volleyball opens at the pier on Day 10 and not before, and no other pier activity opens that day.
+- [x] Waiting ten minutes before a serve changes nothing.
+- [x] Each row of the rewards table pays its cash and stars, once a day. A friendly pays $0.
+- [x] Losing changes neither rating, gear nor day.
 
 Unit, in `tests/volleyballCup.test.ts`:
 
-- [ ] Over 2,000 days, no tournament falls on a festival, the day before one, a derby or a rival-boat race.
-- [ ] The first is on Day 15, and every gap after it is 5 to 10 days.
-- [ ] The Gazette announces each one the day before, and never one that doesn't come. The Harbor banner flies on that day only.
-- [ ] The three opponents are Easy, Medium and Hard in that order, no team appears twice, and the same day gives the same draw.
-- [ ] Each finish pays its prize once, even after a reload. A tournament day can't also pay a normal match.
-- [ ] Closing the game between rounds keeps the bracket. The next morning it is gone, and the best finish so far has been paid.
-- [ ] A title raises the count on the trophy by one, and gives a new ball until all 5 are owned.
-- [ ] A save from the version before loads with its progress intact and no titles.
+- [x] Over 2,000 days, no tournament falls on a festival, the day before one, a derby or a rival-boat race.
+- [x] The first is on Day 15, and every gap after it is 5 to 10 days.
+- [x] The Gazette announces each one the day before, and never one that doesn't come. The Harbor banner flies on that day only.
+- [x] The three opponents are Easy, Medium and Hard in that order, no team appears twice, and the same day gives the same draw.
+- [x] Each finish pays its prize once, even after a reload. A tournament day can't also pay a normal match.
+- [x] Closing the game between rounds keeps the bracket. The next morning it is gone, and the best finish so far has been paid.
+- [x] A title raises the count on the trophy by one, and gives a new ball until all 5 are owned.
+- [x] A save from the version before loads with its progress intact and no titles.
 
 Screenshots:
 
-- [ ] `volleyball-rally.png`: the beach, both teams, the ball in the air with its shadow and closing ring.
-- [ ] `volleyball-card.png`: the match card with stars and cash.
-- [ ] `volleyball-bracket.png`: the board after a quarter-final, with all eight teams readable.
-- [ ] `volleyball-trophy.png`: the trophy on the Harbor counter.
-- [ ] The smoke run wins one rally by real keys and finishes a match with 0 errors.
+- [x] `volleyball-rally.png`: the beach, both teams, the ball in the air with its shadow and closing ring.
+- [x] `volleyball-card.png`: the match card with stars and cash.
+- [x] `volleyball-bracket.png`: the board after a quarter-final, with all eight teams readable.
+- [x] `volleyball-trophy.png`: the trophy on the Harbor counter.
+- [x] The smoke run wins one rally by real keys and finishes a match with 0 errors.
 
 By hand, in 3D: a full match and a tournament, with the shadow, the ring and the ball lined up.
 

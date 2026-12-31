@@ -8,6 +8,7 @@
 // Sora, one visit from Family, gets their favorite at the truck beside a Trending Fish, and the wall is read there and at the grill.
 // On the first festival day it lands a festival fish and serves a platter dish by dish, then checks platter tickets everywhere.
 // On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
+// On the first tournament day it wins a volleyball rally by real keys, then the title, and a paid match the day after.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
@@ -34,6 +35,8 @@ const SAVE_QUIET_DAY = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 13 });
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
 /** The same game on the morning of the first festival, with the truck picked for tonight. With no shrimp to order, four fish are two platters or one and a single dish, all seated at once. */
 const SAVE_FESTIVAL = JSON.stringify({ ...SAVE_V12, day: 12, tonightLocation: 'truck', shrimpStock: 0, bakedBefore: true, resumeAt: 'harbor', journal: { ...SAVE_V12.journal, perfectPlates: 0 } });
+/** The morning of the first volleyball tournament. */
+const SAVE_VOLLEY = JSON.stringify({ ...JSON.parse(readFileSync('tests/fixtures/save-v18.json', 'utf8')), day: 15, resumeAt: 'harbor' });
 /** The first Summer Surf Festival. */
 const SURF_DAY = 20;
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
@@ -1377,6 +1380,154 @@ async function boxJourney({ page, scene, shot, click, url }) {
 /** True once a plate has landed at the truck and its rating, tips and any award are off the screen. */
 const TRUCK_CLEAR = `!document.querySelector('.award') && !globalThis.__game.scene.getScene('FoodTruck').children.list.some((o) => o.type === 'Container' && o.visible && o.depth >= 30)`;
 
+/** A tournament from the pier: one rally by real keys, the rest played out fast, the cup at the Harbor, then the next day's paid match. */
+async function volleyJourney({ page, scene, shot, click, url }) {
+  const toBeach = async () => {
+    await click(/^Pier Activities/);
+    await page.locator('.pier-row', { hasText: 'Beach volleyball' }).getByRole('button').click();
+    await scene('Volleyball');
+    await page.locator('.vb-main').waitFor();
+    await page.waitForTimeout(500); // the card settles
+  };
+  const phase = (p) => page.waitForFunction((want) => globalThis.__game.scene.getScene('Volleyball').phase === want, p);
+  // Plays on with Perfect hits, faster than real time, to the match card.
+  const finish = async (leaveEarly = false) => {
+    const atOnce = await page.evaluate(() => {
+      const s = globalThis.__game.scene.getScene('Volleyball'), m = s.match;
+      for (let i = 0; i < 60_000 && s.phase === 'play'; i++) {
+        if (m.phase === 'serve' || (m.yours && m.closing <= 0.02)) s.press();
+        m.walkTo(m.yours ? m.ball.to.x : null);
+        s.tell(m.update(1 / 60));
+      }
+      const { volleyball: { paidDay, titles, cup }, money } = JSON.parse(localStorage.getItem('jeju-fishing-save-v1'));
+      return JSON.stringify([money, paidDay, titles, cup]);
+    });
+    // Escape between the last point and the card must not undo the match.
+    if (leaveEarly) await page.keyboard.press('Escape');
+    await phase('result');
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => {
+      const { match, mode } = globalThis.__game.scene.getScene('Volleyball'), { volleyball, money } = globalThis.__state;
+      return { mode, score: match.score, stars: match.stars, winner: match.winner, volleyball, money };
+    });
+    const shown = JSON.stringify([after.money, after.volleyball.paidDay, after.volleyball.titles, after.volleyball.cup]);
+    check(atOnce === shown, `The save held ${atOnce} as the last point landed, but the card showed ${shown}. ROOT CAUSE: the result was saved when its card opened, so closing the game before that lost it. FIX: save it in VolleyballScene.finish().`);
+    return after;
+  };
+  const fits = async (what) => {
+    const out = await page.evaluate(() => {
+      const c = globalThis.__game.canvas.getBoundingClientRect(), b = document.querySelector('.vb-result, .vb-menu').getBoundingClientRect();
+      return b.top < c.top - 1 || b.bottom > c.bottom + 1;
+    });
+    check(!out, `The ${what} is taller than the screen. FIX: see volleyballOverlay.css.`);
+  };
+
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await toBeach();
+  await page.locator('.vb-main').click();
+  await phase('play');
+
+  // By real keys. The clock stops at each moment that matters, so a slow computer can't miss a ring.
+  const next = () => page.waitForFunction(() => {
+    const s = globalThis.__game.scene.getScene('Volleyball'), m = s.match;
+    if (m.score.us > 0 || s.phase !== 'play') return 'done';
+    if (m.phase === 'serve') return 'serve';
+    if (!m.yours) return null;
+    const dx = m.ball.to.x - m.players.you.x;
+    let does = null;
+    if (m.closing <= 0.05) does = 'hit';
+    else if (Math.abs(dx) > 8) does = dx > 0 ? 'd' : 'a';
+    else if (m.closing <= 0.45 && !globalThis.__rally) does = 'look';
+    if (does === 'hit' || does === 'look') globalThis.__game.loop.sleep();
+    return does;
+  }, null, { polling: 'raf' }).then((v) => v.jsonValue());
+  let held = null;
+  const hold = async (key) => {
+    if (key === held) return;
+    if (held) await page.keyboard.up(held);
+    if (key) await page.keyboard.down(key);
+    held = key;
+  };
+  for (let does = await next(); does !== 'done'; does = await next()) {
+    await hold(does === 'a' || does === 'd' ? does : null);
+    if (does === 'look') {
+      await page.evaluate(() => { globalThis.__rally = true; });
+      await shot('volleyball-rally');
+    }
+    if (does === 'serve' || does === 'hit') await page.keyboard.press('Space');
+    if (does === 'hit' || does === 'look') await page.evaluate(() => globalThis.__game.loop.wake());
+  }
+  await hold(null);
+  const rally = await page.evaluate(() => {
+    const { match } = globalThis.__game.scene.getScene('Volleyball');
+    return { us: match.score.us, perfects: match.perfects, looked: globalThis.__rally };
+  });
+  check(rally.us === 1 && rally.perfects > 0 && rally.looked, `A rally by real keys ended as ${JSON.stringify(rally)}, expected a point with Perfect hits.`);
+
+  const quarter = await finish();
+  check(quarter.winner === 'us' && quarter.volleyball.cup.won === 1, `Perfect hits in the quarter-final gave ${JSON.stringify(quarter)}, expected a win.`);
+  await fits('tournament board');
+  await shot('volleyball-bracket');
+  await click('Take a break');
+  await scene('UpgradeShop');
+  await page.locator('.pier-row', { hasText: 'Beach volleyball' }).getByRole('button').click();
+  await scene('Volleyball');
+  const resume = await page.locator('.vb-main').innerText();
+  check(/semi-final/i.test(resume), `After a break the main button says "${resume}", expected the semi-final.`);
+  for (const round of [2, 3]) {
+    await page.locator('.vb-main').click();
+    await phase('play');
+    const r = await finish(round === 3);
+    check(r.volleyball.cup.won === round, `Round ${round} of the tournament gave ${JSON.stringify(r)}, expected a win.`);
+    if (round === 3) check(r.volleyball.titles === 1 && r.money === quarter.money + 200, `Winning the tournament gave ${JSON.stringify(r)}, expected one title and $200.`);
+  }
+  await fits('champions\' card');
+  await page.locator('.vb-main').click();
+  await scene('UpgradeShop');
+  await page.locator('.pier-scrim:not([hidden]) .pier-close').click();
+  await page.waitForTimeout(600);
+  const dock = await page.evaluate(() => {
+    const drawn = globalThis.__game.scene.getScene('UpgradeShop').children.list.filter((o) => o.visible).map((o) => o.texture?.key);
+    return ['harbor-dock-cup', 'harbor-dock-banner'].filter((k) => drawn.includes(k));
+  });
+  check(dock.length === 2, `The champions' Harbor on a tournament day shows only ${JSON.stringify(dock)}. FIX: see placeHarborCup() in harborCup.ts.`);
+  await shot('volleyball-trophy');
+
+  await page.evaluate(() => { globalThis.__state.advanceDay(); });
+  await toBeach();
+  const before = await page.evaluate(() => globalThis.__state.money);
+  await page.locator('.vb-main').click();
+  await phase('play');
+  const paid = await finish();
+  check(paid.mode === 'paid' && paid.stars === 3 && paid.money === before + 45, `A paid match with Perfect hits gave ${JSON.stringify(paid)} from $${before}, expected three stars and $45.`);
+  await fits('match card');
+  await shot('volleyball-card');
+
+  // Touch: the shadow is touched as soon as the ball is on its way, then the sand again as the ring closes.
+  await page.locator('.vb-friendly').click();
+  await phase('play');
+  const touched = await page.evaluate(() => {
+    const s = globalThis.__game.scene.getScene('Volleyball'), m = s.match, cv = globalThis.__game.canvas, r = cv.getBoundingClientRect();
+    const touch = (x) => cv.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerType: 'touch', clientX: r.left + ((x + 240) / 480) * r.width, clientY: r.top + r.height * 0.8 }));
+    touch(-60);
+    const served = m.phase === 'rally';
+    for (let i = 0; i < 6000 && !m.yours; i++) { if (m.phase === 'serve') touch(-60); s.tell(m.update(1 / 60)); }
+    const to = m.ball.to.x, them = m.score.them;
+    for (let i = 0; i < 600 && m.yours && m.closing > 0.02; i++) { if (i % 5 === 0 && m.closing > 0.4) touch(to); m.walkTo(s.point); s.tell(m.update(1 / 60)); }
+    const waited = m.yours && m.score.them === them;
+    touch(to);
+    return { served, waited, perfects: m.perfects };
+  });
+  check(touched.served && touched.waited && touched.perfects > 0, `Playing by touch gave ${JSON.stringify(touched)}. ROOT CAUSE: touching the sand to move also swung at the ball. FIX: the pointerdown handler in VolleyballScene.bindInput() swings for a finger only when match.inTime.`);
+  await page.keyboard.press('Escape'); // back to the menu
+  await phase('menu');
+  await page.keyboard.press('Escape');
+  await scene('UpgradeShop');
+}
+
 /** The first festival: the Harbor, a festival fish on the line, one platter by real clicks at the truck, then its fireworks. */
 async function festivalJourney({ page, scene, shot, click, url }) {
   const exact = (name) => page.getByRole('button', { name, exact: true }).click();
@@ -1691,7 +1842,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

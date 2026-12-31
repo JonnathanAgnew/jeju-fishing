@@ -80,6 +80,7 @@
   color: #ffe9c4;
 }
 .shop-ui .fest-sign canvas { flex: none; width: 1.375em; height: 1.875em; image-rendering: pixelated; }
+.shop-ui .fest-sign--cup canvas { width: 1.5em; height: 1.5em; }
 .shop-ui .fest-sign--tonight {
   font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
   font-size: 1.1em; font-weight: 600;

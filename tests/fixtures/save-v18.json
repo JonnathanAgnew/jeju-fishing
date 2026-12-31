@@ -1,0 +1,213 @@
+{
+  "version": 18,
+  "day": 14,
+  "money": 18240,
+  "boatLevel": 5,
+  "rodLevel": 6,
+  "grillLevel": 3,
+  "rating": 4.6,
+  "totalEarned": 61200,
+  "cravings": [
+    1,
+    3
+  ],
+  "sea": "calm",
+  "rivalRatings": [
+    4.3,
+    3.8,
+    4.6,
+    3.2
+  ],
+  "avatar": {
+    "body": "female",
+    "hair": 4,
+    "hairColor": 2,
+    "skin": 3,
+    "outfit": 1,
+    "top": 2,
+    "bottom": 4
+  },
+  "boatCosmetics": {
+    "ownedPaints": [
+      2
+    ],
+    "paints": {
+      "4": 2,
+      "5": 2
+    },
+    "decals": {}
+  },
+  "journal": {
+    "caught": {
+      "1": 14,
+      "2": 9,
+      "3": 5,
+      "4": 1,
+      "5": 0
+    },
+    "species": {
+      "sardine": 14,
+      "red-tilefish": 9,
+      "sea-bream": 5,
+      "grouper": 1,
+      "goliath-grouper": 2
+    },
+    "stats": {
+      "sardine": {
+        "count": 14,
+        "maxWeightKg": 0,
+        "fastestCatchSec": 0,
+        "bestPlatePayout": 0
+      },
+      "red-tilefish": {
+        "count": 9,
+        "maxWeightKg": 0,
+        "fastestCatchSec": 0,
+        "bestPlatePayout": 0
+      },
+      "sea-bream": {
+        "count": 5,
+        "maxWeightKg": 3.1,
+        "fastestCatchSec": 9.4,
+        "bestPlatePayout": 121
+      },
+      "grouper": {
+        "count": 1,
+        "maxWeightKg": 0,
+        "fastestCatchSec": 0,
+        "bestPlatePayout": 0
+      },
+      "goliath-grouper": {
+        "count": 2,
+        "maxWeightKg": 210,
+        "fastestCatchSec": 41.2,
+        "bestPlatePayout": 680
+      }
+    },
+    "bestPlate": 121,
+    "perfectPlates": 8,
+    "badges": []
+  },
+  "rivalsPassed": [
+    1,
+    3
+  ],
+  "resumeAt": "harbor",
+  "autoPackOnArrival": false,
+  "catCosmetics": {
+    "breed": 4,
+    "size": 2,
+    "coat": 6,
+    "pattern": 1,
+    "patternColor": 3,
+    "expression": 2
+  },
+  "specialOrders": {
+    "day": 0,
+    "orders": []
+  },
+  "crabTraps": {
+    "owned": 1,
+    "deployed": false,
+    "lastHaulDay": 13,
+    "deployedDay": 12,
+    "shrimpLogged": 6,
+    "spots": [
+      "good"
+    ]
+  },
+  "sideActivityDays": {
+    "metalDetectorDay": 13,
+    "surfboardDay": 0,
+    "reefDiveDay": 12,
+    "derbyDay": 9
+  },
+  "reefLuxuryToppings": {
+    "abalone": 1,
+    "uni": 2
+  },
+  "lastSurfboard": null,
+  "derbyBestScore": 1400,
+  "hasJuicer": true,
+  "savedSurfboards": [
+    null,
+    null,
+    null
+  ],
+  "selectedFruitId": "mango",
+  "unlocksSeenDay": 14,
+  "truckOwned": true,
+  "tonightLocation": "sushi",
+  "shrimpStock": 7,
+  "hasSmoothieStation": true,
+  "rivalRaces": {
+    "wins": [
+      1,
+      0,
+      1,
+      0
+    ],
+    "lastDay": 14
+  },
+  "bakedBefore": true,
+  "sushiOwned": true,
+  "hasFullBar": true,
+  "oldBox": "open",
+  "scenesSeen": [
+    "intro",
+    "truck",
+    "ribbon"
+  ],
+  "truckLook": null,
+  "festivals": {
+    "market": 1,
+    "surf": 0
+  },
+  "regulars": {
+    "sora": {
+      "points": 16,
+      "found": [
+        "fish",
+        "fruit"
+      ]
+    }
+  },
+  "regularRound": [
+    "moon",
+    "elder"
+  ],
+  "gazette": {
+    "day": 41,
+    "headline": "",
+    "buzz": "",
+    "trending": null,
+    "recent": [],
+    "news": []
+  },
+  "catCare": {
+    "bond": 37,
+    "treats": 5,
+    "yarn": true,
+    "collar": true,
+    "today": {
+      "day": 41,
+      "food": true,
+      "play": false,
+      "pet": true
+    },
+    "dry": 1,
+    "rolledDay": 41,
+    "shells": [
+      2
+    ],
+    "gift": null
+  },
+  "legendRecords": {
+    "goliath-grouper": {
+      "weight": 210,
+      "day": 38
+    }
+  },
+  "boatArt": {},
+  "flag": null
+}
