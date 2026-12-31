@@ -128,7 +128,14 @@ export const VIEWS = [
         await t.on('Cooking', speak);
         await t.wait(300);
       } },
-      { name: 'cooking', async go(t) { await t.key('e'); await t.wait(600); await t.on('Cooking', (s) => { if (s.prep) s.prep = s.prep; Object.assign(s.jug, { fruit: 'passionfruit', pressed: 7 }); s.jug.cut?.fill?.(true); s.showJug(); s.streak = 12; }); await t.wait(200); } },
+      { name: 'cooking', async go(t) {
+        // A tier 4 or 5 fish would open the cutting board instead.
+        await t.on('Cooking', (s) => { s.pick = s.seats.findIndex((g) => g.fish.tier < 4); });
+        await t.key('e');
+        await t.wait(600);
+        await t.on('Cooking', (s) => { Object.assign(s.jug, { fruit: 'passionfruit', pressed: 7 }); s.jug.cut?.fill?.(true); s.showJug(); s.streak = 12; });
+        await t.wait(200);
+      } },
       { name: 'wall', async go(t) { await t.key('n'); await t.page.locator('.wall-reader').waitFor(); } },
       { name: 'juicer', async go(t) { await t.key('Escape'); await t.on('Cooking', (s) => { s.jug.pressed = 0; s.jug.cut?.fill?.(false); s.showJug(); s.openJuicer(); }); await t.wait(400); } },
       { name: 'fillet', async go(t) { await t.key('Escape'); await t.on('Cooking', (s) => s.openPrep(0)); await t.wait(400); } },
