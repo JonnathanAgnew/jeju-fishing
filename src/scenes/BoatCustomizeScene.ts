@@ -1,7 +1,8 @@
-// Harbor > Boat Look (v0.4): hull paint for every boat and decals for upgraded boats.
+// Harbor > Boat Look: hull paint for every boat, decals for upgraded boats, and freehand painting for the hull and a flag.
 // Your boat (and you) bob in the harbor at golden hour, as a solid hull in 3D or pixel art in 2D Lite; the
-// controls are HTML "Boathouse Lantern" glass (src/ui/dom/boatLookOverlay.ts) with two tabs.
+// controls are HTML "Boathouse Lantern" glass (src/ui/dom/boatLookOverlay.ts).
 // Pick a swatch or decal to try it on in the live preview; buy or equip it with the action button.
+// The Hull and Flag tabs haul the boat into the boathouse (src/ui/paint/boatStudio.ts), the same in both graphics modes.
 import Phaser from 'phaser';
 import { DECALS, DECAL_COLORS, DECAL_COST, FIRST_DECAL_LEVEL, PAINTS, PAINT_COST } from '../config/boatCosmeticsData';
 import { RIVALS } from '../config/rivalData';
@@ -14,8 +15,9 @@ import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { makeAvatar } from '../ui/avatarArt';
-import { BoatView, factoryHullOf, type BoatLook } from '../ui/boatArt';
+import { BoatView, currentBoatLook, factoryHullOf, type BoatLook } from '../ui/boatArt';
 import { BoatLookOverlay, type BoatLookTab } from '../ui/dom/boatLookOverlay';
+import { BoatStudio } from '../ui/paint/boatStudio';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
 import { goTo, money, onKey } from '../ui/widgets';
@@ -32,6 +34,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
   private data0: BoatCustomizeData = {};
   private boat!: BoatView;
   private ui!: BoatLookOverlay;
+  private studio!: BoatStudio;
   private tab: BoatLookTab = 'paint';
   private selPaint = -1; // paint under consideration (-1 = factory finish)
   private selDecal = -1; // decal under consideration (-1 = none)
@@ -52,6 +55,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     const zoom = this.level <= 2 ? 3 : 2;
+    this.studio = new BoatStudio(this, { exit: () => this.exit(), asking: (on) => this.ui.freeze(on) });
     const art = captureArt(this, () => {
       this.ensureBackdrop();
       this.add.image(0, 0, 'boatlook-bg').setOrigin(0);
@@ -74,13 +78,13 @@ export class BoatCustomizeScene extends Phaser.Scene {
       firstDecalBoat: BOATS[FIRST_DECAL_LEVEL - 1].name,
       stickers: got.map((r) => this.textures.getBase64(stickerTexture(this, r)) as string),
       stickerNote: got.length ? `${got.length} of ${RIVALS.length} rival stickers` : 'Beat a rival to earn a cooler sticker',
-      onTab: (t) => { audio.click(); this.tab = t; this.refresh(); },
+      onTab: (t) => this.openTab(t),
       onPick: (i) => { audio.click(); if (this.tab === 'paint') this.selPaint = i; else this.selDecal = i; this.refresh(); },
       onColor: (i) => this.setDecalColor(i),
       onAct: () => this.act(),
-      onBack: () => this.leave(),
+      onBack: () => this.studio.leave(),
     });
-    onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
+    onKey(this, (e) => { if (!this.studio.key(e) && e.code === 'Escape') this.studio.leave(); });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
       module: PIER_3D,
@@ -89,7 +93,19 @@ export class BoatCustomizeScene extends Phaser.Scene {
     });
   }
 
-  update(_t: number, dms: number): void { if (!this.backdrop?.active) this.shimmer.update(Math.min(dms, 100) / 1000); }
+  update(_t: number, dms: number): void {
+    if (!this.backdrop?.active) this.shimmer.update(Math.min(dms, 100) / 1000);
+    this.studio.update(Math.min(dms / 1000, 0.05));
+  }
+
+  private get painting(): boolean { return this.tab === 'hull' || this.tab === 'flag'; }
+  private openTab(t: BoatLookTab): void {
+    if (t === this.tab) return;
+    audio.click();
+    this.tab = t;
+    this.studio.open(t === 'hull' || t === 'flag' ? t : null);
+    if (this.painting) this.ui.paintingTab(t); else this.refresh();
+  }
 
   // ------------------------------------------------------------------ state
 
@@ -118,7 +134,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
       const d = state.decalsFor(this.level);
       cosmetics.decals[this.level] = { owned: d.owned, active: this.selDecal, color: d.color };
     }
-    return { level: this.level, cosmetics, stickers: [...state.rivalsPassed] };
+    return { ...currentBoatLook(), cosmetics, ...this.studio.art };
   }
 
   private refresh(): void {
@@ -150,6 +166,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
       decalColor: this.hasDecals ? state.decalsFor(this.level).color : 0,
       decalColors: DECAL_COLORS.map((d) => ({ name: d.name, color: d.color })),
       paintCost: money(PAINT_COST), decalCost: money(DECAL_COST),
+      hullPainted: this.studio.art.hullArt !== null,
       action,
     });
   }
@@ -185,7 +202,7 @@ export class BoatCustomizeScene extends Phaser.Scene {
     this.refresh();
   }
 
-  private leave(): void { SaveSystem.save(); goTo(this, this.data0.returnTo ?? 'UpgradeShop'); }
+  private exit(): void { SaveSystem.save(); goTo(this, this.data0.returnTo ?? 'UpgradeShop'); }
 
   // ------------------------------------------------------------------ art
 

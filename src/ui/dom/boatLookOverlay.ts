@@ -1,9 +1,9 @@
-// Boat Look screen in HTML "Boathouse Lantern" glass (theme-boathouse), v0.4.
+// Boat Look screen in HTML "Boathouse Lantern" glass (theme-boathouse).
 //
 //   top      title + boat name (left) · wallet (right)
-//   right    glass panel with two tabs: Hull Paint (every boat; 11 swatch tiles) and Decals (boats
-//            Lv.3-6: No decal + 3 decals, then 8 free decal colors). The action button sits at the
-//            bottom of the panel.
+//   right    four tabs. Paints (every boat; 11 swatch tiles) and Decals (boats Lv.3-6: No decal + 3 decals,
+//            then 8 free decal colors) fill the glass panel under them, with the action button at its bottom.
+//            Hull and Flag leave only the tabs here: boatStudioOverlay.ts has the rest of that screen.
 //   left     the pixel-art harbor and your boat stay on the canvas; a sticker shelf and Back sit under it.
 //
 // The scene owns all state and logic; render() redraws the panel from a plain view model.
@@ -11,7 +11,7 @@ import type Phaser from 'phaser';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './boatLook.css';
 
-export type BoatLookTab = 'paint' | 'decal';
+export type BoatLookTab = 'paint' | 'decal' | 'hull' | 'flag';
 
 export interface BoatLookRow {
   index: number;
@@ -32,6 +32,8 @@ export interface BoatLookView {
   decalColors: { name: string; color: number }[];
   paintCost: string;
   decalCost: string;
+  /** Paint by hand covers some of the coat. */
+  hullPainted: boolean;
   action: { label: string; enabled: boolean; primary: boolean };
 }
 
@@ -58,6 +60,7 @@ export class BoatLookOverlay {
   private note: HTMLElement;
   private actWrap: HTMLElement;
   private toastEl: HTMLElement;
+  private tabRow: HTMLElement;
   private toastTimer = 0;
 
   constructor(scene: Phaser.Scene, private setup: BoatLookSetup) {
@@ -74,12 +77,12 @@ export class BoatLookOverlay {
       b.addEventListener('click', (e) => { if (e.detail > 0) b.blur(); setup.onTab(t); });
       return b;
     };
-    this.tabs = { paint: mkTab('paint', 'Hull Paint'), decal: mkTab('decal', 'Decals') };
+    this.tabs = { paint: mkTab('paint', 'Paints'), decal: mkTab('decal', 'Decals'), hull: mkTab('hull', 'Hull'), flag: mkTab('flag', 'Flag') };
+    this.tabRow = h('div', { class: 'glass bl-tabs ui-interactive', role: 'tablist', 'aria-label': 'Boat look' }, ...Object.values(this.tabs));
     this.body = h('div', { class: 'bl-body', role: 'tabpanel' });
     this.note = h('p', { class: 'bl-note' });
     this.actWrap = h('div', { class: 'bl-act' });
     const panel = h('section', { class: 'glass bl-panel ui-interactive', 'aria-label': 'Boat look options' },
-      h('div', { class: 'bl-tabs', role: 'tablist' }, this.tabs.paint, this.tabs.decal),
       this.body, this.note, this.actWrap);
 
     const shelf = h('div', { class: 'glass glass-pill bl-shelf' },
@@ -88,21 +91,27 @@ export class BoatLookOverlay {
     this.toastEl = h('div', { class: 'bl-toast', role: 'status', 'aria-live': 'polite' });
     const foot = h('footer', { class: 'bl-foot' }, glassButton('Back to harbor', setup.onBack), shelf);
 
-    this.layer.append(head, panel, this.toastEl, foot);
+    this.layer.append(head, this.tabRow, panel, this.toastEl, foot);
+  }
+
+  /** Hull and Flag take the whole screen but the tabs. */
+  paintingTab(tab: BoatLookTab): void { this.light(tab); this.layer.classList.add('is-painting'); }
+  /** Take no clicks while a card in front asks something. */
+  freeze(on: boolean): void { this.layer.inert = on; }
+  private light(tab: BoatLookTab): void {
+    for (const [t, b] of Object.entries(this.tabs)) { b.classList.toggle('is-on', t === tab); b.setAttribute('aria-selected', String(t === tab)); }
   }
 
   render(v: BoatLookView): void {
     this.wallet.textContent = v.wallet;
-    for (const t of ['paint', 'decal'] as const) {
-      this.tabs[t].classList.toggle('is-on', v.tab === t);
-      this.tabs[t].setAttribute('aria-selected', String(v.tab === t));
-    }
+    this.light(v.tab);
+    this.layer.classList.remove('is-painting');
     if (this.body.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
 
     if (v.tab === 'paint') {
       const grid = h('div', { class: 'bl-grid' }, ...v.paintRows.map((r) => this.tile(r)));
       this.body.replaceChildren(h('div', { class: 'bl-caption' }, h('b', {}, 'Hull paint'), h('span', {}, `${v.paintCost} each`)), grid);
-      this.note.textContent = 'Paints you own work on every boat, now and after upgrades.';
+      this.note.textContent = v.hullPainted ? 'Your hull painting covers this coat. Clear it in the Hull tab.' : 'Paints you own work on every boat, now and after upgrades.';
     } else if (!v.hasDecals) {
       this.body.replaceChildren(h('div', { class: 'bl-locked' },
         h('span', { class: 'bl-locked__icon', 'aria-hidden': 'true' }, '⚓'),

@@ -26,6 +26,13 @@ export function unpackPixels(art: unknown, size: PicSize): PaintPixels | null {
   const bytes = fromBase64(art, size.w * size.h * 2);
   return bytes && Int32Array.from({ length: size.w * size.h }, (_, i) => { const v = bytes[i * 2] | (bytes[i * 2 + 1] << 8); return v & PAINTED ? from555(v) : -1; });
 }
+/** A short name for a picture: the same for the same picture, everywhere it is drawn. */
+export function pictureKey(art: string | null): string {
+  if (!art) return 'x';
+  let n = 0x811c9dc5;
+  for (let i = 0; i < art.length; i++) n = Math.imul(n ^ art.charCodeAt(i), 0x01000193) >>> 0;
+  return n.toString(16);
+}
 const sanitizePic = (art: unknown, size: PicSize): string | null => { const px = unpackPixels(art, size); return px && packPixels(px); };
 
 export const sanitizeFlag = (art: unknown): string | null => sanitizePic(art, FLAG_PIC);

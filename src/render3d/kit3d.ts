@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { DARKWOOD, signboard, WOOD } from './art/backdrops';
 import { NOISE } from './art/glsl';
+import { FLAG_DENSITY, FLAG_FPS, FLAG_FRAMES, FLAG_SHEET, FLAG_STILL } from '../ui/boat/flagArt';
 import { type BoatArt, type Canvas, glow, lantern, makeCanvas, planks, puff, rng, speckle } from './art/sprites';
 
 export const U = 1 / 16;
@@ -100,12 +101,30 @@ export function voxels(c: Canvas, thick: (x: number, y: number) => number, origi
 /** A side-view boat built up into a solid hull: full beam amidships, tapered at both ends. Waterline at y = 0. */
 export function boatHull(b: BoatArt): THREE.InstancedMesh {
   const beam = Math.min(30, 12 + b.w * 0.18);
-  return voxels(b.canvas, (x, y) => {
+  const hull = voxels(b.canvas, (x, y) => {
     const u = Math.abs((x + 0.5) / b.w - 0.46) * 2;
     const low = y > b.waterRow - 9;
     const w = beam * Math.sqrt(Math.max(0.03, 1 - Math.pow(u, 2.6)));
     return low ? w * (y > b.waterRow ? 0.75 : 1) : Math.min(w * 0.62, 12);
   }, b.w / 2, b.waterRow);
+  hull.name = b.look ?? '';
+  if (b.flag) hull.add(waving(b.flag));
+  return hull;
+}
+
+/** Seconds of wind so far, for every flag in the set being drawn. The stage moves it, and holds it still for reduced motion. */
+export const WIND = { t: FLAG_STILL / FLAG_FPS };
+/** A flag on its pole, standing on (x, y) of the boat's own pixels. */
+function waving(f: NonNullable<BoatArt['flag']>): THREE.Mesh {
+  const { w, h, pole } = FLAG_SHEET, k = U / FLAG_DENSITY;
+  const map = pixTex(makeCanvas(w * FLAG_FRAMES, h, (ctx) => f.frames.forEach((c, i) => ctx.drawImage(c, i * w, 0))));
+  map.name = f.name; map.repeat.set(1 / FLAG_FRAMES, 1);
+  const g = new THREE.PlaneGeometry(w * k, h * k); g.translate((w / 2 - pole) * k, (h / 2) * k, 0);
+  const flag = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.3 }));
+  flag.position.set(f.x * U, -f.y * U, f.roof ? 0 : 0.3); // clear of whatever is stowed at the stern
+  flag.castShadow = true;
+  flag.onBeforeRender = () => { map.offset.x = (Math.floor(WIND.t * FLAG_FPS) % FLAG_FRAMES) / FLAG_FRAMES; };
+  return flag;
 }
 
 /** Jeju's hexagonal basalt columns. */

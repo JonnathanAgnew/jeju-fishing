@@ -37,7 +37,7 @@ export class RivalBoatView {
     const { level, paint } = def.boat;
     // Mirrored, so it faces the player's boat from the far side.
     this.boat = new BoatView(scene, RIVAL_RACE.boatX, OCEAN.surfaceY, {
-      level, cosmetics: { ownedPaints: [paint], paints: { [level]: paint }, decals: {} }, stickers: [],
+      level, cosmetics: { ownedPaints: [paint], paints: { [level]: paint }, decals: {} }, stickers: [], hullArt: null, flag: null,
     }).setDepth(20).setScale(-1, 1);
     this.boat.attachRider(makeAvatar(scene, 0, 0, { anim: 'sit', settings: SKIPPERS[race % SKIPPERS.length] }));
     this.hookX = this.tipX;

@@ -862,7 +862,7 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions = 
 // ---------- crisp gear previews for the DOM cards --------------------------------------------------
 export const PREVIEW_W = 100;
 export const PREVIEW_H = 44;
-const PV_WATER = 35;
+const PV_WATER = 38; // room for a flag above the biggest boat, and just enough below it
 
 /** Golden-hour sea window behind a boat preview. */
 function previewSea(g: Phaser.GameObjects.Graphics): void {

@@ -5,6 +5,7 @@ import { beginRun, continueTo } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
 import { openOldBox } from '../ui/oldBox';
 import { goTo, money, onKey } from '../ui/widgets';
+import { boatLookOf } from '../ui/boatArt';
 import { createFloridaLake } from '../ui/lake/lakeArt';
 import { graphicsRow } from '../ui/dom/graphicsRow';
 import { glassButton, glassSwitch, h, mountSceneUi } from '../ui/dom/UiOverlay';
@@ -64,7 +65,7 @@ export class TitleScene extends Phaser.Scene {
       module: TITLE_3D,
       state: () => ({
         mode: 'title', rodLevel: you.rodLevel, avatar: you.avatar, cat: you.catCosmetics, surfboard: you.lastSurfboard, boards: you.savedSurfboards,
-        boat: { level: you.boatLevel, cosmetics: you.boatCosmetics, stickers: [...you.rivalsPassed] },
+        boat: boatLookOf(you),
       }),
       on3d: (on) => {
         if (still) { this.tweens.killTweensOf(still); still.destroy(); still = null; }

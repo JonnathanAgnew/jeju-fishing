@@ -130,6 +130,12 @@ export class PaintLayer {
     this.each(-this.s.ox, -this.s.oy, this.s.w - this.s.ox, this.s.h - this.s.oy, (i, x, y) => { if (inked(x, y)) this.lay(i, 1); });
   }
 
+  /** One stroke in many colors: `at` names the paint for each pixel. */
+  mural(at: (x: number, y: number) => number): void {
+    this.begin({ paint: 0, opacity: 1 });
+    this.each(-this.s.ox, -this.s.oy, this.s.w - this.s.ox, this.s.h - this.s.oy, (i, x, y) => { this.ink = { paint: at(x, y), opacity: 1 }; this.lay(i, 1); });
+  }
+
   get canUndo(): boolean { return this.undos.length > 0; }
   undo(): void {
     const last = this.undos.pop();

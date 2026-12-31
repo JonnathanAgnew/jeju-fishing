@@ -6,6 +6,8 @@
 /** What you paint on a hull, in picture pixels. One picture pixel is one hull pixel, and every hull fits inside. */
 export const HULL_PIC = { w: 96, h: 24 };
 export const FLAG_PIC = { w: 24, h: 16 };
+/** What a flag is sewn from: pixels nobody painted show it. */
+export const FLAG_CLOTH = 0xf4ead2;
 /** The most six hulls and a flag may add to the save, in bytes. */
 export const BOAT_ART_SAVE_MAX = 40 * 1024;
 
