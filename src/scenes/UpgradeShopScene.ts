@@ -5,8 +5,9 @@
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
 // v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
 // Sunset Hangout (with his black-cat girlfriend). Debug: set `window.__catMode = 0..3` before entering
-// the Harbor to force a routine.
+// the Harbor to force a routine. Treats, the laser, the yarn ball and petting (spec 09c) go through `catPlay`.
 import Phaser from 'phaser';
+import { HARBOR_HOMES, HARBOR_STRIP, HARBOR_STRIP_3D } from '../config/catCareData';
 import { BOATS, GRILL_UPGRADES, JUICER, RODS } from '../config/upgradeData';
 import { OLD_BOX } from '../config/oldBoxData';
 import { state } from '../state/GameState';
@@ -17,6 +18,8 @@ import { buyFullBar } from '../systems/SushiCounter';
 import { ensureOrders, pierActivities } from '../systems/PierActivities';
 import { boxOpen, checkBox } from '../systems/TackleBox';
 import { audio } from '../systems/AudioManager';
+import { trotsOver } from '../systems/CatCare';
+import { CatPlay } from '../ui/cat/catPlay';
 import { PauseMenu } from '../ui/PauseMenu';
 import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
@@ -31,8 +34,12 @@ import type { HarborBackdrop3D, HarborState } from '../render3d/HarborBackdrop3D
 
 const HARBOR_3D = backdropModule<HarborState>(() => import('../render3d/HarborBackdrop3D').then((m) => m.HarborBackdrop3D));
 
+/** A friend sits where he is for a moment, then trots over. */
+const GREET_AFTER_MS = 900;
+
 export class UpgradeShopScene extends Phaser.Scene {
   dock!: HarborDock;
+  catPlay!: CatPlay;
   private ui!: ShopOverlay;
   private set3d!: BackdropHandle<HarborState, HarborBackdrop3D>;
   private pause!: PauseMenu;
@@ -58,8 +65,11 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.cameras.main.fadeIn(250, 23, 20, 28);
     audio.setAmbient('day');
 
+    const catMode = UpgradeShopScene.catMode();
+    this.catPlay = this.makeCatPlay(catMode);
     const art = captureArt(this, () => createHarborDock(this, {
-      catMode: UpgradeShopScene.catMode(),
+      catMode,
+      play: this.catPlay,
       catHooks: { purr: (k) => audio.purr(k), meow: (k, v) => { if (!this.pause.paused) audio.meow(k, v); } },
       catLook: state.catCosmetics,
       boxOpen: boxOpen(state),
@@ -68,9 +78,13 @@ export class UpgradeShopScene extends Phaser.Scene {
     this.set3d = attachBackdrop<HarborState, HarborBackdrop3D>(this, {
       module: HARBOR_3D,
       state: () => ({ mode: 'harbor', boat: currentBoatLook(), rodLevel: state.rodLevel, avatar: state.avatar, surfboard: state.lastSurfboard, boards: state.savedSurfboards, cats: this.dock.cats, boxOpen: boxOpen(state) }),
-      on3d: (on) => showArt(this, art.objects, !on),
+      on3d: (on) => {
+        showArt(this, art.objects, !on);
+        Object.assign(this.catPlay.spot.strip, !on ? HARBOR_STRIP : catMode % 4 === 2 ? HARBOR_STRIP_3D.mirrored : HARBOR_STRIP_3D.plain);
+      },
     });
     this.pet3d();
+    if (trotsOver(state)) this.time.delayedCall(GREET_AFTER_MS, () => { const { x0, x1 } = this.catPlay.spot.strip; if (!this.catPlay.chase.busy) this.catPlay.chase.greet(x0 + (x1 - x0) * 0.35); });
     this.watchBox();
     const boards = createSurfboardModal(this, { changed: () => { this.dock.syncBoards(); this.set3d.sync(); } });
     this.ui = mountShopOverlay(this, {
@@ -96,6 +110,9 @@ export class UpgradeShopScene extends Phaser.Scene {
       cat: () => this.leave('CatCustomize', { returnTo: 'UpgradeShop' }),
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
       play: (key) => { this.lastPlayed = key; this.leave(key, { from: 'harbor' }); },
+      catPlay: this.catPlay,
+      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
+      spent: () => { SaveSystem.save(); audio.click(); audio.coin(); this.ui.refresh(); this.ui.celebrate(); },
       headOut: () => {
         audio.click();
         state.resumeAt = 'morning';
@@ -121,13 +138,23 @@ export class UpgradeShopScene extends Phaser.Scene {
     return typeof forced === 'number' && Number.isFinite(forced) ? forced : state.day % 4;
   }
 
+  /** The cat's strip is the finger dock in 2D and the open pier in 3D, so 3D maps the pointer onto the plane he stands on. */
+  private makeCatPlay(mode: number): CatPlay {
+    return new CatPlay(this, {
+      strip: { ...HARBOR_STRIP }, home: HARBOR_HOMES[((Math.floor(mode) % 4) + 4) % 4], floor: 176, reach: { up: 34, down: 14 }, naps: false,
+      toSpot: (x, y) => this.set3d.current?.toStrip(x, y) ?? { x, y },
+      toScreen: (x, y) => this.set3d.current?.fromStrip(x, y) ?? { x, y },
+      changed: () => { SaveSystem.save(); this.ui.refreshCat(); },
+    });
+  }
+
   /** In 3D the dock's own cat zones are hidden and get no input, so clicks and hover look the cats up in the set. */
   private pet3d(): void {
     const over = () => {
       const p = this.input.activePointer, cam = this.cameras.main;
       return this.set3d.current?.catAt(p.x / cam.zoom, p.y / cam.zoom) ?? null;
     };
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => { const cat = over(); if (cat) this.dock.cats.pet(cat); });
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => { const cat = over(); if (cat) this.dock.cats.press(cat); });
     let hand = false;
     const hover = () => {
       const now = over() !== null;

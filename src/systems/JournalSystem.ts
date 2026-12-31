@@ -5,9 +5,11 @@ import {
   ALL_SPECIES_ID, BEST_PLATE_GOALS, PERFECT_GOALS, RIVAL_BADGES, SPECIES_THRESHOLDS, TOTAL_CATCH_GOAL,
   badgeById, discoverId, legendId, speciesId,
 } from '../config/journalData';
+import type { RegularId } from '../config/regularsData';
 import { RIVALS } from '../config/rivalData';
 import { emptyStats, state, type SpeciesStats } from '../state/GameState';
 import { recordLegend } from './LegendWall';
+import { noteNews } from './News';
 
 export interface Award {
   id: string;
@@ -15,6 +17,7 @@ export interface Award {
   detail: string;
   cash: number;
   sticker?: number; // RIVALS index for rival milestones
+  regular?: RegularId; // whose new friendship rank this is
 }
 
 /** Award a journal badge once: records the id, pays its cash, returns the Award (or null if already held). */
@@ -66,6 +69,7 @@ export function recordCatch(species: string, info: CatchInfo = {}): Award[] {
   if (info.catchSec && info.catchSec > 0 && (!st.fastestCatchSec || info.catchSec < st.fastestCatchSec)) st.fastestCatchSec = Math.round(info.catchSec * 10) / 10;
   if (sp.isLegendary) {
     recordLegend(state.legendRecords, sp.id, info.weightKg, state.day);
+    noteNews(state, { kind: 'legendary', name: sp.name });
     grant(legendId(sp.id), out);
     if (totalCaught() >= TOTAL_CATCH_GOAL) grant(`total-${TOTAL_CATCH_GOAL}`, out);
     return out;
@@ -101,6 +105,7 @@ export function checkRivalMilestones(): Award[] {
     if (state.rating <= theirs) return;
     const def = RIVAL_BADGES[i];
     state.rivalsPassed.push(i);
+    noteNews(state, { kind: 'passed', name: r.name });
     state.money += def.cash;
     if (def.cash) state.ledger.milestoneBounties.push({ title: def.title, cash: def.cash });
     out.push({ id: def.id, title: def.title, detail: def.detail, cash: def.cash, sticker: i });

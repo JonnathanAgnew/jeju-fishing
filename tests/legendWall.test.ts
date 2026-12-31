@@ -1,6 +1,6 @@
 // Spec 09, part 2 (docs/specs/09-photo-mode-trophy-wall-and-boat-customizer.md): the wall of Legendaries at the restaurant.
 import { beforeEach, describe, expect, it } from 'vitest';
-import v14Save from './fixtures/save-v14.json';
+import v16Save from './fixtures/save-v16.json';
 import { fakeScene, texturesIn } from './fakeScene';
 import { LEGENDARIES } from '../src/config/fishData';
 import { GameState, state } from '../src/state/GameState';
@@ -55,12 +55,12 @@ describe('a record on the wall', () => {
 
 describe('a save from the version before', () => {
   it('shows its 210 kg record and "Before the wall", until a heavier one is landed', () => {
-    state.fromSave(migrate(JSON.parse(JSON.stringify(v14Save))));
+    state.fromSave(migrate(JSON.parse(JSON.stringify(v16Save))));
     expect(shown(GROUPER)).toMatchObject({ name: 'Goliath Grouper', weight: '210 kg', day: 'Before the wall' });
     recordCatch(GROUPER, { weightKg: 200 });
     expect(shown(GROUPER)).toMatchObject({ weight: '210 kg', day: 'Before the wall' });
     recordCatch(GROUPER, { weightKg: 260.5 });
-    expect(shown(GROUPER)).toMatchObject({ weight: '260.5 kg', day: `Day ${v14Save.day}` });
+    expect(shown(GROUPER)).toMatchObject({ weight: '260.5 kg', day: `Day ${v16Save.day}` });
   });
 });
 
@@ -78,8 +78,8 @@ describe('a Legendary that was never landed', () => {
 
 /** The named pictures each graphics mode hangs on its wall. */
 const SETS: Record<string, () => string[]> = {
-  '2D Lite': () => { const f = fakeScene(); new SushiCounterArt(f.scene, { fullBar: true, truck: null, wall: wall() }); return f.textures; },
-  '3D': () => { const s = new SushiBackdrop3D(); s.mount({ live: { dusk: 0 }, cat: state.catCosmetics, fullBar: true, truck: null, wall: wall() }); return texturesIn(s.scene); },
+  '2D Lite': () => { const f = fakeScene(); new SushiCounterArt(f.scene, { fullBar: true, truck: null, trophies: wall() }); return f.textures; },
+  '3D': () => { const s = new SushiBackdrop3D(); s.mount({ live: { dusk: 0 }, cat: { area: { x: 240, y: 60, w: 120, h: 60 }, paint: () => {} }, fullBar: true, truck: null, wall: [], trophies: wall() }); return texturesIn(s.scene); },
 };
 describe.each(Object.keys(SETS))('the wall in %s', (mode) => {
   const hung = () => SETS[mode]().filter((k) => k.startsWith('trophy-mount'));

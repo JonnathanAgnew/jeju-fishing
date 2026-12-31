@@ -7,6 +7,7 @@ import { STUDIO_ZOOM, TRUCK_PIC, type DecalId } from '../config/truckStudioData'
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
+import { noteNews } from '../systems/News';
 import type { PaintMode } from '../ui/dom/paintTray';
 import { TruckStudioOverlay } from '../ui/dom/truckStudioOverlay';
 import { addHiResTexture } from '../ui/hires';
@@ -167,6 +168,7 @@ export class TruckStudioScene extends Phaser.Scene {
     if (this.leaving) return;
     this.flush();
     this.truck.save(state);
+    noteNews(state, { kind: 'repainted' });
     SaveSystem.save();
     audio.chime();
     this.ui.say('Saved. That is your truck now.');

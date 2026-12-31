@@ -4,8 +4,9 @@
 //
 // The view is from inside the truck's kitchen, looking out through the serving window: guests stand outside at
 // the top, the window ledge runs under them, and the oven, prep boards, workbench and smoothie station are inside below it.
-import type { CatCosmetics } from '../../config/catCosmeticsData';
+import type { CatStage } from '../cat/nightCat';
 import type { FruitId } from '../../config/fruitStandData';
+import type { WallItem } from '../../config/regularsData';
 import type { TruckLook } from '../../systems/TruckLook';
 
 /** The serving window's opening. Guests and the night outside show through it. */
@@ -42,11 +43,13 @@ export const SMOOTHIE_AT = { x: 392, y: 172, w: 74, h: 76 };
 export interface TruckSetState {
   /** The oven and bench as the set appears, so a graphics switch shows no jump. */
   live: TruckLive;
-  cat: CatCosmetics;
+  cat: CatStage;
   /** The paint that shows in the road mirror across the promenade. */
   truck: TruckLook | null;
   /** The Smoothie Station's jug, or null without the station. `level` is 0-1. */
   smoothie: { fruit: FruitId; mix: FruitId | null; level: number } | null;
+  /** What the regulars gave you, in the order it hangs. */
+  wall: WallItem[];
 }
 
 /** What the scene hands the 3D set every frame, through TruckBackdrop3D.setLive(). */

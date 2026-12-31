@@ -1,4 +1,5 @@
 // Spec 04 (docs/specs/04-palawan-ending.md): the old box, what opens it, and what it never changes.
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import v12Save from './fixtures/save-v12.json';
 import { secretsIn, stringsIn } from './secretWords';
@@ -234,5 +235,13 @@ describe('the cove', () => {
     expect(PHOTO.y + PHOTO.h).toBeLessThanOrEqual(PHOTO_VIEW.y + PHOTO_VIEW.h);
     expect(COVE.spots.photo).toBeGreaterThan(PHOTO_VIEW.x + PHOTO_VIEW.w);
     expect(COVE.cat.foot - COVE.cat.nap, 'the sleeping cat is below the picture').toBeGreaterThanOrEqual(PHOTO.y + PHOTO.h);
+  });
+});
+
+describe('the smoke run\'s search for the secret', () => {
+  it('catches the words of the ending, and not a retired ferry captain', () => {
+    const source = /const SECRET = \/(.+?)\/i;/.exec(readFileSync('scripts/verify-smoke.mjs', 'utf8'))![1], secret = new RegExp(source, 'i');
+    for (const word of ['Palawan', 'retirement', 'Retire here', '20 Feb 2020']) expect(secret.test(word), `${word}. ROOT CAUSE: SECRET in verify-smoke.mjs was narrowed. FIX: put the word back.`).toBe(true);
+    expect(secret.test('Retired ferry captain')).toBe(false);
   });
 });

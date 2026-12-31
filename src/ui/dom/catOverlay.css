@@ -1,0 +1,7 @@
+/* Cat buttons, shared by the Harbor card and the night headers. */
+.cat-btn { display: inline-flex; align-items: center; gap: 0.3em; min-width: 2.75em; justify-content: center; }
+.cat-btn svg { width: 1.15em; height: 1.15em; flex: none; }
+.cat-btn__count { font-variant-numeric: tabular-nums; }
+.cat-btn__key { font: inherit; font-size: 0.78em; opacity: 0.72; }
+.cat-btn.is-full { opacity: 0.6; }
+.cat-btn--laser[aria-pressed='true'] { background: rgba(210, 44, 56, 0.82); border-color: rgba(255, 190, 190, 0.85); color: #fff; }

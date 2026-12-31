@@ -48,8 +48,7 @@
       "sardine": 14,
       "red-tilefish": 9,
       "sea-bream": 5,
-      "grouper": 1,
-      "goliath-grouper": 2
+      "grouper": 1
     },
     "stats": {
       "sea-bream": {
@@ -57,12 +56,6 @@
         "maxWeightKg": 3.1,
         "fastestCatchSec": 9.4,
         "bestPlatePayout": 121
-      },
-      "goliath-grouper": {
-        "count": 2,
-        "maxWeightKg": 210,
-        "fastestCatchSec": 41.2,
-        "bestPlatePayout": 680
       }
     },
     "bestPlate": 121,
@@ -137,8 +130,7 @@
   "oldBox": "open",
   "scenesSeen": [
     "intro",
-    "truck",
-    "ribbon"
+    "truck"
   ],
   "truckLook": null
 }

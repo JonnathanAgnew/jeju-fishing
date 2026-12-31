@@ -9,7 +9,7 @@
 // deck tray rotate too (R while hovering, right-click, or the little ↻ badge on each tray fish), and
 // keep that orientation when you drag them onto the ice. A green outline shows a
 // valid snap, red a blocked one (dropping there gives a gentle shake and the fish goes back). Drop a
-// fish on the deck to unpack it. Fish left on the tray are released back to sea when you leave.
+// fish on the deck to unpack it. A Tier 1 fish dropped in the cat's bowl is his (src/ui/cat/bowlCat.ts). Fish left on the tray are released back to sea when you leave.
 // Filling 100% of the usable ice tiles sets state.tightPack (+10% tips at tonight's Beach Grill).
 import Phaser from 'phaser';
 import { CRAVING_MULTIPLIER, fishTexture, speciesById } from '../config/fishData';
@@ -23,6 +23,7 @@ import { audio } from '../systems/AudioManager';
 import { autoPack, cellsSize, rotateCells, shapeCells, type Cell } from '../systems/CoolerPacker';
 import { CoolerOverlay } from '../ui/dom/coolerOverlay';
 import { currentBoatLook, hullColorOf, hullSideOf } from '../ui/boatArt';
+import { BowlCat, offer, REFUSAL } from '../ui/cat/bowlCat';
 import { light, uiFont } from '../ui/screens/shine';
 import { asHud } from '../ui/hud';
 import { goTo, money, onKey, text } from '../ui/widgets';
@@ -93,6 +94,7 @@ export class CoolerSelectScene extends Phaser.Scene {
   private wasTight = false;
   private confirmEmpty = false;
   private ui!: CoolerOverlay;
+  private bowl!: BowlCat;
   private hovered: Piece | null = null; // piece under the pointer (R rotates it)
 
   constructor() { super('CoolerSelect'); }
@@ -106,6 +108,8 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.shake = null;
     this.wasTight = false;
     this.confirmEmpty = false;
+    // Last night's leftovers go before a new catch is packed, so the bowl only sees today's.
+    state.cooler = [];
 
     this.grid = coolerGrid(state.boatLevel);
     const { cols, rows } = this.grid;
@@ -126,9 +130,10 @@ export class CoolerSelectScene extends Phaser.Scene {
       on3d: (on) => showArt(this, deck, !on),
     });
     this.ghost = asHud(this.add.graphics().setDepth(DEPTH.ghost));
+    this.bowl = new BowlCat(this, this.shell.y + this.shell.h + 2);
 
     this.trayLabel = uiFont(text(this, TRAY.x + 4, 8, '', { color: 0xfff0da, bold: true }));
-    const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, 'Drag fish onto the ice  ·  R / right-click / ↻ rotates (on the deck too)  ·  drop on the deck to unpack',
+    const hint = text(this, AREA.x + AREA.w / 2 - 4, 258, 'Drag fish onto the ice, or a Tier 1 into the cat’s bowl  ·  R or ↻ rotates  ·  drop on the deck to unpack',
       { color: GLASS.inkSoft, origin: [0.5, 0.5], scale: 0.82 });
     uiFont(hint).setX(Math.round((TRAY.x + AREA.x + AREA.w) / 2));
     const hw = Math.ceil(hint.width) + 14;
@@ -579,6 +584,7 @@ export class CoolerSelectScene extends Phaser.Scene {
       if (badge) { this.rotateTray(badge); return; }
       const p = this.pieceAt(ptr.worldX, ptr.worldY);
       if (p) this.startDrag(p, ptr.worldX, ptr.worldY);
+      else if (this.bowl.onCat(ptr.worldX, ptr.worldY)) this.bowl.pet();
     });
     this.input.on(Phaser.Input.Events.POINTER_MOVE, (ptr: Phaser.Input.Pointer) => {
       if (this.drag) this.moveDrag(ptr.worldX, ptr.worldY);
@@ -617,7 +623,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     if (this.hovered && this.hovered !== badge && !this.hovered.at) this.drawRotBtn(this.hovered, this.hovered.size, true);
     if (badge) this.drawRotBtn(badge, badge.size, true, true);
     this.hovered = p;
-    this.input.setDefaultCursor(badge && !this.busy ? 'pointer' : p && !this.busy ? 'grab' : 'default');
+    this.input.setDefaultCursor(!this.busy && (badge || (!p && this.bowl.onCat(wx, wy))) ? 'pointer' : p && !this.busy ? 'grab' : 'default');
     if (!p) { this.tip.setVisible(false); return; }
     const sp = speciesById(p.f.species);
     const tiles = p.base.length;
@@ -652,7 +658,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     const x = wx - d.gx * cs, y = wy - d.gy * cs;
     d.p.c.setPosition(x, y);
     const overBox = wx >= this.box.x && wx <= this.box.x + this.box.w && wy >= this.box.y && wy <= this.box.y + this.box.h;
-    if (!overBox) { d.snap = null; this.drawGhost(); return; }
+    if (!overBox || this.bowl.hit(wx, wy)) { d.snap = null; this.drawGhost(); return; }
     const ox = Math.round((x - this.gx0) / cs), oy = Math.round((y - this.gy0) / cs);
     d.snap = { x: ox, y: oy, ok: this.fitsAt(d.p, ox, oy), over: true };
     this.drawGhost();
@@ -726,7 +732,8 @@ export class CoolerSelectScene extends Phaser.Scene {
     this.ghost.clear();
     this.input.setDefaultCursor('default');
     const p = d.p;
-    if (d.snap?.ok) {
+    if (this.bowl.hit(d.wx, d.wy)) this.offerBowl(p, d.from);
+    else if (d.snap?.ok) {
       this.placeAt(p, d.snap.x, d.snap.y);
       audio.land();
     } else if (d.snap?.over) {
@@ -738,6 +745,24 @@ export class CoolerSelectScene extends Phaser.Scene {
     }
     this.confirmEmpty = false;
     this.refresh();
+  }
+
+  /** Let go over the bowl: he eats it, or it goes back where it came from. */
+  private offerBowl(p: Piece, from: Drag['from']): void {
+    const answer = offer(state, p.f);
+    if (!this.bowl.feed(p.f)) {
+      if (answer !== 'eat') this.toast(REFUSAL[answer], GLASS.amber);
+      this.render(p, this.cs, 'bad');
+      this.startShake(p, () => this.returnPiece(p, from));
+      return;
+    }
+    this.pieces = this.pieces.filter((o) => o !== p);
+    // The ice remembers fish by their place in the list, which has just closed up.
+    this.occ = this.occ.map((o) => (o === -1 ? -1 : null));
+    for (const o of this.pieces) this.setOcc(o, true);
+    if (this.hovered === p) this.hovered = null;
+    p.c.destroy();
+    this.layoutTray(true);
   }
 
   private cancelDrag(): void {
@@ -882,6 +907,7 @@ export class CoolerSelectScene extends Phaser.Scene {
       sp.img.setAlpha(a > 0.55 ? (a - 0.55) / 0.45 : 0);
     }
     this.glowT += dt;
+    this.bowl.update(dt, this.drag && { f: this.drag.p.f, x: this.drag.wx, y: this.drag.wy });
     const pulse = 0.6 + 0.4 * Math.sin(this.glowT * 3.2);
     for (const p of this.pieces) if (p.craving) p.glow.setAlpha(pulse);
     if (this.shake) {

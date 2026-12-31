@@ -5,6 +5,8 @@
 // Pier Sunset Restaurant and its Full Bar, then looks over the trophy wall, slices, builds and serves a plate with a drink. On a finished v12 save it opens
 // the old box, sails, quits partway, sails again, comes home and heads out for the next day. A new game plays the opening scene,
 // and buying the truck and the restaurant plays theirs. The truck is sanded, painted and saved by real drags and clicks.
+// Sora, one visit from Family, gets their favorite at the truck beside a Trending Fish, and the wall is read there and at the grill.
+// On a v14 save it feeds the cat, plays with him, rubs his belly, gets a shell in the morning and gives him a fish from the catch.
 // Photo Mode photographs the Harbor and the Beach Grill, downloads a Polaroid and reads it back, and opens the album.
 // A v14 save paints its boat's hull and flag to match its truck.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
@@ -16,6 +18,8 @@ import { preview } from 'vite';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
+/** `npm run smoke -- truck` plays one journey. */
+const ONLY = process.argv[2];
 const STEP_TIMEOUT = 30_000;
 const SAVE = readFileSync('tests/fixtures/save-v6.json', 'utf8');
 const SAVE_V8 = readFileSync('tests/fixtures/save-v8.json', 'utf8');
@@ -27,6 +31,13 @@ const SAVE_DAY12 = JSON.stringify({ ...JSON.parse(SAVE_V11), day: 12 });
 /** Day 1 with nothing owned, and the same game once everything the box waits for is done. */
 const SAVE_DAY1 = JSON.stringify({ version: 12, day: 1, money: 60, boatLevel: 1, rodLevel: 1, rating: 3, resumeAt: 'harbor' });
 const SAVE_FINISHED = JSON.stringify({ ...SAVE_V12, boatLevel: 6, rivalsPassed: [0, 1, 2, 3], resumeAt: 'harbor' });
+/** Sora is one visit from Family and next in line, everything Sora loves is known, and the Food Truck is freshly painted Coral Red (0xe0503a). */
+const TRUCK_PIXELS = 128 * 64;
+const SAVE_REGULARS = JSON.stringify({
+  ...SAVE_V14, version: 15, cravings: [1, 2], truckOwned: true, tonightLocation: 'truck', bakedBefore: true, resumeAt: 'harbor',
+  truckLook: { art: Buffer.alloc(TRUCK_PIXELS * 2, Buffer.from([0x87, 0xe2])).toString('base64'), wear: Buffer.alloc(TRUCK_PIXELS / 8).toString('base64') },
+  regulars: { sora: { points: 16, found: ['fish', 'fruit', 'drink'] }, moon: { points: 3, found: [] } }, regularRound: ['sora', 'elder'],
+});
 /** Text cut off with an ellipsis inside the elements `selector` matches (the ticket and everything in it). */
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
@@ -131,6 +142,23 @@ async function play(browser, url, run, save, label, journey) {
   return { run: `${run.name} ${label}`, passed: !failure && !errors.length, failure, errors, shots };
 }
 
+/** The cat is painted beside tonight's station: his spot looks different without the scene's drawn layers. */
+async function findCat(page, key) {
+  const seen = await page.evaluate(async (k) => {
+    const s = globalThis.__game.scene.getScene(k), b = s.catPlay.box(), layer = s.cat.g;
+    const grab = () => new Promise((done) => { globalThis.__game.renderer.snapshotArea(b.x * 2, b.y * 2, b.w * 2, b.h * 2, (img) => done(img.src)); });
+    s.scene.pause();
+    const shown = await grab();
+    layer.setVisible(false);
+    const bare = await grab();
+    layer.setVisible(true);
+    s.scene.resume();
+    return { box: b, act: s.catPlay.chase.act, drawn: shown !== bare };
+  }, key);
+  await page.waitForFunction((k) => globalThis.__game.scene.isActive(k), key);
+  check(seen.drawn, `The cat isn't drawn beside the station in ${key}: ${JSON.stringify(seen)}. ROOT CAUSE: NightCat leaves him to a 3D set that isn't there. FIX: call set3d() only from the scene's on3d callback.`);
+}
+
 const EVERYDAY_FISH = ['sardine', 'anchovy', 'croaker', 'jeju-mackerel', 'red-tilefish', 'flying-fish', 'sea-bream', 'yellowtail'];
 /** Pack four fish nobody ordered and end the day, so it goes straight to the cooler. */
 async function endDayWithFish({ page, click }, species = EVERYDAY_FISH) {
@@ -224,7 +252,7 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await scene('Transition');
   await page.keyboard.press('Space');
   await scene('Fishing');
-  await page.keyboard.press('Space'); // close the briefing
+  await page.keyboard.press('Space'); // close the Gazette
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
   await page.keyboard.down('Space');
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').hookY > 110);
@@ -388,7 +416,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await scene('Transition');
   await page.keyboard.press('Space');
   await scene('Fishing');
-  await page.keyboard.press('Space'); // close the briefing
+  await page.keyboard.press('Space'); // close the Gazette
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
   await endDayWithFish({ page, click });
   await scene('CoolerSelect');
@@ -416,6 +444,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await bakeGoldenBatch({ page, shot });
   await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('FoodTruck'); return s.serving && s.night.seats.every(Boolean); });
   await waitForMinutes('to order');
+  await findCat(page, 'FoodTruck');
 
   // The first guest asks for the longest sauce and garnish names, so the ticket's width gets tested.
   const order = await page.evaluate(() => {
@@ -548,9 +577,9 @@ async function eveningJourney({ page, scene, shot, click, url }) {
   await scene('Transition');
   await page.keyboard.press('Space');
   await scene('Fishing');
-  const news = await page.locator('.fh-brief__news').innerText();
-  check(news.includes('120 seconds'), `The Day 6 briefing doesn't announce the longer day: "${news}"`);
-  await page.keyboard.press('Space'); // close the briefing
+  const news = await page.locator('.gz-notice').innerText();
+  check(news.includes('120 seconds'), `The Day 6 Gazette doesn't announce the longer day: "${news}"`);
+  await page.keyboard.press('Space'); // close the Gazette
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
   // Bring some favorites (Tier 1 today) and some plain Tier 2 fish into view together, still and clear of the hook.
   await page.keyboard.down('Space');
@@ -888,7 +917,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('Transition');
   await page.keyboard.press('Space');
   await scene('Fishing');
-  await page.keyboard.press('Space'); // close the briefing
+  await page.keyboard.press('Space'); // close the Gazette
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
   await endDayWithFish({ page, click }, ['grouper', 'sea-bream', 'red-tilefish', 'yellowtail', 'spanish-mackerel', 'black-rockfish', 'amberjack', 'flying-fish']);
   await scene('CoolerSelect');
@@ -907,7 +936,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await shot('sushi-evening');
   await page.evaluate(() => globalThis.__game.loop.wake());
   // Every guest orders a Thin Nigiri with Yuzu and a zero-proof Omija Spritz.
-  await page.evaluate(() => { globalThis.__dice = 0.3; });
+  await page.evaluate(() => { globalThis.__dice = 0.3; globalThis.__state.regularRound = ['haneul']; }); // last in line, so the first three order as rolled
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Sushi').night?.total === 4);
   await page.evaluate(() => { globalThis.__dice = undefined; });
   await scene('Sushi');
@@ -921,6 +950,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
     return { was, now: seen() };
   }, GUEST_WAIT_MINUTES);
   check(waited.was === waited.now, `Sushi guests changed while waiting ${GUEST_WAIT_MINUTES} minutes. Before: ${waited.was} After: ${waited.now}`);
+  await findCat(page, 'Sushi');
   // The other two ask for the other styles and the longest words, so the tags' width gets tested.
   await page.evaluate(() => {
     const { seats } = globalThis.__game.scene.getScene('Sushi').night;
@@ -1024,9 +1054,139 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await shot('sushi-receipt');
 }
 
+/** Spec 07: the morning paper, Sora at the truck window with their favorite and a Trending Fish beside them, the receipt, and the wall at the grill. */
+async function regularsJourney({ page, scene, shot, click, url }) {
+  const exact = (name) => page.getByRole('button', { name, exact: true }).click();
+  await page.goto(url);
+  await scene('Title');
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  await page.locator('.head-out').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  await page.waitForTimeout(400);
+  await shot('gazette-morning');
+  const inside = (selector) => page.evaluate((sel) => {
+    const c = globalThis.__game.canvas.getBoundingClientRect(), b = document.querySelector(sel).getBoundingClientRect();
+    return b.left >= c.left - 1 && b.right <= c.right + 1 && b.top >= c.top - 1 && b.bottom <= c.bottom + 1;
+  }, selector);
+  const wideFont = await page.addStyleTag({ content: '.gazette, .regular-bubble, .wr-dialog { letter-spacing: 0.08em; }' });
+  check(await inside('.gazette'), 'The Gazette runs off the screen in a wide font. ROOT CAUSE: its stories are too long for the page. FIX: shorten a story or cap the type size in gazette.css.');
+  const paper = await page.evaluate(() => ({ text: document.querySelector('.gazette').innerText, saved: JSON.parse(localStorage.getItem('jeju-fishing-save-v1')).gazette, now: globalThis.__state.gazette }));
+  check(paper.saved.day === paper.now.day && paper.saved.headline === paper.now.headline && paper.saved.trending, `Today's paper isn't in the save: ${JSON.stringify(paper)}`);
+  check(paper.text.includes(paper.now.headline) && /forecast/i.test(paper.text) && /trending fish/i.test(paper.text) && /seen around/i.test(paper.text), `The Gazette is missing a story: ${JSON.stringify(paper.text)}`);
+  await exact('Go fishing');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await page.evaluate(() => { globalThis.__state.specialOrders.orders = []; });
+  await endDayWithFish({ page, click }, ['yellowtail', paper.now.trending]);
+  await scene('CoolerSelect');
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.evaluate((hot) => { globalThis.__cooler = [['yellowtail', 3], [hot, globalThis.__state.caught.find((f) => f.species === hot).tier]].map(([species, tier], id) => ({ id: 9000 + id, species, tier })); }, paper.now.trending);
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.evaluate(() => { globalThis.__state.cooler = globalThis.__cooler; globalThis.__state.shrimpStock = 0; });
+  await page.keyboard.press('Space');
+
+  await scene('FoodTruck');
+  await page.evaluate(() => { globalThis.__dice = 0.4; }); // the line about the truck
+  await click(/Quick bake/);
+  await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('FoodTruck'); return s.serving && s.night.seats.filter(Boolean).length === 2; });
+  await page.evaluate(() => { globalThis.__dice = undefined; });
+  await page.waitForTimeout(600);
+  await wideFont.evaluate((el) => { el.disabled = true; });
+  await shot('regular-visit');
+  const said = await page.locator('.regular-bubble').innerText();
+  check(said.includes('Sora') && said.includes('coral red'), `Sora didn't mention the Coral Red truck: ${JSON.stringify(said)}`);
+  await wideFont.evaluate((el) => { el.disabled = false; });
+  check(await inside('.rb-card'), 'A regular\'s speech bubble runs off the screen in a wide font. FIX: shorten the line in regularsText.ts.');
+  const seat = await page.evaluate(() => globalThis.__game.scene.getScene('FoodTruck').night.seats.findIndex((g) => g?.regular === 'sora'));
+  for (const i of [seat, 1 - seat]) {
+    await page.locator(`.truck-ticket.seat-${i}`).click();
+    const order = await page.evaluate((n) => globalThis.__game.scene.getScene('FoodTruck').night.seats[n].order, i);
+    await exact('Add filling');
+    await exact(order.sauce);
+    await exact(order.garnish);
+    await exact('Serve');
+    if (i !== seat) break;
+    await page.waitForFunction(() => globalThis.__state.regulars.sora.points === 19);
+    // Every frame until the wall's news is up: do the bubble, the tips, the news and the wall keep clear of each other?
+    const covered = await page.evaluate(() => new Promise((done, fail) => {
+      const scene = globalThis.__game.scene.getScene('FoodTruck'), found = new Set(), late = Date.now() + 10000;
+      let tips = 0;
+      const look = () => {
+        const c = scene.game.canvas.getBoundingClientRect(), k = c.width / 480;
+        const boxes = ['.rb-card', '.wall-news:not([hidden])'].flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => [sel, el.getBoundingClientRect()]));
+        const wall = scene.wall.img;
+        boxes.push(['the wall', new DOMRect(c.x + wall.x * k, c.y + wall.y * k, wall.width * k, wall.height * k)]);
+        for (const o of scene.children.list) {
+          if (o.type !== 'Container' || o.depth !== 47 || o.alpha < 0.3) continue;
+          const b = o.getBounds();
+          boxes.push(['a tip', new DOMRect(c.x + b.x * k, c.y + b.y * k, b.width * k, b.height * k)]);
+          tips += 1;
+        }
+        boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => {
+          if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) found.add(`${a} over ${b}`);
+        }));
+        if (tips && document.querySelector('.wall-news:not([hidden])')) done([...found]);
+        else if (Date.now() > late) fail(new Error(`No tip (${tips}) or no news from the wall after a gift.`));
+        else requestAnimationFrame(look);
+      };
+      look();
+    }));
+    check(!covered.length, `Messages cover each other when a regular is served: ${covered.join(', ')}. FIX: tips go through RegularNight.tipX(), and .wall-news sits clear of WALL_AT in regularsUi.css.`);
+    await page.waitForTimeout(250);
+    await shot('regular-served');
+    await page.keyboard.press('n');
+    await page.locator('.wall-reader').waitFor();
+    check(await inside('.wr-dialog'), 'The wall\'s reader runs off the screen in a wide font. FIX: shorten the text in regularsText.ts.');
+    const read = [];
+    for (let n = 0; n < 4; n++) { read.push(await page.locator('.wr-stage').innerText()); await page.keyboard.press('n'); }
+    check(await page.locator('.wall-reader').count() === 0 && read[1].includes('A note from Sora'), `N didn't step through the wall and close it: ${JSON.stringify(read)}`);
+  }
+  await scene('NightSummary');
+  const receipt = await page.locator('.nt-rows').innerText();
+  check(/Trending /.test(receipt) && receipt.includes('Tip from Sora'), `The receipt lacks its Trending or regular line: ${JSON.stringify(receipt)}`);
+  await page.waitForTimeout(1200);
+  await shot('receipt-trending');
+
+  // The same wall hangs at the Beach Grill.
+  await page.evaluate(() => {
+    globalThis.__state.tonightLocation = 'grill';
+    globalThis.__state.cooler = globalThis.__cooler;
+    globalThis.__game.scene.getScene('NightSummary').scene.start('Cooking');
+  });
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.filter(Boolean).length === 2);
+  await wideFont.evaluate((el) => { el.disabled = true; });
+  await page.waitForFunction(() => !document.querySelector('.rb-card'));
+  await shot('regulars-wall');
+  const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+  await page.mouse.click(at.x + 112 * at.k, at.y + 79 * at.k);
+  const first = await page.locator('.wr-stage').innerText();
+  check(first.includes('A note from Captain Moon'), `Clicking the cork board opened ${JSON.stringify(first)}, expected Captain Moon's note.`);
+  await page.keyboard.press('n');
+  await page.waitForTimeout(250);
+  await shot('regular-note');
+  await page.keyboard.press('Escape');
+  // The board has two rows of two: Moon's note and Sora's, then Sora's Polaroid and keepsake.
+  await page.mouse.click(at.x + 135 * at.k, at.y + 96 * at.k);
+  const kept = await page.locator('.wr-count').innerText();
+  check(kept === '4 of 4', `Clicking the keepsake on the cork board opened card ${kept}. ROOT CAUSE: the reader opens at the first card whatever was clicked. FIX: pass wallItemAt() to WallReader.show().`);
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('Escape');
+  await click('Fish Journal');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('FishJournal').scene.isActive());
+  await page.evaluate(() => { const j = globalThis.__game.scene.getScene('FishJournal'); j.tab = 'records'; j.showRegulars = true; j.drawTabs(); j.render(); });
+  await page.waitForTimeout(500);
+  await shot('logbook-regulars');
+}
+
 /** Spec 04: the shut box on Day 1, then on a finished save the open box, the crossing (quit partway and skipped), the cove and home. */
 async function boxJourney({ page, scene, shot, click, url }) {
-  const SECRET = /palawan|retire|20 feb 2020/i;
+  const SECRET = /palawan|\bretire\b|retirement|20 feb 2020/i; // whole word: Captain Moon is a "Retired ferry captain"
   const files = readdirSync('dist/assets').filter((f) => /\.(js|css|woff2?)$/.test(f)), holds = files.filter((f) => /\.(js|css)$/.test(f) && SECRET.test(readFileSync(`dist/assets/${f}`, 'utf8')));
   const named = files.filter((f) => /palawan|retire|cove|voyage|crossing|ending|tackle|polaroid/i.test(f));
   check(holds.length > 0, 'No built file holds the ending, so this check proves nothing. FIX: update SECRET to match the text in src/config/endingData.ts.');
@@ -1239,6 +1399,116 @@ async function boatJourney({ page, scene, shot, click, url }) {
   check(moored === matched, 'The boat at the dock does not wear the hull and flag that were saved.');
 }
 
+/** v14 save: a treat, the laser, a belly rub, a shell in the morning, a fish at the bowl and a chase at the grill. */
+async function catJourney({ page, scene, shot, click, url }) {
+  const go = async (x, y, steps = 1) => {
+    const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
+    await page.mouse.move(at.x + x * at.k, at.y + y * at.k, { steps });
+  };
+  /** Wait until the cat in scene `key` is doing one of `acts`, `sec` into it. With `name`, take that very frame's picture. */
+  const doing = async (key, acts, sec = 0, name = '') => {
+    await page.waitForFunction(([k, list, at, stop]) => {
+      const c = globalThis.__game.scene.getScene(k).catPlay.chase;
+      if (!list.includes(c.act) || c.t < at) return false;
+      if (stop) globalThis.__game.loop.sleep();
+      return true;
+    }, [key, acts, sec, Boolean(name)], { polling: 'raf' });
+    if (!name) return;
+    await shot(name);
+    await page.evaluate(() => globalThis.__game.loop.wake());
+  };
+  const care = () => page.evaluate(() => { const s = globalThis.__state; return { money: s.money, ...s.catCare }; });
+
+  await page.goto(url);
+  await scene('Title');
+  await page.evaluate(() => { globalThis.__catMode = 3; }); // both cats sit in the clear
+  await click(/Continue/);
+  await scene('UpgradeShop');
+  const start = await care();
+  check(start.bond === 0 && start.treats === 3, `An older save starts with ${start.bond} bond points and ${start.treats} treats, expected 0 and 3.`);
+  await click(/^Serve tonight at Beach Grill/);
+
+  await page.locator('.cat-card__buy--treat').click();
+  const bought = await care();
+  check(bought.treats === 4 && bought.money === start.money - 3, `Buying a treat left ${bought.treats} treats and $${bought.money}, expected 4 and $${start.money - 3}.`);
+  await page.locator('.cat-btn--treat').click();
+  await doing('UpgradeShop', ['eat'], 0.45, 'cat-treat');
+  const fed = await care();
+  check(fed.treats === 3 && fed.bond === 2 && fed.today.food, `After a treat the cat has ${JSON.stringify(fed)}, expected 3 treats, 2 bond points and food today.`);
+
+  await doing('UpgradeShop', ['happy']);
+  await page.keyboard.press('v');
+  await page.keyboard.press('v');
+  await click(/^Pier Activities/);
+  await page.keyboard.press('v');
+  check(!await page.evaluate(() => globalThis.__game.scene.getScene('UpgradeShop').catPlay.laser), 'V switched the laser on behind Pier Activities. ROOT CAUSE: catLive() in UpgradeShopScene.ts misses an open sheet. FIX: add the sheet\'s isOpen to it.');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('v');
+  const strip = await page.evaluate(() => globalThis.__game.scene.getScene('UpgradeShop').catPlay.spot.strip);
+  for (let n = 0; n < 3; n++) {
+    await go(n % 2 ? strip.x1 - 14 : strip.x0 + 14, 170, 8);
+    if (n === 2) await doing('UpgradeShop', ['pounce'], 0.12, 'cat-laser-harbor');
+    await page.waitForFunction((had) => globalThis.__game.scene.getScene('UpgradeShop').catPlay.chase.pounces > had, n);
+  }
+  const played = await care();
+  check(played.today.play && played.bond === 4, `Three pounces after real pointer moves gave ${JSON.stringify(played)}, expected play today and 4 bond points.`);
+  await page.keyboard.press('v');
+  await doing('UpgradeShop', ['sit', 'trot', 'routine']);
+  const him = await page.evaluate(() => { const b = globalThis.__game.scene.getScene('UpgradeShop').dock.cats.info().hitboxes.tom; return [b.x + b.w / 2, b.y + b.h / 2]; });
+  await go(...him);
+  await page.mouse.down();
+  await doing('UpgradeShop', ['belly'], 0.5, 'cat-belly-rub');
+  await page.mouse.up();
+  check((await care()).bond === 5, 'A belly rub did not add its bond point.');
+
+  // Tomorrow's gift is a roll of the day's own dice, so a shell is wrapped for it here.
+  await page.evaluate(() => { const s = globalThis.__state; s.catCare.rolledDay = s.day; s.catCare.gift = { day: s.day, kind: 'shell', shell: 1, cash: 0, given: false }; });
+  await page.locator('.head-out').click();
+  await page.waitForFunction(() => {
+    const s = globalThis.__game.scene.getScene('Transition');
+    if (!s.scene.isActive() || s.t < 1.25) return false;
+    globalThis.__game.loop.sleep();
+    return true;
+  }, null, { polling: 'raf' });
+  await shot('cat-gift');
+  await page.evaluate(() => globalThis.__game.loop.wake());
+  await page.keyboard.press('Space');
+  await scene('Fishing');
+  check((await care()).shells.join() === '1', 'Skipping the morning lost the shell. ROOT CAUSE: the gift is handed over when the scene ends. FIX: call takeGift() in TransitionScene.create().');
+  await page.keyboard.press('Space'); // close the briefing
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Fishing').mode === 'ready');
+  await endDayWithFish({ page, click });
+
+  await scene('CoolerSelect');
+  await page.waitForFunction(() => !globalThis.__game.scene.getScene('CoolerSelect').busy);
+  const before = await page.evaluate(() => {
+    const p = globalThis.__game.scene.getScene('CoolerSelect').pieces.find((q) => q.f.tier === 1);
+    globalThis.__state.catCare.today.food = false; // he had today's meal at the Harbor
+    return { caught: globalThis.__state.caught.length, at: [p.c.x + p.size / 2, p.c.y + p.size / 2] };
+  });
+  await go(...before.at);
+  await page.mouse.down();
+  await go(262, 226, 10);
+  await page.waitForTimeout(250);
+  await shot('cat-bowl');
+  await page.mouse.up();
+  await page.waitForFunction((n) => globalThis.__state.caught.length === n - 1 && globalThis.__state.catCare.today.food, before.caught);
+  await click(/Auto-Pack/);
+  await page.waitForFunction(() => { const c = globalThis.__game.scene.getScene('CoolerSelect'); return !c.busy && c.pieces.every((p) => p.at); });
+  await page.locator('.cl-leave').click();
+  await scene('Transition');
+  await page.keyboard.press('Space');
+
+  await scene('Cooking');
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.some(Boolean));
+  await findCat(page, 'Cooking');
+  await page.keyboard.press('v');
+  await go(352, 112, 6);
+  await doing('Cooking', ['pounce']);
+  await go(284, 112, 6);
+  await doing('Cooking', ['chase'], 0.35, 'cat-laser-grill');
+}
+
 if (!existsSync('dist/index.html')) {
   console.error('✖ No build to test. Run npm run build first (npm run verify does it for you).');
   process.exit(1);
@@ -1252,7 +1522,7 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY12, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]];
+  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_DAY12, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

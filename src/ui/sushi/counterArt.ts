@@ -331,7 +331,7 @@ export class SushiCounterArt {
   private readonly lanterns: { glow: Phaser.GameObjects.Image; body: Phaser.GameObjects.Image }[];
   private t = 0;
 
-  constructor(scene: Phaser.Scene, opts: { fullBar: boolean; truck: TruckLook | null; wall: (LegendMount | null)[] }) {
+  constructor(scene: Phaser.Scene, opts: { fullBar: boolean; truck: TruckLook | null; trophies: (LegendMount | null)[] }) {
     const add = (key: string, paint: () => HTMLCanvasElement, x: number, y: number, depth: number) => {
       if (!scene.textures.exists(key)) scene.textures.addCanvas(key, paint());
       return scene.add.image(x, y, key).setOrigin(0).setDepth(depth);
@@ -348,7 +348,7 @@ export class SushiCounterArt {
       glow: add(KEY.glow, paintGlow, x - GLOW_R, y + 11 - GLOW_R, -14), body: add(KEY.lantern, paintLantern, x - 8, y, -13),
     }));
     sideWindow(scene, opts.truck);
-    trophyWall(scene, opts.wall);
+    trophyWall(scene, opts.trophies);
     add(opts.fullBar ? KEY.bar : KEY.front, () => paintFront(opts.fullBar), 0, 0, 4);
     this.update(0, { dusk: 0 });
   }

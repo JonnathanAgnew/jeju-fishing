@@ -12,7 +12,7 @@ npm run verify
 It runs the type check, lint and repo rules, Vitest, the build, then a headless playthrough that saves screenshots
 to `artifacts/verify/`. Nothing is done, and no pull request opens, until it passes. GitHub runs it again on every
 pull request: merge only when its `verify` check is green. While working, run just the part you need:
-`npm run typecheck`, `npm run lint`, `npm run test`, `npm run smoke` (needs a fresh `npm run build`).
+`npm run typecheck`, `npm run lint`, `npm run test`, `npm run smoke` (needs a fresh `npm run build`; `-- truck` plays one journey).
 On a new computer, run `npx playwright install chromium` once.
 
 ## How we work
@@ -34,7 +34,7 @@ On a new computer, run `npx playwright install chromium` once.
   `SAVE_VERSION`, a step in `migrate()`, a clamp in `fromSave()` and a migration test.
 - Guests never have patience timers. Cooking is about precision, not panic.
 - Payout = list price x craving (2x) x accuracy, times one sum of streak, Fresh-Packed and Crispy Flip bonuses. Flat tips
-  (juice, reef garnish) come after and never multiply. A Burnt plate pays $0.
+  (juice, reef garnish, regulars, Trending Fish) come after and never multiply. A Burnt plate pays $0.
 - A grill tier changes the slot count and the art, nothing else.
 - Without a graphics card or WebGL 2 the game runs in 2D Lite, with everything playable.
 
@@ -93,5 +93,6 @@ The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It load
 
 - In the browser console: `__state.money = 5000`, `__catMode = 0..3` (cat routine), `__legendary = 'any'` (before the day),
   `__rival = 0..3` (before the day), `__weather = 'squall' | 'fog' | 'swell' | 'sunbreak'` (during it).
+- `__state.regularRound = ['sora']` picks tonight's regular (ids in `regularsData.ts`).
 - `?gfx=3d` or `?gfx=2d` forces a graphics mode for one visit.
 - To step 3D frames by hand without a graphics card: `?gfx=3d`, `__stage3d.manual = true`, `__stage3d.step(0.05)`.

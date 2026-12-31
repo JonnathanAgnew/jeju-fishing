@@ -3,6 +3,7 @@
 import type Phaser from 'phaser';
 import { photoStore, type Photo, type PhotoStore } from '../../state/PhotoStore';
 import { albumFor, albumPage, albumPages, nthOfDay, photoFileName } from '../../systems/PhotoFrame';
+import { ALBUM } from '../../config/photoData';
 import type { OldBox } from '../../state/GameState';
 import { loadPenFont } from '../dom/penFont';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
@@ -108,7 +109,9 @@ export class AlbumPage {
     this.layer.classList.remove('is-open');
   }
   private shut(): void {
-    const at = albumPage(this.photos, this.page).findIndex((p) => p.id === this.large?.photo.id);
+    // The arrows may have gone past the page this photo was opened from.
+    const nth = Math.max(0, this.photos.findIndex((p) => p.id === this.large?.photo.id)), at = nth % ALBUM.perPage;
+    this.page = Math.floor(nth / ALBUM.perPage);
     this.close(); this.draw();
     this.spread.querySelector<HTMLElement>(`.at-${at}`)?.focus({ preventScroll: true });
   }

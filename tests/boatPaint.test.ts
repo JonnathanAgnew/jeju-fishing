@@ -1,6 +1,6 @@
 // Spec 09, part 3 (docs/specs/09-photo-mode-trophy-wall-and-boat-customizer.md): painting a boat's hull and its flag by hand.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import v14Save from './fixtures/save-v14.json';
+import v16Save from './fixtures/save-v16.json';
 import { fakeScene, texturesIn } from './fakeScene';
 import { BOAT_ART_SAVE_MAX, FLAG_CLOTH, FLAG_PIC, HULL_PIC, PAINTS as COATS } from '../src/config/boatCosmeticsData';
 import { SAVE_KEY } from '../src/config/gameConfig';
@@ -61,13 +61,13 @@ describe('the save', () => {
   it('a damaged hull or flag falls back to the coat and no flag, with money, day and gear intact', () => {
     const good = paintedHull(5), flag = paintedFlag();
     for (const bad of [7, 'x', {}, null, good.slice(0, -8), `${good}AAAA`, '!'.repeat(good.length), btoa('x'.repeat(99))]) {
-      expect(loadSave({ ...v14Save, version: SAVE_VERSION, boatArt: { 4: good, 5: bad }, flag: bad })).toBe(true);
+      expect(loadSave({ ...v16Save, version: SAVE_VERSION, boatArt: { 4: good, 5: bad }, flag: bad })).toBe(true);
       expect([state.boatArt, state.flag]).toEqual([{ 4: good }, null]);
-      expect([state.money, state.day, state.boatLevel, state.rodLevel, state.grillLevel]).toEqual([v14Save.money, v14Save.day, v14Save.boatLevel, v14Save.rodLevel, v14Save.grillLevel]);
+      expect([state.money, state.day, state.boatLevel, state.rodLevel, state.grillLevel]).toEqual([v16Save.money, v16Save.day, v16Save.boatLevel, v16Save.rodLevel, v16Save.grillLevel]);
       const look = { ...currentBoatLook(), level: 5 };
       expect(gridOf(boatLayers(look).front)).toEqual(gridOf(boatLayers({ ...look, hullArt: null }).front));
     }
-    loadSave({ ...v14Save, version: SAVE_VERSION, boatArt: 'junk', flag });
+    loadSave({ ...v16Save, version: SAVE_VERSION, boatArt: 'junk', flag });
     expect([state.boatArt, state.flag]).toEqual([{}, flag]);
   });
 });
@@ -316,7 +316,7 @@ describe('Match', () => {
 });
 
 it('opening, painting, saving and leaving cost nothing', () => {
-  loadSave(v14Save);
+  loadSave(v16Save);
   const rest = () => { const { boatArt: _a, flag: _f, ...r } = state.toSave(); return JSON.stringify(r); }, before = rest();
   state.boatArt[state.boatLevel] = paintedHull(state.boatLevel); state.flag = paintedFlag(); SaveSystem.save();
   expect(rest()).toBe(before);

@@ -12,8 +12,10 @@ import type { PierState } from '../render3d/screens/pier';
 import { state } from '../state/GameState';
 import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
+import { collarEarned, collarOn, setCollar } from '../systems/CatCare';
 import { bayer, css, ditherGradient, lerpRGB, rgb, silhouette } from '../ui/art';
 import { CatLookOverlay, type CatLookPart, type CatLookSection } from '../ui/dom/catLookOverlay';
+import type { CollaredLook } from '../ui/cat/paintCat';
 import { drawCatPose, drawHeart, type CatPose } from '../ui/shop/harborArt';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { goTo, onKey } from '../ui/widgets';
@@ -67,6 +69,8 @@ export class CatCustomizeScene extends Phaser.Scene {
   }
 
   private get look(): CatCosmetics { return state.catCosmetics; }
+  /** The cat on show: his look, and the collar if he wears it. */
+  private get dressed(): CollaredLook { return { ...this.look, collar: collarOn(state) }; }
 
   create(): void {
     this.cameras.main.fadeIn(250, 23, 20, 28);
@@ -90,12 +94,17 @@ export class CatCustomizeScene extends Phaser.Scene {
       onPose: (p) => { audio.click(); this.pose = p; this.walkX = 0; this.refresh(); },
       onRandom: () => this.randomize(),
       onReset: () => { audio.click(); state.catCosmetics = { ...DEFAULT_CAT }; this.saved('Back to the classic dock tom'); },
+      onCollar: (on) => {
+        audio.click();
+        setCollar(state, on);
+        this.saved(on ? 'Red collar on' : 'Red collar off');
+      },
       onBack: () => this.leave(),
     });
     onKey(this, (e) => { if (e.code === 'Escape') this.leave(); });
     this.refresh();
     this.backdrop = attachBackdrop<PierState, PierSet>(this, {
-      module: PIER_3D, state: () => ({ mode: 'cat', cat: this.look }), on3d: (on) => showArt(this, art, !on),
+      module: PIER_3D, state: () => ({ mode: 'cat', cat: this.dressed }), on3d: (on) => showArt(this, art, !on),
     });
   }
 
@@ -156,6 +165,7 @@ export class CatCustomizeScene extends Phaser.Scene {
       patternColors: PATTERN_COLORS.map((x, i) => ({ label: x.name, color: x.color, selected: i === c.patternColor })),
       patternColorMuted: PATTERNS[c.pattern].id === 'solid',
       look: c,
+      collar: collarEarned(state) ? collarOn(state) : null,
     });
   }
 
@@ -193,12 +203,12 @@ export class CatCustomizeScene extends Phaser.Scene {
     const g = this.g;
     g.clear();
     const baseY = DECK_Y / SCALE;
-    const st = { pose: this.pose, blink: this.blinkT > 0, happy: this.happyT > 0, mouth: this.mouthT > 0, step, t: this.t };
-    const size = drawCatPose(g, this.look, 0, Math.round(baseY), st);
+    const look = this.dressed, st = { pose: this.pose, blink: this.blinkT > 0, happy: this.happyT > 0, mouth: this.mouthT > 0, step, t: this.t };
+    const size = drawCatPose(g, look, 0, Math.round(baseY), st);
     const cx = CAT_CX + (this.pose === 'walk' ? Math.round(this.walkX) * SCALE : 0);
     const flip = this.pose === 'walk' && this.walkDir < 0;
     g.setScale(flip ? -SCALE : SCALE, SCALE).setX(Math.round(cx + (flip ? 1 : -1) * (size.w * SCALE) / 2));
-    this.backdrop?.current?.setCat(this.look, st, cx - CAT_CX, flip);
+    this.backdrop?.current?.setCat(look, st, cx - CAT_CX, flip);
     this.shadow.clear().fillStyle(0x2a1810, 0.35).fillEllipse(cx, DECK_Y + 1, size.w * SCALE + 8, 7);
     this.hit.setPosition(cx, DECK_Y - (size.h * SCALE) / 2).setSize(size.w * SCALE + 10, size.h * SCALE + 6);
 

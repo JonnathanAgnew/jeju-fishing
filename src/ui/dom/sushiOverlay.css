@@ -52,6 +52,8 @@
 .sushi-ui .sushi-soft { color: var(--glass-text-soft); font-weight: 600; }
 .sushi-ui .sushi-star { color: var(--yuzu); }
 .sushi-ui .sushi-streak { padding: 0.1em 0.65em; border-radius: 0.3em; font-weight: 700; color: var(--accent-ink); background: var(--yuzu); }
+.sushi-ui .sushi-cat { display: flex; gap: 0.35em; font-size: 0.86em; }
+.sushi-ui .sushi-cat .cat-btn { font-size: 1em; padding: 0.36em 0.6em; border-radius: 0.5em; }
 .sushi-ui .sushi-close { font-size: 0.86em; padding: 0.36em 0.95em; border-radius: 0.5em; }
 .sushi-ui .sushi-pause { display: flex; }
 .sushi-ui .sushi-pause .pause-hud { width: 1.85em; height: 1.85em; border-radius: 0.5em; }
