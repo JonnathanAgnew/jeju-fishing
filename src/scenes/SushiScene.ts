@@ -15,11 +15,13 @@ import { state } from '../state/GameState';
 import { audio } from '../systems/AudioManager';
 import { drinkById, type DrinkOrder } from '../systems/Bar';
 import { recordPlate } from '../systems/JournalSystem';
+import { legendMounts, type LegendMount } from '../systems/LegendWall';
 import { wallOf } from '../systems/Regulars';
 import { SushiNight, guideLines, orderText, slashFrom, slashX, type Point, type ServedSushi, type Slash, type SushiOrder } from '../systems/SushiCounter';
 import { FESTIVAL_HINT, festivalNight, platterView, type FestivalNight } from '../ui/festival/festivalNight';
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
+import { asHud } from '../ui/hud';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { WALL_AT } from '../ui/regulars/wallArt';
 import { glassPanel, goTo, money, onKey, onKeyUp, text, type TextOpts } from '../ui/widgets';
@@ -32,6 +34,7 @@ import type { SushiBackdrop3D } from '../render3d/SushiBackdrop3D';
 import { BarOverlay } from '../ui/dom/barOverlay';
 import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { SushiOverlay, mountSushiEmptyNight, type SushiTicketView, type SushiTrayView, type TagFact } from '../ui/dom/sushiOverlay';
+import { TrophyWallOverlay } from '../ui/dom/trophyWallOverlay';
 
 const SUSHI_3D = backdropModule<SushiSetState>(() => import('../render3d/SushiBackdrop3D').then((m) => m.SushiBackdrop3D));
 
@@ -85,6 +88,8 @@ export class SushiScene extends Phaser.Scene {
   private festival: FestivalNight | null = null;
   private ui: SushiOverlay | null = null;
   private pause: PauseMenu | null = null;
+  private mounts: (LegendMount | null)[] = [];
+  private trophies: TrophyWallOverlay | null = null;
   private wall!: WallView;
   private regulars: RegularNight | null = null;
   /** Where the last plate landed. */
@@ -118,6 +123,8 @@ export class SushiScene extends Phaser.Scene {
     this.set3d = null;
     this.ui = null;
     this.pause = null;
+    this.mounts = legendMounts(state.legendRecords);
+    this.trophies = null;
     this.regulars = null;
     this.dusk = 0;
     this.lit = false;
@@ -132,14 +139,20 @@ export class SushiScene extends Phaser.Scene {
     this.cameras.main.fadeIn(400, 23, 20, 28);
     audio.setAmbient('night');
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => audio.stopLoops());
-    this.art = this.scenery(() => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook }));
+    this.art = this.scenery(() => new SushiCounterArt(this, { fullBar: state.hasFullBar, truck: state.truckLook, trophies: this.mounts }));
     this.wall = this.scenery(() => new WallView(this, 'sushi'));
     this.festival = festivalNight(this, 'sushi', state.day, (build) => this.scenery(build));
 
     if (!this.night.total) {
       this.makeCat();
       this.attach3d();
-      mountSushiEmptyNight(this, () => this.finish());
+      const closed = mountSushiEmptyNight(this, () => this.finish()), button = closed.querySelector('button')!;
+      this.trophies = new TrophyWallOverlay(this, this.mounts, {
+        canOpen: () => !this.busy(),
+        shown: (on) => { closed.classList.toggle('is-busy', on); closed.toggleAttribute('inert', on); if (!on) button.focus({ preventScroll: true }); },
+      });
+      // onKey() stops Space, so a focused button is pressed here.
+      onKey(this, (e) => { if (!this.trophies!.key(e.code) && e.code === 'Space' && document.activeElement === button) button.click(); });
       return;
     }
     this.lit = true;
@@ -167,7 +180,7 @@ export class SushiScene extends Phaser.Scene {
   private attach3d(): void {
     this.set3d = attachBackdrop<SushiSetState, SushiBackdrop3D>(this, {
       module: SUSHI_3D,
-      state: () => ({ live: this.live(), cat: this.cat.stage, fullBar: state.hasFullBar, truck: state.truckLook, festival: this.festival?.dress ?? null, wall: wallOf(state) }),
+      state: () => ({ live: this.live(), cat: this.cat.stage, fullBar: state.hasFullBar, truck: state.truckLook, festival: this.festival?.dress ?? null, wall: wallOf(state), trophies: this.mounts }),
       on3d: (on) => { this.cat.set3d(on); showArt(this, this.flatArt, !on); },
     });
   }
@@ -176,7 +189,7 @@ export class SushiScene extends Phaser.Scene {
 
   // ---------- setup ----------
   private makeSeats(): void {
-    this.marker = this.add.graphics().setDepth(9);
+    this.marker = asHud(this.add.graphics().setDepth(9));
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       this.guests.push(this.add.image(SEAT_X[i], GUEST_FEET_Y, 'cust-0').setOrigin(0.5, 1).setScale(2).setDepth(2).setVisible(false));
       const plate = new PlateView(this, SEAT_X[i], PLATE.y);
@@ -203,7 +216,7 @@ export class SushiScene extends Phaser.Scene {
   private makeBoard(): void {
     this.fillet = new FilletView(this);
     this.fillet.root.setDepth(12);
-    this.trailG = this.add.graphics().setDepth(13);
+    this.trailG = asHud(this.add.graphics().setDepth(13));
     this.knife = new KnifeView(this);
     this.knife.root.setDepth(14);
 
@@ -275,6 +288,10 @@ export class SushiScene extends Phaser.Scene {
       drink: () => this.openBar(),
       serve: () => this.serve(),
     }, (p, species) => this.partSrc(p, species));
+    this.trophies = new TrophyWallOverlay(this, this.mounts, {
+      canOpen: () => !this.busy() && !this.stroke,
+      shown: (on) => { this.ui!.setBusy(on); this.held.clear(); this.hover = null; },
+    });
     this.cat.mountButtons(this.ui.catHost);
     if (state.hasFullBar) {
       this.add.zone(BAR_AT.x + BAR_AT.w / 2, BAR_AT.y + BAR_AT.h / 2, BAR_AT.w, BAR_AT.h).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openBar());
@@ -291,6 +308,7 @@ export class SushiScene extends Phaser.Scene {
     onKey(this, (e) => {
       if (this.regulars?.reading) { this.regulars.key(e.code); return; }
       if (this.bar?.open) { this.bar.key(e.code, true); return; }
+      if (this.trophies!.key(e.code)) return;
       if (e.code === 'Escape' || e.code === 'KeyP') { this.pause?.toggle(); return; }
       if (this.busy() || this.ending) return;
       const focused = this.ui!.focused;
@@ -328,7 +346,7 @@ export class SushiScene extends Phaser.Scene {
   }
 
   /** Is the counter out of the player's hands right now? */
-  private busy(): boolean { return this.finished || !!this.pause?.paused || !!this.bar?.open || !!this.regulars?.reading; }
+  private busy(): boolean { return this.finished || !!this.pause?.paused || !!this.bar?.open || !!this.regulars?.reading || !!this.trophies?.open; }
 
   private select(i: number): void {
     if (this.busy() || this.stroke || !this.night.seats[i] || i === this.selected) return;
@@ -500,12 +518,14 @@ export class SushiScene extends Phaser.Scene {
     this.held.clear();
     this.hover = null;
     this.ui!.setBusy(true);
+    this.trophies!.setEnabled(false);
     this.bar.show(mix, this.night.seats[seat]!.name);
   }
 
   private barClosed(): void {
     for (const d of this.night.drinks) d?.stop();
     this.ui?.setBusy(false);
+    this.trophies?.setEnabled(true);
   }
 
   private drinkKey(o: DrinkOrder): string {
@@ -572,7 +592,7 @@ export class SushiScene extends Phaser.Scene {
     const w = label.width + 12, ht = label.height + 5;
     const bg = this.add.graphics();
     glassPanel(bg, -w / 2, -ht / 2, w, ht, { tone: 'night', radius: Math.min(ht / 2, 6), alpha: 1.2 });
-    const pop = this.add.container(v.x, 76, [bg, label]).setDepth(30);
+    const pop = asHud(this.add.container(v.x, 76, [bg, label]).setDepth(30));
     this.tweens.add({ targets: pop, y: 54, alpha: 0, duration: 1400, delay: 400, onComplete: () => pop.destroy() });
     audio.coin();
     if (p.perfect) this.perfectStamp(v.x, v.y - 30);
@@ -590,7 +610,7 @@ export class SushiScene extends Phaser.Scene {
     const w = icon.width + 3 + label.width, ht = icon.height + 4;
     const bg = this.add.graphics();
     glassPanel(bg, -6, -ht / 2, w + 13, ht, { tone: 'night', radius: 9, alpha: 1.2 });
-    const pop = this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y, [bg, icon, label]).setDepth(47).setScale(0.3).setAlpha(0);
+    const pop = asHud(this.add.container(Math.round(this.regulars!.tipX(x, w + 14) - w / 2), y, [bg, icon, label])).setDepth(47).setScale(0.3).setAlpha(0);
     this.tweens.add({ targets: pop, scale: 1, alpha: 1, duration: 200, delay: 140, ease: 'Back.easeOut', onStart: () => audio.clink() });
     this.tweens.add({ targets: pop, y: y - 16, alpha: 0, duration: 700, delay: 1150, ease: 'Sine.easeIn', onComplete: () => pop.destroy() });
   }
@@ -605,7 +625,7 @@ export class SushiScene extends Phaser.Scene {
     bg.fillStyle(GLASS.shadow, 0.3).fillRoundedRect(-w / 2, -ht / 2 + 2, w, ht, 6);
     bg.fillStyle(GLASS.gold, 0.96).fillRoundedRect(-w / 2, -ht / 2, w, ht, 6);
     bg.lineStyle(1, 0xffffff, 0.85).strokeRoundedRect(-w / 2, -ht / 2, w, ht, 6);
-    const stamp = this.add.container(240, 96, [bg, label]).setDepth(45).setAngle(-6).setScale(2).setAlpha(0);
+    const stamp = asHud(this.add.container(240, 96, [bg, label])).setDepth(45).setAngle(-6).setScale(2).setAlpha(0);
     this.tweens.add({ targets: stamp, scale: 1, alpha: 1, duration: 160, ease: 'Back.easeOut' });
     this.tweens.add({ targets: stamp, alpha: 0, y: 80, duration: 400, delay: 750, onComplete: () => stamp.destroy() });
     this.cameras.main.shake(90, 0.004);
@@ -619,6 +639,7 @@ export class SushiScene extends Phaser.Scene {
     this.ending = true;
     this.ui?.setCloseEnabled(false);
     this.bar?.close();
+    this.trophies?.close();
     this.regulars?.close();
     audio.stopLoops();
     const { night } = this;
@@ -688,7 +709,7 @@ export class SushiScene extends Phaser.Scene {
     const seat = this.seat(), o = this.sushi(seat), slicing = this.night.step(seat) === 'slice';
     if (!slicing) this.stroke = null;
     let aim: Slash | null = null, tip = FILLET.y - 2;
-    if (slicing && !this.bar?.open) {
+    if (slicing && !this.bar?.open && !this.trophies?.open) {
       aim = this.aim;
       if (this.hover) { aim = this.pointerAim(this.hover); tip = this.hover.y; }
     }

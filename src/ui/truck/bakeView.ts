@@ -6,6 +6,7 @@ import { GLASS } from '../../config/gameConfig';
 import { BAKE, type BakeGrade } from '../../config/truckData';
 import type { BakeStep, BatchBake } from '../../systems/BatchBake';
 import { audio } from '../../systems/AudioManager';
+import { asHud } from '../hud';
 import { text, type UIText } from '../widgets';
 import {
   BENCH_LOAF, DOUGH_STAGES, LoafSprite, OVEN_LOAF, Puffs, bladeTexture, brushTexture, crustTint, doughTexture, pinTexture, trayTexture, type BreadLook,
@@ -54,12 +55,12 @@ export class BakeView {
     this.dough = add.image(0, 0, doughTexture(scene, 0));
     this.loaves = LOAF_Y.map((y) => { const l = new LoafSprite(scene, 0, y - DOUGH.y, BENCH_LOAF); l.tint(crustTint(0)).root.setVisible(false); return l; });
     this.bench = add.container(DOUGH.x, DOUGH.y, [this.tray, this.dough, ...this.loaves.map((l) => l.root)]).setDepth(12);
-    this.guide = add.graphics().setDepth(13);
+    this.guide = asHud(add.graphics().setDepth(13));
     this.pin = add.image(LEFT, DOUGH.y, pinTexture(scene)).setDepth(14);
     this.blade = add.image(LEFT, DOUGH.y, bladeTexture(scene)).setOrigin(0.12, 0.88).setDepth(14).setVisible(false);
     this.brush = add.image(DOUGH.x, DOUGH.y, brushTexture(scene)).setOrigin(0.5, 0.9).setDepth(14).setVisible(false);
     this.inOven = OVEN_LOAF_Y.map((y) => { const l = new LoafSprite(scene, OVEN_X, y, OVEN_LOAF); l.root.setDepth(7).setVisible(false); return l; });
-    this.bar = add.graphics().setDepth(8);
+    this.bar = asHud(add.graphics().setDepth(8));
     this.barLabel = text(scene, OVEN_BAR.x + (OVEN_BAR.w * (BAKE.golden[0] + BAKE.golden[1])) / 200, OVEN_BAR.y + OVEN_BAR.h + 7.5, 'Golden brown', { origin: [0.5, 0.5], bold: true, scale: 0.75, color: GLASS.amber, depth: 8 }).setVisible(false);
   }
 

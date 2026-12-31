@@ -160,14 +160,15 @@
 .sushi-ui .sushi-toast[data-tone='good'] { color: #d8f4c8; border-color: #8cc47c; }
 
 .sushi-ui .sushi-empty {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 23em; padding: 1.3em 1.6em 1.2em; text-align: center;
+  /* Over the worktop, so the sunset and the trophy wall stay in view. */
+  position: absolute; left: 50%; top: calc(412px * var(--k, 1)); transform: translate(-50%, -50%); font-size: min(1em, calc(18px * var(--k, 1))); width: 23em; padding: 1.3em 1.6em 1.2em; text-align: center;
   color: var(--basalt); border: 1px solid var(--hinoki-dark); border-radius: 0.5em;
   background: linear-gradient(180deg, var(--hinoki-light), var(--hinoki)); box-shadow: 0 0.2em 0 var(--hinoki-dark), 0 1.2em 2.4em -0.6em rgba(16, 14, 36, 0.8);
 }
 .sushi-ui .sushi-empty h2 { margin: 0 0 0.35em; font-weight: 700; font-size: 1.5em; }
 .sushi-ui .sushi-empty p { margin: 0 0 1em; font-weight: 500; line-height: 1.45; }
 
-/* The bar is open on top: the HUD steps back. */
+/* The bar or a trophy is up close: the HUD steps back. */
 .sushi-ui.is-busy > * { opacity: 0.3; transition: opacity 140ms ease; }
 .sushi-ui.is-busy button, .sushi-ui.is-busy .sushi-tag { pointer-events: none !important; }
 

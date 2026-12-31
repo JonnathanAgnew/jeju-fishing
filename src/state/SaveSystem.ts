@@ -3,6 +3,7 @@
 // This is the only file that touches localStorage (enforced by eslint.config.js): device settings such as
 // UI scale, mutes and graphics mode go through readPref() / writePref().
 import { SAVE_KEY } from '../config/gameConfig';
+import { LEGENDARIES } from '../config/fishData';
 import { SHRIMP } from '../config/truckData';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
 import { GameState, SAVE_VERSION, state, type DecalState, type SaveData } from './GameState';
@@ -75,7 +76,8 @@ export const SaveSystem = {
  * every owned level moves up one. The single kayak `paint` becomes that boat's entry in the new
  * per-boat `paints`, and decals (keyed by the old boat levels 2-5) move to levels 3-6.
  *
- * v16 -> v17: adds `festivals`. Nothing moves: fromSave() starts with none played, and their dates come from the day.
+ * v17 -> v18: adds `festivals`. Nothing moves: fromSave() starts with none played, and their dates come from the day.
+ * v16 -> v17: adds the trophy wall, painted hulls and the flag. Legendaries already landed go up with their record weight.
  * v15 -> v16: adds `catCare`. Nothing moves: fromSave() starts the bond at 0 with 3 treats in the jar.
  * v14 -> v15: adds the regulars' friendships and round, and the Gazette. Nothing moves: fromSave() starts with none of them.
  * v13 -> v14: adds the story scenes seen and the truck's paint. fromSave() leaves the truck weathered.
@@ -140,6 +142,14 @@ export function migrate(raw: unknown): SaveData {
   if (version < 14) d.scenesSeen = ['intro', ...(d.truckOwned === true ? ['truck' as const] : []), ...(d.sushiOwned === true ? ['ribbon' as const] : [])];
   // v14 -> v15: the regulars and the Gazette are new. Nothing moves: missing ones start empty.
   // v15 -> v16: caring for the cat is new. Nothing moves: a missing `catCare` is a cat who hasn't met you yet.
+  // v16 -> v17: the wall starts from the logbook's record weights. No day was kept for them.
+  if (version < 17) {
+    d.legendRecords = {};
+    for (const { id } of LEGENDARIES) {
+      const weight = Number(d.journal?.stats?.[id]?.maxWeightKg) || 0;
+      if (weight > 0) d.legendRecords[id] = { weight, day: null };
+    }
+  }
   d.version = SAVE_VERSION;
   return d;
 }

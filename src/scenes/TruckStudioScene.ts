@@ -17,6 +17,7 @@ import { decalInks, TruckPaint } from '../ui/paint/truckPaint';
 import { drawTool } from '../ui/surf/bayArt';
 import { paintStudio, STUDIO_TRUCK } from '../ui/truck/studioArt';
 import { truckPixels } from '../ui/truck/truckPixels';
+import { asHud } from '../ui/hud';
 import { goTo, onKey } from '../ui/widgets';
 
 const { w: W, h: H } = TRUCK_PIC, Z = STUDIO_ZOOM, TRUCK_KEY = 'truck-studio-truck', ROOM_KEY = 'truck-studio-room';
@@ -58,7 +59,7 @@ export class TruckStudioScene extends Phaser.Scene {
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     this.tex = addHiResTexture(this, TRUCK_KEY, canvas, 1 / Z);
     this.add.image(STUDIO_TRUCK.x, STUDIO_TRUCK.y, TRUCK_KEY);
-    this.toolG = this.add.graphics();
+    this.toolG = asHud(this.add.graphics());
     this.fxG = this.add.graphics();
 
     this.ui = new TruckStudioOverlay(this, this.opacity, {

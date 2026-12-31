@@ -77,8 +77,9 @@ export function weathered(): TruckPicture {
   return { colors: Uint32Array.from({ length: N }, (_, i) => factoryColor(i)), wear: Uint8Array.from({ length: N }, (_, i) => (PAINTABLE[i] && wornAt(i % W, Math.floor(i / W)) ? 1 : 0)) };
 }
 
-function toBase64(bytes: Uint8Array): string { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); }
-function fromBase64(text: unknown, size: number): Uint8Array | null {
+export function toBase64(bytes: Uint8Array): string { let s = ''; for (const b of bytes) s += String.fromCharCode(b); return btoa(s); }
+/** Null unless the text holds exactly `size` bytes. */
+export function fromBase64(text: unknown, size: number): Uint8Array | null {
   if (typeof text !== 'string' || text.length !== Math.ceil(size / 3) * 4) return null;
   try {
     const raw = atob(text);

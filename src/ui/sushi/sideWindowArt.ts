@@ -5,9 +5,8 @@ import type { TruckLook } from '../../systems/TruckLook';
 import { addHiResTexture } from '../hires';
 import { CAMPING_GRILL, paintCampingGrill } from '../truck/campingGrill';
 import { truckTexture } from '../truck/truckPicture';
+import { SIDE_WINDOW } from './layout';
 
-/** The frame's outside, in world px. The glass starts `frame` px in. */
-export const SIDE_WINDOW = { x: 118, y: 62, w: 88, h: 50, frame: 3 };
 /** On the lane, in world px: bottom left of the truck, and the foot of the grill. */
 export const SIDE_LANE = { truck: { x: 139, y: 105, w: 64 }, grill: { x: 130, y: 107 } };
 const D = 2, LANE = 'sushi-side-lane', FRAME = 'sushi-side-frame';

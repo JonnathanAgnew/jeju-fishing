@@ -75,7 +75,7 @@ Unit, in `tests/photoMode.test.ts`:
 - [ ] The 61st photo asks which to replace. Cancelling keeps all 60.
 - [ ] With storage refused, taking a photo and saving it as a PNG still work, and one clear message shows.
 - [ ] A caption is cut at 40 characters, and shown as plain text even if it contains HTML.
-- [ ] The file name is `jeju-day-12.png`, and a second one that day is `jeju-day-12-2.png`.
+- [ ] The file name is `jeju-day-13.png`, and a second one that day is `jeju-day-13-2.png`.
 - [ ] A new game leaves the album as it was, except that photos taken with the box open, on the voyage, in the cove, or on a sailed save are hidden and uncounted
       until this save sails (one case for each).
 - [ ] 60 visible and 5 hidden photos become 65 after sailing, with none lost, and the next photo asks which to replace.

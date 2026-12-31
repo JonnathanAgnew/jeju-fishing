@@ -8,6 +8,7 @@ import { RIVAL_RACE, type RivalBoatDef } from '../../config/rivalBoatData';
 import type { AvatarSettings } from '../../state/GameState';
 import { makeAvatar } from '../avatarArt';
 import { BoatView } from '../boatArt';
+import { asHud } from '../hud';
 import { glassPill, money, text } from '../widgets';
 
 /** Room kept free on the right for the HUD's depth finder (world px). */
@@ -36,12 +37,12 @@ export class RivalBoatView {
     const { level, paint } = def.boat;
     // Mirrored, so it faces the player's boat from the far side.
     this.boat = new BoatView(scene, RIVAL_RACE.boatX, OCEAN.surfaceY, {
-      level, cosmetics: { ownedPaints: [paint], paints: { [level]: paint }, decals: {} }, stickers: [],
+      level, cosmetics: { ownedPaints: [paint], paints: { [level]: paint }, decals: {} }, stickers: [], hullArt: null, flag: null,
     }).setDepth(20).setScale(-1, 1);
     this.boat.attachRider(makeAvatar(scene, 0, 0, { anim: 'sit', settings: SKIPPERS[race % SKIPPERS.length] }));
     this.hookX = this.tipX;
     this.line = scene.add.graphics().setDepth(19);
-    this.marker = scene.add.graphics().setDepth(11);
+    this.marker = asHud(scene.add.graphics().setDepth(11));
     this.tagBg = scene.add.graphics().setDepth(25);
     this.tagName = text(scene, 0, 0, def.name, { color: def.color, bold: true, origin: [0.5, 0], shadow: false }).setDepth(25);
     this.tagScore = text(scene, 0, 0, '', { color: GLASS.inkSoft, origin: [0.5, 0], shadow: false, scale: 0.85 }).setDepth(25);

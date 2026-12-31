@@ -9,6 +9,7 @@
 //   Rivals       the rival restaurants, their stickers and how far you are from passing each
 //   Festivals    left: the two festivals, nights played and the two fish each brings
 //                right: the picked fish's entry, with the festival it follows where a species has its seals
+//   Album        your Polaroids, six a spread (HTML on the pages, from ui/photo/albumPage.ts)
 // As an overlay (overlay: true) it runs over a paused scene: close with stop() then resume(returnTo).
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../config/gameConfig';
@@ -30,8 +31,10 @@ import { audio } from '../systems/AudioManager';
 import { bayer } from '../ui/art';
 import { silhouette } from '../ui/dye';
 import { replayList } from '../ui/dom/replayList';
+import { asHud } from '../ui/hud';
 import { h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
+import { AlbumPage } from '../ui/photo/albumPage';
 import { portraitCanvas } from '../ui/regulars/regularArt';
 import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
@@ -41,8 +44,8 @@ const DESK_3D = backdropModule<DeskState>(() => import('../render3d/ScreenBackdr
 
 export interface FishJournalData { returnTo?: string; overlay?: boolean; }
 
-type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'festival';
-const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['festival', 'Festivals']];
+type Tab = 'species' | 'legend' | 'records' | 'rivals' | 'festival' | 'album';
+const TABS: [Tab, string][] = [['species', 'Species'], ['legend', 'Legendaries'], ['records', 'Records'], ['rivals', 'Rivals'], ['festival', 'Festivals'], ['album', 'Album']];
 
 // Inks on parchment.
 const INK = 0x3a2614;
@@ -76,6 +79,7 @@ export class FishJournalScene extends Phaser.Scene {
   private data0: FishJournalData = {};
   private closing = false;
   private replays: HTMLElement | null = null;
+  private album: AlbumPage | null = null;
   private tab: Tab = 'species';
   private pick = SPECIES[0].id;
   private festPick = FESTIVAL_FISH[0].id;
@@ -91,6 +95,7 @@ export class FishJournalScene extends Phaser.Scene {
     this.data0 = data ?? {};
     this.closing = false;
     this.replays = null;
+    this.album = null;
     this.page = [];
     this.tabObjs = [];
     this.tab = 'species';
@@ -120,18 +125,19 @@ export class FishJournalScene extends Phaser.Scene {
     this.attachDesk(under);
 
     // Close: a brass plate on the desk.
-    const close = this.add.text(GAME_WIDTH - 12, GAME_HEIGHT - 4, 'Close  ✕', this.font(8, INK, { bold: true })).setOrigin(1, 1).setDepth(6);
-    const plate = this.add.graphics().setDepth(5);
+    const close = asHud(this.add.text(GAME_WIDTH - 12, GAME_HEIGHT - 4, 'Close  ✕', this.font(8, INK, { bold: true })).setOrigin(1, 1).setDepth(6));
+    const plate = asHud(this.add.graphics().setDepth(5));
     const b = close.getBounds();
     this.brassPlate(plate, b.x - 6, b.y - 2, b.width + 12, b.height + 4);
     close.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.close());
-    const hint = this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-5 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6);
+    const hint = asHud(this.add.text(14, GAME_HEIGHT - 4, 'Esc to close · 1-6 tabs · arrows browse', this.font(6.5, 0xd8c098, { italic: true })).setOrigin(0, 1).setDepth(6));
     hint.setShadow(0, 1, '#000', 2, false, true);
 
     onKey(this, (e) => {
       if (this.replays) { if (e.code === 'Escape') { e.stopImmediatePropagation(); this.closeReplays(); } return; }
+      if (this.album?.key(e)) { e.stopImmediatePropagation(); return; }
       if (e.code === 'Escape' || e.code === 'KeyJ') { e.stopImmediatePropagation(); this.close(); return; }
-      const d = /^Digit([1-5])$/.exec(e.code);
+      const d = /^Digit([1-6])$/.exec(e.code);
       if (d) { this.setTab(TABS[Number(d[1]) - 1][0]); return; }
       const list: SpeciesDef[] = this.tab === 'species' ? SPECIES : this.tab === 'festival' ? FESTIVAL_FISH : [], row = this.tab === 'species' ? 4 : 2;
       if (!list.length) return;
@@ -229,11 +235,13 @@ export class FishJournalScene extends Phaser.Scene {
     this.page.forEach((o) => o.destroy());
     this.page = [];
     this.caption = null;
+    if (this.tab !== 'album') { this.album?.destroy(); this.album = null; }
     if (this.tab === 'species') { this.speciesGrid(); this.fieldEntry(); }
     else if (this.tab === 'legend') this.legendSpread();
     else if (this.tab === 'records') this.recordsSpread();
     else if (this.tab === 'rivals') this.rivalsSpread();
-    else { this.festivalPage(); this.fieldEntry(); }
+    else if (this.tab === 'festival') { this.festivalPage(); this.fieldEntry(); }
+    else this.albumSpread();
   }
 
   // ------------------------------------------------------------------ Species spread
@@ -462,8 +470,8 @@ export class FishJournalScene extends Phaser.Scene {
     const other = this.ink(LP.x + LP.w - 8, LP.y + 7, this.showRegulars ? 'Your records ›' : 'Your regulars ›', 7.5, INK_RED, { origin: [1, 0], bold: true });
     other.setInteractive({ useHandCursor: true }).on('pointerdown', () => { this.showRegulars = !this.showRegulars; audio.click(); this.render(); });
     // A brass plate on the desk, beside Close.
-    const replay = this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6), b = replay.getBounds();
-    this.brassPlate(this.P(this.add.graphics().setDepth(5)), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
+    const replay = asHud(this.ink(GAME_WIDTH - 78, GAME_HEIGHT - 4, 'Replay cutscenes', 8, INK, { bold: true, origin: [1, 1] }).setDepth(6)), b = replay.getBounds();
+    this.brassPlate(asHud(this.P(this.add.graphics().setDepth(5))), b.x - 6, b.y - 2, b.width + 12, b.height + 4);
     replay.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.openReplays());
 
     // Right page: the medal shelf.
@@ -641,6 +649,17 @@ export class FishJournalScene extends Phaser.Scene {
     });
   }
 
+  // ------------------------------------------------------------------ Album spread
+
+  private albumSpread(): void {
+    const g = this.P(this.add.graphics().setDepth(2));
+    this.ink(LP.x + 8, LP.y + 5, 'Photo album', 10, INK, { bold: true });
+    this.inkRule(g, LP.x + 8, LP.y + 20, LP.w - 16);
+    this.inkRule(g, RP.x + 10, RP.y + 20, RP.w - 20);
+    const count = this.ink(RP.x + RP.w - 10, RP.y + 8, '', 6.5, INK_RED, { origin: [1, 0], italic: true });
+    this.album ??= new AlbumPage(this, state.oldBox, (text) => { if (count.active) count.setText(text); });
+  }
+
   // ------------------------------------------------------------------ book furniture
 
   private inkRule(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, color = SEPIA): void {
@@ -710,17 +729,17 @@ export class FishJournalScene extends Phaser.Scene {
     this.tabObjs = [];
     const g = this.add.graphics().setDepth(1);
     this.tabObjs.push(g);
-    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a, 0x8a5416];
+    const leathers = [0x6a3a1e, 0x7a1e22, 0x3e4a2a, 0x2a3a5a, 0x8a5416, 0x5c3a56];
     TABS.forEach(([t, label], i) => {
       const on = t === this.tab;
-      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 14 + i * 44, w = on ? 26 : 22, h = 41;
+      const x = BOOK.x + BOOK.w - 2, y = BOOK.y + 7 + i * 39, w = on ? 26 : 22, h = 38;
       const c = leathers[i];
       g.fillStyle(0x000000, 0.35).fillRoundedRect(x + 1, y + 1.5, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
       g.fillStyle(c, 1).fillRoundedRect(x, y, w, h, { tl: 0, bl: 0, tr: 5, br: 5 });
       g.fillStyle(0xffffff, on ? 0.18 : 0.08).fillRect(x, y + 1, w - 3, 2);
       // Stitching.
       for (let k = 3; k < h - 2; k += 3) g.fillStyle(0xe8c890, on ? 0.9 : 0.55).fillRect(x + w - 4, y + k, 0.75, 1.5);
-      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 5.8 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
+      const txt = this.add.text(x + w / 2 - 1, y + h / 2, label, this.font(label.length > 9 ? 5.2 : label.length > 8 ? 5.8 : 7, on ? 0xfff0d0 : 0xd8b890, { bold: on }))
         .setOrigin(0.5).setAngle(90).setDepth(2);
       this.tabObjs.push(txt);
       const z = this.add.zone(x + w / 2, y + h / 2, w, h).setInteractive({ useHandCursor: true }).setDepth(2);

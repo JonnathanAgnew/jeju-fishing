@@ -1,6 +1,8 @@
 // Geometry and pixel painting for the 6 boats. Side view, bow to the right, origin = hull center at
 // the waterline (y = 0, up is negative). Each boat paints two layers so the avatar can sit between
 // them: `back` (cabin, coolers, motor, masts) and `front` (the hull side, decal, kayak deck gear).
+import { HULL_PIC } from '../../config/boatCosmeticsData';
+import type { PaintPixels } from '../../systems/BoatPaint';
 import { DECAL_ART, type DecalArea } from './decals';
 import { INK, PixelGrid } from './pixelGrid';
 import { shade, type Shades } from './shade';
@@ -19,6 +21,7 @@ export interface BoatModel {
   coolerBox: { x: number; y: number; w: number; h: number }; // sticker strip on the cooler
   seat: Pt; rodBase: Pt; rodTip: Pt; cooler: Pt; landing: Pt;
   lights: { x: number; y: number; color: number }[];
+  flagPost: Pt & { roof?: boolean }; // foot of the flag's pole: inside the cabin's roof, or at the stern of an open boat
   back(g: PixelGrid, post: PixelGrid): void; // `post` receives thin un-outlined details
   front(g: PixelGrid, hull: Shades): void;
   frontPost?(g: PixelGrid): void;
@@ -101,7 +104,7 @@ const raft: BoatModel = {
   coolerBox: { x: -20, y: -11, w: 8, h: 4 },
   seat: { x: 3, y: -6 }, rodBase: { x: 9, y: -16 }, rodTip: { x: 33, y: -27 },
   cooler: { x: -17, y: -9 }, landing: { x: -17, y: -15 },
-  lights: [],
+  lights: [], flagPost: { x: -22, y: -4 },
   back(_g, post) {
     // Tattered pennant on a broom-handle mast at the bow.
     post.vline(20, -15, -7, WOOD.base);
@@ -161,7 +164,7 @@ const kayak: BoatModel = {
   coolerBox: { x: -23, y: -11, w: 13, h: 5 },
   seat: { x: 1, y: -2 }, rodBase: { x: 7, y: -13 }, rodTip: { x: 34, y: -25 },
   cooler: { x: -17, y: -10 }, landing: { x: -17, y: -17 },
-  lights: [],
+  lights: [], flagPost: { x: -25, y: -5 },
   back(g) {
     // Cockpit coaming behind the paddler.
     g.hline(-9, 6, -6, 0x2a2630);
@@ -196,7 +199,7 @@ const dinghy: BoatModel = {
   coolerBox: { x: -25, y: -16, w: 15, h: 5 },
   seat: { x: 3, y: -6 }, rodBase: { x: 9, y: -17 }, rodTip: { x: 42, y: -31 },
   cooler: { x: -17, y: -15 }, landing: { x: -17, y: -21 },
-  lights: [{ x: 29, y: -17, color: 0x7fdc6a }],
+  lights: [{ x: 29, y: -17, color: 0x7fdc6a }], flagPost: { x: -28, y: -9 },
   back(g, post) {
     // Outboard motor hanging off the transom.
     const cow = shade(0xd8dce0);
@@ -225,7 +228,7 @@ const skiff: BoatModel = {
   coolerBox: { x: -30, y: -17, w: 13, h: 5 },
   seat: { x: 9, y: -7 }, rodBase: { x: 15, y: -18 }, rodTip: { x: 50, y: -33 },
   cooler: { x: -25, y: -15 }, landing: { x: -25, y: -22 },
-  lights: [{ x: -9, y: -25, color: LIGHT_WARM }],
+  lights: [{ x: -9, y: -25, color: LIGHT_WARM }], flagPost: { x: -33, y: -10 },
   back(g, post) {
     const cow = shade(0x2a2630);
     g.rect(-38, -19, 5, 7, cow.base); g.hline(-37, -34, -19, cow.hi); g.hline(-38, -34, -16, 0xf39a2b);
@@ -267,6 +270,7 @@ const trawler: BoatModel = {
   seat: { x: 20, y: -9 }, rodBase: { x: 26, y: -20 }, rodTip: { x: 60, y: -35 },
   cooler: { x: 1, y: -16 }, landing: { x: 1, y: -23 },
   lights: [{ x: -37, y: -27, color: LIGHT_WARM }, { x: -11, y: -27, color: LIGHT_WARM }, { x: 39, y: -19, color: 0x7fdc6a }],
+  flagPost: { x: -14, y: -17, roof: true },
   back(g, post) {
     // Stern gantry with a net draped to the rail.
     g.rect(-38, -26, 2, 13, METAL.base); g.vline(-38, -26, -14, METAL.hi);
@@ -306,6 +310,7 @@ const cruiser: BoatModel = {
     { x: -31, y: -30, color: LIGHT_WARM }, { x: -19, y: -30, color: LIGHT_WARM }, { x: -7, y: -30, color: LIGHT_WARM },
     { x: 45, y: -22, color: 0x7fdc6a }, { x: -46, y: -17, color: 0xeaf4ef },
   ],
+  flagPost: { x: -4, y: -19, roof: true },
   back(g, post) {
     const wall = shade(0xeeeae0), roof = shade(0x2a3566);
     g.rect(-34, -25, 35, 12, wall.base); g.vline(-34, -25, -13, wall.lo); g.vline(0, -25, -13, wall.hi);
@@ -339,31 +344,78 @@ export const BOAT_MODELS: BoatModel[] = [raft, kayak, dinghy, skiff, trawler, cr
 
 export interface BoatLayers { back: PixelGrid; front: PixelGrid; }
 
+const gridFor = (m: BoatModel) => new PixelGrid(m.w, m.h, m.w / 2, m.h - m.below);
+
+/** The decal as it lands on the hull side: below the rail shadow, above the boot stripe. */
+function decalOn(level: number, [index, color]: [number, number], front: PixelGrid): PixelGrid {
+  const m = BOAT_MODELS[level - 1], art = DECAL_ART[level]?.[index], out = gridFor(m), d = gridFor(m);
+  if (!art) return out;
+  art.draw(d, m.decal, shade(color));
+  if (art.outline) d.outline(INK);
+  for (let x = m.x0 + 1; x < m.x1; x++) {
+    const t = Math.round(m.top(x)) + 2, b = Math.round(Math.min(m.bot(x), m.decal.yBot));
+    for (let y = t; y <= b; y++) { const c = d.get(x, y); if (c >= 0 && front.filled(x, y)) out.set(x, y, c); }
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- hand-painted hulls
+// A hull picture is HULL_PIC pixels, with the middle of the waterline at the middle of its bottom edge.
+const { w: PW, h: PH } = HULL_PIC, TONES = ['hi', 'base', 'lo', 'deep'] as const;
+const toned = new Map<number, Uint8Array>();
+/**
+ * What takes paint on a boat's hull, and how the light falls there: 0 for nothing to paint, else 1 + the index in
+ * TONES. The hull is painted once in four stand-in colors, so whatever sits on top of it is never in here.
+ */
+export function hullTones(level: number): Uint8Array {
+  let out = toned.get(level);
+  if (out) return out;
+  const m = BOAT_MODELS[level - 1], g = gridFor(m);
+  m.front(g, { hi: 0, base: 1, lo: 2, deep: 3 });
+  out = Uint8Array.from({ length: PW * PH }, (_, i) => {
+    const x = (i % PW) - PW / 2, y = Math.floor(i / PW) - PH, c = g.get(x, y);
+    // Boats with a boot stripe have a rub rail too, along their top row. It keeps the coat.
+    if (m.boot !== undefined && y === Math.round(m.top(x))) return 0;
+    return c >= 0 && c < TONES.length ? c + 1 : 0;
+  });
+  toned.set(level, out);
+  return out;
+}
+
+/** What shows through where a hull has no paint: the coat, and the decal on it. */
+export function hullUnder(level: number, hullColor: number, decal: [number, number] | null): PaintPixels {
+  const m = BOAT_MODELS[level - 1], out = new Int32Array(PW * PH).fill(hullColor);
+  if (!decal) return out;
+  const front = gridFor(m);
+  m.front(front, shade(hullColor));
+  const d = decalOn(level, decal, front);
+  return out.map((c, i) => { const over = d.get((i % PW) - PW / 2, Math.floor(i / PW) - PH); return over >= 0 ? over : c; });
+}
+
 /**
  * Paint both layers. `decal` = [index, color] for boats 3-6; `stickers` = list of [rim, center]
- * colors for the mini rival stickers on the cooler.
+ * colors for the mini rival stickers on the cooler; `art` = paint over the hull side.
  */
-export function paintBoat(level: number, hullColor: number, decal: [number, number] | null, stickers: [number, number][]): BoatLayers {
+export function paintBoat(level: number, hullColor: number, decal: [number, number] | null, stickers: [number, number][], art: PaintPixels | null = null): BoatLayers {
   const m = BOAT_MODELS[level - 1];
   const above = m.h - m.below;
-  const back = new PixelGrid(m.w, m.h, m.w / 2, above);
-  const backPost = new PixelGrid(m.w, m.h, m.w / 2, above);
-  const front = new PixelGrid(m.w, m.h, m.w / 2, above);
+  const back = gridFor(m), backPost = gridFor(m), front = gridFor(m);
   const hull = shade(hullColor);
 
   m.back(back, backPost);
   m.front(front, hull);
 
-  if (decal && DECAL_ART[level]?.[decal[0]]) {
-    const art = DECAL_ART[level][decal[0]];
-    const d = new PixelGrid(m.w, m.h, m.w / 2, above);
-    art.draw(d, m.decal, shade(decal[1]));
-    if (art.outline) d.outline(INK);
-    // Clip to the paintable hull side: below the rail shadow, above the boot stripe.
-    for (let x = m.x0 + 1; x < m.x1; x++) {
-      const t = Math.round(m.top(x)) + 2, b = Math.round(Math.min(m.bot(x), m.decal.yBot));
-      for (let y = t; y <= b; y++) { const c = d.get(x, y); if (c >= 0 && front.filled(x, y)) front.set(x, y, c); }
-    }
+  if (decal) {
+    const d = decalOn(level, decal, front);
+    for (let y = -above; y < 0; y++) for (let x = m.x0; x <= m.x1; x++) if (d.filled(x, y)) front.set(x, y, d.get(x, y));
+  }
+  if (art) {
+    const tones = hullTones(level), shades = new Map<number, Shades>();
+    art.forEach((c, i) => {
+      if (c < 0 || !tones[i]) return;
+      if (!shades.has(c)) shades.set(c, shade(c));
+      front.set((i % PW) - PW / 2, Math.floor(i / PW) - PH, shades.get(c)![TONES[tones[i] - 1]]);
+    });
   }
 
   // Mini rival stickers slapped on the cooler, collage style.

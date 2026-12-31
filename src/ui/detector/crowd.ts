@@ -4,6 +4,7 @@
 // the HUD. They step aside for the player and never block the way.
 import Phaser from 'phaser';
 import { BEACH, CHATTER, PROPS, type Voice } from '../../config/detectorData';
+import { asHud } from '../hud';
 import { TEXT_SIZE, text } from '../widgets';
 import { beachgoerSheet, dogFrame, playMove, type Look, type Move } from './people';
 import { DECK, flamingo, towerRail } from './propArt';
@@ -212,7 +213,7 @@ export class Crowd {
     g.fillStyle(0x3a3560, 1).fillRect(1, 0, w - 2, h).fillRect(0, 1, w, h - 2).fillRect(mid - 3, h, 6, 1).fillRect(mid - 2, h + 1, 4, 1).fillRect(mid - 1, h + 2, 2, 1);
     g.fillStyle(0xffffff, 1).fillRect(1, 1, w - 2, h - 2).fillRect(mid - 2, h - 1, 4, 1).fillRect(mid - 1, h, 2, 1);
     label.setPosition(Math.round((w - label.width) / 2), Math.round((h - label.height) / 2));
-    const box = this.scene.add.container(0, 0, [g, label]).setDepth(2500), at = this.place(who, w, h);
+    const box = asHud(this.scene.add.container(0, 0, [g, label])).setDepth(2500), at = this.place(who, w, h);
     box.setPosition(at.x, at.y);
     this.bubble = { box, w, h, who, left: 2.6 };
     this.said = [...this.said, line].slice(-12);

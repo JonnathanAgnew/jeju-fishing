@@ -18,6 +18,8 @@ export interface TrayOptions<S extends string> {
   opacity: number;
   /** The truck's sanding block, beside the eraser, and its Restore all button under Clear. */
   sanding?: { onSand(): void; onRestore(): void };
+  /** Things of yours a boat can match, or a line saying how to get one, and the button that does it. */
+  match?: { sources: { name: string; art: HTMLElement }[]; none: string; onSource(i: number): void; onMatch(): void };
 }
 
 export const swatch = (hex: string): HTMLElement => { const s = h('i', { class: 'sf-swatch' }); s.style.setProperty('--c', hex); return s; };
@@ -37,6 +39,8 @@ export class PaintTray<S extends string> {
   private eraser: HTMLButtonElement;
   private sander: HTMLButtonElement | null = null;
   private restoreBtn: HTMLButtonElement | null = null;
+  private sources: HTMLButtonElement[] = [];
+  private matchBtn: HTMLButtonElement | null = null;
   private slider: HTMLInputElement;
   private undoBtn: HTMLButtonElement;
   private clearBtn: HTMLButtonElement;
@@ -62,6 +66,11 @@ export class PaintTray<S extends string> {
       this.restoreBtn = glassButton('Restore all', () => o.sanding!.onRestore(), { class: 'sf-small' });
       this.restoreBtn.title = 'Sands the whole truck. Your paint stays on.';
     }
+    if (o.match) {
+      this.sources = o.match.sources.map((s, i) => trayOption(s.name, s.art, () => o.match!.onSource(i)));
+      this.matchBtn = glassButton('Paint to match', () => o.match!.onMatch(), { class: 'sf-small' });
+      this.matchBtn.disabled = true;
+    }
     this.root = h('div', { class: 'sf-tray' },
       h('div', { class: 'sf-group sf-group--paints', role: 'group', 'aria-label': 'Color' }, h('p', {}, 'Color', this.names.paint), h('div', { class: 'sf-opts' }, ...this.paints)),
       h('div', { class: 'sf-group sf-group--brush', role: 'group', 'aria-label': 'Brush' },
@@ -70,7 +79,9 @@ export class PaintTray<S extends string> {
       h('div', { class: 'sf-group sf-group--patterns', role: 'group', 'aria-label': 'Patterns' },
         h('p', {}, o.patterns), h('div', { class: 'sf-opts' }, ...PATTERNS.map((p) => trayOption(p.name, patternThumb(p.id), () => hooks.onPattern(p.id))))),
       h('div', { class: 'sf-group sf-group--stamps', role: 'group', 'aria-label': o.stampTitle }, h('p', {}, o.stampTitle), h('div', { class: 'sf-opts' }, ...this.stamps)),
-      h('div', { class: 'sf-undo' }, this.undoBtn, this.clearBtn, this.restoreBtn ?? ''));
+      o.match ? h('div', { class: 'sf-group sf-group--match', role: 'group', 'aria-label': 'Match' }, h('p', {}, 'Match'),
+        this.sources.length ? h('div', { class: 'sf-opts' }, ...this.sources) : h('span', { class: 'sf-none' }, o.match.none)) : '',
+      h('div', { class: 'sf-undo' }, this.undoBtn, this.clearBtn, this.restoreBtn ?? this.matchBtn ?? ''));
     this.opacityMoved();
     this.history(false, false);
   }
@@ -91,6 +102,13 @@ export class PaintTray<S extends string> {
   history(canUndo: boolean, painted: boolean, worn = false): void {
     this.undoBtn.disabled = !canUndo; this.clearBtn.disabled = !painted;
     if (this.restoreBtn) this.restoreBtn.disabled = !worn;
+  }
+
+  /** Match this source: its paints go to the front of the shelf, in order, and the rest follow as they were. */
+  matched(source: number, front: number[]): void {
+    press(this.sources, source);
+    this.matchBtn!.disabled = false;
+    this.paints[0].parentElement!.append(...front.map((i) => this.paints[i]), ...this.paints.filter((_, i) => !front.includes(i)));
   }
 
   pressBrush(i: number): void { this.brushes[i].click(); }

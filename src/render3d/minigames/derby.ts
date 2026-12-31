@@ -33,6 +33,7 @@ const QUAY = 88; // metres to the far quay
 export class DerbyBackdrop3D implements Backdrop3D<DerbyState> {
   readonly scene = new THREE.Scene();
   readonly camera = new DerbyCamera();
+  readonly pivot = 20; // among the rings
   readonly grade: Grade = { ...RIGS.morning.grade, focus: 0.36, blur: 0.45, bloom: 0.42 };
   private water!: Reflector;
   private clouds!: Clouds;

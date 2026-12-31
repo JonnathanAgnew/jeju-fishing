@@ -6,6 +6,7 @@ import { FILLET, FINISH_COLORS, SLICE, STYLE_PARTS, SUSHI, type Cut, type Finish
 import { guideLines, slashX, type Slice, type Slash } from '../../systems/SushiCounter';
 import { bayer, lerpRGB, rgb } from '../art';
 import { Px, clamp01, hash } from '../hallabong/px';
+import { asHud } from '../hud';
 import { BOARD, PLATE } from './layout';
 
 export const mix = (a: number, b: number, t: number): number => { const c = lerpRGB(rgb(a), rgb(b), clamp01(t)); return (c[0] << 16) | (c[1] << 8) | c[2]; };
@@ -78,8 +79,8 @@ const LITTLE: Record<string, { back: number; belly: number; mark: number; h: num
 
 // ---------- the fillet ----------
 
-/** The fillet's texture covers the whole board, so guide lines and quality marks can run past the fish. */
-const FILLET_KEY = 'sushi-fillet';
+/** Both textures cover the whole board, so guide lines and quality marks can run past the fish. */
+const FILLET_KEY = 'sushi-fillet', GUIDES_KEY = 'sushi-fillet-guides';
 const FX = FILLET.x - BOARD.x, FY = FILLET.y - BOARD.y;
 const MARK_Y = FY + FILLET.h + 3;
 const GUIDE_OVER = 5;
@@ -167,12 +168,14 @@ function stamp(p: Px, src: Px, x: number, y: number): void {
 export class FilletView {
   readonly root: Phaser.GameObjects.Container;
   private readonly tex: Phaser.Textures.CanvasTexture;
+  private readonly guides: Phaser.Textures.CanvasTexture;
   private shown = '';
 
   constructor(scene: Phaser.Scene) {
     const { textures } = scene;
-    this.tex = textures.exists(FILLET_KEY) ? textures.get(FILLET_KEY) as Phaser.Textures.CanvasTexture : textures.createCanvas(FILLET_KEY, BOARD.w, BOARD.h)!;
-    this.root = scene.add.container(BOARD.x, BOARD.y, scene.add.image(0, 0, FILLET_KEY).setOrigin(0)).setVisible(false);
+    const board = (key: string) => (textures.exists(key) ? textures.get(key) as Phaser.Textures.CanvasTexture : textures.createCanvas(key, BOARD.w, BOARD.h)!);
+    this.tex = board(FILLET_KEY); this.guides = board(GUIDES_KEY);
+    this.root = scene.add.container(BOARD.x, BOARD.y, [scene.add.image(0, 0, FILLET_KEY).setOrigin(0), asHud(scene.add.image(0, 0, GUIDES_KEY).setOrigin(0))]).setVisible(false);
   }
 
   /** Null clears the board. `target` is the guide line the knife is nearest to, or -1. */
@@ -182,14 +185,16 @@ export class FilletView {
     const key = JSON.stringify([v.species, v.cut, v.target, v.slices]);
     if (key === this.shown) return;
     this.shown = key;
-    const p = new Px(BOARD.w, BOARD.h), cuts = v.slices.filter((s): s is Slice => !!s);
+    const p = new Px(BOARD.w, BOARD.h), lines = new Px(BOARD.w, BOARD.h), cuts = v.slices.filter((s): s is Slice => !!s);
     paintFillet(p, fleshOf(v.species), cuts);
-    guideLines(v.cut).forEach((s, i) => { if (!v.slices[i]) paintGuide(p, s, i === v.target); });
-    for (const s of cuts) paintMark(p, Math.round(slashX(s, BOARD.y + MARK_Y)) - BOARD.x, s.score);
-    const ctx = this.tex.getContext();
-    ctx.clearRect(0, 0, BOARD.w, BOARD.h);
-    ctx.drawImage(p.canvas(), 0, 0);
-    this.tex.refresh();
+    guideLines(v.cut).forEach((s, i) => { if (!v.slices[i]) paintGuide(lines, s, i === v.target); });
+    for (const s of cuts) paintMark(lines, Math.round(slashX(s, BOARD.y + MARK_Y)) - BOARD.x, s.score);
+    for (const [tex, art] of [[this.tex, p], [this.guides, lines]] as const) {
+      const ctx = tex.getContext();
+      ctx.clearRect(0, 0, BOARD.w, BOARD.h);
+      ctx.drawImage(art.canvas(), 0, 0);
+      tex.refresh();
+    }
   }
 }
 
@@ -250,7 +255,7 @@ export class KnifeView {
 
   constructor(private readonly scene: Phaser.Scene) {
     this.img = scene.add.image(0, 0, knifeTexture(scene, 0)).setOrigin(TIP.x / KNIFE_TEX.w, TIP.y / KNIFE_TEX.h);
-    this.root = scene.add.container(0, 0, this.img).setVisible(false);
+    this.root = asHud(scene.add.container(0, 0, this.img).setVisible(false));
   }
 
   /** Point the blade along `slash` with its tip at height y. Null puts the knife away. */

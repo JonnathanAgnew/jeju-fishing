@@ -1,4 +1,4 @@
-/* Boat Look: "Boathouse Lantern Glass" (theme-boathouse), v0.4. Scoped under .boatlook-ui.
+/* Boat Look: "Boathouse Lantern Glass" (theme-boathouse). Scoped under .boatlook-ui.
    The left ~55% of the canvas shows the pixel-art harbor and the boat; the options panel docks right.
    Canvas-anchored margins use calc(Npx * --k) (N = canvas px); everything else is in em. */
 
@@ -11,6 +11,9 @@
   container-type: size;
   container-name: boatlook;
 }
+
+/* Painting: the boathouse fills the screen, and only the tabs stay. */
+.boatlook-ui.is-painting > :not(.bl-tabs) { display: none; }
 
 /* ---------- Header ---------- */
 .boatlook-ui .bl-head {
@@ -50,7 +53,7 @@
 /* ---------- Options panel ---------- */
 .boatlook-ui .bl-panel {
   position: absolute;
-  top: calc(64px * var(--k, 1)); bottom: calc(16px * var(--k, 1));
+  top: calc(64px * var(--k, 1) + 3em); bottom: calc(16px * var(--k, 1));
   left: var(--panel-left); right: var(--edge);
   display: flex; flex-direction: column; gap: 0.55em;
   padding: 0.75em 0.85em 0.85em;
@@ -60,19 +63,18 @@
   --glass-bg: rgba(16, 28, 42, 0.74);
 }
 .boatlook-ui .bl-tabs {
-  flex: none;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 0.25em;
+  position: absolute; top: calc(64px * var(--k, 1)); left: var(--panel-left); right: var(--edge);
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25em;
   padding: 0.22em;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.24);
-  border: 1px solid rgba(255, 220, 160, 0.16);
+  --glass-bg: rgba(16, 28, 42, 0.74);
 }
 .boatlook-ui .bl-tab {
   font: inherit; font-weight: 700; cursor: pointer;
   color: var(--glass-text-soft);
   background: none; border: 1px solid transparent;
   border-radius: 999px;
-  padding: 0.42em 0.6em;
+  padding: 0.42em 0.3em;
   transition: background-color 160ms ease, color 160ms ease;
 }
 .boatlook-ui .bl-tab:hover { color: var(--glass-text); background: rgba(255, 255, 255, 0.06); }

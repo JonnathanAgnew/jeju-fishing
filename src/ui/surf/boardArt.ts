@@ -173,6 +173,16 @@ export function drawBoard(ctx: CanvasRenderingContext2D, design: SurfboardDesign
   }
 }
 
+/** Every pixel of a board's paint, sampled in board space, whatever its shape and whether or not it was painted by hand. */
+export function boardPaintwork(d: SurfboardDesign): number[] {
+  const { id, len, half } = shapeOf(d.shape), base = colorOf(d.baseColor, parseInt(BASE_COLORS[0].hex.slice(1), 16)), stripe = colorOf(d.stripeColor, parseInt(STRIPE_COLORS[0].hex.slice(1), 16)), out: number[] = [];
+  for (let r = 0; r < ART_ROWS; r++) for (let c = 0; c < ART_COLS; c++) {
+    const u = 1 - (r + 0.5) / ART_ROWS, v = ((c + 0.5) / ART_COLS) * 2 - 1;
+    if (insideBoard(id, u, v)) out.push(sampleBoardArt(d.art, u, v) ?? (inDecal(decalOf(d.decal), u, v, len / half) ? stripe : base));
+  }
+  return out;
+}
+
 export const designKey = (d: SurfboardDesign) => [d.shape, d.baseColor, d.stripeColor, d.decal, d.fins, d.art ? artKey(d.art) : ''].join('|');
 
 /** A design's drawn length where a longboard would be `len`. */

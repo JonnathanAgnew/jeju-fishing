@@ -22,9 +22,10 @@ import { SaveSystem } from '../state/SaveSystem';
 import { audio } from '../systems/AudioManager';
 import { autoPack, cellsSize, rotateCells, shapeCells, type Cell } from '../systems/CoolerPacker';
 import { CoolerOverlay } from '../ui/dom/coolerOverlay';
-import { currentBoatLook, hullColorOf } from '../ui/boatArt';
+import { currentBoatLook, hullColorOf, hullSideOf } from '../ui/boatArt';
 import { BowlCat, offer, REFUSAL } from '../ui/cat/bowlCat';
 import { light, uiFont } from '../ui/screens/shine';
+import { asHud } from '../ui/hud';
 import { goTo, money, onKey, text } from '../ui/widgets';
 
 const DECK_3D = backdropModule<DeckState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.DeckSet));
@@ -125,10 +126,10 @@ export class CoolerSelectScene extends Phaser.Scene {
     // In 3D the deck, the tray and the cooler's sides are solid; the ice, grid and fish stay here.
     attachBackdrop<DeckState>(this, {
       module: DECK_3D,
-      state: () => ({ hull: hullColorOf(currentBoatLook()), box: this.shell, body: this.grid.shell.body, rim: this.grid.shell.rim, tray: TRAY }),
+      state: () => ({ rail: hullColorOf(currentBoatLook()), side: hullSideOf(currentBoatLook()), box: this.shell, body: this.grid.shell.body, rim: this.grid.shell.rim, tray: TRAY }),
       on3d: (on) => showArt(this, deck, !on),
     });
-    this.ghost = this.add.graphics().setDepth(DEPTH.ghost);
+    this.ghost = asHud(this.add.graphics().setDepth(DEPTH.ghost));
     this.bowl = new BowlCat(this, this.shell.y + this.shell.h + 2);
 
     this.trayLabel = uiFont(text(this, TRAY.x + 4, 8, '', { color: 0xfff0da, bold: true }));
@@ -136,7 +137,7 @@ export class CoolerSelectScene extends Phaser.Scene {
       { color: GLASS.inkSoft, origin: [0.5, 0.5], scale: 0.82 });
     uiFont(hint).setX(Math.round((TRAY.x + AREA.x + AREA.w) / 2));
     const hw = Math.ceil(hint.width) + 14;
-    this.add.graphics().fillStyle(GLASS.night, 0.62).fillRoundedRect(hint.x - hw / 2, hint.y - 6, hw, 12, 6).setDepth(4);
+    asHud(this.add.graphics().fillStyle(GLASS.night, 0.62).fillRoundedRect(hint.x - hw / 2, hint.y - 6, hw, 12, 6).setDepth(4));
     hint.setDepth(5);
 
     // Pieces: today's catch, best first.
@@ -147,7 +148,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     // Hover tooltip.
     this.tipBg = this.add.graphics();
     this.tipText = text(this, 6, 3.5, '', { color: GLASS.ink, scale: 0.85 });
-    this.tip = this.add.container(0, 0, [this.tipBg, this.tipText]).setDepth(DEPTH.tip).setVisible(false);
+    this.tip = asHud(this.add.container(0, 0, [this.tipBg, this.tipText]).setDepth(DEPTH.tip).setVisible(false));
 
     this.ui = new CoolerOverlay(this, {
       day: state.day,
@@ -388,10 +389,10 @@ export class CoolerSelectScene extends Phaser.Scene {
     const shape = SPECIES_SHAPE[f.species] ?? TIER_SHAPE[f.tier];
     const base = shapeCells(SHAPES[shape]);
     const craving = state.craves(f);
-    const glow = this.add.graphics();
+    const glow = asHud(this.add.graphics());
     const g = this.add.graphics();
     const img = this.add.image(0, 0, fishTexture(f.species));
-    const rotBtn = this.add.graphics();
+    const rotBtn = asHud(this.add.graphics());
     const c = this.add.container(0, 0, [g, glow, img, rotBtn]).setDepth(DEPTH.tray);
     const p: Piece = {
       f, shape, base, rot: 0, cells: base, value: speciesById(f.species).price * (craving ? CRAVING_MULTIPLIER : 1),
@@ -865,7 +866,7 @@ export class CoolerSelectScene extends Phaser.Scene {
     const t = text(this, 7, 7, msg, { color, bold: true, origin: [0, 0.5] });
     const w = Math.ceil(t.width) + 14;
     const bg = this.add.graphics().fillStyle(GLASS.night, 0.86).fillRoundedRect(0, 0, w, 14, 7).lineStyle(0.5, color, 0.7).strokeRoundedRect(0, 0, w, 14, 7);
-    const c = this.add.container(Math.round(this.gx0 + (this.grid.cols * this.cs) / 2 - w / 2), Math.round(this.box.y - 16), [bg, t]).setDepth(DEPTH.fx);
+    const c = asHud(this.add.container(Math.round(this.gx0 + (this.grid.cols * this.cs) / 2 - w / 2), Math.round(this.box.y - 16), [bg, t]).setDepth(DEPTH.fx));
     c.setAlpha(0).setY(c.y + 6);
     this.tweens.add({ targets: c, y: c.y - 6, alpha: 1, duration: 220, ease: 'Back.easeOut' });
     this.tweens.add({ targets: c, y: c.y - 12, alpha: 0, delay: 1500, duration: 500, onComplete: () => c.destroy() });
