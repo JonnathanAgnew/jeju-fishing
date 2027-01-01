@@ -88,8 +88,8 @@ export abstract class ScreenSet<S> implements Backdrop3D<S> {
     const b = new Billboard(c, x, y, z, self, scale);
     this.faces.push(b); return this.add(b);
   }
-  protected fisher(look: AvatarSettings, x: number, y: number, z: number, scale = 1, self = 0.42): Fisher {
-    const f = new Fisher(look, scale, self); f.position.set(x, y, z);
+  protected fisher(look: AvatarSettings, x: number, y: number, z: number, scale = 1, self = 0.42, close = false): Fisher {
+    const f = new Fisher(look, scale, self, close); f.position.set(x, y, z);
     this.faces.push(f); this.people.push(f); return this.add(f);
   }
   protected cat(look: CatCosmetics, x: number, y: number, z: number, scale = 1, self?: number): Cat {
@@ -151,21 +151,23 @@ const POSE: Record<string, FramePose> = {
   walk0: { legs: 'stepL', bob: 1, blink: false, look: 1, swing: 1 }, walk1: { legs: 'stand', bob: 0, blink: false, look: 1, swing: 0 }, walk2: { legs: 'stepR', bob: 1, blink: false, look: 1, swing: -1 },
   sit0: { legs: 'sit', bob: 0, blink: false, look: 0, swing: 0 }, sit1: { legs: 'sit', bob: 1, blink: false, look: 0, swing: 0 }, sitBlink: { legs: 'sit', bob: 0, blink: true, look: 0, swing: 0 },
 };
-/** The player's fisher: breathes, blinks, walks and sits, and can change clothes live. */
+/** The player's fisher: breathes, blinks, walks and sits, and can change clothes live. Seen `close`, twice as fine, and only standing. */
 export class Fisher extends Billboard {
   pose: 'idle' | 'walk' | 'sit' = 'idle';
   private art: Record<string, Canvas>;
-  constructor(look: AvatarSettings, scale: number, self: number) {
-    const art = Object.fromEntries(Object.keys(POSE).map((k) => [k, makeCanvas(BODY_FRAME.w * SPRITE_DENSITY, BODY_FRAME.h * SPRITE_DENSITY)]));
-    super(art.idle0, 0, 0, 0, self, scale / SPRITE_DENSITY);
-    this.art = art;
-    for (const k of Object.keys(POSE)) this.add2(k, art[k]);
+  private density: number;
+  constructor(look: AvatarSettings, scale: number, self: number, close = false) {
+    const density = close ? SPRITE_DENSITY * 2 : SPRITE_DENSITY, poses = Object.keys(POSE).filter((k) => !close || POSE[k].legs === 'stand' && !POSE[k].look);
+    const art = Object.fromEntries(poses.map((k) => [k, makeCanvas(BODY_FRAME.w * density, BODY_FRAME.h * density)]));
+    super(art.idle0, 0, 0, 0, self, scale / density);
+    this.art = art; this.density = density;
+    for (const k of poses) this.add2(k, art[k]);
     this.wear(look);
   }
-  private each(fn: (k: string, t: THREE.Texture) => void): void { for (const k of Object.keys(POSE)) { this.frame(k); fn(k, this.material.map!); } }
+  private each(fn: (k: string, t: THREE.Texture) => void): void { for (const k of Object.keys(this.art)) { this.frame(k); fn(k, this.material.map!); } }
   wear(look: AvatarSettings): void {
     const p = personOf(look);
-    this.each((k, t) => { personCanvas(p, POSE[k], SPRITE_DENSITY, BODY_FRAME, this.art[k]); t.needsUpdate = true; });
+    this.each((k, t) => { personCanvas(p, POSE[k], this.density, BODY_FRAME, this.art[k]); t.needsUpdate = true; });
   }
   tick(t: number): void {
     const up = Math.floor(t * 1.8) % 2, blink = t % 3.7 < 0.13;

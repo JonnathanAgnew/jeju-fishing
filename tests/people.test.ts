@@ -55,12 +55,12 @@ describe('the people painter', () => {
   });
 });
 
-/** The first pixel someone has above or beside `frame`, if any. Below it, a counter or a window sill takes over. */
+/** The first pixel someone has outside `frame`, if any. */
 function cutOff(p: Person, pose: Pose, frame: typeof BODY_FRAME): string | null {
-  const pad = 14, { data, w, h } = paintPerson(p, pose, 2, { x: frame.x - pad, y: frame.y - pad, w: frame.w + pad * 2, h: frame.h + pad });
+  const pad = 14, { data, w, h } = paintPerson(p, pose, 2, { x: frame.x - pad, y: frame.y - pad, w: frame.w + pad * 2, h: frame.h + pad * 2 });
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const X = x / 2 - pad, Y = y / 2 - pad;
-    if (data[(y * w + x) * 4 + 3] && (X < 0 || Y < 0 || X >= frame.w)) return `${X + frame.x}, ${Y + frame.y}`;
+    if (data[(y * w + x) * 4 + 3] && (X < 0 || Y < 0 || X >= frame.w || Y >= (frame === HEAD_FRAME ? Infinity : frame.h))) return `${X + frame.x}, ${Y + frame.y}`;
   }
   return null;
 }
