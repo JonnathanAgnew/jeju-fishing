@@ -19,19 +19,24 @@ export function startupIsSmall(dist = 'dist') {
   return kb;
 }
 
-/** A tab on its own fresh profile with the host page's save, since these runs break requests on purpose. `route` answers each of the game's files. */
-async function visit({ page: host, url }, route, play) {
-  await host.goto(url);
-  const save = await host.evaluate(() => localStorage.getItem('jeju-fishing-save-v1'));
+/**
+ * A tab on its own fresh profile, since these runs break requests on purpose. `route` answers each of the game's files. The host page stays
+ * empty: a second game playing beside this one doubles the time a busy machine needs.
+ */
+async function visit({ page: host, url, dress }, route, play) {
   const context = await host.context().browser().newContext({ viewport: { width: 1280, height: 720 } });
   try {
-    await context.addInitScript((s) => { if (!localStorage.getItem('jeju-fishing-save-v1')) localStorage.setItem('jeju-fishing-save-v1', s); }, save);
+    await dress(context);
     await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await context.route(/\/assets\//, route);
     const page = await context.newPage(), crashes = [];
     page.setDefaultTimeout(30_000);
     page.on('pageerror', (e) => crashes.push(e.message));
-    const up = (key) => page.waitForFunction((k) => { const s = globalThis.__game?.scene.getScene(k); return s?.sys.isActive() && !s.cameras.main.fadeEffect.isRunning; }, key);
+    const up = (key) => page.waitForFunction((k) => { const s = globalThis.__game?.scene.getScene(k); return s?.sys.isActive() && !s.cameras.main.fadeEffect.isRunning; }, key)
+      .catch(async (e) => {
+        const now = await page.evaluate(() => ({ scenes: globalThis.__game?.scene.getScenes(true).map((s) => s.scene.key), frames: globalThis.__game?.loop.frame, page: document.visibilityState, words: document.body.innerText.replace(/\s+/g, ' ').slice(0, 300) }));
+        throw new Error(`${key} never came up: ${JSON.stringify(now)}. ${e.message}`);
+      });
     await page.goto(url);
     await up('Title');
     check(await page.evaluate(() => !globalThis.__game.scene.getScene('UpgradeShop')), 'The Harbor was here before its download, so this proves nothing.');

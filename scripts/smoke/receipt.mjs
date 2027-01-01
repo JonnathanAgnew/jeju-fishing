@@ -1,5 +1,8 @@
 // The night receipt shows its longest lines whole, words apart and amounts in one column, at every UI Scale and in a wide font.
 const LONGEST = ['1× Spanish Mackerel sushi', 'Perfect Spanish Mackerel (×12)', 'Missed order details (12 plates)', 'Perfect plates, 12 kinds (×24)', 'Trending Spanish Mackerel (×12)', 'Tip from Captain Moon', 'New species: Spanish Mackerel'];
+/** Every computer has this one, and the spacing makes it as wide as Plus Jakarta Sans, the game's own. */
+const USUAL = ".night-ui * { font-family: 'Liberation Sans', Arial, sans-serif !important; letter-spacing: 0.027em; }";
+const WIDE = ".night-ui * { font-family: 'DejaVu Sans', sans-serif !important; letter-spacing: 0.04em; }";
 /** The narrowest gap that still reads as a space, in em. */
 const SPACE = 0.2;
 
@@ -24,7 +27,7 @@ export async function receiptFits(page) {
   }, LONGEST);
   const font = await page.addStyleTag({ content: '/* the wide font goes here */' }), bad = [];
   for (const wide of [false, true]) {
-    await font.evaluate((tag, on) => { tag.textContent = on ? ".night-ui * { font-family: 'DejaVu Sans', sans-serif !important; letter-spacing: 0.04em; }" : ''; }, wide);
+    await font.evaluate((tag, css) => { tag.textContent = css; }, wide ? WIDE : USUAL);
     for (const scale of [0, 2, 3, 1]) {
       await page.evaluate((i) => globalThis.__ui.setScale(i), scale);
       bad.push(...(await page.evaluate(([space, wide]) => {
@@ -45,6 +48,7 @@ export async function receiptFits(page) {
         for (const p of document.querySelectorAll('.nt-score p')) if (cut(p) || p.getBoundingClientRect().right > score.right || p.getBoundingClientRect().bottom > score.bottom) out.push(`"${p.textContent}" is cut off`);
         const said = document.querySelector('.nt-reviews blockquote'), room = document.querySelector('.nt-reviews__list');
         // In a stand-in font as wide as this the reviews scroll.
+        if (wide && !/auto|scroll/.test(getComputedStyle(room).overflowY)) out.push('the reviews do not scroll');
         if (!wide && said.getBoundingClientRect().bottom > room.getBoundingClientRect().bottom + 1) out.push(`the first review is cut off by ${Math.round(said.getBoundingClientRect().bottom - room.getBoundingClientRect().bottom)}px, as the score card takes its room`);
         return out;
       }, [SPACE, wide])).map((s) => `${s} at UI Scale step ${scale}${wide ? ' in a wide font' : ''}`));

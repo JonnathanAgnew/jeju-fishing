@@ -63,8 +63,9 @@ export async function toastsClear(page, key) {
   }
 }
 
-/** Drop the line, let news in on the way down, and see that no part of it comes near the hook, from the surface to the bottom. */
+/** Drop the line, let news in on the way down, and see that no part of it comes near the hook, from the surface to the bottom. In a wide font, where news fills its band. */
 async function newsClearOfHook(page) {
+  const style = await page.addStyleTag({ content: `#ui-root * { font-family: 'DejaVu Sans', sans-serif !important; }` });
   await page.keyboard.down('Space');
   const wrong = [];
   for (const scale of [0, 2, 3, 1]) {
@@ -76,9 +77,9 @@ async function newsClearOfHook(page) {
       const look = () => {
         const el = document.querySelector(sel);
         if (el && !el.classList.contains('is-waiting')) {
-          const t = el.getBoundingClientRect(), x = c.left + s.hook.x * k, y = c.top + (s.hook.y - s.cameras.main.scrollY) * k, r = 8 * k;
+          const t = el.getBoundingClientRect(), b = s.hook.getBounds(), up = c.top - s.cameras.main.scrollY * k, near = 3 * k;
           seen += 1;
-          if (t.left < x + r && t.right > x - r && t.top < y + r && t.bottom > y - r) found.add(`covers the hook at ${Math.round(s.hook.x)}, ${Math.round(s.hook.y - s.cameras.main.scrollY)} (UI Scale step ${step})`);
+          if (t.left < c.left + b.right * k + near && t.right > c.left + b.left * k - near && t.top < up + b.bottom * k + near && t.bottom > up + b.top * k - near) found.add(`covers the hook at ${Math.round(s.hook.x)}, ${Math.round(s.hook.y - s.cameras.main.scrollY)} (UI Scale step ${step})`);
         }
         if (performance.now() < end) requestAnimationFrame(look); else done(seen ? [...found] : [`never showed at UI Scale step ${step}`]);
       };
@@ -86,6 +87,7 @@ async function newsClearOfHook(page) {
     }), [TOAST, scale]));
   }
   await page.keyboard.up('Space');
+  await style.evaluate((tag) => tag.remove());
   if (wrong.length) throw new Error(`News at sea ${wrong.join(', ')}. ROOT CAUSE: Phaser draws the hook, so the lane can't see it. FIX: keep the Fishing bands in src/config/toastData.ts above the middle of the screen, where the camera holds it.`);
 }
 

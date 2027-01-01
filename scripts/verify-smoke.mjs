@@ -132,7 +132,8 @@ async function play(browser, url, run, save, label, journey) {
   const errors = [];
   const shots = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  await context.addInitScript(prepare, { save, webgl: run.webgl });
+  const dress = (c) => c.addInitScript(prepare, { save, webgl: run.webgl });
+  await dress(context);
   // Web fonts are the only thing fetched from outside. Blank them so the run doesn't depend on the network.
   await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await context.newPage();
@@ -162,7 +163,7 @@ async function play(browser, url, run, save, label, journey) {
 
   let failure = null;
   try {
-    await journey({ page, scene, shot, click, url });
+    await journey({ page, scene, shot, click, url, dress });
     const in3d = await page.evaluate(() => '__stage3d' in globalThis);
     check(!in3d, 'The 3D stage started. Without a graphics card the game must stay in 2D Lite.');
   } catch (e) {
