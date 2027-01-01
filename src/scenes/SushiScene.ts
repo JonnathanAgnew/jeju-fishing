@@ -24,6 +24,7 @@ import { showAwards } from '../ui/milestonePopup';
 import { device, onAction, padStick, rumble, setSteps, type ActionEvent } from '../ui/actions';
 import { PauseMenu } from '../ui/PauseMenu';
 import { asHud } from '../ui/hud';
+import { GuestList } from '../ui/people/guests';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { WALL_AT } from '../ui/regulars/wallArt';
 import { glassPanel, goTo, money, text, type TextOpts } from '../ui/widgets';
@@ -68,6 +69,7 @@ export class SushiScene extends Phaser.Scene {
   /** The Full Bar up close, once it has been opened. */
   bar: BarOverlay | null = null;
   private guests: Phaser.GameObjects.Image[] = [];
+  private faces = new GuestList();
   private plates: PlateView[] = [];
   private drinkImgs: Phaser.GameObjects.Image[] = [];
   private marker!: Phaser.GameObjects.Graphics;
@@ -196,7 +198,7 @@ export class SushiScene extends Phaser.Scene {
   private makeSeats(): void {
     this.marker = asHud(this.add.graphics().setDepth(9));
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
-      this.guests.push(this.add.image(SEAT_X[i], GUEST_FEET_Y, 'cust-0').setOrigin(0.5, 1).setScale(2).setDepth(2).setVisible(false));
+      this.guests.push(this.add.image(SEAT_X[i], GUEST_FEET_Y, '__DEFAULT').setOrigin(0.5, 1).setDepth(2).setVisible(false));
       const plate = new PlateView(this, SEAT_X[i], PLATE.y);
       plate.root.setDepth(10);
       this.plates.push(plate);
@@ -371,7 +373,7 @@ export class SushiScene extends Phaser.Scene {
     const guest = this.finished ? null : this.night.seatNext(i);
     if (!guest) return;
     this.regulars!.arrived(i, guest.regular);
-    const s = this.guests[i].setTexture(guestTexture(this, guest.regular, `cust-${Phaser.Math.Between(0, 5)}`)).setVisible(true).setAlpha(0).setPosition(SEAT_X[i], GUEST_FEET_Y + 10);
+    const s = this.guests[i].setTexture(guestTexture(this, guest.regular, this.faces.next())).setVisible(true).setAlpha(0).setPosition(SEAT_X[i], GUEST_FEET_Y + 10);
     this.tweens.add({ targets: s, alpha: 1, y: GUEST_FEET_Y, duration: 300, ease: 'Back.easeOut' });
     if (this.selected < 0) this.pick(i);
   }

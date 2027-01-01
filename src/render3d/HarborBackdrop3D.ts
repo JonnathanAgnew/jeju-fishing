@@ -14,6 +14,7 @@ import type { FestivalDress } from '../ui/festival/state';
 import type { CatKind, HarborCats } from '../ui/shop/harborArt';
 import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops';
 import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
+import { SPRITE_DENSITY } from '../ui/hires';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
 import type { Backdrop3D, PhaserView } from './backdrop';
 import { Festival3D } from './festival3d';
@@ -287,7 +288,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     s.add(box(0.12, 2.9, 0.12, dark, 6.1, DECK_Y + 1.45, 1.12), box(2.9, 0.12, 0.12, dark, 4.7, DECK_Y + 2.85, 1.12));
 
     const pose = (p: string) => person(st.avatar, p);
-    this.player = this.stand(pose('idle0'), -1.75, 0.95, DECK_Y, 1.3, 0.42).add2('idle0', pose('idle0')).add2('idle1', pose('idle1')).add2('blink', pose('blink'));
+    this.player = this.stand(pose('idle0'), -1.75, 0.95, DECK_Y, 1.3 / SPRITE_DENSITY, 0.42).add2('idle0', pose('idle0')).add2('idle1', pose('idle1')).add2('blink', pose('blink'));
 
     const gull = fromRows(GULL, GULL_PAL);
     for (const [x, y, z] of [[-3.15, DECK_Y + 5.36, 1.25], [8.5, DECK_Y + 3.76, 8.0]]) this.gulls.push({ b: this.stand(gull, x, z, y, 1.15, 0.4), phase: x });
@@ -296,7 +297,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   /** Title only (the Harbor's cards would cut her in half): a haenyeo resting on her tewak float. */
   private haenyeo(): void {
     this.diver.position.set(-8.6, 0, 4.4);
-    const her = new Billboard(person(DIVER, 'idle0'), 0, -1.0, 0, 0.42, 0.95); her.castShadow = false; this.faces.push(her);
+    const her = new Billboard(person(DIVER, 'idle0'), 0, -1.0, 0, 0.42, 0.95 / SPRITE_DENSITY); her.castShadow = false; this.faces.push(her);
     const float = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 1), new THREE.MeshStandardMaterial({ color: 0xff7a2a, emissive: 0x7a2a08, flatShading: true })); float.position.set(0.8, 0.1, 0.25);
     this.diver.add(her, float); this.scene.add(this.diver);
   }

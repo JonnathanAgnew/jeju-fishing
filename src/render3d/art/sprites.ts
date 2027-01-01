@@ -3,7 +3,8 @@ import type Phaser from 'phaser';
 import { ALL_FISH } from '../../config/fishData';
 import type { AvatarSettings } from '../../state/GameState';
 import { makeFish } from '../../ui/art';
-import { FH, FW, renderFrame, type FramePose } from '../../ui/avatar/render';
+import { type FramePose, personOf } from '../../ui/people/person';
+import { personCanvas } from '../../ui/people/sprites';
 import { BOAT_MODELS, type BoatLayers, paintBoat } from '../../ui/boat/boatModels';
 
 export type Canvas = HTMLCanvasElement;
@@ -53,13 +54,8 @@ export const PLAYER: AvatarSettings = { body: 'male', hair: 1, hairColor: 0, ski
 export const DIVER: AvatarSettings = { body: 'female', hair: 8, hairColor: 0, skin: 2, outfit: 4, top: 4, bottom: 4 };
 export const GUEST: AvatarSettings = { body: 'female', hair: 2, hairColor: 2, skin: 1, outfit: 2, top: 1, bottom: 4 };
 
-export function person(look: AvatarSettings, pose: Pose): Canvas {
-  return makeCanvas(FW, FH, (ctx) => {
-    const img = ctx.createImageData(FW, FH);
-    img.data.set(renderFrame(look, POSES[pose]));
-    ctx.putImageData(img, 0, 0);
-  });
-}
+/** Painted at SPRITE_DENSITY pixels to the unit, so a card showing one is scaled down by as much. */
+export const person = (look: AvatarSettings, pose: Pose): Canvas => personCanvas(personOf(look), POSES[pose]) as Canvas;
 
 // ---------- boats ----------
 export interface BoatArt { canvas: Canvas; w: number; h: number; waterRow: number; seat: { x: number; y: number }; rodBase: { x: number; y: number }; rodTip: { x: number; y: number }; /** Names the paint job. */ look?: string; flag?: { name: string; frames: Canvas[]; x: number; y: number; roof?: boolean } }

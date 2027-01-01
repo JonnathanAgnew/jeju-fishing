@@ -87,7 +87,7 @@
   background: radial-gradient(circle, rgba(34, 48, 58, 0.3) 0.07em, transparent 0.1em) 0 0 / 0.34em 0.34em, #cfdcd3;
 }
 .gz-plate img { max-width: 3.8em; height: 2.4em; object-fit: contain; image-rendering: pixelated; }
-.gz-portrait { width: 3.8em; height: 3.8em; border: 1px solid var(--ink); background: #cfdcd3; image-rendering: pixelated; }
+.gz-portrait { width: calc(24px * var(--k, 1)); height: calc(24px * var(--k, 1)); border: 1px solid var(--ink); background: #cfdcd3; image-rendering: pixelated; }
 .gz-trend { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.6em; }
 .gz-pays { font-weight: 700; color: var(--spot); white-space: nowrap; }
 .gz-notice { padding: 0.45em 0.7em; border: 1px dashed var(--ink-soft); font-weight: 600; }

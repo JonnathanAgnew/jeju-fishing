@@ -5,7 +5,9 @@ import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { CatCosmetics } from '../../config/catCosmeticsData';
 import type { AvatarSettings } from '../../state/GameState';
-import { FH, FW, renderFrame, type FramePose } from '../../ui/avatar/render';
+import { SPRITE_DENSITY } from '../../ui/hires';
+import { BODY_FRAME, type FramePose, personOf } from '../../ui/people/person';
+import { personCanvas } from '../../ui/people/sprites';
 import type { BoatLook } from '../../ui/boatArt';
 import { hullColorOf } from '../../ui/boatArt';
 import type { CatPoseState } from '../../ui/shop/harborArt';
@@ -154,18 +156,16 @@ export class Fisher extends Billboard {
   pose: 'idle' | 'walk' | 'sit' = 'idle';
   private art: Record<string, Canvas>;
   constructor(look: AvatarSettings, scale: number, self: number) {
-    const art = Object.fromEntries(Object.keys(POSE).map((k) => [k, makeCanvas(FW, FH)]));
-    super(art.idle0, 0, 0, 0, self, scale);
+    const art = Object.fromEntries(Object.keys(POSE).map((k) => [k, makeCanvas(BODY_FRAME.w * SPRITE_DENSITY, BODY_FRAME.h * SPRITE_DENSITY)]));
+    super(art.idle0, 0, 0, 0, self, scale / SPRITE_DENSITY);
     this.art = art;
     for (const k of Object.keys(POSE)) this.add2(k, art[k]);
     this.wear(look);
   }
   private each(fn: (k: string, t: THREE.Texture) => void): void { for (const k of Object.keys(POSE)) { this.frame(k); fn(k, this.material.map!); } }
   wear(look: AvatarSettings): void {
-    this.each((k, t) => {
-      const ctx = this.art[k].getContext('2d')!, img = ctx.createImageData(FW, FH);
-      img.data.set(renderFrame(look, POSE[k])); ctx.putImageData(img, 0, 0); t.needsUpdate = true;
-    });
+    const p = personOf(look);
+    this.each((k, t) => { personCanvas(p, POSE[k], SPRITE_DENSITY, BODY_FRAME, this.art[k]); t.needsUpdate = true; });
   }
   tick(t: number): void {
     const up = Math.floor(t * 1.8) % 2, blink = t % 3.7 < 0.13;

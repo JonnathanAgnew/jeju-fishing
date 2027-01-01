@@ -6,7 +6,8 @@
 import type Phaser from 'phaser';
 import { SEASON_LOOKS } from '../../config/festivalData';
 import { hash, Px, texture } from '../hallabong/px';
-import { DRUM, FIRE, FLAG, LANTERN, mix, paintDrum, paintFire, paintFlag, paintGlow, paintLantern, paintPerson, paintSheet, PERSON } from './festivalArt';
+import { addHiResTexture } from '../hires';
+import { DRUM, FIRE, FLAG, LANTERN, mix, paintDrum, paintFire, paintFlag, paintGlow, paintLantern, paintFestivalGoer, paintSeller, paintSheet, CROWD_KINDS, SELLER, STALL } from './festivalArt';
 import { PLACES, type FestivalPlace, type PlaceSpec } from './place';
 import type { FestivalDress } from './state';
 
@@ -22,6 +23,15 @@ const CHEER = { sec: 1.6, hop: 5, rate: 9 };
 const FPS = 12;
 const PETALS = 12;
 const BEAT = 0.42;
+
+/** People have twice the pixels of the scenery. */
+const picture = (scene: Phaser.Scene, key: string, paint: () => HTMLCanvasElement): string => { if (!scene.textures.exists(key)) addHiResTexture(scene, key, paint()); return key; };
+
+/** Whoever stands farthest from their own double, so that nobody sees the same person twice in one group. */
+export function farthestKind(placed: readonly { x: number; kind: number }[], x: number, kinds: number): number {
+  const room = Array.from({ length: kinds }, (_, k) => Math.min(Infinity, ...placed.filter((p) => p.kind === k).map((p) => Math.abs(p.x - x))));
+  return room.reduce((best, r, k) => (r > room[best] ? k : best), 0);
+}
 
 export class FestivalDecor {
   private readonly calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -47,13 +57,18 @@ export class FestivalDecor {
     const sheet = texture(scene, key(`${place}-${dress.id}-${season}`), () => paintSheet(surf, season, spec, (p) => this.paintWires(p), spec.floor, spec.air));
     scene.add.image(0, 0, sheet).setOrigin(0).setDepth(layer(1));
 
+    spec.stalls.forEach(([x, y], i) => {
+      const seller = picture(scene, key(`seller-${place}-${dress.id}-${i % 2}`), () => paintSeller(surf, i % 2, spec.air));
+      scene.add.image(x - STALL.w / 2 + SELLER.x, y - STALL.h + SELLER.y, seller).setOrigin(0).setDepth(layer(1));
+    });
+
     const [hx, hy] = spec.heart;
     if (surf) {
       this.heartGlow = scene.add.image(hx, hy - 12, texture(scene, key('fire-glow'), () => paintGlow(0xff9a3a, 40))).setDepth(layer(2));
       this.heartFrames = [0, 1, 2, 3].map((f) => texture(scene, key(`fire-${f}`), () => paintFire(f)));
       this.heart = scene.add.image(hx, hy, this.heartFrames[0]).setOrigin(0.5, 1).setDepth(layer(2));
     } else {
-      this.heartFrames = ([0, 1] as const).map((f) => texture(scene, key(`drum-${f}`), () => paintDrum(f)));
+      this.heartFrames = ([0, 1] as const).map((f) => picture(scene, key(`drum-${f}`), () => paintDrum(f)));
       this.heart = scene.add.image(hx, hy, this.heartFrames[0]).setOrigin(0.5, 1).setDepth(layer(2));
     }
     // Whole-pixel corners for the odd-sized frames.
@@ -116,13 +131,15 @@ export class FestivalDecor {
   /** A back row and a front row, in loose groups. */
   private addCrowd(scene: Phaser.Scene, place: FestivalPlace, surf: boolean, layer: (i: number) => number): void {
     const { crowd, air } = this.spec, light = SEASON_LOOKS[this.dress.season].colors[0];
-    let next = 0;
+    const placed: { x: number; kind: number }[] = [];
     for (const front of [false, true]) for (const c of crowd) for (const [a, b] of c.spans) {
       const feet = front ? c.feet : c.back, gap = front ? 17 : 13;
       if (feet === undefined) continue;
       for (let x = a + (front ? 6 : 1), k = 0; x < b; x += gap + hash(x, front ? 2 : 5) * (front ? 10 : 6), k++) {
-        const kind = (next++ * 3 + (front ? 1 : 0)) % PERSON.kinds, sink = front ? air : { color: air.color, k: Math.min(0.8, air.k + 0.24) };
-        const [down, up] = [false, true].map((hands) => texture(scene, `festival-person-${place}-${surf}-${this.dress.season}-${kind}-${hands}-${front}`, () => paintPerson(surf, kind, hands, light, sink)));
+        const kind = farthestKind(placed, x, CROWD_KINDS);
+        placed.push({ x, kind });
+        const sink = front ? air : { color: air.color, k: Math.min(0.8, air.k + 0.24) };
+        const [down, up] = [false, true].map((hands) => picture(scene, `festival-person-${place}-${surf}-${this.dress.season}-${kind}-${hands}-${front}`, () => paintFestivalGoer(surf, kind, hands, light, sink)));
         const y = feet - (hash(k, x) > 0.6 ? 1 : 0);
         const img = scene.add.image(Math.round(x), y, down).setOrigin(0.5, 1).setDepth(layer(front ? 2 : 0)).setFlipX(hash(x, 31) > 0.5);
         img.setX(img.x + 0.5);

@@ -51,7 +51,7 @@ export class DerbyOverlay {
   private card: HTMLElement | null = null;
   private podium: Podium | null = null;
 
-  constructor(private scene: Phaser.Scene, private hooks: DerbyUiHooks, still: boolean) {
+  constructor(scene: Phaser.Scene, private hooks: DerbyUiHooks, still: boolean) {
     this.layer = mountSceneUi(scene, 'nautical', 'derby-ui');
     this.selector = new GlassSelector(still);
     this.arrow = h('span', { class: 'cd-arrow' });
@@ -191,7 +191,7 @@ export class DerbyOverlay {
     const main = (label: string, press: () => void) => glassButton(label, press, { variant: 'primary', class: 'cd-main' });
     const foot = o.purse ? sheetFoot(null, main(o.cash ? `Collect ${money(o.cash)}` : COPY.toHarbor, this.hooks.onMain))
       : sheetFoot(glassButton(COPY.toHarbor, this.hooks.onMain), main('Play again', this.hooks.onAgain));
-    this.podium = new Podium(this.scene, o.standings, o.still);
+    this.podium = new Podium(o.standings, o.still);
     const place = o.standings.find((s) => s.you)!.place;
     this.setCard(h('section', { class: `glass cd-card cd-final p-${place}`, role: 'dialog', 'aria-label': 'Derby results' },
       h('div', { class: 'cd-podium' }, this.podium.canvas),

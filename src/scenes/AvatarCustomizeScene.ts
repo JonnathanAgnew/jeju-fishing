@@ -13,7 +13,7 @@ import { SaveSystem } from '../state/SaveSystem';
 import { fisherReady } from '../systems/Cutscene';
 import { audio } from '../systems/AudioManager';
 import { bayer, css, ditherGradient, rgb } from '../ui/art';
-import { avatarId, ensureAvatar, makeAvatar, playAvatar } from '../ui/avatarArt';
+import { avatarId, avatarStill, makeAvatar, playAvatar } from '../ui/avatarArt';
 import { harborBackdrop, windowFrame } from '../ui/gearPreview';
 import { frostBehind, light, Shimmer, uiFont, vignette, warmCard } from '../ui/screens/shine';
 import { asHud } from '../ui/hud';
@@ -34,7 +34,8 @@ const TABS: { id: Tab; label: string }[] = [{ id: 'body', label: 'Body' }, { id:
 const STAGE = { x: 12, y: 30, w: 152, h: 206 };
 const PANEL = { x: 172, y: 30, w: 296, h: 206 };
 const CX = PANEL.x + 8; // content left edge
-const PREVIEW_SCALE = 5;
+/** Whole screen pixels per art pixel, so every one of them is the same size. */
+const PREVIEW_SCALE = 4;
 // The footer: the way out at the bottom left, the main button at the bottom right, Randomize next to the way out.
 const FOOT = { y: 244, h: 18, back: { x: STAGE.x, w: 84 }, random: { x: STAGE.x + 90, w: 66 }, main: { x: PANEL.x + PANEL.w - 104, w: 104 } };
 // A tab's number sits on a little key of its own, this far from the word.
@@ -352,10 +353,9 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     this.content.add(c);
   }
 
-  /** Full-body thumbnail of a look (first idle frame, no animation). */
+  /** Full-body thumbnail of a look. */
   private figure(c: Phaser.GameObjects.Container, x: number, y: number, look: AvatarSettings, scale: number): void {
-    const keys = ensureAvatar(this, look);
-    c.add(this.add.image(x, y, keys.texture, 0).setOrigin(0.5, 1).setScale(scale));
+    c.add(this.add.image(x, y, avatarStill(this, look)).setOrigin(0.5, 1).setScale(scale));
   }
 
   private buildBody(): void {
@@ -386,9 +386,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     for (let i = 0; i < 10; i++) {
       const x = CX + (i % 5) * 56, y = top + 13 + Math.floor(i / 5) * 56;
       this.card(x, y, 52, 52, a.hair === i, () => this.set({ hair: i }), (c) => {
-        const keys = ensureAvatar(this, { ...a, hair: i });
-        // Head crop: frame columns 4-19, rows 0-15, shown at 3x.
-        const img = this.add.image(2 - 4 * 3, 2, keys.texture, 0).setOrigin(0).setScale(3).setCrop(4, 0, 16, 16);
+        const img = this.add.image(26, 2, avatarStill(this, { ...a, hair: i }, true)).setOrigin(0.5, 0).setScale(3);
         c.add(img);
       });
     }

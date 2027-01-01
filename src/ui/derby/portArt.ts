@@ -3,13 +3,12 @@
 // and a basalt pier in the foreground. Backdrop and pier are painted once; the water's surface, flags,
 // lanterns, windsock and the festival crowd are live, and every one of them answers to the wind.
 import Phaser from 'phaser';
-import { HAIRSTYLES } from '../../config/avatarData';
 import { catLookOf } from '../../systems/CatCare';
-import { state, type AvatarSettings } from '../../state/GameState';
+import { state } from '../../state/GameState';
 import type { Zone } from '../../config/derbyData';
 import type { Wind } from '../../systems/DerbyCast';
 import { bayer, ditherGradient } from '../art';
-import { makeAvatar } from '../avatarArt';
+import { addGuest } from '../people/guests';
 import { Px, clamp01, hash } from '../hallabong/px';
 import { drawCatPose } from '../shop/harborArt';
 import { DECK, H, HORIZON, W, project, screenDir, unproject } from './view';
@@ -237,14 +236,8 @@ const FLAGS = [
 ];
 const BUNTING = [0xe2503c, 0xffd23e, 0x2f8fb0, 0xf8f2e2, 0x3f9c70];
 
-/** An avatar's look, from the tables in config/avatarData.ts. */
-export const look = (body: 'male' | 'female', hair: number, hairColor: number, skin: number, outfit: number, top: number, bottom: number): AvatarSettings =>
-  ({ body, hair: hair % HAIRSTYLES[body].length, hairColor, skin, outfit, top, bottom });
-/** Festival regulars. */
-const LOCALS: AvatarSettings[] = [
-  look('female', 8, 5, 4, 0, 1, 3), look('male', 1, 0, 2, 2, 5, 2), look('female', 3, 0, 1, 0, 6, 5), look('male', 2, 3, 6, 1, 2, 1),
-  look('male', 6, 4, 1, 0, 3, 2), look('male', 0, 5, 4, 1, 4, 4),
-];
+/** Who came to watch: these of the everyday guests, two of them as judges. */
+const LOCALS = [13, 2, 11, 16, 6, 7];
 
 interface Dash { x: number; z: number; life: number; max: number; len: number; light: boolean; }
 interface Fan { s: Phaser.GameObjects.Sprite; y: number; ph: number; }
@@ -280,11 +273,11 @@ export class Port {
     if (!festive) return;
     FANS.forEach(([x, z], i) => {
       const at = project(x, z, DECK);
-      const s = makeAvatar(scene, at.x, at.y, { settings: LOCALS[i] }).setDepth(10).setTint(0xbccbdc); // a step back from the rivals in front of them
+      const s = addGuest(scene, at.x, at.y, LOCALS[i]).setDepth(10).setTint(0xbccbdc); // a step back from the rivals in front of them
       s.anims.setProgress(hash(i, 4));
       this.fans.push({ s, y: Math.round(at.y), ph: hash(i, 2) * 6 });
     });
-    [[24, 4], [6, 5]].forEach(([x, i]) => { const s = makeAvatar(scene, x, 211, { settings: LOCALS[i], anim: 'sit' }).setDepth(12); this.judges.push({ s, y: 211, ph: i }); });
+    [[24, 4], [6, 5]].forEach(([x, i]) => { const s = addGuest(scene, x, 211, LOCALS[i], { anim: 'sit' }).setDepth(12); this.judges.push({ s, y: 211, ph: i }); });
   }
 
   cheer(size: number): void { this.joy = Math.max(this.joy, size); }

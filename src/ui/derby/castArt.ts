@@ -3,6 +3,7 @@
 import type Phaser from 'phaser';
 import type { RingDef } from '../../config/derbyData';
 import { bayer } from '../art';
+import { ink, tone } from '../fish/raster';
 import { project, unproject } from './view';
 
 type G = Phaser.GameObjects.Graphics;
@@ -99,11 +100,18 @@ export function drawRod(g: G, hx: number, hy: number, angle: number, bend: numbe
   return { x: pts[pts.length - 1].x, y: pts[pts.length - 1].y };
 }
 
-export function drawArm(g: G, sx: number, sy: number, hx: number, hy: number, skin: number): void {
-  const n = Math.max(1, Math.ceil(Math.max(Math.abs(hx - sx), Math.abs(hy - sy))));
-  for (const [w, c] of [[3, INK], [1, skin]] as const) for (let i = 0; i <= n; i++) g.fillStyle(c).fillRect(Math.round(sx + ((hx - sx) * i) / n) - (w > 1 ? 1 : 0), Math.round(sy + ((hy - sy) * i) / n) - (w > 1 ? 1 : 0), w, w === 1 ? 2 : 4);
-  g.fillStyle(INK).fillRect(Math.round(hx) - 2, Math.round(hy) - 2, 5, 5); g.fillStyle(skin).fillRect(Math.round(hx) - 1, Math.round(hy) - 1, 3, 3);
+/** The casting arm from the shoulder to the grip, over a figure painted without one. */
+export function drawArm(g: G, sx: number, sy: number, hx: number, hy: number, { skin, sleeve, reach }: Arm): void {
+  const n = Math.max(1, Math.ceil(Math.hypot(hx - sx, hy - sy) * 2)), half = (v: number) => Math.round(v * 2) / 2;
+  const at = (i: number) => ({ x: half(sx + ((hx - sx) * i) / n), y: half(sy + ((hy - sy) * i) / n), r: 1.5 - (i / n) * 0.5, c: i / n < reach ? sleeve : skin });
+  for (let i = 0; i <= n; i++) { const { x, y, r, c } = at(i); g.fillStyle(ink(c)).fillRect(x - r - 0.5, y - r, r * 2 + 1, r * 2).fillRect(x - r, y - r - 0.5, r * 2, r * 2 + 1); }
+  for (let i = 0; i <= n; i++) { const { x, y, r, c } = at(i); g.fillStyle(tone(c, -1)).fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i <= n; i++) { const { x, y, r, c } = at(i); g.fillStyle(c).fillRect(x - r, y - r, r * 2 - 0.5, r * 2 - 0.5).fillStyle(tone(c, 1)).fillRect(x - r, y - r, 1, 0.5); }
+  const x = half(hx), y = half(hy);
+  g.fillStyle(ink(skin)).fillRect(x - 2, y - 1.5, 4, 3).fillRect(x - 1.5, y - 2, 3, 4).fillStyle(skin).fillRect(x - 1.5, y - 1.5, 3, 3).fillStyle(tone(skin, 1)).fillRect(x - 1, y - 1.5, 1.5, 0.5).fillStyle(tone(skin, -1)).fillRect(x - 1, y + 0.5, 2, 0.5).fillRect(x + 1, y - 0.5, 0.5, 1.5);
 }
+/** What an arm wears: the sleeve ends at `reach` of its length. */
+export interface Arm { skin: number; sleeve: number; reach: number }
 
 /** Fishing line: hangs from the tip in an arc, bellied sideways by the wind. */
 export function drawLine(g: G, a: Pt, b: Pt, arch: number, belly: number, alpha = 0.9): void {

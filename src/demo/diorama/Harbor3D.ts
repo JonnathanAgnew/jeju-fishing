@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { grassTex, hallasan, seongsan } from '../shared/backdrops';
 import { boat, cat, type CatFrame, citrusTree, heart, makeCanvas, person, pineTree, PLAYER, rng, stoneGrandfather, fromRows } from '../shared/sprites';
+import { SPRITE_DENSITY } from '../../ui/hires';
 import type { DemoCtx, DemoEvent } from '../shared/stage';
 import type { SceneId } from '../shared/sims';
 import { Billboard, Bits, boatHull, box, columns, darkWood, deck, Diorama, Embers, flat, ground, halo, hexGrid, Lantern, makeWater, piling, shack, skyDome, Smoke, tex, U, waterTime, wire, wood } from './kit';
@@ -109,7 +110,7 @@ export class Harbor3D extends Diorama {
 
     // ---- boat, player, cats
     s.add(this.boatG); this.refit();
-    this.player = stand(person(PLAYER, 'idle0'), 1.5, 0.5, DECK_Y, 1.05, 0.42).add2('idle0', person(PLAYER, 'idle0')).add2('idle1', person(PLAYER, 'idle1')).add2('blink', person(PLAYER, 'blink'));
+    this.player = stand(person(PLAYER, 'idle0'), 1.5, 0.5, DECK_Y, 1.05 / SPRITE_DENSITY, 0.42).add2('idle0', person(PLAYER, 'idle0')).add2('idle1', person(PLAYER, 'idle1')).add2('blink', person(PLAYER, 'blink'));
     for (const kind of ['tom', 'queen'] as const) {
       const x = kind === 'tom' ? -0.5 : 5.1, z = kind === 'tom' ? 1.0 : 3.0, y = kind === 'tom' ? DECK_Y : DECK_Y - 0.3;
       const bb = stand(cat(kind, 'sit'), x, z, y, 1.2, 0.45);

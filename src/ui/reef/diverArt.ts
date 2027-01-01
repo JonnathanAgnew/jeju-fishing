@@ -1,11 +1,14 @@
 // The diver: the player in a black haenyeo wetsuit, round mask, lead belt and yellow fins, bitchang
 // (pry iron) in hand. Drawn as a jointed figure into a small canvas each frame, so the body turns,
-// rolls, kicks and levers at any angle while every pixel stays on the grid.
+// rolls, kicks and levers at any angle while every pixel stays on the grid. Measures are world units; the canvas has
+// SPRITE_DENSITY pixels to each.
 import Phaser from 'phaser';
 import { HAIR_COLORS, SKIN_TONES } from '../../config/avatarData';
 import type { AvatarSettings } from '../../state/GameState';
 import { ramp, type Ramp } from '../avatar/color';
+import { mix } from '../fish/raster';
 import { hash } from '../hallabong/px';
+import { addHiResTexture, SPRITE_DENSITY as D } from '../hires';
 
 export interface DiverPose {
   mode: 'swim' | 'pry' | 'float' | 'limp';
@@ -22,7 +25,9 @@ export interface DiverPose {
   flash: boolean; // stung
 }
 
-const SIZE = 104, MID = SIZE / 2;
+const SIZE = 104, MID = SIZE / 2, PX = SIZE * D;
+/** Six steps of light from a ramp of four. Above the top one it catches the sun. */
+const shade = (c: Ramp, l: number): number => (l > 0.84 ? c[3] : l > 0.6 ? mix(c[2], c[3], 0.5) : l > 0.15 ? c[2] : l > -0.25 ? mix(c[1], c[2], 0.5) : l > -0.66 ? c[1] : mix(c[0], c[1], 0.5));
 const INK = 0x0b1626;
 const SUIT: Ramp = [0x141b2d, 0x202b42, 0x34476a, 0x7fb0c4];
 const FIN: Ramp = [0x8a4a12, 0xd98a1e, 0xffc93c, 0xfff0a0];
@@ -39,7 +44,7 @@ const STYLES: Record<AvatarSettings['body'], Hair[]> = {
 export class Diver {
   readonly img: Phaser.GameObjects.Image;
   private tex: Phaser.Textures.CanvasTexture;
-  private id = new ImageData(SIZE, SIZE);
+  private id = new ImageData(PX, PX);
   private buf = new Uint32Array(this.id.data.buffer);
   private skin: Ramp;
   private hair: Ramp;
@@ -50,29 +55,30 @@ export class Diver {
     this.hair = ramp(HAIR_COLORS[a.hairColor]?.color ?? HAIR_COLORS[0].color);
     this.style = STYLES[a.body]?.[a.hair] ?? 'short';
     if (this.style === 'wrap') this.hair = [0x8e98a4, 0xc4ccd0, 0xf2f2ea, 0xffffff];
-    if (scene.textures.exists('reef-diver')) scene.textures.remove('reef-diver');
-    this.tex = scene.textures.createCanvas('reef-diver', SIZE, SIZE)!;
+    const c = document.createElement('canvas'); c.width = c.height = PX;
+    this.tex = addHiResTexture(scene, 'reef-diver', c);
     this.img = scene.add.image(0, 0, 'reef-diver').setDepth(depth);
   }
 
+  /** One texture pixel, at a place in world units. */
   private put(x: number, y: number, c: number): void {
-    x = Math.round(x); y = Math.round(y);
-    if (x < 1 || y < 1 || x >= SIZE - 1 || y >= SIZE - 1) return;
-    this.buf[y * SIZE + x] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16);
+    x = Math.round(x * D); y = Math.round(y * D);
+    if (x < 1 || y < 1 || x >= PX - 1 || y >= PX - 1) return;
+    this.buf[y * PX + x] = 0xff000000 | ((c & 255) << 16) | (c & 0xff00) | (c >> 16);
   }
 
   /** A tapered limb, lit from above, with a dark seam so it reads against the body behind it. */
   private limb(x0: number, y0: number, x1: number, y1: number, r0: number, r1: number, c: Ramp, seam = true): void {
     const dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy || 1, m = Math.max(r0, r1) + 1.2;
-    for (let y = Math.floor(Math.min(y0, y1) - m); y <= Math.max(y0, y1) + m; y++) for (let x = Math.floor(Math.min(x0, x1) - m); x <= Math.max(x0, x1) + m; x++) {
+    for (let y = Math.floor(Math.min(y0, y1) - m); y <= Math.max(y0, y1) + m; y += 1 / D) for (let x = Math.floor(Math.min(x0, x1) - m); x <= Math.max(x0, x1) + m; x += 1 / D) {
       const k = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / L2)), ox = x - x0 - dx * k, oy = y - y0 - dy * k, d = Math.hypot(ox, oy), r = r0 + (r1 - r0) * k;
-      if (d > r + (seam ? 0.95 : 0)) continue;
+      if (d > r + (seam ? 0.55 : 0)) continue;
       if (d > r) { this.put(x, y, c[0]); continue; }
       const l = (-oy - ox * 0.35) / Math.max(1, r);
-      this.put(x, y, l > 0.62 ? c[3] : l > -0.1 ? c[2] : c[1]);
+      this.put(x, y, shade(c, l));
     }
   }
-  private line(x0: number, y0: number, x1: number, y1: number, c: number, c2 = c): void { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) || 1; for (let i = 0; i <= n; i++) this.put(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, i % 3 ? c : c2); }
+  private line(x0: number, y0: number, x1: number, y1: number, c: number, c2 = c): void { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * D) || 1; for (let i = 0; i <= n; i++) this.put(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, i % 3 ? c : c2); }
 
   draw(p: DiverPose): void {
     this.buf.fill(0);
@@ -120,6 +126,9 @@ export class Diver {
     this.limb(hip[0], hip[1], chest[0], chest[1], 3.8, 4.6, SUIT);
     // Lead belt: a strap with weights, just above the hips.
     for (const v of [-3.4, -1.2, 1, 3.2]) { const b = at(-3.2, v + flex * 0.8); this.limb(b[0], b[1], b[0], b[1], 1, 1, LEAD, false); }
+    // A bright stripe down the suit's side and the seam round its ribs.
+    for (let k = 0; k <= 22; k++) { const b = at(-1 + k * 0.45, -2.2 + Math.sin(k * 0.22) * 0.5); this.put(b[0], b[1], 0xffc93c); }
+    for (let v = -3.6; v <= 4.2; v += 0.4) { const b = at(1.4 + Math.cos(v * 0.4) * 0.8, v); this.put(b[0], b[1], SUIT[0]); }
     leg(false);
     this.limb(neck[0], neck[1], chest[0], chest[1], 2.4, 3.4, SUIT, false);
     this.head(at(13.4, -1.6), p, roll);
@@ -127,7 +136,7 @@ export class Diver {
 
     // One crisp outline round the whole figure.
     const src = this.buf.slice(), ink = 0xff000000 | ((INK & 255) << 16) | (INK & 0xff00) | (INK >> 16);
-    for (let y = 1; y < SIZE - 1; y++) for (let x = 1; x < SIZE - 1; x++) { const i = y * SIZE + x; if (!src[i] && (src[i - 1] || src[i + 1] || src[i - SIZE] || src[i + SIZE])) this.buf[i] = ink; }
+    for (let y = 1; y < PX - 1; y++) for (let x = 1; x < PX - 1; x++) { const i = y * PX + x; if (!src[i] && (src[i - 1] || src[i + 1] || src[i - PX] || src[i + PX])) this.buf[i] = ink; }
     if (p.flash) for (let i = 0; i < this.buf.length; i++) if (this.buf[i] && this.buf[i] !== ink) this.buf[i] = 0xffffe8ff;
     this.tex.context.putImageData(this.id, 0, 0);
     this.tex.refresh();
@@ -144,10 +153,10 @@ export class Diver {
   /** The small net on the hip; what it holds shows through the mesh. */
   private net(o: [number, number], p: DiverPose, hx: number, hy: number): void {
     const r = 3.4 + Math.min(9, p.haul) * 0.5, lag = Math.sin(p.t * 2.2) * 0.8, cx = o[0] - hx * r * 0.9 * p.effort + lag * 0.4, cy = o[1] + r * 0.75 - hy * 2 * p.effort;
-    for (let y = -r - 1; y <= r + 1; y++) for (let x = -r - 1; x <= r + 1; x++) {
+    for (let y = -r - 1; y <= r + 1; y += 1 / D) for (let x = -r - 1; x <= r + 1; x += 1 / D) {
       const d = Math.hypot(x, y * 0.9);
       if (d > r) continue;
-      if (d > r - 1) this.put(cx + x, cy + y, 0xc8f0c4); else if ((Math.round(x + y) & 1) === 0) this.put(cx + x, cy + y, 0x2f8a78); else if (p.haul && y > r - 1.4 * Math.min(6, p.haul)) this.put(cx + x, cy + y, hash(Math.round(x / 2), Math.round(y / 2)) > 0.5 ? 0xd98a68 : 0x7a50b0);
+      if (d > r - 0.6) this.put(cx + x, cy + y, 0xc8f0c4); else if (Math.round((x + y) * D) % 4 === 0 || Math.round((x - y) * D) % 4 === 0) this.put(cx + x, cy + y, 0x2f8a78); else if (p.haul && y > r - 1.4 * Math.min(6, p.haul)) this.put(cx + x, cy + y, hash(Math.round(x / 2), Math.round(y / 2)) > 0.5 ? 0xd98a68 : 0x7a50b0);
     }
     this.line(o[0], o[1], cx, cy - r, 0xc8f0c4);
   }
@@ -165,29 +174,41 @@ export class Diver {
     if (this.style === 'cloud') for (let i = 0; i < 9; i++) { const a = 1.35 + i * 0.33, b = local(Math.cos(a) * 5.6, Math.sin(a) * 5.6); this.limb(b[0], b[1], b[0], b[1], 2.6, 2.6, h, false); }
     if (this.style === 'wrap') { const b = local(-5.6, 2); this.limb(b[0], b[1], b[0] + dragX * 4, b[1] + dragY * 4 + sway(1), 1.6, 0.8, h); }
     const R = 6.1;
-    for (let y = -8; y <= 8; y++) for (let x = -8; x <= 8; x++) {
+    for (let y = -8; y <= 8; y += 1 / D) for (let x = -8; x <= 8; x += 1 / D) {
       const u = x * fx + y * fy, v = x * cx + y * cy, d = Math.hypot(u, v * 1.02), l = (-y - x * 0.35) / R;
-      if (d > R + 0.7) continue;
+      if (d > R + 0.45) continue;
       const line = this.style === 'none' ? 99 : this.style === 'crop' ? 2.6 : 1.7;
       const hair = this.style === 'hawk' ? v > 3.4 || (v > 1 && u < -4.6) : v > line + Math.max(0, u - 2) * 0.5 || (u < -1.6 && v > -2.6);
       if (d > R) { if (hair && this.style !== 'crop') this.put(o[0] + x, o[1] + y, h[0]); continue; }
-      const c = hair ? h : this.skin;
-      this.put(o[0] + x, o[1] + y, l > 0.55 ? c[3] : l > -0.35 ? c[2] : c[1]);
+      // Locks run back from the hairline.
+      const lock = hair ? (hash(Math.round(Math.atan2(v, u) * 7), 3) - 0.5) * 0.9 : 0;
+      this.put(o[0] + x, o[1] + y, shade(hair ? h : this.skin, l + lock));
     }
     if (this.style === 'hawk') for (let i = 0; i < 6; i++) { const a = 1 + i * 0.36, b = local(Math.cos(a) * 6.6, Math.sin(a) * 6.6); this.limb(b[0], b[1], b[0], b[1], 1.7, 1.7, h, false); }
-    if (this.style === 'beanie' || this.style === 'wrap') for (let u = -5; u <= 4; u += 0.7) { const b = local(u, 2 + Math.max(0, u - 1) * 0.3); this.put(b[0], b[1], h[1]); }
+    if (this.style === 'beanie' || this.style === 'wrap') for (let u = -5; u <= 4; u += 0.4) { const b = local(u, 2 + Math.max(0, u - 1) * 0.3); this.put(b[0], b[1], h[1]); }
     // The mask: one big round glass, as Jeju's divers wear it. Above water it is pushed up on the forehead.
     const up = p.mode === 'float', mu = up ? 2.6 : 3.4, mv = up ? 4.9 : 0.2, ru = up ? 3 : 3.5, rv = up ? 2.5 : 4;
-    if (!up) for (let u = -6; u <= 1; u += 0.6) { const s = local(u, 0.8 + (u + 6) * 0.02); this.put(s[0], s[1], INK); }
-    for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) {
+    if (!up) for (let u = -6; u <= 1; u += 0.4) for (const e of [0.4, 0.8, 1.2]) { const s = local(u, e + (u + 6) * 0.02); this.put(s[0], s[1], e > 1 ? 0x3a4a62 : INK); }
+    for (let y = -9; y <= 9; y += 1 / D) for (let x = -9; x <= 9; x += 1 / D) {
       const u = x * fx + y * fy - mu, v = x * cx + y * cy - mv, d = Math.hypot(u / ru, v / rv);
       if (d > 1.18) continue;
       const l = -y - x * 0.4 + mu * 0.2;
-      this.put(o[0] + x, o[1] + y, d > 0.82 ? (l > 2.4 ? 0x5a6a80 : 0x101828) : l > 1.6 ? 0xeafff8 : l > -1.2 ? 0x8fe6ec : 0x4fb4cc);
+      const rim = d > 0.84, glint = Math.abs(u * 0.7 - v + 1.2) < 0.55 || Math.abs(u * 0.7 - v + 2.6) < 0.25;
+      this.put(o[0] + x, o[1] + y, d > 1.06 ? 0x0c1424 : rim ? (l > 2.4 ? 0x8a9cb4 : l > 0 ? 0x44546c : 0x1c283c) : glint ? 0xf4fffc : l > 1.6 ? 0xb8f4f0 : l > -1.2 ? 0x8fe6ec : 0x5cc0d4);
     }
-    const eye = local(up ? 3 : 3.6, up ? 0.6 : -0.3), shut = p.mode === 'limp' || p.t % 3.4 < 0.12;
-    this.put(eye[0], eye[1], 0x0c1424); if (!shut) this.put(eye[0] + cx, eye[1] + cy, 0x0c1424); else { this.put(eye[0] - fx, eye[1] - fy, 0x0c1424); }
-    if (up) { const m = local(4.6, -2.6); this.put(m[0], m[1], this.skin[0]); this.put(m[0] - fx, m[1] - fy, this.skin[0]); this.put(local(5.9, -0.6)[0], local(5.9, -0.6)[1], this.skin[2]); } else { const m = local(3.8, -4.6); this.put(m[0], m[1], this.skin[0]); }
+    // Face: an eye with its white and lid, a brow, a blush and the mouth. Steps are one texture pixel.
+    const s = 1 / D, skin = this.skin, mark = (u: number, v: number, c: number) => { const m = local(u, v); this.put(m[0], m[1], c); };
+    const shut = p.mode === 'limp' || p.t % 3.4 < 0.12, eu = up ? 3 : 3.4, ev = up ? 0.2 : -0.4;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+      const lid = j === 3, u = eu + (i - 1.5) * s, v = ev + (j - 1) * s;
+      if (shut ? j === 1 : lid || (i > 0 && i < 3) || j > 0) mark(u, v, shut || lid ? 0x14101e : i === 0 || i === 3 ? 0xfdf8f2 : i === 1 && j === 2 ? 0xffffff : 0x2c1e1c);
+    }
+    for (let i = 0; i < 4; i++) mark(eu + (i - 1.8) * s, ev + 1.9 + (i === 0 ? -s : 0), mix(h[1], 0x14101e, 0.4));
+    if (up) { mark(5.9, -0.9, skin[3]); mark(5.9, -1.4, skin[1]); }
+    for (const [u, v] of [[1.2, -2.6], [1.7, -2.6], [2.2, -2.6], [1.7, -3.1]]) mark(u, v, mix(skin[2], 0xe8605a, 0.45));
+    const my = up ? -3 : -4.5, mu0 = up ? 3.6 : 3;
+    for (let i = 0; i < 4; i++) mark(mu0 + i * s, my + (up && (i === 0 || i === 3) ? s : 0), mix(skin[0], 0x6a1c28, 0.5));
+    if (up) for (const i of [1, 2]) mark(mu0 + i * s, my - s, mix(skin[2], 0xe05a5a, 0.5));
   }
 
   destroy(): void { this.img.destroy(); if (this.scene.textures.exists('reef-diver')) this.scene.textures.remove('reef-diver'); }

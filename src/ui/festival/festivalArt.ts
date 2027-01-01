@@ -4,6 +4,11 @@ import type { Season } from '../../config/festivalData';
 import { SEASON_LOOKS } from '../../config/festivalData';
 import { bayer, lerpRGB, rgb } from '../art';
 import { hash, Px } from '../hallabong/px';
+import { SPRITE_DENSITY } from '../hires';
+import { DRUMMER, FESTIVAL_GOERS, FESTIVAL_SELLERS } from '../people/cast';
+import { drumPose, paintGoer } from '../people/crowd';
+import { paintPerson, STAND } from '../people/person';
+import { personCanvas, rasterCanvas } from '../people/sprites';
 
 const INK = 0x17122a;
 const WOOD = { lit: 0xc08a54, mid: 0x7e5236, low: 0x4a2e26 };
@@ -122,11 +127,9 @@ const legs = (p: Px, y: number) => { for (const x of [2, STALL.w - 4]) { p.rect(
 
 /** A night market stall: skewers and hotteok on the griddle, or tangerines and fish cakes. */
 export function paintMarketStall(season: Season, kind: number): Px {
-  const p = new Px(STALL.w, STALL.h), [a, b, c] = SEASON_LOOKS[season].colors, seller = kind ? 0x3a8a84 : 0xc84a4a;
+  const p = new Px(STALL.w, STALL.h), [a, b, c] = SEASON_LOOKS[season].colors;
   inside(p, 8, 24, 0xffe2a0, 0xc8683a);
   legs(p, 8);
-  // The seller, headband on.
-  p.rect(19, 15, 8, 9, seller); p.rect(19, 15, 1, 9, mix(seller, 0, 0.35)); p.rect(20, 10, 6, 6, 0xe8b088); p.rect(19, 9, 8, 3, 0x2c2030); p.rect(19, 11, 8, 1, 0xfff4e0); p.set(21, 13, INK); p.set(24, 13, INK);
   // Hanging menu slips.
   for (let k = 0; k < 3; k++) { const x = 6 + k * 4; p.rect(x, 10, 3, 6, 0xfff4dc); p.rect(x + 1, 11, 1, 4, k === 1 ? 0xc84a4a : 0x4a3040); }
   p.rect(0, 24, STALL.w, 3, WOOD.lit); p.rect(0, 24, STALL.w, 1, 0xf0c890); p.rect(0, 26, STALL.w, 1, WOOD.low);
@@ -149,7 +152,6 @@ export function paintSurfStall(season: Season, kind: number): Px {
   const p = new Px(STALL.w, STALL.h), [a, , c] = SEASON_LOOKS[season].colors;
   inside(p, 9, 24, 0xffd890, 0xb05a44);
   legs(p, 9);
-  p.rect(19, 15, 8, 9, 0x2a7a8a); p.rect(19, 15, 1, 9, 0x1a4a5a); p.rect(18, 9, 10, 7, 0x3a2430); p.rect(20, 10, 6, 6, 0xc88860); p.rect(19, 9, 8, 2, 0xf4e2b0); p.rect(17, 11, 12, 1, 0xd8b878); p.set(21, 13, INK); p.set(24, 13, INK);
   p.rect(0, 24, STALL.w, 3, 0xd8b078); p.rect(0, 24, STALL.w, 1, 0xffe8b8); p.rect(0, 26, STALL.w, 1, WOOD.mid);
   // Shave ice in three colors, and coconuts with straws.
   const ice = (x: number) => [0xff6a8a, 0x5ad0f0, 0xffd84a].forEach((f, k) => { const X = x + k * 5; p.rect(X, 21, 4, 3, 0xf4f8ff); p.rect(X, 18, 4, 3, f); p.rect(X + 1, 17, 2, 1, mix(f, 0xffffff, 0.5)); p.set(X, 18, mix(f, 0xffffff, 0.5)); });
@@ -184,14 +186,11 @@ export function paintBoards(season: Season): Px {
 // ---------- the middle of it all ----------
 
 export const DRUM = { w: 30, h: 27 };
+/** People at the back of a scene stand at three quarters of the usual size. */
+const CROWD_DENSITY = 1.5;
 /** The big barrel drum on its stand, with a drummer mid-swing. `up` is the arm in the air. */
-export function paintDrum(up: 0 | 1): Px {
-  const p = new Px(DRUM.w, DRUM.h);
-  // The drummer: white hanbok, red headband, both sticks.
-  p.rect(3, 9, 7, 11, 0xf0e8dc); p.rect(3, 9, 1, 11, 0xb8a8b8); p.rect(5, 9, 2, 11, 0x3a6ac0); p.rect(4, 3, 5, 6, 0xe0a880); p.rect(3, 2, 7, 3, 0x241a2a); p.rect(3, 4, 7, 1, 0xe04a4a); p.set(2, 5, 0xe04a4a); p.set(1, 6, 0xe04a4a); p.set(8, 6, INK);
-  p.rect(4, 20, 2, 6, 0xd8ccc8); p.rect(8, 20, 2, 6, 0xd8ccc8);
-  const arm = (y: number, lift: boolean) => { for (let k = 0; k < 4; k++) p.set(9 + k, y - (lift ? k : 0), 0xf0e8dc); p.rect(13, y - (lift ? 4 : 0), 1, 1, 0xe0a880); for (let k = 0; k < 4; k++) p.set(13 + k, y - (lift ? 5 + k : 0), 0xd8b078); };
-  arm(10, up === 0); arm(13, up === 1);
+export function paintDrum(up: 0 | 1): HTMLCanvasElement {
+  const p = new Px(DRUM.w, DRUM.h), D = SPRITE_DENSITY;
   // Barrel with a tacked skin, on crossed legs.
   for (let k = 0; k < 7; k++) { p.rect(17 + k, 20 + k, 2, 1, WOOD.mid); p.rect(27 - k, 20 + k, 2, 1, WOOD.lit); }
   for (let y = 4; y < 22; y++) for (let x = 16; x < 30; x++) {
@@ -201,7 +200,13 @@ export function paintDrum(up: 0 | 1): Px {
   }
   p.rect(21, 10, 4, 5, 0x3a6ac0); p.rect(21, 12, 4, 3, 0xffe08a);
   p.outline(INK);
-  return p;
+  const c = document.createElement('canvas'), ctx = c.getContext('2d')!;
+  c.width = DRUM.w * D; c.height = DRUM.h * D;
+  const w = c.width / CROWD_DENSITY, h = c.height / CROWD_DENSITY;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(personCanvas(DRUMMER, drumPose(up ? 'right' : 'left'), CROWD_DENSITY, { x: 3, y: 32 - h, w, h }), 0, 0);
+  ctx.drawImage(p.canvas(), 0, 0, c.width, c.height);
+  return c;
 }
 
 export const FIRE = { w: 25, h: 28 };
@@ -222,46 +227,27 @@ export function paintFire(f: number): Px {
 
 // ---------- the crowd ----------
 
-interface Look { skin: number; hair: number; top: number; low: number; style: 'short' | 'bun' | 'long' | 'cap' | 'straw'; small?: boolean; holds?: 'stick' | 'lantern' | 'board' | 'ice'; }
-const L = (skin: number, hair: number, top: number, low: number, style: Look['style'], holds?: Look['holds'], small?: boolean): Look => ({ skin, hair, top, low, style, holds, small });
-const MARKET: Look[] = [
-  L(0xf0c09a, 0x2a1e2c, 0xd85a5a, 0x3a3a6a, 'bun', 'stick'), L(0xd89a70, 0x3a2620, 0x4a9a8a, 0x2e2a48, 'short'), L(0xe8b088, 0x241c28, 0xf0d8a8, 0x7a3a5a, 'long', 'lantern'),
-  L(0xb87850, 0x1e1822, 0xe89a3a, 0x3a4a6a, 'cap'), L(0xf0c09a, 0x6a4430, 0x7a6ac8, 0x4a3458, 'short', undefined, true), L(0xe0a880, 0x8a8494, 0x6a8ab8, 0x2e3450, 'short', 'stick'),
-  L(0xf0c8a4, 0x2a1e2c, 0xf0a0b0, 0x5a3a6a, 'bun', undefined, true), L(0x9a6040, 0x1a141c, 0x5aa060, 0x3a3048, 'short', 'lantern'),
-];
-const SURF: Look[] = [
-  L(0xd89a70, 0xc89a5a, 0x3ab0c8, 0xf0a03a, 'long', 'board'), L(0xe8b088, 0x2a1e2c, 0xff7a6a, 0xf4ecd8, 'straw'), L(0x9a6040, 0x1a141c, 0xf4d85a, 0x3a6ac0, 'short', 'ice'),
-  L(0xf0c09a, 0x6a4430, 0x5ac08a, 0x3a4a7a, 'cap'), L(0xb87850, 0x241c28, 0xf49ac0, 0x4aa8b8, 'bun', undefined, true), L(0xe0a880, 0x8a5a3a, 0xf4f0e4, 0xd85a5a, 'short', 'board'),
-  L(0xf0c8a4, 0x2a1e2c, 0x8a7ae0, 0x3a3a5a, 'long', 'ice'), L(0xc88860, 0x2e2028, 0xff9a4a, 0x2e5a7a, 'straw', undefined, true),
-];
-export const PERSON = { w: 17, h: 26, kinds: MARKET.length };
-
+export const CROWD_KINDS = FESTIVAL_GOERS.market.length;
 /** One of the crowd, feet on the bottom row, hands down or `up`. `air` sinks them into the scene's light. */
-export function paintPerson(surf: boolean, i: number, up: boolean, light: number, air: { color: number; k: number }): Px {
-  const p = new Px(PERSON.w, PERSON.h), o = (surf ? SURF : MARKET)[i], y = o.small ? 9 : 5, body = o.small ? 5 : 8, hip = y + 6 + body, cx = 8;
-  if (o.holds === 'board' && !up) { for (let k = 0; k < 20; k++) { const half = k < 2 || k > 17 ? 1 : 2; p.rect(14 - half, 5 + k, half * 2, 1, k > 7 && k < 11 ? 0xff7a5a : 0xf4ecd8); } }
-  p.rect(cx - 2, hip, 2, 25 - hip, o.low); p.rect(cx + 1, hip, 2, 25 - hip, mix(o.low, 0, 0.25)); p.rect(cx - 3, hip, 6, 2, o.low);
-  p.rect(cx - 3, y + 6, 6, body, o.top); p.rect(cx + 2, y + 6, 1, body, mix(o.top, 0x1a1030, 0.35));
-  const sleeve = (x: number) => (up ? (p.rect(x, y + 2, 1, 5, o.top), p.rect(x, y - 1, 1, 3, o.skin)) : (p.rect(x, y + 7, 1, body - 3, o.top), p.rect(x, y + 4 + body, 1, 2, o.skin)));
-  sleeve(cx - 4); sleeve(cx + 3);
-  p.rect(cx - 3, y, 6, 6, o.skin); p.rect(cx - 3, y - 1, 6, 2, o.hair); p.rect(cx - 3, y, 1, 3, o.hair); p.rect(cx + 2, y, 1, 3, o.hair);
-  p.set(cx - 2, y + 3, INK); p.set(cx + 1, y + 3, INK);
-  if (o.style === 'bun') p.rect(cx - 1, y - 3, 3, 2, o.hair);
-  if (o.style === 'long') { p.rect(cx - 3, y + 2, 1, 6, o.hair); p.rect(cx + 2, y + 2, 1, 6, o.hair); }
-  if (o.style === 'cap') { p.rect(cx - 3, y - 2, 6, 3, o.low); p.rect(cx + 2, y, 3, 1, o.low); }
-  if (o.style === 'straw') { p.rect(cx - 2, y - 3, 4, 3, 0xe8c880); p.rect(cx - 5, y, 10, 1, 0xe8c880); p.rect(cx - 2, y - 1, 4, 1, o.top); }
-  p.outline(INK);
-  for (let k = 0; k < p.data.length; k += 4) {
-    if (!p.data[k + 3]) continue;
-    const c = lerpRGB([p.data[k], p.data[k + 1], p.data[k + 2]], rgb(air.color), air.k); p.data.set(c, k);
+export function paintFestivalGoer(surf: boolean, i: number, up: boolean, light: number, air: { color: number; k: number }): HTMLCanvasElement {
+  const r = paintGoer(FESTIVAL_GOERS[surf ? 'surf' : 'market'][i], up ? 'cheer' : 'rest', CROWD_DENSITY, light), d = r.data, haze = rgb(air.color), lamp = rgb(0xffb878);
+  for (let x = 0; x < r.w; x++) for (let y = 0, lit = 2; y < r.h; y++) {
+    const k = (y * r.w + x) * 4;
+    if (!d[k + 3]) continue;
+    d.set(lerpRGB([d[k], d[k + 1], d[k + 2]], haze, air.k), k);
+    // Lantern light on whatever faces up.
+    if (lit > 0 && lit-- === 1) d.set(lerpRGB([d[k], d[k + 1], d[k + 2]], lamp, 0.42), k);
   }
-  // Lantern light on heads and shoulders.
-  for (const [x, w, Y] of [[cx - 2, 4, o.style === 'straw' || o.style === 'bun' ? y - 3 : o.style === 'cap' ? y - 2 : y - 1], [cx - 3, 1, y + 6], [cx + 2, 1, y + 6]]) p.rect(x, Y, w, 1, 0xffb878, 0.38);
-  const hx = cx + 4, hy = up ? y - 3 : y + 4 + body;
-  if (o.holds === 'stick') { p.rect(hx, hy - 5, 1, 6, 0xd8b078); p.rect(hx - 1, hy - 6, 3, 4, 0xc8603a); p.set(hx - 1, hy - 6, 0xf0a060); }
-  if (o.holds === 'lantern') { p.rect(hx, hy - 1, 1, 1, 0x2a1a22); p.rect(hx - 1, hy, 4, 4, light); p.rect(hx, hy + 1, 2, 2, 0xfffbe6); }
-  if (o.holds === 'ice') { p.rect(hx - 1, hy - 1, 3, 2, 0xf4f8ff); p.rect(hx - 1, hy - 3, 3, 2, light); }
-  return p;
+  return rasterCanvas(r);
+}
+
+/** Where a seller's picture goes on a stall: from under the awning down to the counter. */
+export const SELLER = { x: 15, y: 9, w: 16, h: 15 };
+export function paintSeller(surf: boolean, kind: number, air: { color: number; k: number }): HTMLCanvasElement {
+  // Three world pixels for every four of a grown person's, like the crowd outside.
+  const r = paintPerson(FESTIVAL_SELLERS[surf ? 'surf' : 'market'][kind], STAND, CROWD_DENSITY, { x: 12 - SELLER.w / 1.5, y: -2, w: SELLER.w / 0.75, h: SELLER.h / 0.75 }), d = r.data, haze = rgb(air.color);
+  for (let k = 0; k < d.length; k += 4) if (d[k + 3]) d.set(lerpRGB([d[k], d[k + 1], d[k + 2]], haze, air.k * 0.45), k);
+  return rasterCanvas(r);
 }
 
 /** Everything that never moves, on one see-through sheet. `floor` cuts it off at the scene's counter. */

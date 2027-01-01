@@ -34,6 +34,12 @@ describe('what downloads before the title', () => {
   });
 });
 
+describe('the people painter', () => {
+  it('stays behind the title', () => {
+    expect([...closure('src/main.ts')].filter((f) => f.startsWith('src/ui/people/')), 'ROOT CAUSE: the title waits for the painter and the whole cast. FIX: import() it, like src/ui/lake/anglers.ts.').toEqual([]);
+  });
+});
+
 describe('the scenes that come later', () => {
   it('are each in one part, and none is forgotten', async () => {
     const files = readdirSync('src/scenes').flatMap((f) => /^(\w+)Scene\.ts$/.exec(f)?.[1] ?? []), known = new Set(SCENES);

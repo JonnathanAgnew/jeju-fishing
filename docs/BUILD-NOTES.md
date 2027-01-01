@@ -3,7 +3,7 @@
 How each version was built, moved here from CLAUDE.md. Look up the section for the scene you're changing.
 Where sections disagree, the newest one wins, and the code wins over all of them.
 
-**Current version: `v1.0.1`** (everything below).
+**Current version: `v1.0.3`** (everything below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -48,7 +48,7 @@ Where sections disagree, the newest one wins, and the code wins over all of them
 
 **Pass 2, customization and progression:**
 - **Title:** `v0.2 Alpha` badge. New Game opens the Avatar Customization screen first.
-- **Avatar (`24×32` px):** 3-tone hue-shifted shading with dark navy outlines; idle breathing + blink, walk and sit animations (`src/ui/avatarArt.ts`, `src/ui/avatar/`). `AvatarCustomizeScene`: Male/Female, 10 hairstyles each, 8 hair colors, 8 skin tones, 5 fisher outfits (Beach Tee & Board Shorts, Fisherman's Vest & Cargo Shorts, Striped Sailor Shirt & Overalls, Harbor Rain Slicker & Waders, Jeju Diver Wetsuit) with top/bottom colors. Shown on the boat, in the vignettes and at the grill. Reachable from the Harbor anytime.
+- **Avatar (`24×32` world units):** painted by `src/ui/people/` (Spec 13); idle breathing + blink, walk and sit animations (`src/ui/avatarArt.ts`). `AvatarCustomizeScene`: Male/Female, 10 hairstyles each, 8 hair colors, 8 skin tones, 5 fisher outfits (Beach Tee & Board Shorts, Fisherman's Vest & Cargo Shorts, Striped Sailor Shirt & Overalls, Harbor Rain Slicker & Waders, Jeju Diver Wetsuit) with top/bottom colors. Shown on the boat, in the vignettes and at the grill. Reachable from the Harbor anytime.
 - **Boats:** redrawn with 3-tone shading, outlines, wave bob and animated foam (`src/ui/boatArt.ts`, `src/ui/boat/`): Old Kayak `56×22` (paddle + strapped Yeti-style cooler) up to Island Cruiser `96×36`. `BoatCustomizeScene` (Harbor > Boat look): 10 kayak paints at $100 each; 3 themed decals per upgraded boat ($150) with free decal colors. Everything owned stays owned.
 - **Transition vignettes (`TransitionScene`, ~2.5 s, click/Space to skip):** morning (avatar boards the boat at the dock and heads out) and evening (returns at sunset and opens the Beach Grill).
 - **Fish Journal (`FishJournalScene`, from the Harbor and Pause menu):** 5 species, total caught, best single-plate payout, perfect plates, and milestone medals with cash bonuses (`src/config/journalData.ts`, `src/systems/JournalSystem.ts`).
@@ -467,3 +467,17 @@ jeju-fishing/
   saving until the scene that asked is gone, so the live run can't write over the import.
 - **Spaces.** Plus Jakarta Sans has a 0.175 em space. `uiFont()` in `ui/screens/shine.ts` opens it to 0.25 em for text drawn by Phaser.
 - **Under 44 px on purpose:** grill and truck ingredient chips and the dish chips on tickets, where taller ones would cover the counter or the ticket.
+
+## Spec 13 (built): people in HD-2D
+
+- **One painter for everyone:** `src/ui/people/`. A `Person` (`person.ts`) is a description: body, skin, hair, hat, clothes, things held.
+  `paintPerson(person, pose, density, frame)` builds rounded solids (`solids.ts`), lights them from one side and returns pixels, so a pose
+  or a density is never drawn by hand. `hair.ts`, `clothes.ts`, `face.ts` and `extras.ts` hold the parts; `lying.ts` turns someone on their
+  side with the light kept in place.
+- **Who is who:** `cast.ts`. Your Fisher comes from the saved look through `personOf()`; the save didn't change.
+- **Density:** 2 pixels per world unit on the canvas (1:1 on screen), 4 for figures shown large, 1.5 for a festival crowd. `hires.ts`
+  makes a dense texture measure its world size, and lets `setCrop` take world units.
+- **Cost:** about 5 ms per picture at density 2. Scenes paint a person once and keep the texture; volleyball paints one pose a frame
+  before the match.
+- **3D sets** use the same pictures on their billboards (`render3d/art/sprites.ts`), scaled by `SPRITE_DENSITY`.
+- **The diver** in the reef (`reef/diverArt.ts`) swims sideways with bending limbs and keeps a painter of its own, at the same density.

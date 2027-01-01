@@ -5,6 +5,7 @@ import { coral, kelp } from '../shared/backdrops';
 import { CAUSTIC, NOISE, SHAFTS } from '../shared/glsl';
 import { SEA, type SwimFish } from '../shared/sims';
 import { boat, fish as fishArt, lanternfish, person, PLAYER, ROD_COLORS, speckle } from '../shared/sprites';
+import { SPRITE_DENSITY } from '../../ui/hires';
 import type { DemoCtx, DemoEvent } from '../shared/stage';
 import { Billboard, Bits, box, columns, flat, Diorama, Embers, ground, halo, hexGrid, makeWater, pixTex, skyDome, U, waterTime } from './kit';
 import { boat3D } from './Harbor3D';
@@ -139,7 +140,7 @@ export class Fishing3D extends Diorama {
     const b = boat(this.ctx.gear.boat);
     this.boatG.clear();
     const hull = boat3D(this.ctx.gear.boat);
-    const rider = new Billboard(person(PLAYER, 'sit'), b.seat.x * U, -b.seat.y * U - 0.2, 0.35, 0.42);
+    const rider = new Billboard(person(PLAYER, 'sit'), b.seat.x * U, -b.seat.y * U - 0.2, 0.35, 0.42, 1 / SPRITE_DENSITY);
     this.base.set(b.rodBase.x * U, -b.rodBase.y * U, 0.5); this.tip.set(b.rodTip.x * U, -b.rodTip.y * U, 0.5);
     this.rod = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({ color: ROD_COLORS[this.ctx.gear.rod - 1], roughness: 0.5 })); this.rod.castShadow = true;
     this.boatG.add(hull, rider, this.rod);
