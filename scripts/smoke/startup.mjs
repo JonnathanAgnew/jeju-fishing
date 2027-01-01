@@ -68,17 +68,21 @@ export async function lateScenes(t) {
     await page.evaluate(() => globalThis.__ready);
   });
 
-  // Script and stylesheet are both lost, and at the second try the stylesheet again.
+  // Everything is lost at first, then the stylesheet again, then the script, and at the last try nothing.
   let lose = /\/first-/;
   await visit(t, (r) => (lose?.test(r.request().url()) ? r.abort() : r.continue()), async (page, harbor) => {
+    const preloads = await page.locator('link[rel="modulepreload"]').evaluateAll((l) => l.map((el) => el.href).filter((href) => /\/(first|rest)-/.test(href)));
+    check(!preloads.length, `A scene's script is preloaded: ${preloads}. ROOT CAUSE: a browser can remember a failed preload and refuse the import after it, so "Try again" never works. FIX: modulePreload in vite.config.ts.`);
     const card = page.getByRole('alertdialog');
     await card.waitFor();
-    lose = /\/first-.*\.css/;
     await page.keyboard.press('Escape');
-    // The second card can be there within a frame, so tell them apart by a mark.
-    await card.evaluate((el) => { el.dataset.first = ''; });
-    await card.getByRole('button', { name: 'Try again' }).click();
-    await page.locator('[role="alertdialog"]:not([data-first])').waitFor();
+    for (const next of [/\/first-.*\.css/, /\/first-.*\.js/]) {
+      lose = next;
+      // The next card can be there within a frame, so tell them apart by a mark.
+      await card.evaluate((el) => { el.dataset.old = ''; });
+      await card.getByRole('button', { name: 'Try again' }).click();
+      await page.locator('[role="alertdialog"]:not([data-old])').waitFor();
+    }
     lose = null;
     await card.getByRole('button', { name: 'Try again' }).click();
     await harbor();
