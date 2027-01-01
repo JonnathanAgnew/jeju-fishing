@@ -1,5 +1,5 @@
 // The list behind "Replay cutscenes": every scene this save has unlocked, with a picture from it. The pause menu and the
-// Logbook both open it. A replay runs on top of the paused game and comes back here.
+// Fish Journal both open it. A replay runs on top of the paused game and comes back here.
 import type Phaser from 'phaser';
 import { CUTSCENES } from '../../config/storyData';
 import { catLookOf } from '../../systems/CatCare';
@@ -7,6 +7,7 @@ import { state } from '../../state/GameState';
 import { unlockedScenes } from '../../systems/Cutscene';
 import { storyStill } from '../story/still';
 import { padBadge } from './padHints';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h } from './UiOverlay';
 import './replayList.css';
 
@@ -24,5 +25,5 @@ export function replayList(scene: Phaser.Scene, back: () => void): HTMLElement {
   return h('div', { class: 'glass sheet replay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Replay cutscenes' },
     h('h2', {}, 'Replay cutscenes'),
     h('div', { class: 'replay__list' }, ...rows),
-    glassButton(['Back', padBadge('replays.list/back')], back, { class: 'replay__back', ariaLabel: 'Back' }));
+    sheetFoot(glassButton(['Back', padBadge('replays.list/back')], back, { ariaLabel: 'Back' })));
 }

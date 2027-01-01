@@ -2,21 +2,21 @@
 // table on the right, the closed-up beach shack clear between them. The scene works out every number.
 import type Phaser from 'phaser';
 import { PAD } from '../../config/controlsData';
+import type { ReceiptRow } from '../../systems/Receipt';
 import { prompt } from '../dom/prompts';
 import { glassButton, h, mountSceneUi } from '../dom/UiOverlay';
 import './night.css';
 
-export type ReceiptRow = { kind: 'head'; label: string } | { kind: 'line'; label: string; amount: string; tone?: string };
 export interface NightView {
   title: string; rows: ReceiptRow[]; jar: string;
-  tonight: number; overall: number; delta: { text: string; tone: 'up' | 'down' | 'flat' }; facts: string[]; hungry: string | null;
+  tonight: number; overall: number; delta: { text: string; tone: 'up' | 'down' | 'flat' }; /** Short ones, under tonight's stars. */ counts: string[]; /** Sentences, on lines of their own. */ facts: string[]; unserved: string | null;
   reviews: { stars: number; author: string; text: string }[];
   stickers: { src: string; name: string }[];
   ranks: { name: string; rating: number; you: boolean }[];
 }
 
 export class NightOverlay {
-  private tonight = h('div', {});
+  private facts = h('div', { class: 'nt-facts' });
   private total = h('b', { class: 'nt-total__num' }, '+$0');
 
   private lists: HTMLElement[];
@@ -31,7 +31,7 @@ export class NightOverlay {
       : h('li', { class: `nt-line${r.tone ? ` is-${r.tone}` : ''}` }, h('span', {}, r.label), h('i', { 'aria-hidden': 'true' }), h('b', {}, r.amount)))));
     const reviews = h('div', { class: 'nt-reviews__list', tabindex: '0', 'data-focus': '', 'aria-label': 'Reviews' }, ...v.reviews.map((r) => h('blockquote', {}, h('header', {}, this.stars(r.stars, false), h('cite', {}, r.author)), `“${r.text}”`)));
     this.lists = [list, reviews];
-    this.tonight.append(h('h2', {}, 'Tonight'), this.stars(v.tonight), ...v.facts.map((f) => h('p', {}, f)));
+    this.facts.append(...v.facts.map((f) => h('p', {}, f)));
     layer.append(
       h('section', { class: 'glass nt-card nt-receipt ui-interactive' },
         h('div', { class: 'nt-top' }, h('h1', {}, v.title), scroll()), list,
@@ -40,8 +40,9 @@ export class NightOverlay {
         glassButton('Visit the shop', onShop, { variant: 'primary', class: 'nt-go' })),
       h('div', { class: 'nt-side' },
         h('section', { class: 'glass nt-card nt-score' },
-          this.tonight,
-          h('div', {}, h('h2', {}, 'Overall rating'), this.stars(v.overall), h('p', { class: `nt-delta is-${v.delta.tone}` }, v.delta.text), v.hungry ? h('p', { class: 'nt-delta is-down' }, v.hungry) : null)),
+          h('div', {}, h('h2', {}, 'Tonight'), this.stars(v.tonight), ...v.counts.map((f) => h('p', {}, f))),
+          h('div', {}, h('h2', {}, 'Overall rating'), this.stars(v.overall), h('p', { class: `nt-delta is-${v.delta.tone}` }, v.delta.text), v.unserved ? h('p', { class: 'nt-unserved' }, v.unserved) : null),
+          this.facts),
         h('section', { class: 'glass nt-card nt-reviews ui-interactive' },
           h('div', { class: 'nt-top' }, h('h2', {}, 'What guests are saying'), scroll()),
           reviews,
@@ -63,8 +64,8 @@ export class NightOverlay {
     if (number) el.append(h('b', {}, r.toFixed(1)));
     return el;
   }
-  /** One more line under tonight's stars. */
-  addFact(s: string): void { this.tonight.append(h('p', { class: 'nt-fact' }, s)); }
+  /** One more line under the stars. */
+  addFact(s: string): void { this.facts.append(h('p', { class: 'nt-fact' }, s)); }
   /** Move the list the focus ring is on, or the receipt while it's elsewhere. `by` is stick x seconds. */
   scroll(by: number): void {
     if (!by) return;

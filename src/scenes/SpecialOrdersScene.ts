@@ -3,6 +3,7 @@
 // from fishing when the catch matches a note. Rules and payouts live in src/systems/PierActivities.ts,
 // the orders in src/config/ordersData.ts, the art in src/ui/orders/boardArt.ts.
 import Phaser from 'phaser';
+import { COPY } from '../config/copy';
 import { clientLine } from '../config/ordersData';
 import { CRAVING_MULTIPLIER, fishTexture, speciesById } from '../config/fishData';
 import { attachBackdrop, backdropModule, showArt } from '../render3d/backdrop';
@@ -162,7 +163,7 @@ export class SpecialOrdersScene extends Phaser.Scene {
           : 'Catch these today, then drop them off here on the way back in.';
     this.ui.render({
       money: this.shownMoney, message, cleared: !left,
-      leave: !day ? 'Back to harbor' : state.caught.length ? 'Pack the cooler' : 'To the Beach Grill',
+      leave: !day ? COPY.toHarbor : state.caught.length ? 'Pack the cooler' : 'To the Beach Grill',
       notes: this.orders.map((o) => this.noteView(o)),
     });
   }

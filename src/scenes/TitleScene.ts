@@ -12,7 +12,7 @@ import { openControlsGuide } from '../ui/dom/controlsGuide';
 import { padRows } from '../ui/dom/padRows';
 import { prompt } from '../ui/dom/prompts';
 import { VERSION_BADGE } from '../config/gameConfig';
-import { boatLookOf } from '../ui/boatArt';
+import { boatLookOf } from '../ui/boat/boatLook';
 import { createFloridaLake } from '../ui/lake/lakeArt';
 import { graphicsRow } from '../ui/dom/graphicsRow';
 import { glassButton, glassSwitch, h, mountSceneUi } from '../ui/dom/UiOverlay';

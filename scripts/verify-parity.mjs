@@ -72,6 +72,7 @@ function hands(page, url, mode) {
     },
     /** Load the save the way Continue does, then go straight to a scene. `state` is put on top of the save first. */
     async start(key, { state = {}, data, set = true } = {}) {
+      await run(() => globalThis.__ready);
       await run(([k, over, d]) => {
         const g = globalThis.__game.scene, title = g.getScene('Title');
         if (title.sys.isActive()) title.continueGame();
@@ -223,7 +224,7 @@ const WHY = {
 
 /** Every scene must have a view, so a new one can't be forgotten. */
 function unseen() {
-  const keys = readdirSync('src/scenes').flatMap((f) => [...readFileSync(`src/scenes/${f}`, 'utf8').matchAll(/super\('(\w+)'\)/g)].map((m) => m[1]));
+  const keys = readdirSync('src/scenes').filter((f) => f.endsWith('.ts')).flatMap((f) => [...readFileSync(`src/scenes/${f}`, 'utf8').matchAll(/super\('(\w+)'\)/g)].map((m) => m[1]));
   const seen = new Set(VIEWS.flatMap((v) => v.scenes));
   return keys.filter((k) => k !== 'Boot' && !seen.has(k));
 }

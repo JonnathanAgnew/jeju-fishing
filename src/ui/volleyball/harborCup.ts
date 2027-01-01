@@ -15,7 +15,7 @@ export const COUNTER_AT = { x: 222, y: 176, w: 22, h: 22 };
 /** How tall the 3D set's counter is with its cup: there it stands behind the cats. */
 export const COUNTER_TALL = 31;
 /** Top middle of the banner on the 2D dock, and where its top hangs when low. */
-export const BANNER_AT = { x: 239, y: 106, low: 133, w: 92, h: 26 };
+export const BANNER_AT = { x: 239, y: 111, low: 133, w: 92, h: 26 };
 
 /** The cup on its counter. */
 export function counterCanvas(titles: number, tall = COUNTER_AT.h): HTMLCanvasElement {

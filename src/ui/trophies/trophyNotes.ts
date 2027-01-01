@@ -1,6 +1,7 @@
-// Trophy notes, in the award toasts' queue so nothing ever shows at once. Won trophies are shown by the Night Summary alone;
+// Trophy notes, in the toast lane. Won trophies are shown by the Night Summary alone;
 // the one line about an older save comes up wherever that save picks up.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { TROPHIES } from '../../config/trophyData';
 import { state } from '../../state/GameState';
 import { SaveSystem } from '../../state/SaveSystem';
@@ -20,6 +21,8 @@ export function showTrophies(scene: Phaser.Scene): void {
 /** "7 trophies already earned", once, for a save from before the shelf. */
 export function showTrophyNote(scene: Phaser.Scene): void {
   const n = state.trophyNote;
-  state.trophyNote = 0;
-  if (n) showAwards(scene, [{ id: 'trophy-note', title: `${n} ${n === 1 ? 'trophy' : 'trophies'} already earned`, detail: 'See them in your Logbook', cash: 0, trophy: { group: 'harbor', label: 'Trophy shelf', quiet: true } }]);
+  if (n) showAwards(scene, [{
+    id: 'trophy-note', title: `${n} ${n === 1 ? 'trophy' : 'trophies'} already earned`, detail: `See them in your ${COPY.journal}`, cash: 0,
+    trophy: { group: 'harbor', label: 'Trophy shelf', quiet: true }, shown: () => { state.trophyNote = 0; },
+  }]);
 }

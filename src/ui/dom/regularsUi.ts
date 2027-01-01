@@ -4,10 +4,11 @@ import { bubbleSpan, type Seat } from '../regulars/bubbleSpot';
 import { loadPenFont } from './penFont';
 import type Phaser from 'phaser';
 import { openSheet } from '../actions';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h } from './UiOverlay';
 import './regularsUi.css';
 
-const SAY_MS = 7000, NEWS_MS = 3200;
+const SAY_MS = 7000;
 
 export class RegularBubble {
   private readonly host = h('div', { class: 'regular-bubble', role: 'status' });
@@ -41,29 +42,6 @@ export class RegularBubble {
   }
 }
 
-/** Tells the player that something new hangs on the wall, placed so it never covers the wall itself. */
-export class WallNews {
-  private readonly host: HTMLElement;
-  private timer = 0;
-
-  constructor(layer: HTMLElement, place: 'grill' | 'truck' | 'sushi') {
-    this.host = h('div', { class: `glass glass-pill wall-news at-${place}`, role: 'status', hidden: true });
-    layer.append(this.host);
-  }
-
-  show(...msg: (Node | string)[]): void {
-    window.clearTimeout(this.timer);
-    this.host.replaceChildren(...msg);
-    this.host.hidden = false;
-    this.timer = window.setTimeout(() => this.hide(), NEWS_MS);
-  }
-
-  hide(): void {
-    window.clearTimeout(this.timer);
-    this.host.hidden = true;
-  }
-}
-
 export interface WallCard { kind: 'note' | 'polaroid' | 'keepsake'; name: string; who: string; image: string | null; title: string; text: string }
 
 export class WallReader {
@@ -73,7 +51,7 @@ export class WallReader {
   private readonly nextBtn = glassButton('Next', () => this.next(), { variant: 'primary' });
   private readonly closeBtn = glassButton('Close', () => this.close());
   private readonly dialog = h('div', { class: 'wr-dialog', role: 'dialog', 'aria-modal': 'true' },
-    this.stage, h('div', { class: 'wr-bar' }, this.prevBtn, this.count, this.nextBtn, this.closeBtn));
+    this.stage, sheetFoot(this.closeBtn, this.nextBtn, this.prevBtn, this.count));
   private readonly scrim = h('div', { class: 'wall-reader ui-interactive' }, this.dialog);
   private cards: WallCard[] = [];
   private at = 0;
@@ -130,7 +108,8 @@ export class WallReader {
     this.count.hidden = !card;
     this.prevBtn.hidden = this.cards.length < 2;
     this.prevBtn.disabled = this.at === 0;
-    this.nextBtn.hidden = last;
+    // Out of sight but still in its place, so the others don't move on the last card.
+    this.nextBtn.style.visibility = last ? 'hidden' : '';
     (last ? this.closeBtn : this.nextBtn).focus({ preventScroll: true });
   }
 }

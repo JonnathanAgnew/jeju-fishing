@@ -14,6 +14,7 @@
 // A v14 save paints its boat's hull and flag to match its truck.
 // With a pretend standard gamepad and nothing else it plays a day, a night and the start of the next day, then checks that no card
 // moves at the Harbor or the grill when the prompts change between pad and keys, and opens the Controls guide.
+// It raises the longest toast of each kind at the Harbor, at sea and at all three counters, and checks that none covers anything.
 // On a v17 save it gets the trophies that save proves in one note, reads the shelf, and wins more on a five-star night.
 // Everything runs twice, on software WebGL and with no WebGL at all; both must land in 2D Lite.
 // Any console error, page error or failed request fails the run. Screenshots and report.json go to artifacts/verify/;
@@ -21,6 +22,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
+import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
+import { harborChecks } from './smoke/harbor.mjs';
+import { fadesOver, fisherFooter, footersInPlace } from './smoke/footers.mjs';
+import { endDayAsks, endDayEarly, guideReadable, guideScrolls, pauseBigEnough, titleAsks } from './smoke/controls.mjs';
+import { receiptFits } from './smoke/receipt.mjs';
+import { saveFileWorks } from './smoke/saves.mjs';
+import { noteClearOfRival, toastsJourney } from './smoke/toasts.mjs';
 
 const OUT = 'artifacts/verify';
 const PORT = 4319;
@@ -124,7 +132,8 @@ async function play(browser, url, run, save, label, journey) {
   const errors = [];
   const shots = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  await context.addInitScript(prepare, { save, webgl: run.webgl });
+  const dress = (c) => c.addInitScript(prepare, { save, webgl: run.webgl });
+  await dress(context);
   // Web fonts are the only thing fetched from outside. Blank them so the run doesn't depend on the network.
   await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
   const page = await context.newPage();
@@ -142,6 +151,8 @@ async function play(browser, url, run, save, label, journey) {
       const s = globalThis.__game?.scene.getScene(k);
       return s?.scene.isActive() && !s.cameras.main.fadeEffect.isRunning && s.cameras.main.fadeEffect.alpha === 0;
     }, key);
+    // Journeys start scenes by hand; lateScenes() plays the title without this wait.
+    if (key === 'Title') await page.evaluate(() => globalThis.__ready);
   };
   const shot = async (name) => {
     const file = `${OUT}/${run.prefix}${name}.png`;
@@ -152,7 +163,7 @@ async function play(browser, url, run, save, label, journey) {
 
   let failure = null;
   try {
-    await journey({ page, scene, shot, click, url });
+    await journey({ page, scene, shot, click, url, dress });
     const in3d = await page.evaluate(() => '__stage3d' in globalThis);
     check(!in3d, 'The 3D stage started. Without a graphics card the game must stay in 2D Lite.');
   } catch (e) {
@@ -189,7 +200,7 @@ async function endDayWithFish({ page, click }, species = EVERYDAY_FISH, count = 
     s.caught = [];
     ids.filter((id) => !ordered.includes(id)).slice(0, n).forEach((id) => s.addCatch(id));
   }, [species, count]);
-  await click('End day early');
+  await endDayEarly({ page, click });
 }
 
 /**
@@ -228,6 +239,7 @@ async function weatherAndRival({ page, shot }) {
     await atSurface();
     const pill = await page.locator('.fh-weather').innerText();
     check(pill.includes(name) && /\d+s left/.test(pill), `The weather pill reads "${pill}", expected "${name}" with its time left.`);
+    if (id === 'squall') await noteClearOfRival(page);
     await shot(picture);
   };
   await weather('squall', 'Rain squall', 'weather-squall');
@@ -280,6 +292,9 @@ async function grillJourney({ page, scene, shot, click, url }) {
   await shot('03-fishing');
   await page.keyboard.up('Space');
   await weatherAndRival({ page, shot });
+  await pauseBigEnough(page);
+  await titleAsks({ page, click, shot }, 'ask-title');
+  await endDayAsks({ page, click, shot });
   await endDayWithFish({ page, click }, [...EVERYDAY_FISH, 'spanish-mackerel', 'black-rockfish'], 7); // Day 12 is a festival: seven fish always fill all three seats
 
   await scene('CoolerSelect');
@@ -291,6 +306,8 @@ async function grillJourney({ page, scene, shot, click, url }) {
 
   await scene('Cooking');
   await page.waitForFunction(() => globalThis.__game.scene.getScene('Cooking').seats.every(Boolean));
+  await pauseBigEnough(page);
+  await titleAsks({ page, click, shot });
   // Leave the guests waiting for minutes of game time: nobody may go, and nothing may be lost.
   const waited = await page.evaluate((minutes) => {
     const s = globalThis.__game.scene.getScene('Cooking');
@@ -322,21 +339,6 @@ async function grillJourney({ page, scene, shot, click, url }) {
   const cut = await page.evaluate(() => [...document.querySelectorAll('.cook-ticket:not([hidden]) *')]
     .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   check(!cut.length, `Order ticket text is cut off: ${JSON.stringify(cut)}. ROOT CAUSE: the line is wider than its ticket. FIX: shorten the text in CookingScene.ticketView().`);
-  // This save has no juicer, so its button is added by hand. A bubble can sit by any guest: count its whole band.
-  await page.evaluate(() => document.querySelector('.cook-heat').parentElement.insertAdjacentHTML('beforeend', '<button class="glass glass-pill cook-stand">Squeeze juice <kbd>J</kbd></button>'));
-  for (let i = 0; i < UI_SCALES; i++) {
-    await nextUiScale(page);
-    const covered = await page.evaluate(() => {
-      const tip = document.querySelector('.cook-toast').getBoundingClientRect();
-      return ['.regular-bubble', '.cook-heat', '.cook-tray', '.cook-stand'].filter((q) => {
-        const b = document.querySelector(q).getBoundingClientRect(), across = q === '.regular-bubble' || (tip.left < b.right && tip.right > b.left);
-        return !tip.width || !b.height || (across && tip.top < b.bottom && tip.bottom > b.top);
-      });
-    });
-    const spill = await page.evaluate(() => { const t = document.querySelector('.cook-toast'); return t.scrollWidth > t.clientWidth ? t.textContent : ''; });
-    check(!spill, `The grill's message "${spill}" runs out of its pill at UI Scale step ${i}. ROOT CAUSE: it can't wrap. FIX: keep .cook-toast at white-space: normal in cookingOverlay.css.`);
-    check(!covered.length, `The grill's message line overlaps ${covered.join(' and ')} at UI Scale step ${i}. ROOT CAUSE: they share a spot, so one hides the other. FIX: move .cook-toast in cookingOverlay.css.`);
-  }
   await page.keyboard.press('Enter');
   await page.waitForFunction(() => globalThis.__state.served.length === 1);
   const served = await page.evaluate(() => globalThis.__state.served[0]);
@@ -365,7 +367,7 @@ async function paintTruck({ page, scene, click }) {
   const go = (x, y, steps = 1) => page.mouse.move(at.x + x * at.k, at.y + y * at.k, { steps });
   const drag = async (y, x0 = 44, x1 = 436) => { await go(x0, y); await page.mouse.down(); await go(x1, y, 10); await page.waitForTimeout(60); await page.mouse.up(); };
   const layer = () => page.evaluate(() => { const l = globalThis.__game.scene.getScene('TruckStudio').truck.layer; return { worn: l.worn, painted: l.painted }; });
-  check((await layer()).worn && await button('Sanding (key Q)').getAttribute('aria-pressed') === 'true', 'A rusty truck should open the studio with the sanding block in hand.');
+  check((await layer()).worn && await button('Sanding block').getAttribute('aria-pressed') === 'true', 'A rusty truck should open the studio with the sanding block in hand.');
   for (let y = 38; y <= 178; y += 14) await drag(y);
   await page.waitForTimeout(500); // the last stroke is laid on the next frame
   check(!(await layer()).worn, 'Sanding across the whole truck left rust on it. ROOT CAUSE: a stroke skips pixels, or worn pixels sit where the hand can\'t reach. FIX: PaintLayer strokes, or REACH in TruckStudioScene.ts.');
@@ -382,6 +384,7 @@ async function paintTruck({ page, scene, click }) {
     await page.mouse.up();
   }
   await go(240, 20);
+  await footersInPlace(page, 'the truck studio');
   await click('Save look');
   const kept = await page.evaluate(() => ({ look: globalThis.__state.truckLook, saved: JSON.parse(localStorage.getItem('jeju-fishing-save-v1')).truckLook }));
   check(kept.look && JSON.stringify(kept.look) === JSON.stringify(kept.saved), 'Save look did not put the truck\'s paint in the save.');
@@ -441,7 +444,7 @@ async function truckJourney({ page, scene, shot, click, url }) {
   await paintTruck({ page, scene, click });
   await page.waitForTimeout(400);
   await shot('truck-studio-after');
-  await exact('Leave');
+  await exact('Back to harbor');
   await scene('UpgradeShop');
   await click(/Buy Smoothie Station/);
   const bought = await page.evaluate(() => { const s = globalThis.__state; return [s.money, s.truckOwned, s.hasSmoothieStation, s.nightScene]; });
@@ -603,6 +606,7 @@ async function pierJourney({ page, scene, shot, click, url }) {
   await shot('pot-prices');
   await page.locator('.pier-sheet--pots .pier-close').click();
 
+  await click('Customize');
   await click(/^Your Cat$/);
   await scene('CatCustomize');
   check(await page.locator('.cl-face').count() === 5, 'The cat customizer does not show five faces.');
@@ -610,10 +614,12 @@ async function pierJourney({ page, scene, shot, click, url }) {
   check(await page.evaluate(() => globalThis.__state.catCosmetics.expression) === 3, 'Picking Grumpy did not change the cat.');
   await page.waitForTimeout(300);
   await shot('cat-expressions');
+  await footersInPlace(page, 'Your Cat');
   await click('Back to harbor');
   await scene('UpgradeShop');
   await page.waitForTimeout(1500);
   await shot('cat-grumpy-harbor');
+  await fisherFooter({ page, scene, shot });
 
   await derbyRound({ page, scene, shot, click });
 }
@@ -775,7 +781,8 @@ async function derbyRound({ page, scene, shot, click }) {
   check(casts >= 3 && round.rows === 4, `The derby round ended after ${casts} casts with ${round.rows} places: ${JSON.stringify(round)}`);
   await page.waitForTimeout(400);
   await shot('derby-results');
-  await page.getByRole('button', { name: 'Back to the harbor' }).last().click();
+  await footersInPlace(page, 'the derby results');
+  await page.getByRole('button', { name: 'Back to harbor' }).last().click();
   await backAtHarbor();
 }
 
@@ -784,7 +791,7 @@ const FILLET = { x: 150, y: 166, w: 180, h: 46 };
 const THIN_LINES = [1, 2, 3, 4, 5, 6].map((i) => FILLET.x + (FILLET.w * i) / 7);
 const thinX = (at, y) => at - (y - FILLET.y - FILLET.h / 2) * Math.tan((24 * Math.PI) / 180);
 
-/** Spec 09, part 1: photos of the Harbor and the grill, one of them downloaded, and the Logbook's album. */
+/** Spec 09, part 1: photos of the Harbor and the grill, one of them downloaded, and the Fish Journal's album. */
 async function photoJourney({ page, scene, shot, click, url }) {
   const camera = async () => { await page.keyboard.press('c'); await page.waitForSelector('.photo-ui .polaroid canvas'); };
   const take = async () => { await page.keyboard.press('Space'); await page.getByRole('button', { name: 'Save as PNG' }).waitFor(); };
@@ -866,11 +873,12 @@ async function photoJourney({ page, scene, shot, click, url }) {
   await page.waitForFunction(() => document.querySelectorAll('.album-photo').length === 4);
   const captions = await page.locator('.album-photo').allInnerTexts();
   check(captions.some((t) => t.includes('Three regulars')) && captions.some((t) => /Harbor, Day \d+/.test(t)), `The album's captions are ${JSON.stringify(captions)}.`);
+  await page.waitForFunction(() => { for (let el = document.querySelector('.album-photo'); el; el = el.parentElement) if (getComputedStyle(el).opacity !== '1') return false; return true; }); // the page fades in
   await page.waitForTimeout(400);
   const cut = await page.evaluate(() => [...document.querySelectorAll('.album-photo .polaroid__words')].filter((w) => w.scrollWidth > w.clientWidth).map((w) => w.textContent));
   check(!cut.length, `Album captions are cut off: ${JSON.stringify(cut)}. FIX: fitWords() in src/ui/photo/polaroid.ts.`);
   const tabs = await page.evaluate(() => globalThis.__game.scene.getScene('FishJournal').tabObjs.filter((o) => o.type === 'Text').map((o) => o.displayWidth));
-  check(tabs.length === 7 && tabs.every((w) => w <= 30), `A Logbook tab's label fills its 32 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
+  check(tabs.length === 7 && tabs.every((w) => w <= 30), `A Fish Journal tab's label fills its 32 px tab: ${JSON.stringify(tabs)}. FIX: smaller type in drawTabs().`);
   await shot('photo-album');
   await page.locator('.album-photo').first().focus();
   await page.keyboard.press('Space');
@@ -939,9 +947,10 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('UpgradeShop');
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.rating, s.truckOwned, s.sushiOwned, s.hasFullBar]; });
   check(JSON.stringify(before) === '[24,7450,4.2,true,false,false]', `The v11 save came back as [day, money, rating, truck, restaurant, bar] = ${JSON.stringify(before)}, expected [24,7450,4.2,true,false,false].`);
+  await click('Customize');
   await exact('Paint the Food Truck');
   await paintTruck({ page, scene, click });
-  await exact('Leave');
+  await exact('Back to harbor');
   await scene('UpgradeShop');
   // The old save can't afford both the restaurant and the bar.
   await page.evaluate(() => { globalThis.__state.money = 8450; });
@@ -958,6 +967,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await exact('Replay cutscenes');
   await page.waitForTimeout(300);
   await shot('replay-list');
+  await footersInPlace(page, 'the replay list');
   await exact('Needs love');
   await page.waitForFunction(() => { const s = globalThis.__game.scene.getScene('Cutscene'); return s.scene.isActive() && s.player.clock > 0.6; });
   const kept = await page.evaluate(() => localStorage.getItem('jeju-fishing-save-v1'));
@@ -1106,13 +1116,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('NightSummary');
   const receipt = await page.locator('.nt-rows').innerText();
   check(receipt.includes('Sushi sold') && receipt.includes('Drink tips'), `The night receipt doesn't list the sushi and the drink: ${JSON.stringify(receipt)}`);
-  const wideFont = await page.addStyleTag({ content: '.night-ui .nt-line { letter-spacing: 0.08em; }' });
-  const cut = await page.evaluate(() => [...document.querySelectorAll('.nt-line')].filter((l) => {
-    const [label, amount] = [l.querySelector('span'), l.querySelector('b')];
-    return label.scrollWidth > label.clientWidth + 1 || l.scrollWidth > l.clientWidth + 1 || amount.getClientRects().length !== 1 || amount.offsetHeight > 2 * parseFloat(getComputedStyle(amount).fontSize);
-  }).map((l) => l.textContent));
-  check(!cut.length, `Receipt lines are cut off in a wide font: ${JSON.stringify(cut)}. ROOT CAUSE: a label can't wrap, or its amount does. FIX: in night.css, let .nt-line span wrap and keep .nt-line b on one line.`);
-  await wideFont.evaluate((el) => el.remove());
+  await receiptFits(page);
   await page.waitForTimeout(1200);
   await shot('sushi-receipt');
 }
@@ -1178,9 +1182,10 @@ async function regularsJourney({ page, scene, shot, click, url }) {
     const covered = await page.evaluate(() => new Promise((done, fail) => {
       const scene = globalThis.__game.scene.getScene('FoodTruck'), found = new Set(), late = Date.now() + 10000;
       let tips = 0;
+      const NEWS = '.toast-lane [data-tone="good"]';
       const look = () => {
         const c = scene.game.canvas.getBoundingClientRect(), k = c.width / 480;
-        const boxes = ['.rb-card', '.wall-news:not([hidden])'].flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => [sel, el.getBoundingClientRect()]));
+        const boxes = ['.rb-card', NEWS].flatMap((sel) => [...document.querySelectorAll(sel)].map((el) => [sel, el.getBoundingClientRect()]));
         const wall = scene.wall.img;
         boxes.push(['the wall', new DOMRect(c.x + wall.x * k, c.y + wall.y * k, wall.width * k, wall.height * k)]);
         for (const o of scene.children.list) {
@@ -1192,13 +1197,13 @@ async function regularsJourney({ page, scene, shot, click, url }) {
         boxes.forEach(([a, p], i) => boxes.slice(i + 1).forEach(([b, q]) => {
           if (a !== b && p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) found.add(`${a} over ${b}`);
         }));
-        if (tips && document.querySelector('.wall-news:not([hidden])')) done([...found]);
+        if (tips && document.querySelector(NEWS)) done([...found]);
         else if (Date.now() > late) fail(new Error(`No tip (${tips}) or no news from the wall after a gift.`));
         else requestAnimationFrame(look);
       };
       look();
     }));
-    check(!covered.length, `Messages cover each other when a regular is served: ${covered.join(', ')}. FIX: tips go through RegularNight.tipX(), and .wall-news sits clear of WALL_AT in regularsUi.css.`);
+    check(!covered.length, `Messages cover each other when a regular is served: ${covered.join(', ')}. FIX: tips go through RegularNight.tipX(), and LANES in toastData.ts keep clear of WALL_AT.`);
     await page.waitForTimeout(250);
     await shot('regular-served');
     await page.keyboard.press('n');
@@ -1231,6 +1236,7 @@ async function regularsJourney({ page, scene, shot, click, url }) {
   check(first.includes('A note from Captain Moon'), `Clicking the cork board opened ${JSON.stringify(first)}, expected Captain Moon's note.`);
   await page.keyboard.press('n');
   await page.waitForTimeout(250);
+  await fadesOver(page);
   await shot('regular-note');
   await page.keyboard.press('Escape');
   // The board has two rows of two: Moon's note and Sora's, then Sora's Polaroid and keepsake.
@@ -1433,8 +1439,9 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   for (let i = 0; i < UI_SCALES; i++) {
     await nextUiScale(page);
     const over = await page.evaluate(() => document.querySelector('.ks-open').getBoundingClientRect().right > document.querySelector('.head-out').getBoundingClientRect().left);
-    check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap in keepShop.css.`);
+    check(!over, `The Keepsakes button runs under Head out at UI Scale step ${i}. ROOT CAUSE: the Harbor's bottom row is wider than the screen. FIX: lower the cap on .shop-nav in shopOverlay.css.`);
   }
+  await harborChecks({ page, shot, click });
   await page.waitForTimeout(600);
   // Nothing in front of the window: the dock is drawn at 480 units across the canvas, and the cards are HTML over it.
   const hidden = await page.evaluate(() => {
@@ -1456,6 +1463,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   check(Math.min(...paper) >= 0, `The Gazette runs off the screen: ${paper} px left above and below. ROOT CAUSE: the postcard made it taller. FIX: fit() in src/ui/ending/paper.ts.`);
   await click('Album');
   check(await page.locator('.pc-card').count() === 1, 'The album does not show the one card kept.');
+  await footersInPlace(page, 'the postcard album');
   await shot('golden-album');
   await page.keyboard.press('Escape');
   check(await page.locator('.pc-album').count() === 0, 'Escape left the album open.');
@@ -1476,6 +1484,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   check(sea.mode === 'ready' && sea.atSea >= 239 && sea.clock === 0 && sea.end === 'End day' && sea.wish.startsWith('Ha-neul'), `Slow tide after four minutes: ${JSON.stringify(sea)}, expected a day still going, with no clock, an End day button and the wish.`);
   await page.evaluate(() => { const s = globalThis.__state; s.specialOrders.orders = []; s.caught = []; for (const id of ['sardine', 'anchovy', 'croaker']) s.addCatch(id); });
   await click('End day');
+  check(await page.locator('.ask-card').count() === 0, 'Slow tide asked before ending a day that has no clock. FIX: endDayQuestion() in src/systems/LeavingDay.ts.');
 
   await scene('CoolerSelect');
   await click(/Auto-Pack/);
@@ -1557,6 +1566,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   await click(/Continue/);
   await scene('UpgradeShop');
   await toBeach();
+  await footersInPlace(page, 'the volleyball card');
   await page.locator('.vb-main').click();
   await phase('play');
 
@@ -1600,8 +1610,9 @@ async function volleyJourney({ page, scene, shot, click, url }) {
   const quarter = await finish();
   check(quarter.winner === 'us' && quarter.volleyball.cup.won === 1, `Perfect hits in the quarter-final gave ${JSON.stringify(quarter)}, expected a win.`);
   await fits('tournament board');
+  await footersInPlace(page, 'the tournament board');
   await shot('volleyball-bracket');
-  await click('Take a break');
+  await click('Back to harbor');
   await scene('UpgradeShop');
   await page.locator('.pier-row', { hasText: 'Beach volleyball' }).getByRole('button').click();
   await scene('Volleyball');
@@ -1615,7 +1626,7 @@ async function volleyJourney({ page, scene, shot, click, url }) {
     if (round === 3) check(r.volleyball.titles === 1 && r.money === quarter.money + 200, `Winning the tournament gave ${JSON.stringify(r)}, expected one title and $200.`);
   }
   await fits('champions\' card');
-  await page.locator('.vb-main').click();
+  await click('Back to harbor');
   await scene('UpgradeShop');
   await page.locator('.pier-scrim:not([hidden]) .pier-close').click();
   await page.waitForTimeout(600);
@@ -1624,6 +1635,11 @@ async function volleyJourney({ page, scene, shot, click, url }) {
     return ['harbor-dock-cup', 'harbor-dock-banner'].filter((k) => drawn.includes(k));
   });
   check(dock.length === 2, `The champions' Harbor on a tournament day shows only ${JSON.stringify(dock)}. FIX: see placeHarborCup() in harborCup.ts.`);
+  const hangs = await page.evaluate(() => {
+    const c = globalThis.__game.canvas.getBoundingClientRect(), banner = globalThis.__game.scene.getScene('UpgradeShop').children.list.find((o) => o.texture?.key === 'harbor-dock-banner');
+    return { words: c.top + (banner.y + 4) * (c.height / 270), card: document.querySelector('.cat-card').getBoundingClientRect().bottom };
+  });
+  check(hangs.card <= hangs.words, `The cat card's lower edge (${Math.round(hangs.card)}px) covers the tournament banner's words, which start at ${Math.round(hangs.words)}px. FIX: BANNER_AT in harborCup.ts, or a shorter card.`);
   await shot('volleyball-trophy');
 
   await page.evaluate(() => { globalThis.__state.advanceDay(); });
@@ -1747,8 +1763,21 @@ async function festivalJourney({ page, scene, shot, click, url }) {
   await shot('festival-platter');
   check(await page.locator(`${ticket} .platter__dish.is-done`).count() === 1, 'A finished dish is not ticked off on its platter ticket.');
   while (await served() < dishes) await build();
-  await page.waitForFunction((clear) => { const { live } = globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky; return (0, eval)(clear) && live.length >= 2 && live.some((l) => l.k > 0.1 && l.k < 0.5); }, TRUCK_CLEAR, { polling: 'raf' });
-  await page.evaluate(() => globalThis.__game.loop.sleep());
+  // The last dish of the platter sends up the show. It is over before the plate's rating, its tips and any awards leave the picture, so
+  // the picture is of one more round, stepped by hand: a slow computer can't miss the moment.
+  await page.waitForFunction(() => globalThis.__game.scene.getScene('FoodTruck').festival.fireworks.sky.bursts.length > 0);
+  await page.waitForFunction(TRUCK_CLEAR);
+  const lit = await page.evaluate((clear) => {
+    const g = globalThis.__game, { fireworks } = g.scene.getScene('FoodTruck').festival, { sky } = fireworks;
+    g.loop.sleep();
+    for (let i = 0, now = g.loop.time; i < 60 * 30; i++) {
+      if (sky.bursts.every((b) => b.at + b.life < sky.t)) fireworks.launch();
+      g.step(now += 1000 / 60, 1000 / 60);
+      if ((0, eval)(clear) && sky.live.length >= 2 && sky.live.some((l) => l.k > 0.1 && l.k < 0.5)) return true;
+    }
+    return false;
+  }, TRUCK_CLEAR);
+  check(lit, 'Half a minute of fireworks over the Food Truck never had two bursts open in a clear picture. ROOT CAUSE: the show is too thin, or something never leaves the screen. FIX: FIREWORKS in festivalData.ts, or what TRUCK_CLEAR finds.');
   await shot('festival-fireworks');
   await page.evaluate(() => globalThis.__game.loop.wake());
   const night = await page.evaluate(() => { const { served: plates, ledger } = globalThis.__state; return { served: plates, ledger }; }), paid = night.ledger.platters;
@@ -1832,27 +1861,31 @@ async function boatJourney({ page, scene, shot, click, url }) {
   await scene('Title');
   await click(/^Continue/);
   await scene('UpgradeShop');
+  await click('Customize');
   await exact('Boat Look');
   await scene('BoatCustomize');
+  await footersInPlace(page, 'Boat Look');
   const money = await page.evaluate(() => globalThis.__state.money);
   await tab('Hull');
   await exact('Match your truck');
   const shelf = await page.getByRole('group', { name: 'Color' }).getByRole('button').evaluateAll((b) => b.slice(0, 4).map((e) => e.getAttribute('aria-label')));
   check(shelf.join() === 'Coral,Canola,Navy,Tea green', `Matching the truck put ${shelf} first on the shelf, expected Coral, Canola, Navy, Tea green. ROOT CAUSE: mainPaints() counts something other than the paint. FIX: src/systems/BoatMatch.ts.`);
   await exact('Paint to match');
+  await footersInPlace(page, 'the boat studio');
   // One stroke by hand along the hull, and the same drag over the cabin's windows, which must miss.
   const at = await page.evaluate(() => { const r = globalThis.__game.canvas.getBoundingClientRect(); return { x: r.x, y: r.y, k: r.width / 480 }; });
   const drag = async (y) => { await page.mouse.move(at.x + 110 * at.k, at.y + y * at.k); await page.mouse.down(); await page.mouse.move(at.x + 260 * at.k, at.y + y * at.k, { steps: 8 }); await page.waitForTimeout(80); await page.mouse.up(); await page.waitForTimeout(150); };
   const art = () => page.evaluate(() => JSON.stringify(globalThis.__game.scene.getScene('BoatCustomize').studio.art));
-  await click('Medium (key 2)');
+  await click('Medium brush');
   const matched = await art();
   await drag(96);
   check(await art() === matched, 'A stroke over the cabin windows painted the hull. ROOT CAUSE: hullTones() lets paint land off the hull. FIX: src/ui/boat/boatModels.ts.');
   await page.getByRole('group', { name: 'Color' }).getByRole('button', { name: 'Shell white', exact: true }).click();
   await drag(136);
   check(await art() !== matched, "A stroke along the hull left no paint. ROOT CAUSE: BoatStudio's hand and the drawn hull disagree about where it is. FIX: local() and berth in src/ui/paint/boatStudio.ts.");
-  await exact('Leave');
+  await exact('Back to harbor');
   await page.getByRole('dialog', { name: 'Leave without saving?' }).waitFor();
+  await footersInPlace(page, 'the boat studio\'s question');
   await exact('Keep painting');
   await exact('Undo');
   check(await art() === matched, 'Undo did not take back the stroke.');
@@ -1862,7 +1895,7 @@ async function boatJourney({ page, scene, shot, click, url }) {
   await page.mouse.move(at.x + 20 * at.k, at.y + 20 * at.k);
   await page.waitForTimeout(300);
   await shot('boat-hull-flag');
-  await exact('Leave');
+  await exact('Back to harbor');
   await scene('UpgradeShop');
   const moored = await page.evaluate(() => { const { hullArt, flag } = globalThis.__game.scene.getScene('UpgradeShop').dock.boat.look; return JSON.stringify({ hullArt, flag }); });
   check(moored === matched, 'The boat at the dock does not wear the hull and flag that were saved.');
@@ -1995,7 +2028,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
     Object.assign(s.trophyCounts, { flips: 11, packedNights: 6, pours: 25, petDays: 4, weather: ['fog', 'squall'], trending: 7, photos: 9 });
     s.starStreak = s.bestStarStreak = 2;
   });
-  await click('Journal');
+  await click('Fish Journal');
   await scene('FishJournal');
   await page.keyboard.press('6');
   await page.waitForTimeout(300);
@@ -2008,6 +2041,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
   check(!wide.length, `Words run off their plaques: ${JSON.stringify(wide)}. FIX: fit() in FishJournalScene.ts.`);
   await page.mouse.move(640, 715);
   await shot('logbook-trophies');
+  await footersInPlace(page, 'the Fish Journal');
   await page.keyboard.press('Escape');
   await scene('UpgradeShop');
 
@@ -2027,12 +2061,12 @@ async function trophyJourney({ page, scene, shot, click, url }) {
   const over = await page.evaluate(() => {
     globalThis.__game.scene.getScene('NightSummary').time.paused = true;
     const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale'), out = [], wideFont = document.createElement('style');
-    wideFont.textContent = '.award-ui *, .night-ui * { letter-spacing: 0.08em; }';
+    wideFont.textContent = '.toast-lane *, .night-ui * { letter-spacing: 0.08em; }';
     for (const wider of [false, true]) {
       if (wider) document.head.append(wideFont);
       for (const k of [0.425, 0.85, 1.02, 1.275]) {
         ui.style.setProperty('--ui-scale', String(k));
-        const el = document.querySelector('.award-ui .award'), n = el.getBoundingClientRect();
+        const el = document.querySelector('.toast-lane .award'), n = el.getBoundingClientRect();
         if (el.scrollWidth > el.clientWidth + 1) out.push(`words cut at ${k}${wider ? ' wide' : ''}`);
         for (const card of document.querySelectorAll('.nt-card')) { const c = card.getBoundingClientRect(); if (n.left < c.right && n.right > c.left && n.top < c.bottom && n.bottom > c.top) out.push(`${card.className} at ${k}${wider ? ' wide' : ''}`); }
       }
@@ -2141,6 +2175,11 @@ async function padJourney({ page, scene, shot, url }) {
   check(await page.evaluate((n) => globalThis.__state.caught.length > n, before), 'The fish got away from a needle held on the green zone with the left stick.');
   await fishing('ready');
   await press('Y', 700);
+  // The ring starts on the safe answer.
+  await page.locator('.ask-card').waitFor();
+  check(await page.evaluate(() => document.activeElement.dataset.foot) === 'back', 'The question before ending the day did not put the ring on Keep fishing. FIX: src/ui/dom/askFirst.ts.');
+  await walkTo('.ask-card [data-foot="main"]');
+  await press('A');
 
   await page.waitForFunction(() => ['SpecialOrders', 'CoolerSelect'].some((k) => globalThis.__game.scene.isActive(k)));
   if (await page.evaluate(() => globalThis.__game.scene.isActive('SpecialOrders'))) { await scene('SpecialOrders'); await page.waitForTimeout(500); await press('B'); }
@@ -2237,6 +2276,31 @@ async function promptsJourney({ page, scene, shot, url }) {
   await page.keyboard.press('Shift');
   await page.waitForTimeout(200);
   await shot('controls-guide-keyboard');
+  await guideScrolls(page, (y) => page.evaluate((v) => { globalThis.__pad.axes = [0, 0, 0, v]; }, y));
+  await guideReadable(page);
+  await page.locator('[data-step="grill.cook"] .cg-row').last().evaluate((row) => row.scrollIntoView({ block: 'nearest' }));
+  await page.waitForTimeout(500);
+  await shot('controls-guide-cat');
+}
+
+/** Spec 12: a save goes out as a file and comes back from one, through the pause menu, which keeps its two ways out in reach. */
+async function savesJourney({ page, scene, shot, click, url }) {
+  const open = async () => {
+    await scene('Title');
+    await click(/^Continue/);
+    await scene('UpgradeShop');
+    await page.waitForTimeout(600);
+    await click('Pause (Esc or P)');
+    await page.waitForTimeout(300);
+  };
+  await page.goto(url);
+  await open();
+  for (let i = 0; i < UI_SCALES; i++) {
+    await footersInPlace(page, 'the pause menu');
+    await page.getByRole('button', { name: 'UI scale' }).click();
+  }
+  await shot('pause-saves');
+  await saveFileWorks(page, open);
 }
 
 if (!existsSync('dist/index.html')) {
@@ -2252,7 +2316,8 @@ let results;
 try {
   browser = await chromium.launch();
   const url = server.resolvedUrls.local[0];
-  const JOURNEYS = [[SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
+  startupIsSmall();
+  const JOURNEYS = [[SAVE_V10, 'late', lateScenes], [SAVE_V10, 'pier', pierJourney], [SAVE, 'grill', grillJourney], [SAVE_V8, 'truck', truckJourney], [SAVE_V10, 'evening', eveningJourney], [SAVE_V11, 'sushi', sushiJourney], [SAVE_QUIET_DAY, 'photo', photoJourney], [SAVE, 'story', storyJourney], [SAVE_REGULARS, 'regulars', regularsJourney], [SAVE_DAY1, 'box', boxJourney], [SAVE_SAILED, 'golden', goldenJourney], [JSON.stringify(SAVE_V14), 'cat', catJourney], [SAVE_FESTIVAL, 'festival', festivalJourney], [SAVE_VOLLEY, 'volley', volleyJourney], [JSON.stringify({ ...SAVE_V14, truckLook: PAINTED_TRUCK }), 'boat', boatJourney], [JSON.stringify(SAVE_V17), 'trophies', trophyJourney], [JSON.stringify({ ...JSON.parse(readFileSync('tests/fixtures/save-v19.json', 'utf8')), resumeAt: 'harbor' }), 'toasts', toastsJourney], [SAVE_PAD, 'saves', savesJourney], [SAVE_PAD, 'pad', padJourney], [SAVE_PAD, 'prompts', promptsJourney]].filter(([, label]) => !ONLY || label === ONLY);
   const jobs = JOURNEYS.flatMap((j) => RUNS.map((run) => [run, ...j]));
   const done = jobs.map(() => null);
   let next = 0;

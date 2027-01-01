@@ -1,0 +1,10 @@
+.save-line { margin-top: 0.2em; text-align: center; }
+.save-ask { z-index: 60; display: grid; place-items: center; background: rgba(var(--shadow-tint), 0.5); }
+.save-ask__card { width: min(24em, 92%); padding: 1.2em 1.4em 1.1em; border-radius: 1.2em; }
+.save-ask__card h2 { margin: 0 0 0.5em; font-size: 1.25em; }
+.save-ask__card dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25em 1em; margin: 0 0 0.8em; }
+.save-ask__card dt { color: var(--glass-text-soft); }
+.save-ask__card dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.save-ask__card p { margin: 0 0 1.1em; line-height: 1.4; }
+/* The pause menu with these rows can be taller than a small window: the two ways out stay in sight while the rest scrolls. */
+.pause-ui .sheet:not(.replay) > .g-foot { position: sticky; bottom: -0.8em; z-index: 1; margin: 0 -1.2em -0.8em; padding: 0.5em 1.2em 0.8em; background: rgb(var(--shadow-tint)); }

@@ -1,4 +1,4 @@
-// The Logbook's trophy plaques in pixel art: bare wood until one is won, then polished brass. A small carved emblem says
+// The Fish Journal's trophy plaques in pixel art: bare wood until one is won, then polished brass. A small carved emblem says
 // which part of the shelf it belongs to.
 import type Phaser from 'phaser';
 import type { TrophyGroup } from '../../config/trophyData';

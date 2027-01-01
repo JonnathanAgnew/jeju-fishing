@@ -2,9 +2,12 @@
    Type follows UI Scale up to the largest size at which both columns still fit the canvas height. */
 .night-ui {
   --edge: calc(14px * var(--k, 1));
-  font-size: min(1em, calc(14.6px * var(--k, 1)));
+  font-size: min(1em, calc(14px * var(--k, 1)));
   --glass-bg: rgba(20, 20, 40, 0.6);
 }
+/* Plus Jakarta Sans draws a space only 0.175em wide, which runs "1× Spanish Mackerel" together. Fredoka's is wide enough. */
+.night-ui * { word-spacing: 0.08em; }
+.night-ui h1, .night-ui h2 { word-spacing: normal; }
 .night-ui .nt-card { border-radius: 1.15em; padding: 0.75em 0.95em 0.8em; overflow: hidden; }
 .night-ui h1, .night-ui h2 { margin: 0; font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; line-height: 1.1; color: #fff0da; }
 .night-ui h1 { font-weight: 700; font-size: 1.6em; text-shadow: 0 0.06em 0 rgba(110, 48, 14, 0.6), 0 0 0.7em rgba(255, 160, 80, 0.35); }
@@ -26,7 +29,7 @@
 .night-ui .nt-head { margin-top: 0.45em; font-size: max(0.82em, var(--tiny)); font-weight: 700; color: var(--accent); }
 .night-ui .nt-line { display: flex; align-items: baseline; gap: 0.45em; line-height: 1.5; font-size: 0.95em; }
 /* A long label wraps, since the fonts' width differs between devices and the list scrolls. */
-.night-ui .nt-line span { min-width: 0; }
+.night-ui .nt-line span { min-width: 0; overflow-wrap: anywhere; }
 .night-ui .nt-line i { flex: 1 0 1em; border-bottom: 2px dotted rgba(255, 220, 180, 0.24); transform: translateY(-0.22em); }
 .night-ui .nt-line b { font-weight: 700; white-space: nowrap; }
 .night-ui .is-rose, .night-ui .is-down { color: #ff9c8e; }
@@ -51,9 +54,11 @@
   position: absolute; right: var(--edge); top: var(--edge); bottom: var(--edge); width: calc(346px * var(--k, 1));
   display: flex; flex-direction: column; gap: 0.6em;
 }
-.night-ui .nt-score { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; font-size: 0.95em; line-height: 1.4; }
+.night-ui .nt-score { flex: none; display: grid; grid-template-columns: 1fr 1fr; column-gap: 0.8em; font-size: 0.95em; line-height: 1.4; }
+/* Whole sentences: in half the card's width they'd wrap, and squeeze the reviews below. */
+.night-ui .nt-facts { grid-column: 1 / -1; }
 .night-ui .nt-delta { font-weight: 700; }
-.night-ui .is-flat { color: var(--glass-text-soft); }
+.night-ui .nt-unserved, .night-ui .is-flat { color: var(--glass-text-soft); }
 .night-ui .nt-stars { display: inline-flex; align-items: center; gap: 0.1em; white-space: nowrap; }
 .night-ui .nt-stars img { width: 1.12em; height: 1.12em; image-rendering: pixelated; display: block; }
 .night-ui .nt-stars b { margin-left: 0.35em; font-weight: 700; }

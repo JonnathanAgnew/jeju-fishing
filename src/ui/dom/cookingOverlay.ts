@@ -16,6 +16,7 @@ import type { TicketLight } from '../../systems/TicketLink';
 import { platterChips } from './platterChips';
 import type { PlatterChip } from '../festival/festivalNight';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import './cookingOverlay.css';
 
 /** Short labels for the trays and tickets; logic keeps the config names (index-aligned). */
@@ -145,8 +146,6 @@ export class CookingOverlay {
   private trayKey = '';
   private garnishBtn: HTMLButtonElement | null = null;
   private garnishKey = '';
-  private toast: HTMLElement;
-  private toastTimer = 0;
 
   constructor(scene: Phaser.Scene, private on: CookingHandlers, seasonColors: string[], toppingColors: string[], reefIcons: { abalone: string; uni: string } | null, juicer: boolean) {
     this.layer = mountSceneUi(scene, 'ember', 'cook-ui');
@@ -213,13 +212,11 @@ export class CookingOverlay {
     this.setTemp = textSlot(temp);
     this.lidBtn = glassButton('', () => this.on.toggleLid(), { class: 'cook-lid' });
     this.serveBtn = glassButton([h('span', {}, 'Serve'), prompt('grill.cook/serve')], () => this.on.serve(), { variant: 'primary', class: 'cook-serve' });
-    this.toast = h('div', { class: 'glass glass-pill cook-toast', role: 'status', 'aria-live': 'polite' });
     const panel = h('div', { class: 'glass cook-heat' },
       this.gauge,
       h('div', { class: 'cook-heat__body' },
         h('div', { class: 'cook-temp' }, h('span', { class: 'cook-temp__label' }, 'Grill temp'), temp),
-        this.lidBtn, this.serveBtn),
-      this.toast);
+        this.lidBtn, this.serveBtn));
 
     // ---------- bottom-right: seasoning + topping trays ----------
     const row = (label: string, button: 'season' | 'topping', labels: readonly string[], colors: string[], into: HTMLButtonElement[], fn: (i: number) => void) => {
@@ -253,7 +250,6 @@ export class CookingOverlay {
     if (juicer) this.standBtn = glassButton('', () => this.on.juicer(), { class: 'cook-stand' });
 
     this.layer.append(h('div', { class: 'cook-head' }, top, rail), panel, tray, ...(this.standBtn ? [this.standBtn] : []));
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearTimeout(this.toastTimer));
   }
 
   setTop(v: TopView): void {
@@ -354,17 +350,6 @@ export class CookingOverlay {
       el.classList.toggle('is-out', n < 1);
     }
   }
-
-  /** Short message in the middle of the counter; tone 'warn' for mistakes, 'info' for guidance. */
-  flash(msg: string, tone: 'warn' | 'info' | 'good' = 'info', ms = 1600): void {
-    this.toast.textContent = msg;
-    this.toast.dataset.tone = tone;
-    this.toast.classList.remove('is-on');
-    void this.toast.offsetWidth; // restart the pop animation
-    this.toast.classList.add('is-on');
-    window.clearTimeout(this.toastTimer);
-    if (ms > 0) this.toastTimer = window.setTimeout(() => this.toast.classList.remove('is-on'), ms);
-  }
 }
 
 /** Empty-cooler night: a single ember-glass card that leads to the reviews. */
@@ -374,7 +359,7 @@ export function mountEmptyNight(scene: Phaser.Scene, onContinue: () => void): HT
   layer.append(h('div', { class: 'glass cook-empty', role: 'dialog', 'aria-label': 'The cooler is empty' },
     h('h2', {}, 'The cooler is empty'),
     h('p', {}, 'No fish, no grill tonight. Catch more tomorrow and the regulars will be back.'),
-    btn));
+    sheetFoot(null, btn)));
   requestAnimationFrame(() => btn.focus({ preventScroll: true }));
   return layer;
 }

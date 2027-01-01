@@ -48,6 +48,7 @@ import type { GrillBackdrop3D, GrillSetState } from '../render3d/GrillBackdrop3D
 import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { CookingOverlay, hexCss, mountEmptyNight, type TicketView } from '../ui/dom/cookingOverlay';
 import { JuicerOverlay } from '../ui/dom/juicerOverlay';
+import { laneNote, type Tone } from '../ui/dom/toastLane';
 
 const GRILL_3D = backdropModule<GrillSetState>(() => import('../render3d/GrillBackdrop3D').then((m) => m.GrillBackdrop3D));
 
@@ -690,7 +691,7 @@ export class CookingScene extends Phaser.Scene {
   /** Up close at the stand. The grill waits, like it does for the cutting board. */
   private openJuicer() {
     if (!this.jug || !this.grillReady || this.ending || this.pause?.paused || this.prep || this.juicer?.open) return;
-    if (jugFull(this.jug)) { this.flash('The jug is full. Every guest you serve gets a glass.', 'info'); return; }
+    if (jugFull(this.jug)) { this.flash('The jug is full. Each guest you serve gets a glass.', 'info'); return; }
     this.juicer ??= new JuicerOverlay(this, {
       picked: (id) => { state.selectedFruitId = id; },
       squeezed: () => this.showJug(),
@@ -1059,9 +1060,7 @@ export class CookingScene extends Phaser.Scene {
     if (!this.finished) this.putOnGrill(pr.guestSeat);
   }
 
-  private flash(msg: string, tone: 'warn' | 'info' | 'good', ms?: number) {
-    this.ui?.flash(msg, tone, ms);
-  }
+  private flash(msg: string, tone: Tone, ms?: number): void { laneNote(this, msg, ms, tone); }
 
   private finish() {
     if (this.finished) return;
@@ -1138,7 +1137,7 @@ export class CookingScene extends Phaser.Scene {
     // Every fish in the cooler has been cooked and served: wrap up the night automatically.
     if (allDone && !this.ending) {
       this.ending = true;
-      this.flash('Everyone is fed. Closing up the grill...', 'good', 0);
+      this.flash('Everyone is fed. Closing up the grill...', 'good', AUTO_END_NIGHT_DELAY * 1000);
       this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
     }
   }

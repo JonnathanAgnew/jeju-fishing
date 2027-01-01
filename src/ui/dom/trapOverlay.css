@@ -15,7 +15,6 @@
   display: flex; align-items: center; justify-content: space-between;
 }
 .trap-ui .tr-pot { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; padding: 0.3em 1em; }
-.trap-ui .tr-leave { font-size: max(0.82em, var(--tiny)); padding: 0.45em 1.1em; }
 
 /* ---------- Tension: a brass spring scale ---------- */
 .trap-ui .tr-gauge {
@@ -106,11 +105,10 @@
 .trap-ui .tr-note b { color: var(--glass-text); }
 .trap-ui .tr-empty p { margin: 0 0 0.6em; }
 .trap-ui .tr-empty p + p { color: var(--glass-text-soft); }
-.trap-ui .tr-actions { display: flex; flex-wrap: wrap; gap: 0.5em; margin-top: 0.9em; }
-.trap-ui .tr-actions .g-btn { flex: 1 1 auto; padding-inline: 1em; }
+.trap-ui .tr-actions { margin-top: 0.9em; }
 
-/* Once sold, the two next steps sit side by side and the explanations step back. */
-.trap-ui .is-sold .tr-actions .g-btn { flex: 1 1 0; font-size: max(0.88em, var(--tiny)); padding-inline: 0.5em; }
+/* Once sold, the explanations step back. */
+.trap-ui .is-sold .tr-actions .g-btn { font-size: max(0.88em, var(--tiny)); padding-inline: 0.9em; }
 .trap-ui .is-sold .tr-note:not(.tr-logged) { display: none; }
 
 /* Large UI Scales: tighten so the whole card fits without scrolling. */

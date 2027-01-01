@@ -11,6 +11,7 @@ import { onUiScale } from '../uiScale';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import { platterChips } from './platterChips';
 import { prompt, swap, type Prompt } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import type { PlatterChip } from '../festival/festivalNight';
 import './sushiOverlay.css';
 
@@ -134,20 +135,19 @@ export class SushiOverlay {
   private serveBtn: HTMLButtonElement;
   private trayChanged = keyed();
   private fishIcon = keyed();
-  private toast: HTMLElement;
-  private toastTimer = 0;
 
   constructor(scene: Phaser.Scene, private on: SushiHandlers, private partIcon: (p: SushiPart, species: string) => string) {
     this.layer = mountSceneUi(scene, 'ember', 'sushi-ui');
 
     // ---------- rail ----------
     const num = () => h('b', { class: 'sushi-num' });
-    const night = h('span', { class: 'sushi-night' }), rating = num(), earned = num(), left = num();
+    const night = h('span', { class: 'sushi-night' }), rating = num(), earned = num(), left = num(), leftUnit = h('span', { class: 'sushi-soft' });
     this.streak = h('span', { class: 'sushi-streak' });
     this.setNight = textSlot(night);
     this.setRating = textSlot(rating);
     this.setEarned = textSlot(earned);
-    this.setLeft = textSlot(left);
+    const count = textSlot(left), unit = textSlot(leftUnit);
+    this.setLeft = (n) => { count(n); unit(n === '1' ? 'guest left' : 'guests left'); };
     this.setStreak = textSlot(this.streak);
     this.closeBtn = glassButton('Close up', () => this.on.closeUp(), { class: 'sushi-close' });
     this.setClose = textSlot(this.closeBtn);
@@ -157,7 +157,7 @@ export class SushiOverlay {
         h('span', { class: 'sushi-stat' }, night, h('span', { class: 'sushi-soft' }, 'Pier Sunset')),
         h('span', { class: 'sushi-stat', title: 'Your star rating' }, h('span', { class: 'sushi-star', 'aria-hidden': 'true' }, '★'), rating),
         h('span', { class: 'sushi-stat' }, earned, h('span', { class: 'sushi-soft' }, 'earned')),
-        h('span', { class: 'sushi-stat' }, left, h('span', { class: 'sushi-soft' }, 'guests left')),
+        h('span', { class: 'sushi-stat' }, left, leftUnit),
         this.streak),
       h('div', { class: 'sushi-rail__end' }, this.catHost, this.closeBtn, this.pauseHost));
 
@@ -204,15 +204,14 @@ export class SushiOverlay {
       h('div', { class: 'sushi-work' }, this.say, this.groups.slice, this.groups.build, this.groups.finish),
       this.groups.parts, this.acts, this.counter);
 
-    this.toast = h('div', { class: 'sushi-toast', role: 'status', 'aria-live': 'polite' });
-    this.layer.append(this.rail, line, this.tray, this.toast);
+    this.layer.append(this.rail, line, this.tray);
 
     // Fit the text again when the window, UI Scale or the loaded fonts change how wide it runs.
     const resized = new ResizeObserver(() => this.refit());
     resized.observe(this.layer);
     onUiScale(scene, () => this.refit());
     void document.fonts.ready.then(() => this.refit());
-    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { resized.disconnect(); window.clearTimeout(this.toastTimer); });
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => resized.disconnect());
   }
 
   private refit(): void {
@@ -354,19 +353,6 @@ export class SushiOverlay {
     const all = this.choices, at = this.focused ? all.indexOf(this.focused) : -1;
     if (at >= 0) all[(at + dir + all.length) % all.length].focus({ preventScroll: true });
   }
-
-  /** Short message under the guests; 'warn' for mistakes, 'info' for guidance. */
-  flash(msg: string, tone: 'warn' | 'info' | 'good' = 'info', ms = 1800): void {
-    this.toast.textContent = msg;
-    this.toast.dataset.tone = tone;
-    this.toast.classList.remove('is-on');
-    void this.toast.offsetWidth; // restart the pop animation
-    this.toast.classList.add('is-on');
-    window.clearTimeout(this.toastTimer);
-    if (ms > 0) this.toastTimer = window.setTimeout(() => this.hush(), ms);
-  }
-
-  hush(): void { this.toast.classList.remove('is-on'); }
 }
 
 /** Empty-cooler night: one card that closes up and goes to the reviews. */
@@ -376,7 +362,7 @@ export function mountSushiEmptyNight(scene: Phaser.Scene, onClose: () => void): 
   layer.append(h('div', { class: 'sushi-empty', role: 'dialog', 'aria-label': 'The cooler is empty' },
     h('h2', {}, 'The cooler is empty'),
     h('p', {}, 'No fish to slice tonight. The guests watch the sunset and head home. Catch more tomorrow and they will be back.'),
-    btn));
+    sheetFoot(null, btn)));
   requestAnimationFrame(() => btn.focus({ preventScroll: true }));
   return layer;
 }

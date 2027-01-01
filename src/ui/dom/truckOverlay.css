@@ -30,6 +30,7 @@
 .truck-ui .truck-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5em; min-width: 0; container: truck-top / inline-size; }
 .truck-ui .truck-top__group { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
 .truck-ui .truck-top__group--end { flex: none; }
+.truck-ui .truck-top .g-btn { min-width: var(--tap); min-height: var(--tap); }
 .truck-ui .truck-top .glass-pill { padding: 0.34em 0.8em; font-size: max(0.9em, var(--tiny)); }
 .truck-ui .truck-night { display: inline-flex; align-items: baseline; gap: 0.45em; }
 .truck-ui .truck-night__n { font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 1.08em; color: var(--neon); }
@@ -154,13 +155,16 @@
 }
 .truck-ui .truck-tray .g-btn:disabled { opacity: 0.45; cursor: default; filter: saturate(0.4); }
 .truck-ui .truck-tray {
+  /* As tall as a thumb wants, as far as three rows and the buttons stay below the counter. */
+  --chip: min(var(--tap), (148px * var(--k, 1) - var(--tap) - 3em) / 3);
   position: absolute; left: calc(428px * var(--k, 1)); bottom: calc(8px * var(--k, 1)); width: calc(348px * var(--k, 1));
   border-radius: 0.9em; font-size: min(1em, var(--cap)); padding: 0.45em 0.5em; display: flex; flex-direction: column; gap: 0.3em;
 }
 .truck-ui .truck-tray__row { display: flex; align-items: flex-start; gap: 0.3em; }
-.truck-ui .truck-tray__label { width: 4.3em; flex: none; padding: 0.55em 0 0 0.25em; font-size: max(0.72em, var(--tiny)); font-weight: 700; color: var(--glass-text-soft); }
+.truck-ui .truck-tray__label { width: 4.3em; flex: none; padding: max(0.3em, (var(--chip) - 1.5em) / 2) 0 0 0.25em; font-size: max(0.72em, var(--tiny)); font-weight: 700; color: var(--glass-text-soft); }
 .truck-ui .truck-tray__chips { display: flex; flex-wrap: wrap; gap: 0.25em; min-width: 0; }
 .truck-ui .truck-chip {
+  min-height: var(--chip);
   font-size: max(0.76em, var(--tiny)); padding: 0.38em 0.7em 0.38em 0.45em; gap: 0.38em;
   background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
@@ -171,7 +175,7 @@
 }
 .truck-ui .truck-tray.is-idle .truck-chip { opacity: 0.5; }
 .truck-ui .truck-tray__actions { display: flex; gap: 0.35em; justify-content: flex-end; margin-top: 0.1em; }
-.truck-ui .truck-tray__actions .g-btn { font-size: max(0.82em, var(--tiny)); padding: 0.48em 0.9em; gap: 0.5em; }
+.truck-ui .truck-tray__actions .g-btn { min-height: var(--tap); font-size: max(0.82em, var(--tiny)); padding: 0.48em 0.9em; gap: 0.5em; }
 .truck-ui .truck-serve { min-width: 7.5em; }
 .truck-ui .truck-serve.is-ready { box-shadow: 0 0 0 0.12em #3cc070, 0 0 1.1em -0.1em rgba(60, 192, 112, 0.8); }
 
@@ -192,19 +196,11 @@
   color: #0c3a32; background: #c8fff0; border-color: #f0fffa;
 }
 .truck-ui .truck-stand[hidden] { display: none; }
+/* A thumb's worth of room around a label that has to stay on the cart. */
+.truck-ui .truck-stand::after { content: ''; position: absolute; inset: calc((100% - var(--tap)) / 2) 0; }
 .truck-ui .truck-stand:hover { background: #e4fff6; }
 
-/* ---------- toast + empty night -------------------------------------------------------------------- */
-.truck-ui .truck-toast {
-  position: absolute; left: 50%; top: calc(238px * var(--k, 1));
-  transform: translate(-50%, 0.3em);
-  font-size: min(0.92em, var(--cap));
-  opacity: 0; pointer-events: none;
-  transition: opacity 180ms ease, transform 180ms ease;
-}
-.truck-ui .truck-toast.is-on { opacity: 1; transform: translate(-50%, 0); }
-.truck-ui .truck-toast[data-tone='warn'] { color: #ffd2c4; border-color: rgba(255, 140, 110, 0.6); }
-.truck-ui .truck-toast[data-tone='good'] { color: #c8ffd6; border-color: rgba(140, 240, 170, 0.55); }
+/* ---------- empty night ---------------------------------------------------------------------------- */
 
 .truck-ui .truck-empty {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);

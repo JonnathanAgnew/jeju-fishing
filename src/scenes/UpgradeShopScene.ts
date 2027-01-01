@@ -1,5 +1,5 @@
 // Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, the Fruit Juicer Stand (v0.8), the pier
-// buttons (Special Orders, pots, Pier Activities), and the Locations strip: buy the Food Truck, the Pier Sunset
+// buttons (Special Orders, pots, Pier Activities), and the places to cook: buy the Food Truck, the Pier Sunset
 // Restaurant and their add-ons, and pick where tonight is served. Esc or P pauses.
 // v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
 // "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
@@ -7,6 +7,7 @@
 // Sunset Hangout (with his black-cat girlfriend). Debug: set `window.__catMode = 0..3` before entering
 // the Harbor to force a routine. Treats, the laser, the yarn ball and petting (spec 09c) go through `catPlay`.
 import Phaser from 'phaser';
+import { COPY } from '../config/copy';
 import { HARBOR_HOMES, HARBOR_STRIP, HARBOR_STRIP_3D } from '../config/catCareData';
 import { OLD_BOX } from '../config/oldBoxData';
 import { state } from '../state/GameState';
@@ -25,6 +26,7 @@ import { currentBoatLook } from '../ui/boatArt';
 import { mountShopOverlay, type ShopOverlay } from '../ui/dom/shopOverlay';
 import { showUnlockNews } from '../ui/dom/unlockToast';
 import { showTrophyNote } from '../ui/trophies/trophyNotes';
+import { photoHint } from '../ui/photo/photoHint';
 import { showLine } from '../ui/dom/dockLine';
 import { openOldBox, withOldBox } from '../ui/oldBox';
 import type { KeepSheet } from '../ui/ending';
@@ -44,9 +46,11 @@ const HARBOR_3D = backdropModule<HarborState>(() => import('../render3d/HarborBa
 
 /** A friend sits where he is for a moment, then trots over. */
 const GREET_AFTER_MS = 900;
+/** Photo Mode's one-time hint comes once the screen has settled. */
+const PHOTO_HINT_MS = 1500;
 
-const SHOP_KEYS: readonly Hint[] = [['harbor.shop/choose', 'Choose'], [['harbor.shop/tabPrev', 'harbor.shop/tabNext'], 'Jump'], ['harbor.shop/laser', 'Laser'], ['harbor.shop/logbook', 'Logbook'], ['harbor.shop/pause', 'Pause']];
-const CAT_KEYS: readonly Hint[] = [['harbor.cat/petCat', 'Pet'], ['harbor.cat/rubCat', 'Belly rub'], ['harbor.cat/treat', 'Treat'], ['harbor.cat/yarn', 'Roll yarn'], ['harbor.cat/laser', 'Laser'], ['harbor.cat/logbook', 'Logbook'], ['harbor.cat/pause', 'Pause']];
+const SHOP_KEYS: readonly Hint[] = [['harbor.shop/choose', 'Choose'], [['harbor.shop/tabPrev', 'harbor.shop/tabNext'], 'Jump'], ['harbor.shop/laser', 'Laser'], ['harbor.shop/logbook', COPY.journal], ['harbor.shop/pause', 'Pause']];
+const CAT_KEYS: readonly Hint[] = [['harbor.cat/petCat', 'Pet'], ['harbor.cat/rubCat', 'Belly rub'], ['harbor.cat/treat', 'Treat'], ['harbor.cat/yarn', 'Roll yarn'], ['harbor.cat/laser', 'Laser'], ['harbor.cat/logbook', COPY.journal], ['harbor.cat/pause', 'Pause']];
 const DOT_KEYS: readonly Hint[] = [['harbor.shop/laserDot', 'Move the dot'], ...SHOP_KEYS.slice(2)];
 
 export class UpgradeShopScene extends Phaser.Scene {
@@ -133,7 +137,7 @@ export class UpgradeShopScene extends Phaser.Scene {
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
       play: (key) => { this.lastPlayed = key; this.leave(key, { from: 'harbor' }); },
       catPlay: this.catPlay,
-      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.keeps?.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
+      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.ui.customize.isOpen && !this.keeps?.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
       spent: () => { SaveSystem.save(); audio.click(); audio.coin(); this.ui.refresh(); this.ui.celebrate(); },
       headOut: () => {
         audio.click();
@@ -148,7 +152,9 @@ export class UpgradeShopScene extends Phaser.Scene {
     const { activities, pots } = this.ui.pier;
     if (data?.pots) pots.open();
     else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
-    if (!showUnlockNews(this)) showTrophyNote(this);
+    showUnlockNews(this);
+    showTrophyNote(this);
+    this.time.delayedCall(PHOTO_HINT_MS, () => photoHint(this));
     this.standSpots();
     setSteps(this, () => (!this.input.enabled ? null : document.activeElement === this.spots.tom.el ? 'harbor.cat' : 'harbor.shop'));
     onAction(this, (e) => {
@@ -163,8 +169,9 @@ export class UpgradeShopScene extends Phaser.Scene {
 
   update(): void {
     for (const s of Object.values(this.spots)) s.follow();
-    const on = this.catPlay.laser;
-    this.ui.keys(document.activeElement === this.spots.tom.el ? CAT_KEYS : on ? DOT_KEYS : SHOP_KEYS);
+    const nearCat = document.activeElement === this.spots.tom.el;
+    this.ui.nearCat(nearCat);
+    this.ui.keys(nearCat ? CAT_KEYS : this.catPlay.laser ? DOT_KEYS : SHOP_KEYS);
   }
 
   private standSpots(): void {

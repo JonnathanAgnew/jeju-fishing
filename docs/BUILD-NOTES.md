@@ -3,7 +3,7 @@
 How each version was built, moved here from CLAUDE.md. Look up the section for the scene you're changing.
 Where sections disagree, the newest one wins, and the code wins over all of them.
 
-**Current version: `v1.0.0`** (everything below).
+**Current version: `v1.0.1`** (everything below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -453,3 +453,17 @@ jeju-fishing/
   belong are listed with a reason in `scripts/parity/audit.mjs`. It doesn't read text painted into textures. `--tiny` in `glass.css` is the
   smallest type any overlay may use.
 - **Not proven by scripts:** 3D frame rate and feel on a real graphics card, rumble strength, and browsers that hold sound back from a pad press.
+
+## Spec 12 (built): menus, toasts, startup and saves
+
+- **Footers.** `ui/dom/sheetFoot.ts` marks its two buttons `data-foot`, and `scripts/smoke/footers.mjs` measures them on each screen at every UI
+  Scale, with keys and with a pad. Screens drawn by Phaser name theirs `foot-back` and `foot-main`.
+- **Toast lane.** `ui/dom/toastLane.ts` holds one queue for each scene. It tries the Harbor's `.toast-slot`, then the scene's bands in
+  `config/toastData.ts`, and takes the first where the toast covers no control, title, ticket or tray. With no room, or under an open sheet, it waits.
+  The kitchens' `flash()` is a plain note there, so a line has 53 letters at most (`tests/toastLane.test.ts`).
+- **Startup.** Vite gives Phaser its own chunk. `scenes/sceneLoader.ts` fetches `scenes/parts/` once the title is up, and `goTo()` waits for a
+  scene's code. `__ready` resolves when every scene is registered. The size budget is checked by `scripts/smoke/startup.mjs`.
+- **Saves as files.** `SaveSystem.readFile()` checks a file on a throwaway state. `replaceWith()` keeps the old game under its own key and holds all
+  saving until the scene that asked is gone, so the live run can't write over the import.
+- **Spaces.** Plus Jakarta Sans has a 0.175 em space. `uiFont()` in `ui/screens/shine.ts` opens it to 0.25 em for text drawn by Phaser.
+- **Under 44 px on purpose:** grill and truck ingredient chips and the dish chips on tickets, where taller ones would cover the counter or the ticket.

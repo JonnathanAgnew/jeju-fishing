@@ -1,11 +1,13 @@
-// The HUD for painting a boat's hull or flag: the tray both other studios use, one line of help, and the two ways out.
+// The HUD for painting a boat's hull or flag: the tray both other studios use, one line of help, and the footer.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { STAMPS, type BrushId } from '../../config/surfboardData';
 import { TRUCK_DECALS, type DecalId } from '../../config/truckStudioData';
 import { decalThumb } from '../paint/patterns';
 import { controlsIn } from './focus';
 import { PaintTray, type PaintMode, type TrayHooks } from './paintTray';
-import { badged, legend, StudioHud } from './studioHud';
+import { sheetFoot } from './sheetFoot';
+import { legend, StudioHud } from './studioHud';
 import { glassButton, h } from './UiOverlay';
 import './boatStudio.css';
 
@@ -27,10 +29,10 @@ export class BoatStudioOverlay extends StudioHud<DecalId> {
       stamps: [...STAMPS, ...TRUCK_DECALS].map((d) => ({ ...d, art: decalThumb(d.id) })),
       match: { sources: o.sources, none: 'Buy the Food Truck or save a surfboard, and match it here.', onSource: (i) => hooks.onSource(i), onMatch: () => hooks.onMatch() },
     }, hooks);
-    this.saveBtn = glassButton('Save look', () => hooks.onSave(), { variant: 'primary', class: 'bs-save' });
+    this.saveBtn = glassButton('Save look', () => hooks.onSave(), { variant: 'primary' });
     this.hud.append(this.help,
-      h('div', { class: 'sf-exits' }, this.saveBtn, badged(glassButton('Leave', () => hooks.onLeave(), { class: 'sf-leave' }), 'studio.paint/leave')),
-      h('section', { class: 'glass sf-box ui-interactive', 'data-tray': 'paint', 'aria-label': 'Paint' }, legend(), this.tray.root));
+      h('section', { class: 'glass sf-box ui-interactive', 'data-tray': 'paint', 'aria-label': 'Paint' }, legend(), this.tray.root),
+      this.foot(glassButton(COPY.toHarbor, () => hooks.onLeave()), this.saveBtn));
     this.hud.hidden = true;
     this.layer.append(this.hud);
   }
@@ -47,9 +49,8 @@ export class BoatStudioOverlay extends StudioHud<DecalId> {
     const card = h('section', { class: 'glass sf-card sf-card--ask', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Leave without saving?' },
       h('h2', {}, 'Leave without saving?'),
       h('p', {}, 'The hull and flag will go back to the last look you saved.'),
-      h('div', { class: 'sf-actions' },
+      sheetFoot(glassButton('Keep painting', () => this.hooks.onStay()),
         glassButton('Save look', () => this.hooks.onSaveAndLeave(), { variant: 'primary', class: 'sf-main' }),
-        glassButton('Keep painting', () => this.hooks.onStay()),
         glassButton('Leave', () => this.hooks.onDrop(), { variant: 'danger' })));
     this.showCard(card, () => this.hooks.onStay());
     card.querySelector<HTMLElement>('.sf-main')!.focus({ preventScroll: true });

@@ -3,6 +3,7 @@
 // This is the only file that touches localStorage (enforced by eslint.config.js): device settings such as
 // UI scale, mutes and graphics mode go through readPref() / writePref().
 import { SAVE_KEY } from '../config/gameConfig';
+import { SAVE_FILE } from '../config/saveFileData';
 import { LEGENDARIES } from '../config/fishData';
 import { SHRIMP } from '../config/truckData';
 import { GEAR_LEVEL_SHIFT_V04 } from '../config/upgradeData';
@@ -18,11 +19,34 @@ export function writePref(key: string, value: string): void {
   try { localStorage.setItem(key, value); } catch { /* storage unavailable */ }
 }
 
+/** What a save file holds. `save` is exactly what this device had stored. */
+interface SaveFile { app: string; version: number; savedAt: string; save: SaveData }
+export type ImportCheck = { ok: true; game: GameState } | { ok: false; why: 'not-a-save' | 'newer' | 'too-big' };
+
+/** A stored or imported save as a throwaway state, with every value clamped. */
+function revive(raw: unknown): GameState {
+  const game = new GameState();
+  game.fromSave(migrate(raw));
+  return game;
+}
+
+const plain = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+/** Every save has had these, and fromSave() takes them as they are. */
+const looksLikeSave = (d: Record<string, unknown>): boolean => {
+  const num = (v: unknown, min: number) => typeof v === 'number' && Number.isFinite(v) && v >= min;
+  return Number.isInteger(d.day) && num(d.day, 1) && num(d.money, 0) && num(d.boatLevel, 1) && num(d.rodLevel, 1)
+    && (d.rating === undefined || num(d.rating, 0)) && (d.totalEarned === undefined || num(d.totalEarned, 0));
+};
+
+/** While an imported save waits for the title, the game it replaced must not write itself back. */
+let held = false;
+
 export const SaveSystem = {
   hasSave(): boolean {
     try { return localStorage.getItem(SAVE_KEY) !== null; } catch { return false; }
   },
   save(): void {
+    if (held) return;
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify(state.toSave()));
       localStorage.setItem(AVATAR_KEY, JSON.stringify(state.avatar));
@@ -43,9 +67,7 @@ export const SaveSystem = {
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return null;
-      const probe = new GameState();
-      probe.fromSave(migrate(JSON.parse(raw)));
-      return probe;
+      return revive(JSON.parse(raw));
     } catch { return null; }
   },
   /** Restore the last-used avatar (call once at boot, before any save is loaded). */
@@ -61,6 +83,58 @@ export const SaveSystem = {
       state.fromSave(keep);
       state.avatar = avatar;
     } catch { /* ignore */ }
+  },
+  /** The stored save as a file to keep, or null without one. `behind` when the running game has moved on since it was stored. */
+  exportFile(now = new Date()): { name: string; text: string; behind: boolean } | null {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const save = JSON.parse(raw) as SaveData;
+      const file: SaveFile = { app: SAVE_FILE.app, version: save.version ?? 3, savedAt: now.toISOString(), save };
+      return { name: `${SAVE_FILE.app}-day-${Math.floor(Number(save.day)) || 1}.json`, text: `${JSON.stringify(file, null, 2)}\n`, behind: JSON.stringify(state.toSave()) !== raw };
+    } catch { return null; }
+  },
+  /** Read a file's text without keeping any of it. Takes what exportFile() writes, or a bare save. */
+  readFile(text: string): ImportCheck {
+    if (text.length > SAVE_FILE.maxBytes) return { ok: false, why: 'too-big' };
+    try {
+      const file: unknown = JSON.parse(text);
+      if (!plain(file) || ('app' in file && file.app !== SAVE_FILE.app)) return { ok: false, why: 'not-a-save' };
+      const save = 'app' in file ? file.save : file;
+      if (!plain(save)) return { ok: false, why: 'not-a-save' };
+      const version = save.version ?? 3;
+      if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return { ok: false, why: 'not-a-save' };
+      if (version > SAVE_VERSION) return { ok: false, why: 'newer' };
+      return looksLikeSave(save) ? { ok: true, game: revive(save) } : { ok: false, why: 'not-a-save' };
+    } catch { return { ok: false, why: 'not-a-save' }; }
+  },
+  /** The game the last import replaced. */
+  replaced(): GameState | null {
+    try {
+      const raw = localStorage.getItem(SAVE_FILE.replacedKey);
+      return raw ? revive(JSON.parse(raw)) : null;
+    } catch { return null; }
+  },
+  /**
+   * Store `game` as the save, keeping the one it replaces. From then on save() does nothing until the returned function is
+   * called, once the running scene is gone. Null, with nothing changed, when storage refuses.
+   */
+  replaceWith(game: GameState): (() => void) | null {
+    const text = JSON.stringify(game.toSave()), look = JSON.stringify(game.avatar);
+    const keys = [SAVE_FILE.replacedKey, SAVE_KEY, AVATAR_KEY];
+    let was: (string | null)[] = [];
+    try {
+      was = keys.map((k) => localStorage.getItem(k));
+      if (was[1] !== null) localStorage.setItem(SAVE_FILE.replacedKey, was[1]);
+      localStorage.setItem(SAVE_KEY, text);
+      localStorage.setItem(AVATAR_KEY, look);
+    } catch {
+      // A full disk can refuse halfway. Putting back what was there needs no more room than it had.
+      try { was.forEach((v, i) => { if (v === null) localStorage.removeItem(keys[i]); else localStorage.setItem(keys[i], v); }); } catch { /* storage is gone altogether */ }
+      return null;
+    }
+    held = true;
+    return () => { held = false; this.load(); };
   },
   clear(): void {
     try { localStorage.removeItem(SAVE_KEY); } catch { /* ignore */ }

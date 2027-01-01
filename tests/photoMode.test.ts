@@ -24,6 +24,7 @@ import { onPhotosTaken, PhotoMode, REFUSED } from '../src/ui/photo/photoMode';
 import { asHud, hideHud } from '../src/ui/hud';
 import { device, initActions, isTyping, onAction, setSteps } from '../src/ui/actions';
 import { PAD } from '../src/config/controlsData';
+import { keyOf, SCENES } from './sceneList';
 import { secretsIn, stringsIn } from './secretWords';
 
 // ---------- a shelf that lives in memory ----------
@@ -124,17 +125,15 @@ afterEach(async () => {
 });
 
 describe('where Photo Mode opens', () => {
-  const list = /scene: \[([^\]]+)\]/.exec(mainSource)![1].split(',').map((s) => s.trim()).filter(Boolean);
-  const sources = import.meta.glob('../src/scenes/*.ts', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-  const keys = list.map((name) => /super\('(\w+)'\)/.exec(sources[`../src/scenes/${name}.ts`])![1]);
+  const keys = SCENES.map(keyOf);
 
-  it('every scene in main.ts, except a short named list', () => {
+  it('every scene in the game, except a short named list', () => {
     expect(keys.length).toBeGreaterThan(20);
     expect(NO_PHOTOS).toEqual(['Boot']);
     expect(keys.filter((k) => !allowsPhotos(k))).toEqual(['Boot']);
   });
   it('and every one of them has a name for the caption', () => {
-    expect(keys.filter((k) => allowsPhotos(k) && !PLACE_NAMES[k]), 'ROOT CAUSE: a scene in main.ts has no caption. FIX: name the place in PLACE_NAMES (src/config/photoData.ts).').toEqual([]);
+    expect(keys.filter((k) => allowsPhotos(k) && !PLACE_NAMES[k]), 'ROOT CAUSE: a scene has no caption. FIX: name the place in PLACE_NAMES (src/config/photoData.ts).').toEqual([]);
   });
   it('C opens it once for the whole game, and the pause menu has a button', async () => {
     expect(mainSource).toContain('initPhotoMode(game)');

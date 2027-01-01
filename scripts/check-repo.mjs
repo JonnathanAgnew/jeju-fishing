@@ -51,7 +51,7 @@ function checkClaudeMd() {
 
 /** Every queue entry needs a spec with acceptance tests, and a ticked entry needs those tests to exist. */
 function checkQueue() {
-  const smoke = readFileSync('scripts/verify-smoke.mjs', 'utf8');
+  const smoke = ['scripts/verify-smoke.mjs', ...(existsSync('scripts/smoke') ? readdirSync('scripts/smoke') : []).map((f) => `scripts/smoke/${f}`)].map((f) => readFileSync(f, 'utf8')).join('\n');
   const entries = [...readFileSync('docs/QUEUE.md', 'utf8').matchAll(/^- \[([ x])\] `(docs\/specs\/[^`]+)`/gm)];
   if (!entries.length) problems.push('docs/QUEUE.md has no entries. ROOT CAUSE: the checklist format changed. FIX: write entries as - [ ] `docs/specs/NN-name.md` — title.');
   // A built spec can retire an earlier one's picture by saying "`name.png` is retired". Maps each name to that spec's place.
@@ -70,7 +70,7 @@ function checkQueue() {
     if (tick !== 'x') continue;
     const missing = [...tests.filter((t) => !existsSync(t)), ...shots.filter((s) => !(retired.get(s) > owner.get(s)) && !smoke.includes(s.replace('.png', '')))];
     if (missing.length) {
-      problems.push(`${spec} is ticked but its acceptance tests are missing: ${missing.join(', ')}. ROOT CAUSE: the feature was called done before its proof existed. FIX: add the unit tests, and take the screenshots in scripts/verify-smoke.mjs.`);
+      problems.push(`${spec} is ticked but its acceptance tests are missing: ${missing.join(', ')}. ROOT CAUSE: the feature was called done before its proof existed. FIX: add the unit tests, and take the screenshots in scripts/verify-smoke.mjs or scripts/smoke/.`);
     }
   }
 }

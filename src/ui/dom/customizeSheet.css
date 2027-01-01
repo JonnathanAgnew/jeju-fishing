@@ -1,0 +1,36 @@
+/* The Customize sheet (Harbor). You, the cat and the boards stand on the dock; the boat and the truck get the wide windows below. */
+.shop-ui .pier-sheet--customize { font-size: min(max(1em, 11px), 1.6cqw, 2.8cqh); width: 48em; }
+.shop-ui .pier-sheet--customize .pier-list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.7em; padding: 4px; margin: -4px; }
+.shop-ui .cz-tile {
+  grid-column: span 2; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-content: normal; justify-items: start; gap: 0; padding: 0 0 0.6em;
+  border-radius: 1em; overflow: hidden; text-align: left; white-space: normal;
+  background: rgba(255, 236, 200, 0.09); border-color: rgba(255, 220, 160, 0.3);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.shop-ui .cz-tile:nth-child(n + 4) { grid-column: span 3; }
+.shop-ui .cz-tile:nth-child(4):last-child { grid-column: 1 / -1; }
+.shop-ui .cz-tile:hover { background: rgba(255, 236, 200, 0.16); }
+.shop-ui .cz-name { padding: 0.45em 0.75em 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.22em; line-height: 1.15; }
+.shop-ui .cz-line { padding: 0.12em 0.95em 0; font-weight: 600; font-size: max(0.88em, var(--tiny)); line-height: 1.25; color: var(--glass-text-soft); }
+
+/* --px is one art pixel, always a whole number of screen pixels. */
+.shop-ui .cz-art {
+  --px: max(1px, round(down, 0.17em, 1px));
+  width: 100%; height: calc(50 * var(--px)); display: flex; align-items: flex-end; justify-content: center; overflow: hidden;
+  background:
+    linear-gradient(180deg, transparent calc(100% - 7 * var(--px)), #b98252 0 calc(100% - 6 * var(--px)), #8a5a34 0 calc(100% - 1 * var(--px)), #4e301d 0),
+    linear-gradient(180deg, #4b4f86 0 22%, #76619a 0 42%, #b0709a 0 58%, #e08a86 0 72%, #f4b27a 0);
+}
+.shop-ui .cz-art canvas { flex: none; image-rendering: pixelated; width: calc(var(--w) * var(--px)); height: calc(var(--h) * var(--px)); margin-bottom: calc(3 * var(--px)); }
+.shop-ui .cz-art--fisher canvas { filter: drop-shadow(0 0 var(--px) rgba(40, 20, 40, 0.5)); }
+/* The cat is painted twice as fine as everything else. */
+.shop-ui .cz-art--cat canvas { --cat: max(1px, round(down, calc(var(--px) * 0.75), 1px)); width: calc(var(--w) * var(--cat)); height: calc(var(--h) * var(--cat)); }
+.shop-ui .cz-art--surfboards canvas { margin: 0; }
+.shop-ui .cz-art--paintTruck canvas { margin-bottom: calc(1 * var(--px)); }
+/* The boat floats: water instead of planks. */
+.shop-ui .cz-art--boatLook {
+  background:
+    linear-gradient(180deg, transparent calc(100% - 10 * var(--px)), #ffd9a0 0 calc(100% - 9 * var(--px)), #4f6f9c 0 calc(100% - 5 * var(--px)), #3b5688 0),
+    linear-gradient(180deg, #4b4f86 0 22%, #76619a 0 42%, #b0709a 0 58%, #e08a86 0 72%, #f4b27a 0);
+}
+@media (prefers-reduced-motion: reduce) { .shop-ui .pier-sheet { animation: none; } }

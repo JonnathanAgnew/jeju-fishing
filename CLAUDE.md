@@ -1,7 +1,7 @@
 # Jeju Fishing
 
 A cozy pixel-art web game: fish by day, cook the catch by night, upgrade at the Harbor. Phaser 3.90, TypeScript and
-Vite, with Three.js sets behind the scenes. Current version: **v1.0.0**, live on Vercel from `main`.
+Vite, with Three.js sets behind the scenes. Current version: **v1.0.1**, live on Vercel from `main`.
 
 ## The one command
 
@@ -52,11 +52,12 @@ On a new computer, run `npx playwright install chromium` once.
 
 ```text
 src/
-  main.ts        Phaser setup, scene list, 2x camera patch, debug handles (__game, __state, __audio)
+  main.ts        Phaser setup, Boot and Title, 2x camera patch, debug handles (__game, __state, __audio, __ready)
   config/        Every tunable number and table. Balance changes happen here and nowhere else
   state/         GameState (the run, toSave / fromSave) and SaveSystem (storage, migrate, device settings)
   systems/       Rules with no drawing: payouts, grill, catch fight, journal, cooler packing, pier games
-  scenes/        One Phaser scene per screen; they draw and take input, and ask systems/ for the rules
+  scenes/        One Phaser scene per screen; they draw and take input, and ask systems/ for the rules. All but Boot and Title
+                 load behind the title: a new one goes in parts/rest.ts
   ui/            Pixel art painters and the Phaser glass kit (widgets.ts)
   ui/dom/        The HTML glass overlay: UiOverlay.ts (mountSceneUi), glass.css, one overlay per scene
   render3d/      Three.js sets drawn behind Phaser, loaded lazily through backdrop.ts
@@ -83,7 +84,9 @@ The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It load
   `RENDER_ZOOM` or use `worldX / worldY`. No camera `setBounds`, and never hide a camera with `setVisible(false)`.
 - **Controls:** every key, pad button and hint is a row in `config/controlsData.ts`. A scene names its step with `setSteps()`, listens with
   `onAction()` from `ui/actions.ts`, and shows keys with `prompt()` from `ui/dom/prompts.ts`. A new screen needs a step there and a place in `GUIDE`.
-- **Sheets:** open one with `openSheet()`, so it takes the controls and gives the focus back when it closes.
+- **Sheets:** open one with `openSheet()`, so it takes the controls and gives the focus back when it closes. Lay out its buttons with
+  `sheetFoot()`: the way out bottom left (Esc, pad B), the main action bottom right. Ask before losing progress with `askFirst()`.
+- **Toasts:** `queueToast()` or `laneNote()` from `ui/dom/toastLane.ts`, never a box of your own. Shared words are in `config/copy.ts`.
 - **UI:** HTML glass through `mountSceneUi()`, sized in `em` so it follows UI Scale. Scope CSS under the scene's layer class.
 - **Photos:** Photo Mode works in every scene by itself. Mark HUD that Phaser draws with `asHud()` from `ui/hud.ts`, or it shows up in them.
 - **3D:** Phaser keeps every rule, hitbox and gameplay sprite; a 3D set only draws scenery. Every scene must also look

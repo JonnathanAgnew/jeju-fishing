@@ -19,7 +19,10 @@ import { recordCatch } from '../systems/JournalSystem';
 import { makeAvatar } from '../ui/avatarArt';
 import { BoatView, currentBoatLook } from '../ui/boatArt';
 import { showAwards } from '../ui/milestonePopup';
+import { endDayQuestion } from '../systems/LeavingDay';
+import { askFirst } from '../ui/dom/askFirst';
 import { PauseMenu } from '../ui/PauseMenu';
+import { photoHint } from '../ui/photo/photoHint';
 import { onUiScale, uiScale } from '../ui/uiScale';
 import { device, isHeld, onAction, padStick, rumble, setSteps } from '../ui/actions';
 import { goTo, money } from '../ui/widgets';
@@ -39,6 +42,7 @@ import { FavoriteShimmer } from '../ui/fishing/favoriteShimmer';
 import { WeatherFx } from '../ui/fishing/weatherArt';
 import { RivalBoatView } from '../ui/fishing/rivalBoatArt';
 import type { FishingBackdrop3D, FishingState } from '../render3d/FishingBackdrop3D';
+import { laneNote } from '../ui/dom/toastLane';
 
 const SEA_3D = backdropModule<FishingState>(() => import('../render3d/FishingBackdrop3D').then((m) => m.FishingBackdrop3D));
 
@@ -73,6 +77,9 @@ const spawnBand = (tier: FishTier) => ({
 const FADE_IN = 0.6; // s
 const tierAt = (y: number): FishTier => Phaser.Math.Clamp(Math.floor((y - OCEAN.surfaceY) / OCEAN.bandHeight) + 1, 1, 5) as FishTier;
 
+/** Long enough to read two lines with a fish on. */
+const NEWS_MS = 3600;
+
 export class FishingScene extends Phaser.Scene {
   private mode: HookState = 'briefing';
   private sea!: SeaDay;
@@ -96,6 +103,8 @@ export class FishingScene extends Phaser.Scene {
   private coast!: JejuCoast;
   private backdrop!: BackdropHandle<FishingState, FishingBackdrop3D>;
   private pause!: PauseMenu;
+  /** The question before ending the day is up, and the day stands still. */
+  private asking = false;
   private holdDrop = false; // the drop key or button is down
   private holdMouse = false;
   private hitStop = 0;
@@ -129,6 +138,7 @@ export class FishingScene extends Phaser.Scene {
 
   init(): void {
     this.mode = 'briefing';
+    this.asking = false;
     this.fish = [];
     this.hooked = null;
     this.minigame = null;
@@ -211,7 +221,7 @@ export class FishingScene extends Phaser.Scene {
         case 'slowTide': this.paper?.slowTide(); break;
         case 'postcards': this.paper?.postcards(); break;
         case 'tug': this.tugPop(); break;
-        case 'endDay': if (this.canEnd) this.endDay(); break;
+        case 'endDay': this.askEndDay(); break;
         case 'pause': this.pause.toggle(); break;
       }
     });
@@ -230,8 +240,8 @@ export class FishingScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { window.removeEventListener('blur', blur); audio.stopLoops(); });
 
     // Nautical sea-glass DOM HUD (removed with the scene's layer on shutdown).
-    this.hud = new FishingHud(this, () => this.endDay());
-    this.pause = new PauseMenu(this, () => this.mode !== 'briefing' && this.mode !== 'over');
+    this.hud = new FishingHud(this, () => this.askEndDay());
+    this.pause = new PauseMenu(this, () => !this.asking && this.mode !== 'briefing' && this.mode !== 'over');
     onUiScale(this, (sc) => this.minigame?.layout(sc));
     this.updateHud();
     audio.setAmbient('day');
@@ -449,7 +459,7 @@ export class FishingScene extends Phaser.Scene {
     this.hud.showBriefing(paper, rumor, () => { if (this.mode === 'briefing' && !this.pause.paused) this.dismissBriefing(); });
     withOldBox(this, (box) => {
       const pill = box.wishPill(state), sheet = this.hud.paper;
-      if (pill) { this.hud.addPill(pill.el); this.wishDone = () => { pill.granted(); this.popup(box.grantedLine(state), 'craving'); }; }
+      if (pill) { this.hud.addPill(pill.el); this.wishDone = () => { pill.granted(); laneNote(this, box.grantedLine(state), NEWS_MS, 'good'); }; }
       if (sheet) this.paper = box.dressPaper(sheet, state, () => { this.sea = new SeaDay(state.day, slowTideOn(state)); SaveSystem.save(); this.updateHud(); });
     });
   }
@@ -460,7 +470,8 @@ export class FishingScene extends Phaser.Scene {
     this.mode = 'ready';
     // The press that closed the briefing should not also drop the hook.
     this.letGo();
-    if (state.day === 1) this.showDay1Hint();
+    // Day 1 has the controls to read first.
+    if (state.day === 1) this.showDay1Hint(); else photoHint(this);
   }
 
   /** Day 1 onboarding: a small control card over the bottom hint that fades after a while or the first bite. */
@@ -479,7 +490,7 @@ export class FishingScene extends Phaser.Scene {
   private startDrop() {
     if (boatFull(state)) {
       this.letGo();
-      this.popup('No room for one more. Let the rest swim.', 'catch');
+      laneNote(this, 'No room for one more. Let the rest swim.');
       return;
     }
     this.mode = 'sinking';
@@ -641,14 +652,14 @@ export class FishingScene extends Phaser.Scene {
     }
   }
 
-  /** Landing / snap callout (DOM toast: gold for a craving, coral for a snap). */
+  /** What just happened on the hook: gold for a craving, coral for a snap. Any other news goes to the toast lane. */
   private popup(msg: string, kind: 'catch' | 'craving' | 'snap') {
     this.hud.toast(msg, kind);
   }
 
   // ---------- loop ----------
   update(_time: number, deltaMs: number): void {
-    if (this.pause.paused) return;
+    if (this.pause.paused || this.asking) return;
     this.follow3d();
     const dt = Math.min(deltaMs / 1000, 0.05);
     if (this.hitStop > 0) { this.hitStop -= dt; return; }
@@ -673,7 +684,7 @@ export class FishingScene extends Phaser.Scene {
       if (this.sea.over) {
         if (hookedNow && MINIGAME.eventTimeAfterDayEnds) {
           // "Last Cast" grace: hold nightfall until the hooked fish is landed or lost, never drop it silently.
-          if (!this.lastCast && this.mode === 'fighting') { this.lastCast = true; this.popup('Last cast! Sunset waits for this one', 'craving'); }
+          if (!this.lastCast && this.mode === 'fighting') { this.lastCast = true; laneNote(this, 'Last cast! Sunset waits for this one', NEWS_MS, 'good'); }
         } else if (this.mode === 'fighting') {
           this.endFight(false);
         } else if (this.mode !== 'landing') { this.endDay(); return; }
@@ -794,13 +805,13 @@ export class FishingScene extends Phaser.Scene {
     const def = this.weather.def;
     if (change === 'started' && def) {
       for (const tier of this.weather.extraFish) this.addExtra(tier);
-      this.popup(`${def.name}! ${def.blurb}`, 'craving');
-    } else if (change === 'ended' && def) this.popup(`The ${def.name.toLowerCase()} passes`, 'catch');
+      laneNote(this, `${def.name}! ${def.blurb}`, NEWS_MS, 'good');
+    } else if (change === 'ended' && def) laneNote(this, `The ${def.name.toLowerCase()} passes`);
 
     if (!this.rival) return;
     if (this.sea.rivalsGone && !this.rival.gone) {
       this.rival.packUp(catchValue(state.caught));
-      this.popup(`${this.rival.def.name} heads home for the day`, 'catch');
+      laneNote(this, `${this.rival.def.name} heads home for the day`);
     }
     const landed = this.rival.update(dt, this.fishViews(), state.cravings);
     if (landed !== null) this.rivalLands(landed);
@@ -820,7 +831,7 @@ export class FishingScene extends Phaser.Scene {
       targets: f.sprite, x: to.x, y: to.y, angle: -360, scale: 0.5, duration: 600, ease: 'Quad.easeOut',
       onComplete: () => { f.sprite.destroy(); this.splashFx.explode(6, to.x, OCEAN.surfaceY); },
     });
-    this.popup(`${this.rival.def.name} landed a ${speciesById(f.species).name}`, 'catch');
+    laneNote(this, `${this.rival.def.name} landed a ${speciesById(f.species).name}`);
   }
 
   /** Sky, rain and fog, and the rival's boat, line and marker. */
@@ -861,6 +872,20 @@ export class FishingScene extends Phaser.Scene {
         this.cameras.main.shake(60, 0.003);
       }
     }
+  }
+
+  /** End the day, but ask first while there is daylight left to lose. */
+  private askEndDay() {
+    if (!this.canEnd || this.asking) return;
+    const q = endDayQuestion(this.sea, state.caught.length);
+    if (!q) { this.endDay(); return; }
+    this.letGo();
+    const still = (on: boolean) => {
+      this.asking = this.time.paused = on;
+      if (on) { this.tweens.pauseAll(); audio.stopLoops(); } else this.tweens.resumeAll();
+    };
+    still(true);
+    askFirst(this, 'nautical', q, () => { still(false); this.endDay(); }, () => still(false));
   }
 
   private endDay() {

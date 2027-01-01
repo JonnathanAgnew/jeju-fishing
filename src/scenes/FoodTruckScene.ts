@@ -41,6 +41,7 @@ import type { TruckBackdrop3D } from '../render3d/TruckBackdrop3D';
 import { NightCat, pawTexture } from '../ui/cat/nightCat';
 import { TruckOverlay, hexCss, mountTruckEmptyNight, type TruckTicketView } from '../ui/dom/truckOverlay';
 import { SmoothieOverlay } from '../ui/dom/smoothieOverlay';
+import { laneNote, type Tone } from '../ui/dom/toastLane';
 
 const TRUCK_3D = backdropModule<TruckSetState>(() => import('../render3d/TruckBackdrop3D').then((m) => m.TruckBackdrop3D));
 
@@ -670,7 +671,7 @@ export class FoodTruckScene extends Phaser.Scene {
   /** Up close at the station. */
   private openStation(): void {
     if (!this.jug || this.busy() || this.ending) return;
-    if (jugFull(this.jug)) { this.flash('The jug is full. Every paid plate goes out with a smoothie.', 'info'); return; }
+    if (jugFull(this.jug)) { this.flash('The jug is full. Each paid plate gets a smoothie.', 'info'); return; }
     this.blender ??= new SmoothieOverlay(this, {
       picked: (id) => { state.selectedFruitId = id; },
       blended: (first, second) => {
@@ -698,9 +699,7 @@ export class FoodTruckScene extends Phaser.Scene {
     this.ui?.setSmoothie(full ? { icon: smoothieCup(jug.fruit, jug.mix).toDataURL(), name: `${names.join(' and ')} smoothie` } : null);
   }
 
-  private flash(msg: string, tone: 'warn' | 'info' | 'good', ms?: number): void {
-    this.ui?.flash(msg, tone, ms);
-  }
+  private flash(msg: string, tone: Tone, ms?: number): void { laneNote(this, msg, ms, tone); }
 
   private finish(): void {
     if (this.finished) return;
@@ -740,7 +739,7 @@ export class FoodTruckScene extends Phaser.Scene {
     // Everyone has been served: wrap up the night.
     if (this.night.done && !this.ending) {
       this.ending = true;
-      this.flash('Everyone is fed. Closing up the truck...', 'good', 0);
+      this.flash('Everyone is fed. Closing up the truck...', 'good', AUTO_END_NIGHT_DELAY * 1000);
       this.time.delayedCall(AUTO_END_NIGHT_DELAY * 1000, () => this.finish());
     }
   }

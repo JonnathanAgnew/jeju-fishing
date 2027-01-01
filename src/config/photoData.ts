@@ -1,4 +1,5 @@
 // Photo Mode: sizes, limits, the four looks and what a photo of each place is called.
+import { COPY } from './copy';
 
 /** The picture itself, and the PNG with its white border round it. */
 export const PICTURE = { w: 960, h: 540 };
@@ -35,7 +36,7 @@ export const PLACE_NAMES: Readonly<Record<string, string>> = {
   AvatarCustomize: 'New look',
   BoatCustomize: 'Boat Look',
   Transition: 'On the way',
-  FishJournal: 'Logbook',
+  FishJournal: COPY.journal,
   CatCustomize: 'Cat on the dock',
   SpecialOrders: 'Order board',
   TrapHaul: 'Crab pots',

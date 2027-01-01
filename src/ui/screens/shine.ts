@@ -106,10 +106,25 @@ export function warmCard(scene: Phaser.Scene, x: number, y: number, w: number, h
   });
   return asHud(scene.add.image(x - pad, y - pad, key).setOrigin(0).setDisplaySize(w + pad * 2, h + pad * 2));
 }
+/** The narrowest space between words, in em. Plus Jakarta Sans draws 0.175, which glues "Heading out at sunrise" together. */
+export const WORD_SPACE = 0.25;
+/** Open a font's space up to WORD_SPACE, on a context whose font is set. A font with a wide enough space keeps its own. */
+export function openWords(c: CanvasRenderingContext2D, px: number): void {
+  c.wordSpacing = '0px';
+  const short = WORD_SPACE * px - c.measureText(' ').width;
+  if (short > 0) c.wordSpacing = `${short.toFixed(3)}px`;
+}
 /** Give Phaser text the same typefaces as the HTML glass: Fredoka for titles, Plus Jakarta Sans for the rest. */
 export function uiFont<T extends Phaser.GameObjects.GameObject>(o: T, title = false): T {
-  if (o instanceof Phaser.GameObjects.Text) o.setFontFamily(title ? '"Fredoka", "Plus Jakarta Sans", system-ui, sans-serif' : '"Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif');
-  else if (o instanceof Phaser.GameObjects.Container) o.list.forEach((c) => uiFont(c, title));
+  if (o instanceof Phaser.GameObjects.Text) {
+    // A redraw can resize the canvas, which clears its word spacing. Phaser sets the font again each time, so this goes along.
+    const { style } = o;
+    style.syncFont = (canvas, context) => {
+      Phaser.GameObjects.TextStyle.prototype.syncFont.call(style, canvas, context);
+      openWords(context, parseFloat(String(style.fontSize)));
+    };
+    o.setFontFamily(title ? '"Fredoka", "Plus Jakarta Sans", system-ui, sans-serif' : '"Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif');
+  } else if (o instanceof Phaser.GameObjects.Container) o.list.forEach((c) => uiFont(c, title));
   return o;
 }
 /** Real blurred glass behind the transparent Phaser canvas, for cards Phaser draws on top while the 3D set is up. */

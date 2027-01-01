@@ -1,0 +1,22 @@
+/* The sheets the Harbor opens over itself (harborSheet.ts). Scoped under .shop-ui; type sizes are em, so they follow UI Scale. */
+.shop-ui .pier-scrim {
+  position: absolute; inset: 0; z-index: 5;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(var(--shadow-tint), 0.45);
+}
+.shop-ui .pier-scrim[hidden] { display: none; }
+.shop-ui .pier-sheet {
+  /* Two columns. The type is capped so the whole pier fits at every UI Scale without scrolling. */
+  font-size: min(max(1em, 11px), 1.76cqw);
+  width: 52em; max-width: 96cqw; max-height: 96cqh;
+  display: flex; flex-direction: column;
+  padding: 0.95em 1.1em 1em; border-radius: 1.3em; outline: none;
+  /* Denser than the cards behind it, so the list reads on its own. */
+  background: linear-gradient(180deg, rgba(255, 220, 170, 0.12), rgba(255, 255, 255, 0.02) 40%), rgba(20, 28, 46, 0.84);
+  animation: pop-in 180ms ease-out both;
+}
+.shop-ui .pier-sheet h2 { flex: none; margin: 0 0 0.45em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
+/* Only the list scrolls, so the footer is always there. */
+.shop-ui .pier-list { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.8em; }
+.shop-ui .pier-foot { flex: none; margin-top: 0.7em; }
+.shop-ui .pier-close { font-size: max(0.92em, var(--tiny)); padding: 0.5em 1.3em; }

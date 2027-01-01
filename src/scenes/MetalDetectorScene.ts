@@ -3,6 +3,7 @@
 // press) on the sand to walk; Space, the Dig button or a click on the coil to dig. Rules: systems/DetectorHunt.ts. Tuning and loot: config/detectorData.ts.
 // Money and save rules: systems/PierActivities.ts.
 import Phaser from 'phaser';
+import { COPY } from '../config/copy';
 import { PAD } from '../config/controlsData';
 import { SKIN_TONES } from '../config/avatarData';
 import { BEACH, HUNT } from '../config/detectorData';
@@ -199,7 +200,7 @@ export class MetalDetectorScene extends Phaser.Scene {
     audio.click();
     this.leaveCard.ask(this.begun
       ? { title: 'Stop here?', text: 'You cash in what you found. The tide buries the rest until tomorrow.', stay: 'Keep sweeping', leave: 'Stop here' }
-      : { title: 'Head back now?', text: 'You have not started yet, so you can still come back today.', stay: 'Stay here', leave: 'Back to the harbor' }, () => this.stop());
+      : { title: 'Head back now?', text: 'You have not started yet, so you can still come back today.', stay: 'Stay here', leave: COPY.toHarbor }, () => this.stop());
   }
 
   private exit(): void {

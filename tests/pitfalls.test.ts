@@ -99,7 +99,7 @@ describe('stray doc comments', () => {
 
 describe('retired screenshots in the feature queue', () => {
   /** What check-repo says about a queue of two built specs, each asking for one picture the smoke run doesn't take. */
-  const missing = (firstSays: string, secondSays: string): string => {
+  const missing = (firstSays: string, secondSays: string, journey = ''): string => {
     const dir = mkdtempSync(join(tmpdir(), 'queue-'));
     try {
       for (const d of ['docs/specs', 'scripts', 'tests']) mkdirSync(join(dir, d), { recursive: true });
@@ -109,6 +109,7 @@ describe('retired screenshots in the feature queue', () => {
       writeFileSync(join(dir, 'docs/specs/02.md'), spec('late.png', secondSays));
       writeFileSync(join(dir, 'docs/QUEUE.md'), '- [x] `docs/specs/01.md` one\n- [x] `docs/specs/02.md` two\n');
       for (const f of ['CLAUDE.md', 'scripts/verify-smoke.mjs', 'tests/a.test.ts', 'tests/invariants.test.ts']) writeFileSync(join(dir, f), '');
+      if (journey) { mkdirSync(join(dir, 'scripts/smoke')); writeFileSync(join(dir, 'scripts/smoke/a.mjs'), journey); }
       execFileSync('node', ['scripts/check-repo.mjs'], { cwd: dir, stdio: 'pipe' });
       return '';
     } catch (e) {
@@ -121,5 +122,9 @@ describe('retired screenshots in the feature queue', () => {
     expect(missing('', '`early.png` is retired.')).toBe('02: late.png');
     expect(missing('', '`late.png` is retired.')).toBe('01: early.png; 02: late.png');
     expect(missing('`late.png` is retired.', '')).toBe('01: early.png, late.png; 02: late.png');
+  });
+
+  it('a picture taken by a journey in scripts/smoke/ counts', () => {
+    expect(missing('', '', "await shot('early');")).toBe('02: late.png');
   });
 });

@@ -21,6 +21,9 @@ const MARKET_DAY = 12, SURF_DAY = 20, QUIET_DAY = 13, CUP_DAY = 15;
 
 const pause = async (t) => { await t.press('.pause-hud'); await t.page.locator('.sheet').waitFor(); };
 
+/** The platter hint's own time is over, and it has left. A slow machine keeps it up for longer than its 4.5 seconds. */
+const hintGone = async (t) => { await t.wait(4500); await t.until(() => !document.querySelector('.lane-note')); };
+
 const plate = (species, tier, payout) => ({ species, tier, payout, accuracy: 1, craving: tier === 3, doneness: 'Well-Blackened', targetDoneness: 'Well-Blackened', streak: 3 });
 
 /** The fight's first moments, then a stop before the fish can win. */
@@ -120,7 +123,7 @@ export const VIEWS = [
       { name: 'guests', async go(t) {
         await t.start('Cooking', { state: { day: MARKET_DAY, cravings: [1, 2, 3, 4, 5], caught: CATCH, tonightLocation: 'grill', reefLuxuryToppings: { abalone: 3, uni: 2 } } });
         await t.when('Cooking', (s) => s.seats.every(Boolean));
-        await t.wait(4500); // the platter hint goes away
+        await hintGone(t);
         await t.on('Cooking', (s) => {
           for (const g of s.seats) { g.name = 'Captain Moon'; for (const o of [g.order, ...(g.platter?.dishes.map((d) => d.order) ?? [])]) Object.assign(o, { doneness: 'Well-Blackened', seasoning: 'Salt & Pepper', topping: 'Tartar Sauce' }); }
         });
@@ -148,7 +151,7 @@ export const VIEWS = [
       { name: 'guests', async go(t) {
         await t.click(/Quick bake/);
         await t.when('FoodTruck', (s) => s.serving && s.night.seats.every(Boolean));
-        await t.wait(4500);
+        await hintGone(t);
         await t.on('FoodTruck', (s) => {
           for (const g of s.night.seats) { g.name = 'Captain Moon'; for (const o of [g.order, ...(g.platter?.dishes.map((d) => d.order) ?? [])]) Object.assign(o, { sauce: 'Gochujang Mayo', garnish: 'Pickles' }); }
           Object.assign(s.jug, { fruit: 'passionfruit', pressed: 7, mix: 'watermelon' }); s.jug.cut?.fill?.(true); s.showJug(); s.night.streak = 12;
@@ -165,7 +168,7 @@ export const VIEWS = [
       { name: 'guests', async go(t) {
         await t.start('Sushi', { state: { day: SURF_DAY, cravings: [1, 2, 3, 4, 5], caught: CATCH, legendRecords: { 'goliath-grouper': { weight: 210, day: null }, 'tiger-shark': { weight: 412.7, day: 23 } } } });
         await t.when('Sushi', (s) => s.night.seats.every(Boolean));
-        await t.wait(4500);
+        await hintGone(t);
         await t.on('Sushi', (s) => {
           for (const g of s.night.seats) { g.name = 'Captain Moon'; for (const o of [g.order, ...(g.platter?.dishes.map((d) => d.order) ?? [])]) if (o.kind === 'sushi') Object.assign(o, { style: 'Sashimi', finish: 'Chili Oil' }); }
         });
@@ -205,7 +208,8 @@ export const VIEWS = [
       { name: 'upgrades', async go(t) { await t.start('UpgradeShop'); await t.until(() => !document.querySelector('.award')); await t.wait(500); } },
       { name: 'pier activities', async go(t) { await t.click(/^Pier Activities/); await t.wait(300); } },
       { name: 'crab pots', async go(t) { await t.key('Escape'); await t.click(/Crab & Shrimp Pots/); await t.wait(300); } },
-      { name: 'surfboards', async go(t) { await t.key('Escape'); await t.click(/surfboards/i); await t.wait(300); } },
+      { name: 'customize', async go(t) { await t.key('Escape'); await t.click('Customize', true); await t.wait(300); } },
+      { name: 'surfboards', async go(t) { await t.click(/surfboards/i); await t.wait(300); } },
       { name: 'paused', async go(t) { await t.key('Escape'); await pause(t); } },
       { name: 'replays', async go(t) { await t.click('Replay cutscenes'); await t.wait(200); } },
       { name: 'controls', async go(t) { await t.key('Escape'); await t.click('Controls', true); } },
@@ -295,7 +299,8 @@ export const VIEWS = [
         await t.start('UpgradeShop');
         await t.until(() => !document.querySelector('.award'));
         await t.run(async () => {
-          const wait = () => new Promise((ok) => { setTimeout(ok, 120); }), { buttons } = globalThis.__pad;
+          // The game reads the pad once a frame, so a press lasts frames, not milliseconds.
+          const wait = async () => { for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame); }, { buttons } = globalThis.__pad;
           buttons[13] = { pressed: true, value: 1 }; await wait(); buttons[13] = { pressed: false, value: 0 }; await wait();
           navigator.getGamepads = () => [];
         });

@@ -22,7 +22,7 @@
 .gz-tide .g-switch:focus-visible, .gz-album:focus-visible, .pc-album .g-btn:focus-visible { outline-color: var(--ink); }
 .gz-tide__says { font-size: 0.95em; line-height: 1.2; color: var(--ink-soft); }
 .gazette .gz-album { justify-self: end; }
-.gazette .gz-album, .pc-album footer .g-btn:not(.g-btn--primary) { color: var(--ink); background: none; border-color: var(--ink-soft); text-shadow: none; box-shadow: none; }
+.gazette .gz-album { color: var(--ink); background: none; border-color: var(--ink-soft); text-shadow: none; box-shadow: none; }
 
 .pc-album {
   position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; padding: 0.9em 1.6em 0.8em;
@@ -41,8 +41,7 @@
 .pc-day { color: var(--ink-soft); font-size: 0.95em; }
 .gazette .pc-card .pc-note { margin-top: 0.25em; font-size: 1.02em; }
 .pc-empty { flex: 1; display: grid; place-content: center; font-size: 1.15em; text-align: center; }
-.pc-album footer { display: flex; justify-content: center; gap: 1em; }
-.pc-album footer .g-btn:not(.g-btn--primary) { color: #f6ead2; border-color: rgba(246, 234, 210, 0.6); }
+.pc-album footer .g-btn { background: none; text-shadow: none; box-shadow: none; color: #f6ead2; border-color: rgba(246, 234, 210, 0.6); }
 .pc-album footer .g-btn[hidden] { display: none; }
 .gazette .pc-album .g-btn:focus-visible { outline-color: #f6ead2; }
 

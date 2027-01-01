@@ -1,12 +1,14 @@
 // Beach volleyball in HTML glass (theme-nautical): the start card, the scoreboard, a word where each of your hits lands,
 // the match card with its stars, and the tournament board on both cards. The scene owns every rule and number.
 import type Phaser from 'phaser';
+import { COPY } from '../../config/copy';
 import { BALLS, CUP_FINISH, CUP_PRIZES, MATCH_PAY, OUR_TEAM, ROUND_NAMES, SKILLS, STAR_RULES, teamById, type Stars, type TeamDef } from '../../config/volleyballData';
 import type { Grade, MatchMode, Side } from '../../systems/Volleyball';
 import { ballsOwned, type BoardMatch, type Bracket, type CupResult, type Entry } from '../../systems/VolleyballCup';
 import { ballIcon, trophyCanvas } from '../volleyball/ballArt';
 import { money } from '../widgets';
-import { badgedButton, howTo, keyCap, padCap, sayIn, type Words } from './pierPad';
+import { cornerLeave, howTo, keyCap, padCap, sayIn, type Words } from './pierPad';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './volleyballOverlay.css';
 
@@ -70,19 +72,17 @@ export class VolleyballOverlay {
   private boardBar = h('div', { class: 'glass vb-scores', role: 'group', 'aria-label': 'Score' });
   private sides!: Record<Side, HTMLElement>;
   private msg = h('p', { class: 'glass vb-msg', role: 'status', hidden: true });
-  private leaveBtn: HTMLButtonElement;
-  private leaveWords: ReturnType<typeof badgedButton>;
+  private leave: ReturnType<typeof cornerLeave>;
   private leaveNote = h('span', { class: 'vb-note' });
-  /** Where the leave button sits during a match. On the start card it is in the card's own corner. */
+  /** Where the leave button sits during a match. On the start card it is in the card's footer. */
   private corner: HTMLElement;
   private card: HTMLElement | null = null;
 
   constructor(scene: Phaser.Scene, private hooks: VolleyHooks, still: boolean) {
     this.layer = mountSceneUi(scene, 'nautical', `volley-ui${still ? ' is-still' : ''}`);
-    this.leaveBtn = glassButton('Leave match', () => hooks.onLeave(), { class: 'vb-leave' });
-    this.leaveWords = badgedButton(this.leaveBtn, 'volley.play/leave', 'left');
+    this.leave = cornerLeave('Leave match', () => hooks.onLeave(), 'volley.play/leave');
     this.hud = h('div', { class: 'vb-hud' }, this.boardBar, this.msg);
-    this.corner = h('div', { class: 'vb-corner' }, this.leaveBtn, this.leaveNote);
+    this.corner = h('div', { class: 'vb-corner' }, this.leaveNote, this.leave.el);
     this.layer.append(this.hud, this.corner);
   }
 
@@ -99,14 +99,14 @@ export class VolleyballOverlay {
     const line = !cup ? `You and Nico against ${c.team.name}. First to 7, two clear. ${tomorrow ? 'There is a tournament tomorrow.' : `The next tournament is on day ${c.nextCup}.`}`
       : playing ? `Eight teams, three rounds, and ${money(CUP_PRIZES[3])} for the champions. The board waits for you until you sleep.`
         : `You finished as ${CUP_FINISH[cup.bracket?.won ?? 0].toLowerCase()}. The next tournament is on day ${c.nextCup}.`;
-    this.leaveWords.say('Back to the harbor');
+    this.leave.say(COPY.toHarbor);
     this.setCard(h('section', { class: `glass vb-card vb-menu${cup ? ' has-board' : ''}`, role: 'dialog', 'aria-label': 'Beach volleyball' },
-      h('header', { class: 'vb-head' }, h('h2', {}, title), this.leaveBtn),
+      h('header', { class: 'vb-head' }, h('h2', {}, title)),
       h('div', { class: 'vb-about' }, h('p', { class: 'vb-line' }, line), c.best > 0 && h('span', { class: 'vb-best' }, 'Your best', starRow(c.best, `Your best is ${c.best} of 3 stars`))),
       cup && boardEl(cup.board),
       this.howTo(),
       ballsOwned(c.titles) > 1 && this.ballPicker(c),
-      h('div', { class: 'vb-buttons' }, main, friendly)));
+      sheetFoot(this.leave.el, main ?? friendly, ...(main ? [friendly] : []))));
   }
 
   private choice(mode: MatchMode, name: string, note: string, main: boolean): HTMLButtonElement {
@@ -141,7 +141,7 @@ export class VolleyballOverlay {
 
   /** The cards go and the scoreboard starts from 0-0. */
   start(team: TeamDef, mode: MatchMode, round: string | null): void {
-    this.corner.prepend(this.leaveBtn);
+    this.corner.append(this.leave.el);
     this.card?.remove(); this.card = null;
     this.layer.querySelectorAll('.vb-pop').forEach((p) => p.remove());
     this.layer.classList.remove('is-card');
@@ -153,7 +153,7 @@ export class VolleyballOverlay {
     this.sides = { us: side(OUR_TEAM), them: side(team) };
     this.boardBar.replaceChildren(this.sides.us, h('span', { class: 'vb-kind' }, round ?? (mode === 'friendly' ? 'Friendly' : 'First to 7')), this.sides.them);
     this.message('');
-    this.leaveWords.say('Leave match');
+    this.leave.say('Leave match');
     this.leaveNote.textContent = mode === 'cup' ? 'This match will start over' : mode === 'paid' ? 'Counts as a loss' : '';
   }
 
@@ -213,9 +213,9 @@ export class VolleyballOverlay {
   }
 
   private resultButtons(c: ResultCard, on: TeamDef | null): HTMLElement {
-    const home = (label: string, main: boolean) => glassButton(label, () => this.hooks.onMain(), { variant: main ? 'primary' : 'glass', class: main ? 'vb-main' : 'vb-home' });
-    if (on) return h('div', { class: 'vb-buttons' }, glassButton(`Play the ${roundName(c.cup!.round + 1)}`, () => this.hooks.onPlay('cup'), { variant: 'primary', class: 'vb-main' }), home('Take a break', false));
-    return h('div', { class: 'vb-buttons' }, home('Back to the harbor', true), glassButton(c.mode === 'friendly' ? 'Play again' : 'Play a friendly', () => this.hooks.onAgain(), { class: 'vb-friendly' }));
+    const next = on ? glassButton(`Play the ${roundName(c.cup!.round + 1)}`, () => this.hooks.onPlay('cup'), { variant: 'primary', class: 'vb-main' })
+      : glassButton(c.mode === 'friendly' ? 'Play again' : 'Play a friendly', () => this.hooks.onAgain(), { variant: 'primary', class: 'vb-main vb-friendly' });
+    return sheetFoot(glassButton(COPY.toHarbor, () => this.hooks.onMain()), next);
   }
 
   private setCard(card: HTMLElement): void {

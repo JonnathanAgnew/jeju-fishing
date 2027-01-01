@@ -1,47 +1,27 @@
-/* Award toasts (journal medals, rival milestones): drop in under the top HUD, above every scene's DOM. */
-.award-ui { z-index: 5; }
-.award-ui .award {
-  position: absolute; left: 50%; top: 4.6em;
-  transform: translateX(-50%);
-  display: flex; align-items: center; gap: 0.7em;
-  min-width: 19em; max-width: 90%;
-  padding: 0.45em 1em 0.45em 0.45em;
-  border-radius: 1em;
-  animation: award-in 300ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
-}
-.award-ui .award.is-leaving { animation: award-out 220ms ease-in both; }
-.award-ui .award-well {
-  flex: none; width: 2.6em; height: 2.6em; border-radius: 0.7em;
-  display: grid; place-items: center;
-  background: rgba(0, 0, 0, 0.22); border: 1px solid var(--glass-rim);
-}
-.award-ui .award-ico { width: 2em; height: 2em; object-fit: contain; image-rendering: pixelated; }
-.award-ui .award-text { flex: 1; min-width: 0; }
-.award-ui .award-label { font-size: max(0.72em, var(--tiny)); color: var(--glass-text-soft); }
-.award-ui .award-title { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.05em; }
-.award-ui .award-detail { font-size: max(0.8em, var(--tiny)); color: var(--glass-text-soft); }
-.award-ui .award-cash { font-weight: 700; color: #7ee0a6; }
-.award-ui .award::after {
-  content: ''; position: absolute; right: 0.35em; top: 22%; bottom: 22%; width: 3px; border-radius: 2px;
-  background: var(--accent);
-}
-.award-ui .award--teal::after { background: #3cc6b5; }
-@keyframes award-in { from { opacity: 0; transform: translate(-50%, -1.2em); } to { opacity: 1; transform: translate(-50%, 0); } }
-@keyframes award-out { to { opacity: 0; transform: translate(-50%, -1em); } }
-@media (prefers-reduced-motion: reduce) { .award-ui .award, .award-ui .award.is-leaving { animation: none; } }
-.award-ui .award--unlock::after { background: #ffb84a; }
-.award-ui .unlock-day { align-content: center; line-height: 1; }
-.award-ui .unlock-day span { font-size: max(0.62em, var(--tiny)); color: var(--glass-text-soft); }
-.award-ui .unlock-day b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.25em; }
+/* What an award, a trophy and an unlock look like in the toast lane: one low strip, the name over how it was won. */
+.toast-lane .award { display: flex; align-items: center; gap: 0.55em; padding: 0.32em 0.95em 0.32em 0.4em; text-align: left; line-height: 1.18; }
+.toast-lane .award-well { flex: none; width: 2.1em; height: 2.1em; border-radius: 0.6em; display: grid; place-items: center; background: rgba(0, 0, 0, 0.28); border: 1px solid var(--glass-rim); }
+.toast-lane .award-ico { width: 1.6em; height: 1.6em; object-fit: contain; image-rendering: pixelated; }
+.toast-lane .award-text { flex: 1 1 auto; min-width: 0; }
+.toast-lane .award-title { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1em; }
+.toast-lane .award-label { font-size: max(0.74em, var(--tiny)); font-weight: 700; color: var(--accent); }
+.toast-lane.is-brief .award-label { display: none; }
+.toast-lane .award-detail { font-size: max(0.78em, var(--tiny)); color: var(--glass-text-soft); }
+.toast-lane .award-cash { flex: none; font-weight: 700; color: #7ee0a6; }
+.toast-lane .award::after { content: ''; position: absolute; right: 0.3em; top: 24%; bottom: 24%; width: 3px; border-radius: 2px; background: var(--accent); }
+.toast-lane .award--teal::after { background: #3cc6b5; }
+.toast-lane .award--unlock::after { background: #ffb84a; }
+.toast-lane .award--trophy::after { background: #f0c45c; }
+.toast-lane .unlock-day { align-content: center; line-height: 1; }
+.toast-lane .unlock-day span { font-size: max(0.55em, var(--tiny)); color: var(--glass-text-soft); }
+.toast-lane .unlock-day b { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.05em; }
 
-.award-ui .award--trophy .award-ico { width: 2.1em; height: 2.1em; }
-.award-ui .award--trophy::after { background: #f0c45c; }
 /* At the Night Summary every note hangs in the clear strip between the receipt and the stars, like a plaque. */
-.award-ui[data-scene="NightSummary"] .award {
-  top: calc(16px * var(--k, 1)); box-sizing: border-box; min-width: 0; max-width: none; width: calc(222px * var(--k, 1));
-  flex-direction: column; gap: 0.35em; padding: 0.8em 0.8em 0.9em; text-align: center; font-size: min(1em, calc(15px * var(--k, 1)));
+.toast-lane[data-scene='NightSummary'] .award {
+  top: calc(16px * var(--k, 1)); translate: -50% 0; width: calc(222px * var(--k, 1));
+  flex-direction: column; gap: 0.35em; padding: 0.8em 0.8em 0.9em; border-radius: 1em; text-align: center; font-size: min(1em, calc(15px * var(--k, 1)));
 }
-.award-ui[data-scene="NightSummary"] .award .award-title { font-size: 1.3em; line-height: 1.15; color: #ffdf94; }
-.award-ui[data-scene="NightSummary"] .award .award-well { width: 3.4em; height: 3.4em; }
-.award-ui[data-scene="NightSummary"] .award .award-ico { width: 2.8em; height: 2.8em; }
-.award-ui[data-scene="NightSummary"] .award::after { inset: auto 30% 0.3em; width: auto; height: 3px; }
+.toast-lane[data-scene='NightSummary'] .award-title { font-size: 1.3em; line-height: 1.15; color: #ffdf94; }
+.toast-lane[data-scene='NightSummary'] .award-well { width: 3.4em; height: 3.4em; }
+.toast-lane[data-scene='NightSummary'] .award-ico { width: 2.8em; height: 2.8em; }
+.toast-lane[data-scene='NightSummary'] .award::after { inset: auto 30% 0.3em; width: auto; height: 3px; }

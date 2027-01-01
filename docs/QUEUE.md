@@ -17,6 +17,7 @@ request can open. Tick the box in the same pull request: `npm run lint` rejects 
 - [x] `docs/specs/09c-interactive-cat-companion.md` — Interactive Harbor Cat Companion (treats and fish, laser pointer, yarn ball and belly rubs, a bond that only grows, a lucky charm, Cat Charm tips and morning gifts)
 - [x] `docs/specs/10-progression-economy-and-achievements.md` — Economy Balance, Trophy Log & Endless Retirement (pacing pass over locations, festivals, regulars and upgrades; Trophies in the Navigator's Logbook; "Golden Retirement" mode)
 - [x] `docs/specs/11-v1-launch-polish-and-gamepad.md` — v1.0.0 Launch Polish & ROG Ally X Gamepad Support (auto-swapping prompts, controls guide, 3D + 2D Lite parity, `v1.0.0`)
+- [x] `docs/specs/12-ui-navigation-overhaul.md` — v1.0.1 UI, Menu Navigation & Ship-Readiness Overhaul (Customize menu, one footer, toast lane, readable Controls guide, save export and import, faster startup)
 
 ## True for every spec
 

@@ -12,6 +12,8 @@
   font-size: max(calc(16px * var(--k, 1) * var(--ui-scale, 0.85)), min(11.5px, calc(16px * var(--k, 1) * 0.85)));
   /* The smallest type anywhere: 9px at Mini, 11px from Normal up. */
   --tiny: clamp(9px, calc(9px + (var(--ui-scale, 0.85) - 0.425) * 5px), 11px);
+  /* The smallest thing a thumb should have to hit: 44px from 1280x720 up, and the same share of the screen in smaller windows. */
+  --tap: min(44px, calc(33px * var(--k, 1)));
   /* Gamepad glyphs are 16 art pixels: 24px x --k, and about half that at Mini, where 16px is one screen pixel each. */
   --glyph-full: calc(24px * var(--k, 1));
   --glyph: min(var(--glyph-full), max(min(16px, var(--glyph-full)), round(down, calc(37px * var(--k, 1) * var(--ui-scale, 0.85)), 8px)));
@@ -169,12 +171,18 @@
   outline-offset: 3px;
 }
 
+/* ---------- Footers --------------------------------------------------------------------------------- */
+/* sheetFoot(): the way out at the bottom left, the main action at the bottom right, anything else between them. */
+.g-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
+.g-foot__mid { display: flex; flex: 1 1 auto; align-items: center; justify-content: center; gap: 0.5em; min-width: 0; }
+.g-foot > .g-btn { flex: none; min-height: var(--tap); }
+
 /* ---------- Switch rows (Sound / Music) ------------------------------------------------------------ */
 .g-switch {
   font: inherit; color: var(--glass-text);
   background: none; border: 0; cursor: pointer;
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
-  width: 100%; padding: 0.5em 0.2em;
+  width: 100%; min-height: var(--tap); padding: 0.4em 0.2em;
   border-radius: 0.6em;
 }
 .g-switch__track {
@@ -196,7 +204,7 @@
 
 .g-row {
   display: flex; align-items: center; justify-content: space-between; gap: 1em;
-  padding: 0.5em 0.2em;
+  padding: 0.15em 0.2em;
 }
 .g-row__label { color: var(--glass-text); white-space: nowrap; }
 .g-cycle {
@@ -206,6 +214,7 @@
   border: 1px solid var(--glass-rim);
   border-radius: 999px;
   padding: 0.3em 0.8em;
+  min-height: var(--tap);
   min-width: 8.4em; white-space: nowrap;
 }
 .g-cycle:hover { background: rgba(255, 255, 255, 0.14); }
@@ -262,6 +271,7 @@
   display: flex; flex-direction: column; align-items: stretch; gap: 0.55em;
   width: 12.5em;
 }
+.title-ui .menu .g-btn, .title-ui .settings .g-btn { min-height: var(--tap); }
 .title-ui .menu .g-btn { font-size: 1.12em; padding: 0.7em 1.4em; }
 .title-ui .menu .g-btn--primary .tri { font-size: max(0.78em, var(--tiny)); margin-right: 0.05em; }
 .title-ui .jar {
@@ -292,7 +302,7 @@
 /* Settings popover under the gear */
 .title-ui .settings {
   /* The gear above it grows with the UI Scale; the type stops where the last row meets the bottom edge. */
-  position: absolute; top: calc(max(16px * var(--k, 1) * var(--ui-scale, 0.85), 11.5px) * 3.7); right: 0.9em;
+  position: absolute; top: max(max(16px * var(--k, 1) * var(--ui-scale, 0.85), 11.5px) * 3.7, var(--tap) + 13px * var(--k, 1)); right: 0.9em;
   width: 16.5em; font-size: min(1em, 16.5px * var(--k, 1));
   padding: 0.7em 0.9em 0.6em;
   border-radius: 1.1em;
@@ -314,6 +324,7 @@
 /* While the menu is open its layer covers every other one, whatever order they mounted in. */
 .ui-layer.pause-ui.is-open { z-index: 50; }
 .pause-ui .pause-hud { position: absolute; left: 0.55em; bottom: 0.55em; }
+.pause-ui .pause-hud, .title-ui .gear { width: max(2.4em, var(--tap)); height: max(2.4em, var(--tap)); }
 .pause-ui .scrim {
   position: absolute; inset: 0;
   pointer-events: auto;
@@ -327,8 +338,8 @@
 .pause-ui .scrim[hidden] { display: none; }
 .pause-ui .sheet {
   /* Capped so the whole menu fits at every UI Scale; Mini keeps comfortable buttons. */
-  font-size: min(max(1em, 12px), 3cqh);
-  width: 18em;
+  font-size: min(max(1em, 12px), 2.75cqh);
+  width: 21.5em;
   max-height: calc(100% - 1.5em);
   overflow: auto;
   padding: 1em 1.2em 0.8em;
@@ -340,9 +351,9 @@
   margin: 0 0 0.45em; text-align: center;
   font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.9em; line-height: 1.1;
 }
-.pause-ui .sheet .g-btn { width: 100%; margin: 0.18em 0; }
+.pause-ui .sheet .g-btn { width: 100%; min-height: var(--tap); margin: 0.18em 0; }
 .pause-ui .sheet .pair { display: flex; gap: 0.4em; }
-.pause-ui .sheet .pair .g-btn { padding-inline: 0.3em; white-space: nowrap; }
-.pause-ui .sheet .foot { margin-top: 0.45em; text-align: center; font-size: max(0.78em, var(--tiny)); color: var(--glass-text-soft); }
-.pause-ui .sheet .foot kbd { font: inherit; font-weight: 700; color: var(--accent); }
+.pause-ui .sheet .pair .g-btn { flex: 1 1 auto; padding-inline: 0.7em; white-space: nowrap; }
+.pause-ui .sheet .g-foot .g-btn { width: auto; margin: 0; padding-inline: 0.95em; }
+.pause-ui .sheet .g-foot kbd { font: inherit; font-size: max(0.8em, var(--tiny)); opacity: 0.75; }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }

@@ -1,4 +1,4 @@
-// Surfboards tab on the Harbor (v0.8): the three saved boards on their rack, close up. Look a board over,
+// The Surfboards sheet, from Customize at the Harbor: the three saved boards on their rack, close up. Look a board over,
 // rename it, or put it on show. Rules live in systems/SurfboardRack.ts; the rack art in ui/surf/rackArt.ts.
 import Phaser from 'phaser';
 import { BASE_COLORS, DECALS, FINS, STRIPE_COLORS, shapeName, type PaintColor } from '../config/surfboardData';
@@ -6,6 +6,7 @@ import { BOARD_NAME_MAX, RACK_SLOTS, state, type CustomSurfboardData, type Surfb
 import { audio } from '../systems/AudioManager';
 import { isShowcased, rackBoard, renameRackBoard, saveBoardToRack, showcaseRackBoard, unrackedBoard } from '../systems/SurfboardRack';
 import { padBadge } from './dom/padHints';
+import { sheetFoot } from './dom/sheetFoot';
 import { glassButton, h, mountSceneUi } from './dom/UiOverlay';
 import { openSheet } from './actions';
 import { paintRack } from './surf/rackArt';
@@ -31,8 +32,8 @@ export function createSurfboardModal(scene: Phaser.Scene, on: { changed(): void 
   const places = h('div', { class: 'srk-places' });
   const note = h('p', { class: 'srk-note' });
   const sheet = h('section', { class: 'glass srk-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Surfboards', tabindex: '-1' },
-    h('header', { class: 'srk-head' }, h('h2', {}, 'Surfboards'), glassButton(['Close', padBadge('sheet.open/back')], () => { audio.click(); close(); }, { class: 'srk-close', ariaLabel: 'Close' })),
-    stage, places, note);
+    h('h2', {}, 'Surfboards'), h('div', { class: 'srk-body' }, stage, places, note),
+    sheetFoot(glassButton(['Close', padBadge('sheet.open/back')], () => { audio.click(); close(); }, { class: 'srk-close', ariaLabel: 'Close' })));
   const scrim = h('div', { class: 'srk-scrim ui-interactive', hidden: true }, sheet);
   scrim.addEventListener('pointerdown', (e) => { if (e.target === scrim) close(); });
   layer.append(scrim);

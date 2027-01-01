@@ -1,24 +1,16 @@
 // Detailed boats with paint, decals, hand-painted hulls, a flag, rival stickers, wave bob and an animated foam waterline.
-// Pixel painting lives in ./boat/ (models, decals, shading, the flag).
+// Pixel painting lives in ./boat/ (models, decals, shading, the flag), and what a save's boat wears in ./boat/boatLook.ts.
 import Phaser from 'phaser';
 import { DECAL_COLORS, FIRST_DECAL_LEVEL, HULL_PIC, PAINTS } from '../config/boatCosmeticsData';
-import { state, type BoatCosmetics, type GameState } from '../state/GameState';
+import { state } from '../state/GameState';
 import { pictureKey, unpackPixels, type PaintPixels } from '../systems/BoatPaint';
+import { currentBoatLook, type BoatLook } from './boat/boatLook';
 import { addHiResTexture } from './hires';
 import { stickerColors } from './stickers';
 import { type BoatLayers, BOAT_MODELS, hullTones, hullUnder, paintBoat, waterlineSpan } from './boat/boatModels';
 import { flagCanvases, FLAG_DENSITY, FLAG_FPS, FLAG_FRAMES, flagKey, flagOf, FLAG_SHEET, FLAG_STILL } from './boat/flagArt';
 
-export interface BoatLook {
-  level: number; // 1-6 (BOATS index + 1)
-  cosmetics: BoatCosmetics;
-  stickers: number[]; // RIVALS indices to show on the cooler
-  /** Hand-painted pictures as the save keeps them (systems/BoatPaint.ts), or null for bare. */
-  hullArt: string | null;
-  flag: string | null;
-  /** A gilded rail, whatever is painted below it. */
-  trim?: boolean;
-}
+export { boatLookOf, currentBoatLook, type BoatLook } from './boat/boatLook';
 
 export interface Point { x: number; y: number; }
 
@@ -32,13 +24,6 @@ export interface BoatAnchors {
 }
 
 const clampLevel = (level: number) => Phaser.Math.Clamp(Math.round(level) || 1, 1, BOAT_MODELS.length);
-
-/** A save's boat at a level, wearing everything its owner gave it. */
-export function boatLookOf(s: Pick<GameState, 'boatLevel' | 'boatCosmetics' | 'rivalsPassed' | 'boatArt' | 'flag' | 'keepsakes'>, level = s.boatLevel): BoatLook {
-  return { level, cosmetics: s.boatCosmetics, stickers: [...s.rivalsPassed], hullArt: s.boatArt[level] ?? null, flag: s.flag, trim: s.keepsakes.trim };
-}
-/** The look of the player's current boat, from state. */
-export const currentBoatLook = (): BoatLook => boatLookOf(state);
 
 /** Hull size in px for a boat level: 50x20 (raft) growing to 96x36 (level 6). */
 export function boatDims(level: number): { w: number; h: number } {

@@ -10,6 +10,7 @@ import { fruitIcon } from '../fruit/fruitArt';
 import { BLENDER_H, BLENDER_W, drawBlender } from '../truck/smoothieArt';
 import { device, rumble, type ActionEvent } from '../actions';
 import { prompt, swap } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './smoothieOverlay.css';
 
@@ -69,12 +70,11 @@ export class SmoothieOverlay {
     this.doneBtn = glassButton(swap(['Done'], ['Done', prompt('truck.smoothie/fruit', { key: '' })]), () => this.close(), { variant: 'primary', class: 'sm-done' });
     this.doneBtn.hidden = true;
     this.layer.append(h('div', { class: 'sm-scrim' }), h('div', { class: 'glass sm-sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Smoothie station', tabindex: '-1' },
-      h('div', { class: 'sm-head' },
-        h('h2', { class: 'sm-title' }, 'Smoothie station'),
-        glassButton(['Back to the truck', prompt('truck.smoothie/back')], () => this.close(), { class: 'sm-close', ariaLabel: 'Back to the truck' })),
+      h('h2', { class: 'sm-title' }, 'Smoothie station'),
       h('div', { class: 'sm-body' },
         h('div', { class: 'sm-blender' }, cv, this.picked),
-        h('div', { class: 'sm-side' }, grid, this.hint, h('div', { class: 'sm-actions' }, this.blendBtn, this.doneBtn))),
+        h('div', { class: 'sm-side' }, grid, this.hint)),
+      sheetFoot(glassButton(['Back to the truck', prompt('truck.smoothie/back')], () => this.close(), { class: 'sm-close', ariaLabel: 'Back to the truck' }), h('div', { class: 'sm-actions' }, this.blendBtn, this.doneBtn)),
       this.banner));
   }
 

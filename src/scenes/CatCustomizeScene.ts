@@ -1,4 +1,4 @@
-// Harbor > Your Cat (v0.5 Pass 2): customize the dock tom. Breed, size, base coat, fur pattern,
+// Harbor > Your Cat: customize the dock tom. Breed, size, base coat, fur pattern,
 // pattern color and expression, all free and saved as you pick. The canvas shows a sunset pier with a big live
 // pixel-art preview of the cat (blinks, tail swish, breathing; click him to pet: hearts + purr);
 // the controls are HTML "Boathouse Lantern" glass (src/ui/dom/catLookOverlay.ts).
@@ -20,6 +20,7 @@ import type { CollaredLook } from '../ui/cat/paintCat';
 import { drawCatPose, drawHeart, type CatPose } from '../ui/shop/harborArt';
 import { light, Shimmer, vignette } from '../ui/screens/shine';
 import { onAction, setSteps } from '../ui/actions';
+import { laneNote } from '../ui/dom/toastLane';
 import { goTo } from '../ui/widgets';
 
 const PIER_3D = backdropModule<PierState>(() => import('../render3d/ScreenBackdrops3D').then((m) => m.PierSet));
@@ -155,7 +156,7 @@ export class CatCustomizeScene extends Phaser.Scene {
 
   private saved(msg?: string): void {
     SaveSystem.save();
-    if (msg) this.ui.toast(msg);
+    if (msg) laneNote(this, msg);
     this.refresh();
   }
 

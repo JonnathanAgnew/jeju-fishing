@@ -17,6 +17,7 @@ import { Developed, TAKEN } from './developed';
 import { freezeGame } from './freeze';
 import { InputGate } from './inputGate';
 import { catchFrame, savePng, toPng, type Still } from './picture';
+import { photosKnown } from './photoHint';
 import { fitWords } from './polaroid';
 import { askReplace } from './replaceSheet';
 import { freshAim, Viewfinder } from './viewfinder';
@@ -50,6 +51,7 @@ export class PhotoMode {
     if (this.layer || !top || !allowsPhotos(top.scene.key) || running.some(isChanging)) return false;
     const thaw = freezeGame(this.game);
     if (!thaw) return false;
+    photosKnown();
     const focus = document.activeElement as HTMLElement | null, key = top.scene.key;
     const showHud = hideHud(scene.getScenes(false).filter((s) => s.children));
     let still: Still | null = null;

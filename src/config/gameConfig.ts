@@ -18,6 +18,8 @@ export const DAY_LENGTHS: { fromDay: number; seconds: number }[] = [
 ];
 /** The shortest day. Ask dayLength() in systems/DayClock.ts for a given day's. */
 export const DAY_LENGTH_SECONDS = DAY_LENGTHS[0].seconds;
+/** A scene whose code is still downloading says so once the wait is this long (ms). */
+export const SLOW_AFTER_MS = 700;
 export const SAVE_KEY = 'jeju-fishing-save-v1';
 export const STARTING_MONEY = 0;
 // v0.5: a new Beach Grill is an unknown local shack; it takes several good nights to pass the rivals.

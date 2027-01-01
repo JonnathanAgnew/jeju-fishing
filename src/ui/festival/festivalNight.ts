@@ -35,7 +35,7 @@ export class FestivalNight {
   }
 }
 
-export const FESTIVAL_HINT = 'Festival night! Some tables want a platter: pick a dish on their ticket, in any order.';
+export const FESTIVAL_HINT = 'Some tables want a platter. Serve it in any order.';
 
 /** Tonight's festival at `place`, or null on an ordinary night. */
 export function festivalNight(scene: Phaser.Scene, place: FestivalPlace, day: number, scenery: <T>(build: () => T) => T): FestivalNight | null {

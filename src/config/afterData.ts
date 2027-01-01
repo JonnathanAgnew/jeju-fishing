@@ -6,7 +6,7 @@ export const KEEPSAKES: { id: keyof Keepsakes; name: string; cost: number; blurb
   { id: 'hat', name: 'Straw hat', cost: 2000, blurb: 'For the cat. He says it was his idea.' },
   { id: 'lanterns', name: 'Pier lanterns', cost: 3000, blurb: 'Paper lanterns all along the pier.' },
 ];
-export const KEEP_UI = { open: 'Keepsakes', title: 'Little things for the golden years', done: 'Back to the harbor', owned: 'Yours', short: 'need {short} more' };
+export const KEEP_UI = { open: 'Keepsakes', title: 'Little things for the golden years', owned: 'Yours', short: 'need {short} more' };
 
 export const SLOW_UI = {
   label: 'Slow tide', on: 'No clock today. Come in when you like.', off: 'Fish without a clock.',

@@ -1,0 +1,7 @@
+/* Over everything, an open pause menu too. */
+.ui-layer.ask-ui { z-index: 55; container-type: size; transition-duration: 140ms; }
+.ask-scrim { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(var(--shadow-tint), 0.55); }
+.ask-card { width: min(26em, 92cqw); font-size: max(1em, 12px); padding: 1.1em 1.3em 1.2em; border-radius: 1.3em; --glass-bg: rgba(var(--shadow-tint), 0.86); }
+.ask-card h2 { margin: 0 0 0.35em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
+.ask-card p { margin: 0 0 1.1em; line-height: 1.4; font-weight: 500; text-wrap: pretty; }
+.ask-card kbd { font: inherit; font-size: max(0.8em, var(--tiny)); font-weight: 700; opacity: 0.7; }

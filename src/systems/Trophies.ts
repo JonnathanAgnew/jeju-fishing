@@ -1,4 +1,4 @@
-// The Logbook's trophy shelf: what has been counted toward it, what has been won, and the notes still to show.
+// The Fish Journal's trophy shelf: what has been counted toward it, what has been won, and the notes still to show.
 // checkTrophies() is the one way a trophy is won. Trophies pay nothing, and every note waits for the Night Summary.
 import { PERFECT_ACCURACY } from '../config/cookingData';
 import { LEGENDARIES, SPECIES } from '../config/fishData';

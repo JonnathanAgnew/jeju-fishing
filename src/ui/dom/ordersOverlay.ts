@@ -8,6 +8,7 @@ import type { NoteBox } from '../orders/boardArt';
 import { money } from '../widgets';
 import { loadPenFont, onPenFont } from './penFont';
 import { prompt } from './prompts';
+import { sheetFoot } from './sheetFoot';
 import { glassButton, h, mountSceneUi } from './UiOverlay';
 import './ordersOverlay.css';
 
@@ -43,14 +44,17 @@ export class OrdersOverlay {
     this.layer = mountSceneUi(scene, 'boathouse', 'orders-ui');
     this.walletBox = h('div', { class: 'od-wallet', 'aria-label': 'Money' }, h('span', { class: 'od-coin', 'aria-hidden': 'true' }, '$'), this.wallet);
     const head = h('header', { class: 'glass od-head' }, h('h1', { class: 'od-title' }, 'Special Orders'), this.message, this.walletBox);
-    this.leave = glassButton('', () => act.leave(), { variant: primaryLeave ? 'primary' : 'glass', class: 'od-leave' });
+    this.leave = glassButton('', () => act.leave(), { variant: primaryLeave ? 'primary' : 'glass' });
+    // After the day the button goes on to the next screen; from the Harbor it goes back.
+    const foot = primaryLeave ? sheetFoot(null, this.leave) : sheetFoot(this.leave);
+    foot.classList.add('od-foot-bar');
     this.notes = boxes.map((b, i) => {
       const el = h('article', { class: `od-note od-note--${i}` });
       Object.assign(el.style, { left: wpx(b.cx - b.w / 2), top: wpx(b.cy - b.h / 2), width: wpx(b.w), height: wpx(b.h), transform: `rotate(${b.deg}deg)` });
       return el;
     });
     this.board = h('main', { class: 'od-board' }, ...this.notes);
-    this.layer.append(this.board, head, this.leave);
+    this.layer.append(this.board, head, foot);
     // Offline the fallback face runs wider, so the notes use a smaller size until the pen font is in.
     onPenFont((ready) => this.layer.classList.toggle('has-pen', ready));
   }

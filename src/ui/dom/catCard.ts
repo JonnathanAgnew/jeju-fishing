@@ -12,6 +12,7 @@ import { onAction } from '../actions';
 import { onUiScale } from '../uiScale';
 import { money } from '../widgets';
 import { catButtons } from './catOverlay';
+import { padBadge } from './padHints';
 import './catCard.css';
 import { glassButton, h } from './UiOverlay';
 
@@ -26,22 +27,24 @@ function shellImage(i: number): string {
   return src;
 }
 
-export function mountCatCard(scene: Phaser.Scene, area: HTMLElement, o: { play: CatPlay; live: () => boolean; spent: () => void }): { refresh(): void } {
+export function mountCatCard(scene: Phaser.Scene, area: HTMLElement, o: { play: CatPlay; live: () => boolean; spent: () => void }): { refresh(): void; near(on: boolean): void } {
   const { play, live } = o;
   // Ahead of the jar's own button, which may empty the jar.
   onAction(scene, (e) => { if (e.down && e.id === 'treat' && state.catCare.treats < 1 && !isFull(state)) fish.click(); });
   const buttons = catButtons(scene, play, live);
   const rankName = h('b', { class: 'cat-card__rank' }), mood = h('span', { class: 'cat-card__mood' });
   const fill = h('i'), bar = h('span', { class: 'cat-card__bar', 'aria-hidden': 'true' }, fill), next = h('span', { class: 'cat-card__next' });
+  // The pad reaches these only while the ring is on him, so near() shows their badges only then.
+  buttons.treat.append(padBadge('harbor.cat/treat', 'cat-card__pad'));
   const jar = h('span', { class: 'cat-card__price' });
   const buy = glassButton([h('span', {}, 'Buy treat'), jar], () => { if (live() && buyTreat(state)) o.spent(); }, { class: 'cat-card__buy cat-card__buy--treat' });
   const yarnPrice = h('span', { class: 'cat-card__price' }), yarnName = h('span', {});
-  const yarn = glassButton([yarnName, yarnPrice], () => {
+  const yarn = glassButton([yarnName, yarnPrice, padBadge('harbor.cat/yarn', 'cat-card__pad')], () => {
     if (!live()) return;
     if (state.catCare.yarn) play.roll();
     else if (buyYarn(state)) o.spent();
   }, { class: 'cat-card__buy cat-card__yarn' });
-  const fish = glassButton('', () => { const f = snackFish(state)[0]; if (live() && f) { play.fish(f.id); refresh(); } }, { class: 'cat-card__fish' });
+  const fish = glassButton(['Toss a fish', padBadge('harbor.cat/treat', 'cat-card__pad')], () => { const f = snackFish(state)[0]; if (live() && f) { play.fish(f.id); refresh(); } }, { class: 'cat-card__fish' });
   const shelf = h('ul', { class: 'cat-card__shelf', 'aria-label': 'Shell shelf' });
   const card = h('section', { class: 'glass cat-card', 'aria-label': 'Your cat' },
     h('div', { class: 'cat-card__head' }, rankName, mood),
@@ -56,7 +59,7 @@ export function mountCatCard(scene: Phaser.Scene, area: HTMLElement, o: { play: 
     card.style.fontSize = '';
     const canvas = scene.game.canvas.getBoundingClientRect(), room = canvas.top + (LOWEST / 270) * canvas.height - card.getBoundingClientRect().top;
     if (!canvas.height || room <= 0) return;
-    const rows = [...card.children] as HTMLElement[], fits = () => card.offsetHeight <= room && rows.every((r) => r.scrollWidth <= r.clientWidth + 1);
+    const rows = [...card.children, ...card.querySelectorAll('button')], fits = () => card.offsetHeight <= room && rows.every((r) => r.scrollWidth <= r.clientWidth + 1);
     if (fits()) return;
     let lo = 5, hi = parseFloat(getComputedStyle(card).fontSize);
     for (let i = 0; i < 7; i++) {
@@ -79,9 +82,10 @@ export function mountCatCard(scene: Phaser.Scene, area: HTMLElement, o: { play: 
     yarnName.textContent = c.yarn ? 'Roll yarn' : 'Yarn ball';
     yarnPrice.textContent = money(YARN.cost);
     yarnPrice.hidden = c.yarn;
+    yarn.classList.toggle('is-next', c.yarn);
     yarn.disabled = !c.yarn && state.money < YARN.cost;
     fish.hidden = !snack;
-    if (snack) fish.textContent = 'Toss a fish';
+    fish.classList.toggle('is-next', c.treats < 1);
     fish.title = snack ? (full ? 'He’s full for today' : `Toss him the ${speciesById(snack.species).name}`) : '';
     fish.classList.toggle('is-full', full);
     shelf.replaceChildren(...SHELLS.map((name, i) => {
@@ -97,5 +101,5 @@ export function mountCatCard(scene: Phaser.Scene, area: HTMLElement, o: { play: 
   onUiScale(scene, fit);
   void document.fonts.ready.then(fit);
   refresh();
-  return { refresh };
+  return { refresh, near: (on) => { card.classList.toggle('is-near', on); } };
 }
