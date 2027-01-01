@@ -29,13 +29,17 @@ async function visit({ page: host, url, dress }, route, play) {
     await dress(context);
     await context.route((u) => u.origin !== new URL(url).origin && u.protocol.startsWith('http'), (r) => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
     await context.route(/\/assets\//, route);
-    const page = await context.newPage(), crashes = [];
+    const page = await context.newPage(), crashes = [], log = [], began = Date.now();
+    const note = (line) => log.push(`${((Date.now() - began) / 1000).toFixed(1)} s ${line}`);
+    page.on('console', (m) => { if (m.type() === 'warning' && !/GL Driver/.test(m.text())) note(m.text().split('\n')[0].slice(0, 300)); });
+    page.on('requestfinished', (q) => { if (/\/(first|rest)-/.test(q.url())) note(`got ${q.url().split('/').pop()}`); });
+    page.on('requestfailed', (q) => { if (/\/(first|rest)-/.test(q.url())) note(`lost ${q.url().split('/').pop()}: ${q.failure()?.errorText}`); });
     page.setDefaultTimeout(30_000);
     page.on('pageerror', (e) => crashes.push(e.message));
     const up = (key) => page.waitForFunction((k) => { const s = globalThis.__game?.scene.getScene(k); return s?.sys.isActive() && !s.cameras.main.fadeEffect.isRunning; }, key)
       .catch(async (e) => {
-        const now = await page.evaluate(() => ({ scenes: globalThis.__game?.scene.getScenes(true).map((s) => s.scene.key), frames: globalThis.__game?.loop.frame, page: document.visibilityState, words: document.body.innerText.replace(/\s+/g, ' ').slice(0, 300) }));
-        throw new Error(`${key} never came up: ${JSON.stringify(now)}. ${e.message}`);
+        const now = await page.evaluate(() => ({ scenes: globalThis.__game?.scene.getScenes(true).map((s) => s.scene.key), frames: globalThis.__game?.loop.frame, page: document.visibilityState, words: document.body.innerText.replace(/\s+/g, ' ').slice(-300) }));
+        throw new Error(`${key} never came up: ${JSON.stringify(now)}. ${log.join(' | ')}. ${e.message}`);
       });
     await page.goto(url);
     await up('Title');
