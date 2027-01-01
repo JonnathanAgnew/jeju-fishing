@@ -105,6 +105,8 @@ export async function harborChecks({ page, shot }) {
       if (i === back) await shot(picture);
       await closeSheet(page);
     }
+    // The widest letters a computer without the web fonts falls back on. Linux has them, GitHub's included.
+    const wide = await page.addStyleTag({ content: '#ui-root * { font-family: "DejaVu Sans", sans-serif !important; }' });
     for (const [n, gear] of SHOPS.entries()) {
       const had = await page.evaluate((g) => { const s = globalThis.__state, old = Object.fromEntries(Object.keys(g).map((k) => [k, s[k]])); Object.assign(s, g); return old; }, gear);
       for (const name of ['Upgrades', 'Locations']) {
@@ -115,6 +117,7 @@ export async function harborChecks({ page, shot }) {
       }
       await page.evaluate((old) => Object.assign(globalThis.__state, old), had);
     }
+    await wide.evaluate((el) => el.remove());
   }
   await page.evaluate((s) => { globalThis.__ui.setScale(s); globalThis.__game.scene.getScene('UpgradeShop').ui.refreshCat(); }, back);
 
