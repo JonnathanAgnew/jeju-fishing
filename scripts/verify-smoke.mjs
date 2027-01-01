@@ -2282,6 +2282,13 @@ async function promptsJourney({ page, scene, shot, url }) {
   await guideReadable(page);
   await page.locator('[data-step="grill.cook"] .cg-row').last().evaluate((row) => row.scrollIntoView({ block: 'nearest' }));
   await page.waitForTimeout(500);
+  await fadesOver(page);
+  const lit = await page.evaluate(() => {
+    const tabs = [...document.querySelectorAll('.cg-tab')], fill = (el) => { const s = getComputedStyle(el); return s.backgroundColor + s.backgroundImage; };
+    const on = tabs.filter((el) => el.getAttribute('aria-pressed') === 'true'), rest = new Set(tabs.filter((el) => !on.includes(el)).map(fill));
+    return { on: on.length, rest: rest.size, apart: !rest.has(fill(on[0])) };
+  });
+  check(lit.on === 1 && lit.rest === 1 && lit.apart, `The Controls guide's tabs are lit wrong: ${JSON.stringify(lit)}. ROOT CAUSE: a tab kept the fill of an earlier choice. FIX: style the tabs in controlsGuide.css by aria-pressed alone.`);
   await shot('controls-guide-cat');
 }
 
