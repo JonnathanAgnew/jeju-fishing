@@ -27,7 +27,6 @@ interface Style {
   /** ball x y z r, curl x y r, spike x0 y0 x1 y1 r, lock z then x y r three times. */
   more?: Extra[];
   hat?: 'beanie' | 'wrap';
-  bald?: boolean;
 }
 
 const SIDE: Style['side'] = [8.2, 8.2];
@@ -53,14 +52,13 @@ export const HAIR = {
   wrap: { line: [[7, 7.4], [9, 6.6], [12, 7], [15, 6.6], [17, 7.4]], jag: 0.6, puff: [0.2, 0.1], side: [9, 9], hat: 'wrap' },
   spaceBuns: { line: [[7, 8.2], [8.6, 7], [11, 6], [13, 6], [15.4, 7], [17, 8.2]], jag: 0.8, puff: [0.45, 0.4], side: [10, 10], part: 12, more: [['ball', 6.6, 2.7, 11, 2.2], ['ball', 17.4, 2.7, 11, 2.2], ['lock', 9.6, 6.8, 8, 0.9, 6.2, 11, 0.75, 6.8, 13.6, 0.2], ['lock', 9.6, 17.2, 8, 0.9, 17.8, 11, 0.75, 17.2, 13.6, 0.2]] },
   // Cuts that only other people wear.
-  bald: { line: [[7, 0], [17, 0]], bald: true },
   crown: { line: [[7, 9], [7.8, 7], [8, 0], [16, 0], [16.2, 7], [17, 9]], puff: [0.7, 0.1], side: [10, 10] },
   receding: { line: [[7, 6.4], [8.6, 4.2], [10.4, 3.6], [12, 4.5], [13.6, 3.6], [15.4, 4.2], [17, 6.4]], puff: [0.3, 0.35], side: [9, 9] },
   lowBun: { line: [[7, 7], [9, 5.4], [11.5, 4], [12.5, 4], [15, 5.4], [17, 7]], puff: [0.35, 0.3], side: [8.8, 8.8], part: 12, more: [['ball', 16.6, 11.4, 5, 2]] },
   highBun: { line: [[7, 7.4], [9, 5.8], [12, 5], [15, 5.8], [17, 7.4]], jag: 0.4, puff: [0.4, 0.3], side: [10.4, 10.4], more: [['ball', 12, 2.3, 8.4, 2.1]] },
   wavy: { line: [[7, 8], [8.5, 6.6], [10.6, 6.4], [13.4, 4.4], [15.4, 6.2], [17, 8.4]], jag: 0.5, puff: [0.8, 0.7], side: [12, 12], front: [16, 1.5], back: [16.8, 6.5], part: 13.6 },
   bowl: { line: [[7, 7.4], [12, 6.9], [17, 7.4]], jag: 0.35, puff: [0.7, 0.5], side: [9.4, 9.4] },
-  quiff: { line: [[7, 6], [9, 4.4], [12, 4.2], [15, 4.6], [17, 6.2]], puff: [0.4, 0.6], side: [9, 9], more: [['lock', 11, 8.4, 3.8, 1.5, 11.6, 1.5, 2, 15.8, 2.7, 1.3]] },
+  quiff: { line: [[7, 6], [9, 4.4], [12, 4.2], [15, 4.6], [17, 6.2]], puff: [0.4, 0.6], side: [9, 9], more: [['lock', 11, 8.4, 3.8, 1.5, 11.6, 2.6, 2, 15.8, 3.2, 1.3]] },
   pigtails: { line: [[7, 7.4], [9.5, 7], [12, 7.2], [14.5, 7], [17, 7.4]], jag: 0.45, puff: [0.45, 0.4], side: [9, 9], part: 12, more: [['lock', 2, 6.6, 8.6, 1.3, 3.9, 11, 1.7, 4.7, 15.4, 0.6], ['lock', 2, 17.4, 8.6, 1.3, 20.1, 11, 1.7, 19.3, 15.4, 0.6]] },
 } satisfies Record<string, Style>;
 export type HairId = keyof typeof HAIR;
@@ -83,7 +81,6 @@ function ringlets(x: number, y: number): number {
 
 export function hairOf(f: Fit): Solid[] {
   const { p, pose, up: u } = f, s: Style = HAIR[p.hair.style], c = p.hair.color, out: Solid[] = [], look = pose.look * 0.75;
-  if (s.bald) return out;
   const brim = hatLine(s.hat ? { kind: s.hat, color: c } : p.hat), under = (y: number) => y - u > brim, [px, py] = s.puff ?? [0.45, 0.4], part = s.part === undefined ? null : s.part + look;
   const strands = (x: number, y: number): number => {
     const Y = y - u; if (s.curly) return ringlets(x, Y);

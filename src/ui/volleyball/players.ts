@@ -15,11 +15,11 @@ import { GROUND, toWorld } from './court';
 const SCALE = 2;
 const DENSITY = SPRITE_DENSITY * SCALE;
 /** The 24 by 32 figure with room round it for raised arms. */
-const FRAME = { x: -10, y: -12, w: 44, h: 44 };
+export const FRAME = { x: -10, y: -12, w: 44, h: 44 };
 /** Everyone stands a little behind the ball, so it meets their hands and not their hair. */
 const BEHIND = 9;
 
-const looksOf = (team: TeamDef): [Person, Person] => (team.players ? [VOLLEY_REGULARS[team.players[0]], VOLLEY_REGULARS[team.players[1]]] : crewOf(team.id, team.color));
+export const looksOf = (team: TeamDef): [Person, Person] => (team.players ? [VOLLEY_REGULARS[team.players[0]], VOLLEY_REGULARS[team.players[1]]] : crewOf(team.id, team.color));
 
 // ---------- poses ----------
 
@@ -27,7 +27,7 @@ const looksOf = (team: TeamDef): [Person, Person] => (team.players ? [VOLLEY_REG
 interface Pose { legs: LegPose; bob: number; blink?: boolean; far: [Point, Point] | null; near: [Point, Point] | null; flat?: boolean; mood?: Stance['mood'] }
 const pose = (legs: LegPose, bob: number, far: Pose['far'] = null, near: Pose['near'] = null, o: Partial<Pose> = {}): Pose => ({ legs, bob, far, near, ...o });
 /** Facing right. Rows count down from the top of the head, so a hand over it has a negative one. */
-const POSES = {
+export const POSES = {
   idle0: pose('stand', 0), idle1: pose('stand', 1), blink: pose('stand', 0, null, null, { blink: true }),
   run0: pose('stepL', 1, [[4, 19], [8, 21]], [[20, 19], [23, 16]]), run1: pose('stand', 0, [[4, 20], [5, 23]], [[20, 20], [21, 22]]),
   run2: pose('stepR', 1, [[4, 20], [2, 22]], [[19, 20], [22, 20]]), run3: pose('stand', 0, [[4, 20], [5, 23]], [[20, 20], [21, 22]]),
@@ -43,8 +43,7 @@ const POSES = {
 type PoseId = keyof typeof POSES;
 const IDS = Object.keys(POSES) as PoseId[];
 
-
-const stance = (p: Pose): Stance => {
+export const stance = (p: Pose): Stance => {
   // The points say where a hand ends up, so the breath comes off them here.
   const arm = (a: Pose['far']): [Point, Point] | undefined => (a ? [[a[0][0], a[0][1] - p.bob], [a[1][0], a[1][1] - p.bob]] : undefined);
   return { legs: p.legs, bob: p.bob, blink: p.blink ?? false, look: 1, swing: 0, turned: true, left: arm(p.far), right: arm(p.near), mood: p.mood };

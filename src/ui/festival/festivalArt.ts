@@ -243,9 +243,9 @@ export function paintFestivalGoer(surf: boolean, i: number, up: boolean, light: 
 
 /** Where a seller's picture goes on a stall: from under the awning down to the counter. */
 export const SELLER = { x: 15, y: 9, w: 16, h: 15 };
-export function paintSeller(surf: boolean, kind: number, air: { color: number; k: number }): HTMLCanvasElement {
+export function paintSeller(surf: boolean, i: number, air: { color: number; k: number }): HTMLCanvasElement {
   // Three world pixels for every four of a grown person's, like the crowd outside.
-  const r = paintPerson(FESTIVAL_SELLERS[surf ? 'surf' : 'market'][kind], STAND, CROWD_DENSITY, { x: 12 - SELLER.w / 1.5, y: -2, w: SELLER.w / 0.75, h: SELLER.h / 0.75 }), d = r.data, haze = rgb(air.color);
+  const r = paintPerson(FESTIVAL_SELLERS[surf ? 'surf' : 'market'][i], STAND, CROWD_DENSITY, { x: 12 - SELLER.w / 1.5, y: -2, w: SELLER.w / 0.75, h: SELLER.h / 0.75 }), d = r.data, haze = rgb(air.color);
   for (let k = 0; k < d.length; k += 4) if (d[k + 3]) d.set(lerpRGB([d[k], d[k + 1], d[k + 2]], haze, air.k * 0.45), k);
   return rasterCanvas(r);
 }

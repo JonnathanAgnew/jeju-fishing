@@ -161,15 +161,19 @@ export const FESTIVAL_GOERS: Record<'market' | 'surf', Goer[]> = {
     goer(B.strollers[6], 'cup', 0xff8a5a), goer(B.fans[6], 'ice', 0xc8a0f0, 0xfff4e0), goer(B.fans[3], 'ice', 0x8ae0d0, 0xffe08a, true), goer(B.strollers[3]), goer(B.strollers[2], 'cup', 0x5ac08a), goer(B.fans[1]),
   ],
 };
-/** Who stands behind the counters, two stalls of each kind. */
+/** Who stands behind the counters. No place has more than four stalls. */
 export const FESTIVAL_SELLERS: Record<'market' | 'surf', Person[]> = {
   market: [
     cook({ body: 'male', skin: SKIN.light, hair: { style: 'buzz', color: HAIR.black }, hat: { kind: 'headband', color: 0xfff4e0, band: 0xc84a4a }, top: { kind: 'happi', color: 0xc84a4a, trim: 0xfff4e0, sleeve: 'long' } }),
     cook({ body: 'female', skin: SKIN.tan, hair: { style: 'highBun', color: HAIR.espresso }, hat: { kind: 'headband', color: 0xfff4e0, band: 0x3a8a84 }, top: { kind: 'apron', color: 0x3a8a84, trim: 0xfff0c8, sleeve: 'long' } }),
+    cook({ body: 'female', old: true, skin: SKIN.fair, hair: { style: 'lowBun', color: HAIR.silver }, hat: { kind: 'wrap', color: 0xd8a03a }, top: { kind: 'chef', color: 0x7a5a9a } }),
+    cook({ body: 'male', build: 1.08, skin: SKIN.deep, hair: { style: 'buzz', color: HAIR.black }, beard: { kind: 'full', color: HAIR.black }, hat: { kind: 'cap', color: 0x2f5a9a, band: 0xfff4e0 }, top: { kind: 'striped', color: 0xfff4e0, trim: 0x2f5a9a } }),
   ],
   surf: [
     cook({ body: 'female', skin: SKIN.bronze, hair: { style: 'long', color: HAIR.black }, hat: { kind: 'straw', color: 0xf4e2b0, band: 0xff7a5a }, top: { kind: 'print', color: 0x2a7a8a, trim: 0xfff0d0 } }),
     cook({ body: 'male', skin: SKIN.brown, hair: { style: 'curlyTop', color: HAIR.black }, hat: { kind: 'visor', color: 0xffc83a, band: 0xfff4e0 }, top: { kind: 'tank', color: 0xf0784a, trim: 0xfff4e0 } }),
+    cook({ body: 'male', old: true, skin: SKIN.golden, hair: { style: 'receding', color: HAIR.silver }, beard: { kind: 'moustache', color: HAIR.silver }, hat: { kind: 'bucket', color: 0x5ac0b0, band: 0xfff4e0 }, top: { kind: 'print', color: 0xffc83a, trim: 0xe0507a } }),
+    cook({ body: 'female', skin: SKIN.light, hair: { style: 'twinBuns', color: HAIR.pink }, top: { kind: 'striped', color: 0xfff4e0, trim: 0xe0507a } }),
   ],
 };
 /** White hanbok, red headband and a stick in each fist. */

@@ -13,7 +13,7 @@ export const REGULAR_COLORS: Record<RegularId, number> = {
 const INK = 0x141020;
 
 /** Room round the 24 by 32 figure for Bo-ra's board, Sora's brush and Ha-neul's guitar, with the feet still in the middle. */
-const ROOM = { x: -4, y: -4, w: 32, h: 36 };
+export const ROOM = { x: -4, y: -4, w: 32, h: 36 };
 export const regularTexture = (scene: Phaser.Scene, id: RegularId): string => ensureStill(scene, `regular-${id}`, REGULAR_PEOPLE[id], STAND, ROOM);
 
 // ---------- pixel sheets ----------

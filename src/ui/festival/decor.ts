@@ -58,7 +58,7 @@ export class FestivalDecor {
     scene.add.image(0, 0, sheet).setOrigin(0).setDepth(layer(1));
 
     spec.stalls.forEach(([x, y], i) => {
-      const seller = picture(scene, key(`seller-${place}-${dress.id}-${i % 2}`), () => paintSeller(surf, i % 2, spec.air));
+      const seller = picture(scene, key(`seller-${place}-${dress.id}-${i}`), () => paintSeller(surf, i, spec.air));
       scene.add.image(x - STALL.w / 2 + SELLER.x, y - STALL.h + SELLER.y, seller).setOrigin(0).setDepth(layer(1));
     });
 

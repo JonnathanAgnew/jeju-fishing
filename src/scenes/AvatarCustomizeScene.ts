@@ -386,7 +386,7 @@ export class AvatarCustomizeScene extends Phaser.Scene {
     for (let i = 0; i < 10; i++) {
       const x = CX + (i % 5) * 56, y = top + 13 + Math.floor(i / 5) * 56;
       this.card(x, y, 52, 52, a.hair === i, () => this.set({ hair: i }), (c) => {
-        const img = this.add.image(26, 2, avatarStill(this, { ...a, hair: i }, true)).setOrigin(0.5, 0).setScale(3);
+        const img = this.add.image(26, 2, avatarStill(this, { ...a, hair: i }, true)).setOrigin(0.5, 0).setScale(2);
         c.add(img);
       });
     }

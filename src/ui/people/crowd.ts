@@ -6,11 +6,13 @@ import { paintPerson, type Person, type Pose, STAND } from './person';
 /** Room round the 24 by 32 body for raised hands, a board or a balloon, in the body's own units. Feet stand on its bottom edge. */
 export const GOER_FRAME = { x: -6, y: -8, w: 36, h: 40 };
 const up: Pick<Pose, 'left' | 'right' | 'mood'> = { mood: 'cheer', left: [[4, 11.4], [3.4, 4.4]], right: [[20, 11.4], [20.6, 4.4]] };
+/** Both hands up, but a balloon stays down where its string can reach. */
+const cheer = (p: Person): Partial<Pose> => (p.held?.[0].kind === 'balloon' ? { mood: up.mood, left: up.left } : up);
 /** A hand with something in it is held out where it can be seen. */
 const armed = (p: Person): Pick<Pose, 'right'> => (p.held && p.held[0].kind !== 'surfboard' ? { right: [[19.4, 19], [20.4, 15.4]] } : {});
 export const goerPose = (p: Person, pose: 'rest' | 'breath' | 'left' | 'right' | 'cheer'): Pose => {
   const step = pose === 'left' ? 1 : pose === 'right' ? -1 : 0;
-  return { ...STAND, ...armed(p), bob: pose === 'rest' || pose === 'cheer' ? 0 : 1, ...(step ? { legs: step > 0 ? 'stepL' : 'stepR', swing: step } : {}), ...(pose === 'cheer' ? up : {}) };
+  return { ...STAND, ...armed(p), bob: pose === 'rest' || pose === 'cheer' ? 0 : 1, ...(step ? { legs: step > 0 ? 'stepL' : 'stepR', swing: step } : {}), ...(pose === 'cheer' ? cheer(p) : {}) };
 };
 /** The drummer side on to the drum, with one stick in the air. */
 export const drumPose = (lifted: 'left' | 'right'): Pose => {

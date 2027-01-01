@@ -2,13 +2,19 @@
 /// <reference types="node" />
 import { describe, expect, it } from 'vitest';
 import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES, type BodyType } from '../src/config/avatarData';
+import { TEAMS } from '../src/config/volleyballData';
+import { HEAD_FRAME } from '../src/ui/avatarArt';
+import { POSES as BEACH_POSES } from '../src/ui/detector/people';
 import { farthestKind } from '../src/ui/festival/decor';
+import { PLACES } from '../src/ui/festival/place';
 import { SPRITE_DENSITY } from '../src/ui/hires';
-import { BEACH_PEOPLE, CHEFS, FESTIVAL_GOERS, FESTIVAL_SELLERS, GUEST_PEOPLE, LAKE_PEOPLE, REGULAR_PEOPLE, rivalPerson } from '../src/ui/people/cast';
+import { BEACH_PEOPLE, CHEFS, FESTIVAL_GOERS, FESTIVAL_SELLERS, GUEST_PEOPLE, LAKE_PEOPLE, NICO, REGULAR_PEOPLE, rivalPerson } from '../src/ui/people/cast';
 import { BODY_FRAME, paintPerson, type Person, personOf, type Pose, STAND } from '../src/ui/people/person';
-import { portraitCanvas } from '../src/ui/regulars/regularArt';
+import { GOER_FRAME, goerPose } from '../src/ui/people/crowd';
+import { portraitCanvas, ROOM } from '../src/ui/regulars/regularArt';
+import { FRAME as VOLLEY_FRAME, looksOf, POSES as VOLLEY_POSES, stance } from '../src/ui/volleyball/players';
 
-const WIDE = { x: -12, y: -12, w: 48, h: 56 };
+const rivals = [0, 1, 2].map((i) => rivalPerson(i, 0x3fc6c0));
 type Look = Parameters<typeof personOf>[0];
 const BODIES = Object.keys(HAIRSTYLES) as BodyType[];
 const looks: Look[] = BODIES.flatMap((body) => HAIRSTYLES[body].flatMap((_, hair) => OUTFITS.map((_, outfit) => ({
@@ -23,10 +29,10 @@ function colors(p: Person, pose: Pose = STAND): Map<number, number> {
 }
 const print = (p: Person): string => { const { data } = paintPerson(p); return Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('base64'); };
 const cast: [string, Person[]][] = [
-  ['the regulars', Object.values(REGULAR_PEOPLE)], ['the kitchens\' guests', GUEST_PEOPLE], ['the derby rivals', [0, 1, 2].map((i) => rivalPerson(i, 0x3fc6c0))],
+  ['the regulars', Object.values(REGULAR_PEOPLE)], ['the kitchens\' guests', GUEST_PEOPLE], ['the derby rivals', rivals],
   ['the beach', [BEACH_PEOPLE.volley, BEACH_PEOPLE.guard, BEACH_PEOPLE.strollers, BEACH_PEOPLE.swimmers, BEACH_PEOPLE.sunbathers, BEACH_PEOPLE.fans, [BEACH_PEOPLE.vendor]].flat()],
   ['the night market', FESTIVAL_GOERS.market.map((g) => g.p)], ['the surf festival', FESTIVAL_GOERS.surf.map((g) => g.p)], ['the stalls', [...FESTIVAL_SELLERS.market, ...FESTIVAL_SELLERS.surf]],
-  ['the cooks', CHEFS], ['the lake', LAKE_PEOPLE],
+  ['the cooks', CHEFS], ['the lake', LAKE_PEOPLE], ['the volleyball court', [...TEAMS.flatMap(looksOf), NICO]],
 ];
 
 describe('the people painter', () => {
@@ -36,20 +42,6 @@ describe('the people painter', () => {
       expect(seen.size, `${name(look)}: too few tones. ROOT CAUSE: a part is painted flat. FIX: give its solid a ramp in src/ui/people/.`).toBeGreaterThan(30);
       expect(seen.has(0), `${name(look)}: ROOT CAUSE: an outline is pure black. FIX: tint it from the color it surrounds.`).toBe(false);
     }
-  });
-
-  it('keeps every look inside its frame', () => {
-    const cut: string[] = [];
-    for (const look of looks) {
-      const { data, w, h } = paintPerson(personOf(look), STAND, 2, WIDE);
-      let out = '';
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const X = x / 2 + WIDE.x, Y = y / 2 + WIDE.y;
-        if (data[(y * w + x) * 4 + 3] && (X < 0 || Y < 0 || X >= BODY_FRAME.w || Y >= BODY_FRAME.h)) out = `${name(look)} at ${X}, ${Y}`;
-      }
-      if (out) cut.push(out);
-    }
-    expect(cut, 'These are cut off at the edge of the frame. FIX: pull the shape in, src/ui/people/.').toEqual([]);
   });
 
   it('shows a difference for every choice in Your Fisher', () => {
@@ -63,11 +55,50 @@ describe('the people painter', () => {
   });
 });
 
+/** The first pixel someone has above or beside `frame`, if any. Below it, a counter or a window sill takes over. */
+function cutOff(p: Person, pose: Pose, frame: typeof BODY_FRAME): string | null {
+  const pad = 14, { data, w, h } = paintPerson(p, pose, 2, { x: frame.x - pad, y: frame.y - pad, w: frame.w + pad * 2, h: frame.h + pad });
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const X = x / 2 - pad, Y = y / 2 - pad;
+    if (data[(y * w + x) * 4 + 3] && (X < 0 || Y < 0 || X >= frame.w)) return `${X + frame.x}, ${Y + frame.y}`;
+  }
+  return null;
+}
+type Shown = [who: string, people: Person[], poses: Pose[], frame: typeof BODY_FRAME];
+const walking: Pose[] = [STAND, { ...STAND, bob: 1, look: 1, legs: 'stepL', swing: 1 }, { ...STAND, bob: 1, look: 1, legs: 'stepR', swing: -1 }, { ...STAND, legs: 'sit' }];
+const beachgoers = [BEACH_PEOPLE.strollers, BEACH_PEOPLE.guard, BEACH_PEOPLE.volley, BEACH_PEOPLE.swimmers, BEACH_PEOPLE.fans, [BEACH_PEOPLE.vendor]].flat();
+const volleyers = [...TEAMS.flatMap(looksOf), NICO];
+const SHOWN: Shown[] = [
+  ['Your Fisher', looks.map(personOf), walking, BODY_FRAME],
+  ['Your Fisher on the Hair tab', looks.map(personOf), [STAND], HEAD_FRAME],
+  ['Your Fisher at volleyball', looks.map(personOf), [stance(VOLLEY_POSES.idle0), stance(VOLLEY_POSES.setUp), stance(VOLLEY_POSES.smash)], VOLLEY_FRAME],
+  ['the guests', GUEST_PEOPLE, walking.slice(0, 1), BODY_FRAME],
+  ['the regulars', Object.values(REGULAR_PEOPLE), walking.slice(0, 1), ROOM],
+  ['the derby rivals', rivals, walking.slice(0, 1), BODY_FRAME],
+  ['the beach', beachgoers, BEACH_POSES.flatMap((p) => [p, { ...p, back: true }]), BODY_FRAME],
+  ['the volleyball teams', volleyers, Object.values(VOLLEY_POSES).filter((p) => !('flat' in p)).map(stance), VOLLEY_FRAME],
+];
+
 describe('the cast', () => {
+  it.each(SHOWN)('fits %s inside the picture', (who, people, poses, frame) => {
+    const cut = people.flatMap((p, i) => poses.flatMap((pose, k) => { const at = cutOff(p, pose, frame); return at ? [`${who} ${i} (${p.hair.style}, ${p.hat?.kind}), pose ${k}, at ${at}`] : []; }));
+    expect(cut, 'ROOT CAUSE: part of someone is painted outside the picture and sliced off. FIX: pull the shape in (src/ui/people/), or widen the frame.').toEqual([]);
+  });
+
+  it.each(['market', 'surf'] as const)('fits the %s crowd inside the picture, hands up too', (k) => {
+    const cut = FESTIVAL_GOERS[k].flatMap(({ p }, i) => (['rest', 'breath', 'left', 'right', 'cheer'] as const).flatMap((pose) => { const at = cutOff(p, goerPose(p, pose), GOER_FRAME); return at ? [`${i} (${p.held?.[0].kind}), ${pose}, at ${at}`] : []; }));
+    expect(cut, 'ROOT CAUSE: a raised hand carries something out of GOER_FRAME. FIX: keep that hand down in src/ui/people/crowd.ts.').toEqual([]);
+  });
+
+  it('has a seller of their own for every stall', () => {
+    const most = Math.max(...Object.values(PLACES).map((p) => p.stalls.length));
+    for (const s of Object.values(FESTIVAL_SELLERS)) expect(s.length, 'ROOT CAUSE: a place has more stalls than there are sellers, so one of them stands in two. FIX: FESTIVAL_SELLERS in src/ui/people/cast.ts.').toBeGreaterThanOrEqual(most);
+  });
+
   it.each(cast)('has no twins among %s', (_, people) => {
     expect(new Set(people.map(print)).size).toBe(people.length);
     // Another color is not another person: no two share their hair, hat, top and skin.
-    const same = people.map((p) => [p.body, p.hair.style, p.hat?.kind, p.top.kind, p.skin, p.beard?.kind].join('/'));
+    const same = people.map((p) => [p.body, p.hair.style, p.hat?.kind, p.top.kind, p.skin].join('/'));
     expect(same.filter((s, i) => same.indexOf(s) !== i)).toEqual([]);
   });
 

@@ -16,7 +16,7 @@ const INK = 0x1a1830;
 
 const pose = (legs: FramePose['legs'], bob: number, blink = false, look = 0, swing = 0): Pose => ({ legs, bob, blink, look, swing });
 /** Breathing and blinking, the steps to the right, then both hands up for the ball. */
-const POSES: Pose[] = [
+export const POSES: Pose[] = [
   pose('stand', 0), pose('stand', 1), pose('stand', 0, true), pose('stepL', 1, false, 1, 1), pose('stand', 0, false, 1), pose('stepR', 1, false, 1, -1),
   { ...STAND, mood: 'cheer', left: [[5.6, 11], [6, 4.6]], right: [[18.4, 11], [18, 4.6]] },
 ];
