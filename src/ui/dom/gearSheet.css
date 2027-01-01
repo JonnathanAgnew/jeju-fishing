@@ -127,7 +127,7 @@
 .shop-ui .card__more { flex: none; min-height: var(--tap); padding: 0.3em 1em; font-size: max(0.84em, var(--tiny)); }
 
 /* ---------- Lists: kitchens, drink stations ---------- */
-.shop-ui .offer { display: flex; align-items: center; justify-content: space-between; gap: 0.7em; padding: 0.3em 0; }
+.shop-ui .offer { display: flex; align-items: center; justify-content: space-between; gap: 0.7em; padding: 0.15em 0; }
 .shop-ui .offer + .offer { border-top: 1px solid rgba(255, 220, 160, 0.16); }
 .shop-ui .offer__text { min-width: 0; }
 .shop-ui .offer h4 { margin: 0; font-weight: 700; font-size: 0.96em; line-height: 1.2; }

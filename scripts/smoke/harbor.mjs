@@ -41,11 +41,12 @@ function openShare() {
   return open / seen;
 }
 
-/** A new game's gear, two halfway ones and the last: each has its longest words and its tallest card somewhere else. */
+/** Gear from a new game to nearly the last, one with every drink station for sale: each has its longest words and its tallest card somewhere else. */
 const SHOPS = [
   { money: 60, boatLevel: 1, rodLevel: 1, grillLevel: 1, hasJuicer: false, truckOwned: false, hasSmoothieStation: false, sushiOwned: false, hasFullBar: false },
   { money: 664, boatLevel: 4, rodLevel: 3, grillLevel: 1, hasJuicer: false, truckOwned: false, hasSmoothieStation: false, sushiOwned: false, hasFullBar: false },
   { money: 9000, boatLevel: 5, rodLevel: 5, grillLevel: 2, hasJuicer: true, truckOwned: true, hasSmoothieStation: false, sushiOwned: false, hasFullBar: false },
+  { money: 9000, boatLevel: 4, rodLevel: 3, grillLevel: 2, hasJuicer: false, truckOwned: true, hasSmoothieStation: false, sushiOwned: true, hasFullBar: false },
   { money: 300, boatLevel: 5, rodLevel: 4, grillLevel: 2, hasJuicer: true, truckOwned: true, hasSmoothieStation: true, sushiOwned: true, hasFullBar: false },
 ];
 /** What doesn't fit in the open sheet. Runs in the page. */
