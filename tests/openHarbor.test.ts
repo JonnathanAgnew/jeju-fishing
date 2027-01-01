@@ -1,0 +1,124 @@
+// Spec 13: an open Harbor. What is on the screen by itself, what is behind each of the dock's buttons, and how a sheet closes.
+// Layout, the world's own doors and the share of open view are measured by the smoke run (scripts/smoke/harbor.mjs).
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PIER_UNLOCKS } from '../src/systems/PierActivities';
+import { HARBOR_WEEK } from '../src/config/harborData';
+import { state } from '../src/state/GameState';
+import type { HarborSheet } from '../src/ui/dom/harborSheet';
+import { type Harbor, harbor, nameOf } from './harborUi';
+
+let hb: Harbor;
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+const dock = (name: string) => all('.shop-dock button').find((b) => nameOf(b) === name) as HTMLButtonElement;
+const press = (el: Element, type: string) => el.dispatchEvent(new MouseEvent(type, { bubbles: true }));
+const shownSheet = () => all('.pier-scrim').find((s) => !s.hidden)?.querySelector<HTMLElement>('[role="dialog"]') ?? null;
+const remake = () => { hb.leave(); hb = harbor(); };
+
+beforeEach(() => { state.newGame(); hb = harbor(); });
+afterEach(() => { hb.leave(); });
+
+describe('the open view', () => {
+  it('has a header, a dock and the cat\'s toys over it, and no card', () => {
+    expect(all('.shop-ui > :not([hidden])').map((e) => e.className.split(' ').at(-1)), 'ROOT CAUSE: something stands over the Harbor by itself. FIX: put it in a sheet behind the dock.')
+      .toEqual(['shop-head', 'above-dock', 'shop-dock']);
+    expect(all('.shop-ui .card, .shop-ui .loc')).toHaveLength(0);
+  });
+  it('keeps the dock to four buttons and one way out', () => {
+    expect(all('.shop-dock button').map((b) => nameOf(b).replace('→', ''))).toEqual(['Upgrades', 'Locations', 'Mini-Games', 'Fish Journal', 'Head out for Day 1']);
+    expect(all('.shop-head .g-btn--primary, .above-dock .g-btn--primary, .shop-dock .g-btn--primary').map((b) => b.className)).toEqual([expect.stringContaining('head-out')]);
+  });
+  it('leaves the title to the pause menu', () => {
+    expect(all('.shop-ui button').filter((b) => /title/i.test(nameOf(b)))).toEqual([]);
+  });
+  it('names the day, and has the money, hide, camera and pause at the other end, with a gap for toasts between', () => {
+    expect(document.querySelector('.shop-head h1')!.textContent).toBe('Harbor · Day 1');
+    expect(all('.head-tool').map(nameOf)).toEqual(['Hide the buttons', 'Photo Mode']);
+    expect([...document.querySelector('.shop-head')!.children].map((e) => e.className.split(' ').at(-1))).toEqual(['head-pill--name', 'toast-slot', 'head-pill--end']);
+    expect(hb.ui.pauseSlot.parentElement!.lastElementChild).toBe(hb.ui.pauseSlot);
+  });
+  it('can be hidden, and brought back by one button', () => {
+    hb.ui.hide(true);
+    expect([hb.ui.hidden, ...all('.shop-head, .cat-bar, .shop-dock').map((e) => e.inert)]).toEqual([true, true, true, true]);
+    all('.hud-back')[0].click();
+    expect([hb.ui.hidden, ...all('.shop-head, .cat-bar, .shop-dock').map((e) => e.inert)]).toEqual([false, false, false, false]);
+  });
+});
+
+describe('the dock\'s badges', () => {
+  const lit = () => all('.dock-btn.has-news').map(nameOf);
+  it('light Upgrades while something new can be paid for', () => {
+    state.money = 0; hb.ui.refresh();
+    expect(lit()).not.toContain('Upgrades');
+    state.money = 100_000; hb.ui.refresh();
+    expect(lit()).toContain('Upgrades');
+  });
+  it('light Mini-Games when the pots are ready, and say why', () => {
+    state.day = 9; state.crabTraps = { ...state.crabTraps, owned: 1, deployed: true, deployedDay: 8 };
+    hb.ui.refresh();
+    expect(lit()).toContain('Mini-Games');
+    expect(dock('Mini-Games').title).toContain('Your pots are ready to haul');
+  });
+  it('name tonight\'s place under Locations', () => {
+    expect(dock('Locations').querySelector('.dock-sub')!.textContent).toBe('Beach Grill');
+    Object.assign(state, { truckOwned: true, sushiOwned: true, tonightLocation: 'sushi' });
+    hb.ui.refresh();
+    expect(dock('Locations').querySelector('.dock-sub')!.textContent).toBe('Pier Sunset');
+  });
+});
+
+describe('the sheets', () => {
+  const SHEETS: [string, string, (ui: Harbor['ui']) => HarborSheet<never>][] = [['Upgrades', 'Upgrades', (ui) => ui.gear], ['Locations', 'Locations', (ui) => ui.places], ['Mini-Games', 'Activities & Calendar', (ui) => ui.games]];
+  it.each(SHEETS)('%s closes by Close, by a click outside, and not by a press that slipped off it', (button, title, of) => {
+    const sheet = of(hb.ui), scrim = () => shownSheet()!.parentElement!;
+    dock(button).click();
+    expect([sheet.isOpen, hb.ui.sheetOpen, shownSheet()!.getAttribute('aria-label')]).toEqual([true, true, title]);
+    press(shownSheet()!, 'pointerdown'); press(scrim(), 'click');
+    expect(sheet.isOpen, 'ROOT CAUSE: a click ends where the mouse is let go. FIX: close only when the press began outside too.').toBe(true);
+    press(shownSheet()!, 'pointerdown'); press(shownSheet()!, 'click');
+    expect(sheet.isOpen).toBe(true);
+    press(scrim(), 'pointerdown'); press(scrim(), 'click');
+    expect([sheet.isOpen, document.activeElement]).toEqual([false, dock(button)]);
+
+    dock(button).click();
+    const foot = shownSheet()!.querySelector('footer')!;
+    expect([shownSheet()!.lastElementChild!.contains(foot), nameOf(foot.firstElementChild!)]).toEqual([true, 'Close']);
+    (foot.firstElementChild as HTMLButtonElement).click();
+    expect([sheet.isOpen, document.activeElement]).toEqual([false, dock(button)]);
+  });
+  it('Upgrades sells all the gear, the kitchens, the drink stations and the pots, and its other tab changes looks', () => {
+    hb.ui.gear.open('upgrades', 'boat');
+    expect(all('.pier-tab').map((t) => [nameOf(t), t.getAttribute('aria-selected')])).toEqual([['Upgrades', 'true'], ['Customize', 'false']]);
+    expect(all('.pier-sheet--gear article').map(nameOf)).toEqual(['Boat & Cooler', 'Fishing Rod', 'Beach Grill', 'Kitchens', 'Drink Stations', 'Crab & Shrimp Pots']);
+    expect(all('.offer h4').map((e) => e.firstChild!.textContent)).toEqual(['Food Truck', 'Pier Sunset Restaurant', 'Fruit Juicer Stand', 'Smoothie Station', 'Full Bar']);
+    expect(all('.is-called').map(nameOf)).toEqual(['Boat & Cooler']);
+    all('.pier-tab')[1].click();
+    expect(all('.pier-tab').map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
+    expect(all('.cz-tile').length).toBeGreaterThan(3);
+  });
+  it('never takes money for what is out of reach', () => {
+    Object.assign(state, { money: 50, truckOwned: false });
+    hb.ui.gear.open();
+    expect(all('.cta, .offer__buy').filter((b) => !(b as HTMLButtonElement).disabled).map(nameOf)).toEqual([]);
+    expect(nameOf(all('.offer__buy')[0])).toBe('Buy Food Truck $1,800');
+  });
+  it('Locations picks tonight\'s kitchen, sells the next one and goes on into the truck\'s studio', () => {
+    Object.assign(state, { truckOwned: true, money: 0 });
+    remake();
+    hb.ui.places.open();
+    expect(all('.loc-pick').map((b) => [nameOf(b), b.getAttribute('aria-pressed')])).toEqual([['Serve tonight at Beach Grill', 'true'], ['Serve tonight at Food Truck', 'false'], ['Buy Pier Sunset Restaurant $7,000', null]]);
+    all('.loc-pick')[1].click();
+    expect(hb.act.pickLocation).toHaveBeenCalledWith('truck');
+    all('.loc-door').find((b) => nameOf(b) === 'Paint studio')!.click();
+    expect([hb.act.paintTruck.mock.calls.length, hb.ui.places.isOpen]).toEqual([1, false]);
+  });
+  it('Locations goes on to the grill in Upgrades', () => {
+    hb.ui.places.open();
+    all('.loc-door')[0].click();
+    expect([hb.ui.places.isOpen, hb.ui.gear.isOpen, all('.is-called').map(nameOf)]).toEqual([false, true, ['Beach Grill']]);
+  });
+  it('Activities has the week ahead, Special Orders, the pots and every side game', () => {
+    hb.ui.games.open();
+    expect(all('.pier-day')).toHaveLength(HARBOR_WEEK);
+    expect(all('.pier-row h3').map((e) => e.textContent)).toEqual(['Special Orders', 'Crab & Shrimp Pots', ...PIER_UNLOCKS.filter((u) => u.id !== 'orders' && u.id !== 'traps').map((u) => u.name)]);
+  });
+});

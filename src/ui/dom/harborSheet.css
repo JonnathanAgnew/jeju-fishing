@@ -2,8 +2,11 @@
 .shop-ui .pier-scrim {
   position: absolute; inset: 0; z-index: 5;
   display: flex; align-items: center; justify-content: center;
-  background: rgba(var(--shadow-tint), 0.45);
+  background: rgba(var(--shadow-tint), 0.42);
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+  animation: scrim-in 180ms ease-out both;
 }
+@keyframes scrim-in { from { opacity: 0; } }
 .shop-ui .pier-scrim[hidden] { display: none; }
 .shop-ui .pier-sheet {
   /* Two columns. The type is capped so the whole pier fits at every UI Scale without scrolling. */
@@ -15,7 +18,12 @@
   background: linear-gradient(180deg, rgba(255, 220, 170, 0.12), rgba(255, 255, 255, 0.02) 40%), rgba(20, 28, 46, 0.84);
   animation: pop-in 180ms ease-out both;
 }
-.shop-ui .pier-sheet h2 { flex: none; margin: 0 0 0.45em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
+.shop-ui .pier-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-bottom: 0.7em; }
+.shop-ui .pier-purse { margin: 0; font-weight: 800; font-size: 1.1em; color: var(--brass-1); }
+.shop-ui .pier-tabs { display: flex; gap: 0.25em; padding: 0.2em; border-radius: 999px; background: rgba(8, 12, 26, 0.4); }
+.shop-ui .pier-tab { min-height: var(--tap); padding: 0.2em 1.4em; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.15em; border-color: transparent; background: none; box-shadow: none; color: var(--glass-text-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.shop-ui .pier-tab.is-on { color: var(--accent-ink); background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); }
+.shop-ui .pier-sheet h2 { flex: none; margin: 0; font-family: 'Fredoka', system-ui, sans-serif; font-weight: 700; font-size: 1.5em; line-height: 1.1; }
 /* Only the list scrolls, so the footer is always there. */
 .shop-ui .pier-list { flex: 0 1 auto; min-height: 0; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; column-gap: 1.8em; }
 .shop-ui .pier-foot { flex: none; margin-top: 0.7em; }

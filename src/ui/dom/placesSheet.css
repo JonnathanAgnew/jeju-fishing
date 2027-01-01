@@ -1,0 +1,24 @@
+/* The Harbor's Locations sheet (placesSheet.ts). Scoped under .shop-ui; type sizes are em, so they follow UI Scale. */
+.shop-ui .pier-sheet--places { font-size: min(max(1em, 11px), 1.6cqw, 2.9cqh); width: 56em; }
+.shop-ui .pier-sheet--places .pier-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; padding: 3px; margin: -3px; }
+.shop-ui .loc { min-width: 0; display: flex; flex-direction: column; border-radius: 1em; overflow: hidden; background: rgba(255, 236, 200, 0.07); border: 1px solid rgba(255, 220, 160, 0.2); }
+.shop-ui .loc--tonight { border-color: var(--brass-2); box-shadow: 0 0 1.2em -0.2em rgba(255, 196, 96, 0.55); }
+.shop-ui .loc-body { flex: 1 1 auto; display: flex; flex-direction: column; gap: 0.35em; padding: 0.55em 0.85em 0.8em; }
+.shop-ui .loc :is(h3, p) { margin: 0; }
+.shop-ui .loc h3 { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.25em; line-height: 1.15; }
+.shop-ui .loc p { font-size: max(0.88em, var(--tiny)); line-height: 1.3; color: var(--glass-text-soft); text-wrap: pretty; }
+.shop-ui .loc-art { --px: max(1px, round(down, 0.2em, 1px)); height: calc(46 * var(--px)); display: flex; align-items: center; justify-content: center; overflow: hidden; background: linear-gradient(180deg, #4b4f86 0 22%, #76619a 0 42%, #b0709a 0 58%, #e08a86 0 72%, #f4b27a 0); }
+.shop-ui .loc-art > * { --at: var(--px); flex: none; image-rendering: pixelated; width: calc(var(--w) * var(--at)); height: calc(var(--h) * var(--at)); }
+.shop-ui .loc-art--grill { align-items: flex-end; background: #c08a5c center / 100% 100%; image-rendering: pixelated; }
+.shop-ui .loc-art--truck { align-items: flex-end; }
+.shop-ui .loc-art--truck > * { --at: max(1px, round(down, 0.135em, 1px)); }
+/* The house is painted twice as fine as the rest. */
+.shop-ui .loc-art--sushi > * { --at: max(1px, round(down, calc(var(--px) * 0.5), 1px)); }
+.shop-ui .loc .loc-extra { display: flex; align-items: center; gap: 0.3em; }
+.shop-ui .loc .loc-extra.is-owned { color: var(--ink-next); font-weight: 700; }
+.shop-ui .loc :is(.loc-extra, .loc-pick) svg { width: 1.1em; height: 1.1em; flex: none; }
+.shop-ui .loc .loc-acts { margin-top: auto; padding-top: 0.3em; display: grid; gap: 0.4em; }
+.shop-ui .loc-acts .g-btn { min-height: var(--tap); padding: 0.35em 0.8em; font-size: max(0.92em, var(--tiny)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.shop-ui .loc-pick.is-tonight { color: var(--accent-ink); border-color: #fff0c8; background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); }
+.shop-ui .loc-pick.is-locked { cursor: default; transform: none; filter: none; color: var(--glass-text-soft); background: rgba(255, 255, 255, 0.05); box-shadow: none; }
+.shop-ui .loc-need { color: var(--ink-now); }

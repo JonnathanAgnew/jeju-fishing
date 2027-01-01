@@ -24,7 +24,6 @@ export interface PlayTally { pounces: number; rolls: number; }
 
 /** Fixed step, so the frame rate can't change a chase. */
 const STEP = 1 / 120;
-const ACCEL = CHASE.topSpeed / CHASE.ramp;
 /** How long each act runs on its own. The others end by what happens in them. */
 const LASTS: Partial<Record<CatAct, number>> = {
   skid: CHASE.skidSec, crouch: CHASE.wiggle, pounce: CHASE.pounceSec, proud: CHASE.proudSec, eat: MEAL.eyesSec + MEAL.crunchSec, happy: MEAL.happySec,
@@ -68,8 +67,12 @@ export class CatChase {
   private lastDot: number | null = null;
   private crunched = false;
 
+  private readonly top: number;
+  private readonly accel: number;
   constructor(readonly strip: Strip, private home: number, private readonly rng: Rng, private readonly hooks: CatHooks = {}, private readonly tally: PlayTally = { pounces: 0, rolls: 0 }) {
     this.home = this.x = this.clamp(home);
+    this.top = Math.max(CHASE.topSpeed, (strip.x1 - strip.x0) * CHASE.longStrip);
+    this.accel = this.top / CHASE.ramp;
   }
 
   /** Whether play, food or petting has him, so his daily routine waits. */
@@ -177,7 +180,7 @@ export class CatChase {
       case 'routine': return;
       case 'chase': this.chase(dot); break;
       case 'skid': {
-        this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (CHASE.topSpeed / CHASE.skidSec) * STEP);
+        this.speed -= Math.sign(this.speed) * Math.min(Math.abs(this.speed), (this.top / CHASE.skidSec) * STEP);
         this.x = this.clamp(this.x + this.speed * STEP);
         if (over) this.resume(dot);
         break;
@@ -205,7 +208,7 @@ export class CatChase {
         if (this.held === null && this.t >= CUDDLE.bellySec) this.rng() < 0.5 ? this.enter('loaf') : this.bolt();
         break;
       case 'zoomies':
-        if (this.walk(this.to, CHASE.zoomSpeed)) {
+        if (this.walk(this.to, Math.max(CHASE.zoomSpeed, this.top))) {
           this.dashes += 1;
           if (this.dashes >= CUDDLE.dashes) this.resume(dot);
           else this.to = this.to === this.strip.x0 ? this.strip.x1 : this.strip.x0;
@@ -231,8 +234,8 @@ export class CatChase {
     if (this.near >= CHASE.crouchAfter - 1e-9 && Math.abs(this.speed) < CHASE.skidFrom) { this.face(dot); this.enter('crouch'); return; }
     if (this.speed * dir < 0 && Math.abs(this.speed) >= CHASE.skidFrom && Math.abs(d) > CHASE.stalk) { this.enter('skid'); return; }
     // The speed he can still stop from before the leap.
-    const room = Math.max(0, Math.abs(d) - CHASE.stalk), want = dir * Math.min(CHASE.topSpeed, Math.sqrt(2 * ACCEL * 2 * room));
-    const change = (Math.abs(want) < Math.abs(this.speed) || want * this.speed < 0 ? ACCEL * 2 : ACCEL) * STEP;
+    const room = Math.max(0, Math.abs(d) - CHASE.stalk), want = dir * Math.min(this.top, Math.sqrt(2 * this.accel * 2 * room));
+    const change = (Math.abs(want) < Math.abs(this.speed) || want * this.speed < 0 ? this.accel * 2 : this.accel) * STEP;
     this.speed += Math.max(-change, Math.min(change, want - this.speed));
     if (room > 0) this.face(dot);
     this.x = this.clamp(this.x + this.speed * STEP);

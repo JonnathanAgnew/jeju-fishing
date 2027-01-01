@@ -1,7 +1,7 @@
 // Toasts never cover anything a player presses or has to read: raised for real in each scene and measured at every UI Scale, in this
 // computer's font and in a wide one.
 const UI_SCALES = 4;
-const COVERED = 'button, [role="button"], .card__title, .cat-card, h1, h2, h3, .cook-ticket, .truck-ticket, .sushi-tag, .cook-tray, .truck-tray, .sushi-tray, .fh-toast';
+const COVERED = 'button, [role="button"], .card__title, .cat-bar, h1, h2, h3, .cook-ticket, .truck-ticket, .sushi-tag, .cook-tray, .truck-tray, .sushi-tray, .fh-toast';
 /** The longest of each kind. */
 const RAISE = {
   'a new species': { id: 'smoke-fish', title: 'New species: Spanish Mackerel', detail: 'Tier 3 from the Mid-Water', cash: 480 },

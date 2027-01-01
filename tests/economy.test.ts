@@ -16,7 +16,7 @@ import { benefitOf, PURCHASE_IDS } from '../src/systems/HarborShop';
 import { potsActivity } from '../src/systems/PierActivities';
 import { platePay, scoreNight, type PlateFacts } from '../src/systems/RatingSystem';
 import { seeded } from '../src/systems/Weather';
-import shopOverlay from '../src/ui/dom/shopOverlay.ts?raw';
+import gearSheet from '../src/ui/dom/gearSheet.ts?raw';
 
 const RUNS = 200;
 const PLAYERS: PlayerId[] = ['casual', 'typical', 'skilled'];
@@ -145,10 +145,9 @@ describe('every purchase shows', () => {
   });
 
   it('says it on its Harbor card', () => {
-    for (const id of ['boat', 'rod', 'grill']) expect(shopOverlay).toContain(`gain('${id}'`);
-    expect(shopOverlay).toContain("benefitOf(state, 'juicer')");
-    expect(shopOverlay).toMatch(/perk = benefitOf\(state, key\)/);
-    for (const key of ['truck', 'smoothie', 'sushi', 'bar']) expect(shopOverlay).toMatch(new RegExp(`buyTile\\(.*'${key}'`));
+    for (const id of ['boat', 'rod', 'grill']) expect(gearSheet).toContain(`gain('${id}'`);
+    expect(gearSheet).toMatch(/perk = benefitOf\(state, id\)/);
+    for (const id of ['truck', 'sushi', 'juicer', 'smoothie', 'bar']) expect(gearSheet).toMatch(new RegExp(`offer\\(.*'${id}'`));
     state.day = 12;
     expect(potsActivity().note).toContain(benefitOf(state, 'pot'));
   });

@@ -1,57 +1,47 @@
-/* Harbor Shop: "Boathouse Lantern Glass" (theme-boathouse), v0.3 Pass 4.
-   Everything is scoped under .shop-ui. Sizes are in em (canvas width x UI Scale); the side margins and
-   the clear column between the gear cards are canvas-anchored (calc(Npx * --k), N = canvas px) so the
-   pixel-art dock (sun, sign, moored boat, lantern, cat) always lines up with the gap. */
-
+/* The Harbor's header, dock and cat's toys (shopOverlay.ts), over an open view. Scoped under .shop-ui; sizes are em, so they follow
+   UI Scale, with a cap that keeps each row on one line. */
 .shop-ui {
-  --wood-1: #8a5a34;
   --brass-1: #ffe3a2;
   --brass-2: #f0c060;
   --brass-3: #c98f2e;
-  --ink-now: #ffcd5a;     /* "what you have": lantern yellow */
-  --ink-next: #4fe0a4;    /* "the upgrade": sea-glass emerald */
-  --edge: calc(16px * var(--k, 1));
-  --gap-col: calc(200px * var(--k, 1));
-  /* The smallest type on the boardwalk. */
-  --small: max(var(--tiny), min(12px, calc(12px * var(--ui-scale, 0.85) / 0.85), calc(9.4px * var(--k, 1))));
+  --ink-now: #ffcd5a;     /* what you have: lantern yellow */
+  --ink-next: #4fe0a4;    /* the upgrade: sea-glass emerald */
+  --edge: calc(14px * var(--k, 1));
+  /* Thin enough that the water moves through it. */
+  --clear-glass: rgba(24, 24, 46, 0.3);
+  --over-view: 0 1px 2px rgba(24, 12, 30, 0.85), 0 0 0.5em rgba(24, 12, 30, 0.55);
 
-  display: flex;
-  flex-direction: column;
-  gap: 0.5em;
-  /* The bottom keeps a row free for the gamepad's buttons, so no card moves when they show. */
-  padding: calc(10px * var(--k, 1)) var(--edge) calc(29px * var(--k, 1));
+  display: flex; flex-direction: column; gap: calc(6px * var(--k, 1));
+  padding: calc(10px * var(--k, 1)) var(--edge) calc(12px * var(--k, 1));
   container-type: size;
   container-name: shop;
 }
-
 .shop-ui .ink-now { color: var(--ink-now); }
 .shop-ui .ink-next { color: var(--ink-next); }
+.shop-ui :is(.shop-head, .shop-dock, .above-dock) { transition: opacity 220ms ease; }
+.shop-ui.is-bare :is(.shop-head, .shop-dock, .above-dock) { opacity: 0; pointer-events: none; }
+.shop-ui.is-bare :is(.shop-head, .shop-dock, .cat-bar) button { pointer-events: none; }
 
 /* ---------- Header ---------------------------------------------------------------------------------- */
-.shop-ui .shop-head {
-  flex: none;
-  display: flex; align-items: center; justify-content: space-between; gap: 1em;
-  padding: 0.2em 0.45em 0.2em 1.05em;
-  border-radius: 999px;
-  font-size: min(1em, 2cqw);
+.shop-ui .shop-head { flex: none; display: flex; align-items: center; gap: 0.8em; font-size: min(1em, 1.7cqw); }
+.shop-ui .head-pill {
+  flex: none; display: flex; align-items: center; gap: 0.35em; min-height: calc(var(--tap) + 0.24em); padding: 0.12em; border-radius: 999px;
+  background: var(--sheen), var(--clear-glass); -webkit-backdrop-filter: blur(5px) saturate(150%); backdrop-filter: blur(5px) saturate(150%);
 }
-.shop-ui .shop-head__end { display: flex; align-items: center; gap: 0.5em; }
+.shop-ui .head-pill--name { gap: 0.9em; padding-inline: 1.05em; }
+.shop-ui .toast-slot { flex: 1 1 0; min-width: 0; align-self: stretch; }
+.shop-ui .shop-title { margin: 0; font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 600; font-size: 1.28em; line-height: 1.05; color: #fff3dc; text-shadow: var(--over-view); white-space: nowrap; }
+.shop-ui :is(.head-tool, .pause-slot .g-btn) {
+  width: auto; height: auto; min-width: var(--tap); min-height: var(--tap); font-size: max(0.9em, 9.5px);
+  border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+.shop-ui :is(.head-tool, .pause-slot .g-btn):hover { background: rgba(255, 236, 200, 0.18); }
 .shop-ui .pause-slot { display: inline-flex; }
-.shop-ui .pause-slot .g-btn { font-size: max(0.84em, 9.5px); min-width: var(--tap); min-height: var(--tap); }
-.shop-ui .shop-title {
-  margin: 0;
-  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-weight: 700;
-  font-size: 1.55em;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
-  color: #fff3dc;
-  text-shadow: 0 0.06em 0 rgba(120, 60, 20, 0.55), 0 0 0.6em rgba(255, 180, 90, 0.35);
-  white-space: nowrap;
-}
+.shop-ui .head-pill .g-btn svg { width: 1.5em; height: 1.5em; }
+.shop-ui .head-pill svg { filter: drop-shadow(0 1px 1px rgba(20, 10, 20, 0.6)); }
 .shop-ui .wallet {
   display: inline-flex; align-items: center; gap: 0.45em;
-  padding: 0.34em 0.95em 0.34em 0.4em;
+  margin: 0 0.3em 0 0.35em; padding: 0.24em 0.85em 0.24em 0.34em;
   border-radius: 999px;
   font-weight: 800; font-size: 1.02em;
   color: var(--accent-ink);
@@ -75,309 +65,44 @@
 .shop-ui .wallet__coin svg { width: 1em; height: 1em; display: block; }
 .shop-ui .wallet.is-spent { animation: shop-wallet-spent 700ms ease-out, shop-lantern-glow 3.2s ease-in-out 700ms infinite; }
 
-/* The festival's name, or news of the next one, in the open middle of the header. */
-.shop-ui .fest-sign {
-  flex: 0 1 auto; min-width: 0; margin: 0;
-  display: flex; align-items: center; gap: 0.5em;
-  font-weight: 700; font-size: max(0.84em, 9.5px); line-height: 1.15; white-space: nowrap;
-  color: #ffe9c4;
-}
+/* The festival's name, or news of the next one. */
+.shop-ui .fest-sign { margin: 0; display: flex; align-items: center; gap: 0.45em; font-weight: 700; font-size: max(0.86em, var(--tiny)); line-height: 1.15; white-space: nowrap; color: #ffe9c4; text-shadow: var(--over-view); }
 .shop-ui .fest-sign canvas { flex: none; width: 1.375em; height: 1.875em; image-rendering: pixelated; }
 .shop-ui .fest-sign--cup canvas { width: 1.5em; height: 1.5em; }
-.shop-ui .fest-sign--tonight {
-  font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-size: 1.1em; font-weight: 600;
-  color: #fff3dc; text-shadow: 0 0 0.7em rgba(255, 180, 90, 0.6);
-}
+.shop-ui .fest-sign--tonight { color: #fff3dc; text-shadow: var(--over-view), 0 0 0.9em rgba(255, 180, 90, 0.8); }
 
-/* ---------- Gear cards ----------------------------------------------------------------------------- */
-.shop-ui .shop-cards {
-  flex: 1 1 auto;
-  min-height: 0;
-  container-type: size;
-  container-name: cards;
-}
-.shop-ui .cards-row {
-  /* A column is 26.8em wide, up to half of what the clear middle leaves (Normal and larger). */
-  display: grid; align-items: start; justify-content: space-between;
-  grid-template-columns: repeat(2, min(26.8em, calc((100% - var(--gap-col)) / 2)));
-}
-.shop-ui .card {
-  min-width: 0;
-  display: flex; flex-direction: column; gap: 0.38em;
-  padding: 0.6em 0.85em 0.65em;
-  border-radius: 1.15em;
-  /* Warmer, slightly lighter glass so the dock glows through. */
-  background:
-    linear-gradient(180deg, rgba(255, 220, 170, 0.12) 0%, rgba(255, 255, 255, 0.03) 35%, rgba(0, 0, 0, 0.05) 100%),
-    rgba(22, 30, 48, 0.58);
-}
-/* fitColumn() in shopOverlay.ts sets a column's font-size (every card size here is in em) and --pv-w /
-   --pv-h (gear) and --stand-w / --stand-h (juicer), exact integer multiples of the preview pixels. */
-.shop-ui .cards-col { min-width: 0; display: flex; flex-direction: column; gap: 0.55em; }
+/* ---------- The cat's toys and the pad's buttons, right over the dock ---------------------------------- */
+.shop-ui .above-dock { flex: none; margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.shop-ui .shop-keys { position: static; gap: 0.95em; font-size: calc(12.5px * var(--k, 1)); }
 
-.shop-ui .card__head { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; }
-.shop-ui .card__title {
-  margin: 0;
-  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600;
-  font-size: 1.22em; line-height: 1.1; white-space: nowrap;
+/* ---------- Dock ------------------------------------------------------------------------------------- */
+.shop-ui .shop-dock {
+  flex: none; display: flex; align-items: stretch; justify-content: space-between; gap: 1em; padding: 0.3em; border-radius: 1.5em; font-size: min(1em, 1.7cqw);
+  background: var(--sheen), var(--clear-glass); -webkit-backdrop-filter: blur(4px) saturate(160%); backdrop-filter: blur(4px) saturate(160%);
 }
-.shop-ui .card__sub {
-  margin: -0.2em 0 0; font-size: max(0.82em, var(--tiny)); font-weight: 600;
-  color: var(--glass-text-soft);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+.shop-ui .dock-row { display: flex; gap: 0.2em; }
+.shop-ui .dock-btn {
+  position: relative; flex-direction: column; gap: 0; min-height: calc(var(--tap) * 1.06); padding: 0.2em 1.15em; border-radius: 1.2em; font-size: max(1em, var(--tiny)); line-height: 1.15;
+  border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; text-shadow: var(--over-view);
 }
-.shop-ui .pips { display: inline-flex; gap: 0.22em; flex: none; }
-.shop-ui .pips i {
-  width: 0.85em; height: 0.42em; border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.3);
-}
-.shop-ui .pips i.on {
-  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-  box-shadow: 0 0 0.4em rgba(255, 200, 100, 0.6);
-}
-
-/* Now -> Next previews */
-.shop-ui .pv-row {
-  display: flex; align-items: center; gap: 0.25em;
-}
-.shop-ui .pv-row--solo { justify-content: center; }
-.shop-ui .pv-slot {
-  flex: 1 1 auto; min-width: 0; /* long names borrow room */
-  margin: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 0.22em;
-}
-.shop-ui .pv-row--solo .pv-slot { flex: 0 1 auto; }
-.shop-ui .pv-frame {
-  position: relative;
-  display: block;
-  line-height: 0;
-  border-radius: 0.45em;
-  overflow: hidden;
-  border: 1px solid rgba(255, 220, 160, 0.45);
-  box-shadow: 0 0.3em 0.8em -0.2em rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(0, 0, 0, 0.25);
-}
-.shop-ui .pv-img {
-  display: block;
-  width: var(--pv-w, 100px); height: var(--pv-h, 44px);
-  image-rendering: pixelated;
-  image-rendering: crisp-edges;
-}
-.shop-ui .pv-chip {
-  position: absolute; left: 0.3em; top: 0.3em;
-  font-size: max(0.66em, var(--tiny)); font-weight: 800; line-height: 1;
-  padding: 0.28em 0.6em;
-  border-radius: 999px;
-  background: rgba(12, 16, 30, 0.62);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
-.shop-ui .pv-chip--now, .shop-ui .pv-chip--yours { color: var(--ink-now); }
-.shop-ui .pv-chip--next { color: var(--ink-next); left: auto; right: 0.3em; }
-.shop-ui .pv-cap {
-  font-size: max(0.7em, var(--tiny)); font-weight: 700; color: var(--glass-text);
-  max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.shop-ui .pv-arrow {
-  flex: none;
-  width: 1.55em; height: 1.55em; border-radius: 50%;
-  display: inline-flex; align-items: center; justify-content: center;
-  margin-bottom: 1em;
-  font-size: 0.95em; font-weight: 800;
-  color: #f4fffb;
-  background: linear-gradient(180deg, var(--primary-top), var(--primary-bot));
-  border: 1px solid var(--primary-rim);
-  box-shadow: 0 0.3em 0.7em -0.2em rgba(10, 90, 96, 0.6);
-}
-
-.shop-ui .card__body { display: flex; flex-direction: column; gap: 0.38em; }
-
-/* Boat card: cooler slot bar */
-.shop-ui .slot-info { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6em; font-size: max(0.86em, var(--tiny)); }
-.shop-ui .slot-info .card__sub, .shop-ui .card__head .card__sub { margin: 0; }
-.shop-ui .card__head .card__sub { margin-left: auto; white-space: normal; text-align: right; text-wrap: balance; line-height: 1.15; }
-.shop-ui .slot-info__to { color: var(--glass-text-soft); }
-.shop-ui .slots {
-  position: relative;
-  height: 0.85em;
-  border-radius: 999px;
-  overflow: hidden;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 calc(12.5% - 1px), rgba(255, 255, 255, 0.14) calc(12.5% - 1px) 12.5%),
-    rgba(0, 0, 0, 0.32);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
-}
-.shop-ui .slots i { position: absolute; top: 0; bottom: 0; left: 0; }
-.shop-ui .slots__now {
-  background: linear-gradient(180deg, #ffe08a 0%, #f2b632 100%);
-  border-radius: 999px 0 0 999px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-.shop-ui .slots__next {
-  background: linear-gradient(180deg, #8ef2c6 0%, #2fbf80 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 0 0.5em rgba(79, 224, 164, 0.55);
-  animation: shop-next-breathe 2.4s ease-in-out infinite;
-}
-.shop-ui .cooler-line {
-  min-width: 0; font-size: 0.94em; font-weight: 700;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-
-/* Rod card: 5-stat comparison */
-.shop-ui .stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-  align-items: center;
-  column-gap: 0.7em; row-gap: 0.26em;
-  font-size: max(0.8em, var(--tiny));
-}
-.shop-ui .stats--max { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
-.shop-ui .stats__h { font-size: max(0.9em, var(--tiny)); font-weight: 800; }
-.shop-ui .stats__label { color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shop-ui .stats__cell { display: flex; align-items: center; gap: 0.4em; min-width: 0; }
-.shop-ui .stats__cell b { font-weight: 800; min-width: 2.6em; text-align: right; }
-.shop-ui .bar {
-  flex: 1 1 auto; min-width: 1.5em;
-  height: 0.5em; border-radius: 999px; overflow: hidden;
-  background: rgba(0, 0, 0, 0.32);
-  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.45);
-}
-.shop-ui .bar__fill { display: block; height: 100%; border-radius: inherit; }
-.shop-ui .bar__fill--now { background: linear-gradient(180deg, #ffe08a, #f2b632); }
-.shop-ui .bar__fill--next { background: linear-gradient(180deg, #8ef2c6, #2fbf80); box-shadow: 0 0 0.4em rgba(79, 224, 164, 0.5); }
-
-/* Fruit Juicer Stand: one compact row under the Rod card */
-.shop-ui .card--juicer { flex-direction: row; align-items: center; gap: 0.35em; padding: 0.5em 0.7em 0.5em 0.5em; container-type: inline-size; }
-.shop-ui .card--juicer .pv-arrow { margin-bottom: 0; }
-.shop-ui .card--juicer .card__body { flex: 1 1 auto; min-width: 0; margin-left: 0.4em; gap: 0.25em; }
-.shop-ui .card--juicer .card__title { font-size: 1.08em; overflow: hidden; text-overflow: ellipsis; }
-.shop-ui .card--juicer .cta--locked { padding-inline: 0.6em 0.3em; gap: 0.25em; }
-.shop-ui .card__blurb { margin: 0; font-size: max(0.76em, var(--tiny)); line-height: 1.2; color: var(--glass-text-soft); }
-.shop-ui .card--juicer .pv-frame { flex: none; }
-/* Mini, or a small window: only the stand itself fits beside the text. */
-@container (max-width: 370px) { .shop-ui .stand-pv--locked, .shop-ui .stand-pv--locked + .pv-arrow { display: none; } }
-.shop-ui .stand-img { display: block; width: var(--stand-w, 84px); height: var(--stand-h, 66px); image-rendering: pixelated; image-rendering: crisp-edges; }
-.shop-ui .stand-lock {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  display: grid; place-items: center; width: 2em; height: 2em; border-radius: 50%;
-  color: var(--ink-now); background: rgba(12, 16, 30, 0.62);
-}
-.shop-ui .stand-lock svg { width: 1.15em; height: 1.15em; display: block; }
-
-/* Buy / status */
-.shop-ui .cta, .shop-ui .cta-max { margin-top: 0.1em; width: 100%; font-size: max(0.86em, var(--tiny)); }
-.shop-ui .cta { justify-content: space-between; padding: 0.45em 0.55em 0.45em 0.95em; }
-.shop-ui .cta > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.shop-ui .cta-price {
-  flex: none;
-  padding: 0.18em 0.65em; border-radius: 999px;
-  color: var(--accent-ink);
-  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-  text-shadow: none;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6);
-}
-.shop-ui .cta--locked, .shop-ui .cta--locked:hover {
-  cursor: default; transform: none; filter: none;
-  color: var(--glass-text-soft);
-  background: rgba(255, 255, 255, 0.06);
-}
-.shop-ui .cta-need { flex: none; color: var(--ink-now); font-weight: 700; padding-right: 0.45em; }
-.shop-ui .cta-max {
-  display: flex; align-items: center; justify-content: center; gap: 0.4em;
-  padding: 0.45em 0.95em; border-radius: 999px;
-  font-weight: 800; color: var(--ink-next);
-  background: rgba(79, 224, 164, 0.12);
-  border: 1px solid rgba(79, 224, 164, 0.4);
-}
-.shop-ui .cta-max__icon svg { width: 1.1em; height: 1.1em; display: block; }
-
-/* ---------- Boardwalk: where to cook tonight, and the pier ------------------------------------------- */
-.shop-ui .boardwalk {
-  flex: none;
-  display: flex; align-items: stretch; gap: 0.7em;
-  padding: 0.35em 0.45em 0.35em 0.9em;
-  border-radius: 1em;
-  /* Normal size at most; fitStrip() in shopOverlay.ts goes smaller when the tiles need it. */
-  font-size: min(1em, 1.5cqw);
-  /* Warm boardwalk planks under the glass. */
-  background:
-    repeating-linear-gradient(90deg, rgba(255, 200, 140, 0.05) 0 3.2em, rgba(0, 0, 0, 0.1) 3.2em calc(3.2em + 1px)),
-    linear-gradient(180deg, rgba(255, 220, 170, 0.12), rgba(0, 0, 0, 0.06)),
-    rgba(40, 28, 26, 0.6);
-}
-/* No min-width: 0 on the parts, so a squeezed row shows up as the strip overflowing (see fitStrip). */
-.shop-ui .boardwalk__part { flex: none; display: flex; align-items: center; gap: 0.6em; }
-.shop-ui .boardwalk__part--cook { flex: 1 1 auto; }
-.shop-ui .boardwalk__title {
-  margin: 0; flex: none; width: min-content;
-  font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: max(0.86em, var(--tiny)); line-height: 1.12;
-}
-.shop-ui .boardwalk__part--cook .boardwalk__title { width: 5em; }
-.shop-ui .locs { flex: 1 1 auto; align-self: stretch; display: flex; align-items: stretch; gap: 0.4em; }
-/* Locations and buys are buttons in the shape of a sign, not a pill. */
-.shop-ui .loc, .shop-ui .loc-add {
-  flex: 1 0 auto; max-width: 15em; min-height: var(--tap);
-  display: flex; align-items: center; justify-content: flex-start; gap: 0.5em;
-  padding: 0.25em 0.7em; border-radius: 0.8em;
-  font-weight: inherit; text-align: left;
-  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 220, 160, 0.24);
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-/* Tonight's place is the one lit sign on the strip. */
-.shop-ui .loc--tonight {
-  color: var(--accent-ink); border-color: #fff0c8;
-  background: linear-gradient(180deg, var(--brass-1) 0%, var(--brass-2) 60%, #e0a847 100%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 0 0.9em -0.1em rgba(255, 196, 96, 0.6);
-}
-.shop-ui .loc--buy, .shop-ui .loc-add { background: rgba(79, 224, 164, 0.1); border-color: rgba(79, 224, 164, 0.42); }
-.shop-ui .loc--buy .loc__name, .shop-ui .loc-add .loc__name { color: var(--ink-next); }
-.shop-ui .loc__text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; line-height: 1.18; }
-.shop-ui .loc__name { max-width: 100%; font-size: max(0.84em, var(--small)); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.shop-ui .loc__status, .shop-ui .loc__perk { font-size: max(0.7em, var(--small)); font-weight: 600; color: var(--glass-text-soft); white-space: nowrap; }
-.shop-ui .loc__status { display: flex; align-items: center; gap: 0.6em; font-weight: 700; }
-.shop-ui .loc--tonight .loc__status { color: inherit; }
-.shop-ui .loc__extra { display: inline-flex; align-items: center; gap: 0.25em; color: var(--ink-next); }
-.shop-ui .loc--tonight .loc__extra { color: #0d5a43; }
-.shop-ui .loc__extra svg { width: 1em; height: 1em; display: block; }
-.shop-ui .loc__dot {
-  flex: none; width: 0.62em; height: 0.62em; border-radius: 50%;
-  box-shadow: inset 0 0 0 0.12em rgba(255, 215, 138, 0.6);
-}
-.shop-ui .loc--tonight .loc__dot { background: #7a4308; box-shadow: 0 0 0 0.16em rgba(122, 67, 8, 0.25); }
-.shop-ui .loc__price {
-  display: inline-block;
-  padding: 0.02em 0.6em; border-radius: 999px;
-  color: var(--accent-ink); text-shadow: none;
-  background: linear-gradient(180deg, var(--brass-1), var(--brass-2));
-}
-.shop-ui .loc__need { color: var(--ink-now); }
-.shop-ui .locs .is-locked, .shop-ui .locs .is-locked:hover {
-  cursor: default; transform: none; filter: none;
-  background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1);
-}
-.shop-ui .locs .is-locked .loc__name { color: var(--glass-text-soft); }
-/* A location with what can be added to it, side by side. */
-.shop-ui .loc-row { flex: 1 0 auto; max-width: 30em; display: flex; align-items: stretch; gap: 0.25em; }
-.shop-ui .loc-row:not(:has(.loc-add)) { max-width: 15em; }
-
-/* ---------- Bottom row -------------------------------------------------------------------------------- */
-/* The caps leave the middle free for toasts, also at the larger UI Scales. */
-.shop-ui .shop-nav { flex: none; display: flex; align-items: stretch; gap: 0.8em; font-size: min(1em, 1.6cqw); }
-.shop-ui .shop-nav__left { flex: none; display: flex; align-items: center; gap: 0.5em; }
-.shop-ui .toast-slot { flex: 1 1 0; min-width: 0; align-self: stretch; }
-.shop-ui .shop-nav .g-btn { min-height: var(--tap); padding: 0.4em 1em; font-size: max(0.9em, var(--tiny)); }
-.shop-ui .shop-nav .head-out {
-  flex: none; min-height: calc(var(--tap) * 1.09); font-size: max(1.06em, var(--tiny)); font-weight: 800;
-  padding: 0.4em 1.3em 0.4em 1.5em; gap: 0.6em;
+.shop-ui .dock-btn:hover { background: rgba(255, 236, 200, 0.18); }
+.shop-ui .dock-sub { font-size: max(0.76em, var(--tiny)); font-weight: 600; color: var(--brass-1); }
+.shop-ui .dock-dot { position: absolute; top: 0.5em; right: 0.45em; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--brass-1); box-shadow: 0 0 0 0.14em rgba(70, 36, 20, 0.55), 0 0 0.7em 0.2em rgba(255, 196, 96, 0.85); opacity: 0; transition: opacity 200ms ease; }
+.shop-ui .dock-btn.has-news .dock-dot { opacity: 1; }
+.shop-ui .dock-btn.has-news { color: #fff0cc; text-shadow: var(--over-view), 0 0 0.9em rgba(255, 190, 90, 0.75); }
+/* The one bold thing on the screen. */
+.shop-ui .head-out {
+  flex: none; min-height: calc(var(--tap) * 1.06); padding: 0.4em 1.35em 0.4em 1.6em; gap: 0.6em; border-radius: 1.2em; font-size: max(1.14em, var(--tiny)); font-weight: 800;
+  box-shadow: inset 0 1px 0 rgba(var(--rim-hi), 0.75), 0 0 1.6em -0.2em rgba(90, 240, 214, 0.6), var(--depth-sm);
 }
 .shop-ui .head-out__arrow { display: inline-block; transition: transform 160ms ease; }
 .shop-ui .head-out:hover .head-out__arrow { transform: translateX(0.2em); }
 
-/* ---------- Gamepad buttons ---------------------------------------------------------------------------- */
-.shop-ui .shop-keys { left: var(--edge); right: var(--edge); bottom: calc(2px * var(--k, 1)); height: calc(24px * var(--k, 1)); justify-content: center; }
+/* All that is left while the rest is hidden. */
+.shop-ui .hud-back { position: absolute; top: calc(10px * var(--k, 1)); right: var(--edge); min-height: var(--tap); min-width: var(--tap); padding: 0.2em 1em; font-size: max(0.9em, var(--tiny)); background: var(--clear-glass); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); box-shadow: none; text-shadow: var(--over-view); opacity: 0.8; }
+.shop-ui .hud-back:is(:hover, :focus-visible) { opacity: 1; }
+.shop-ui .hud-back[hidden] { display: none; }
+.shop-ui .hud-back svg { width: 1.3em; height: 1.3em; }
 
 /* ---------- Motion ---------------------------------------------------------------------------------- */
 @keyframes shop-lantern-glow {
@@ -389,8 +114,6 @@
   25% { transform: scale(1.09); filter: brightness(1.18); }
   100% { transform: scale(1); filter: none; }
 }
-@keyframes shop-next-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.72; } }
-@keyframes shop-flicker { 0%, 100% { opacity: 1; } 47% { opacity: 0.82; } 50% { opacity: 1; } 53% { opacity: 0.9; } }
 
 @media (prefers-reduced-motion: reduce) {
   .shop-ui *, .shop-ui *::before { animation: none !important; transition: none !important; }

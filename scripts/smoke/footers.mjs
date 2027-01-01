@@ -1,4 +1,5 @@
 // The way out stands at the bottom left and the main action at the bottom right, on whichever screen is open.
+import { openSheet } from './harbor.mjs';
 
 /** What is wrong with the footer on screen, one line for each fault. Runs in the page. */
 function faults() {
@@ -71,7 +72,7 @@ export async function footersInPlace(page, where) {
 
 /** Your Fisher from the Harbor: its footer, and a real gap between the number and the word on each tab. */
 export async function fisherFooter({ page, scene, shot }) {
-  await page.getByRole('button', { name: 'Customize', exact: true }).click();
+  await openSheet(page, 'Upgrades', 'Customize');
   await page.getByRole('button', { name: 'Your Fisher', exact: true }).click();
   await scene('AvatarCustomize');
   await page.waitForTimeout(400);

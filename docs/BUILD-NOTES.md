@@ -467,3 +467,15 @@ jeju-fishing/
   saving until the scene that asked is gone, so the live run can't write over the import.
 - **Spaces.** Plus Jakarta Sans has a 0.175 em space. `uiFont()` in `ui/screens/shine.ts` opens it to 0.25 em for text drawn by Phaser.
 - **Under 44 px on purpose:** grill and truck ingredient chips and the dish chips on tickets, where taller ones would cover the counter or the ticket.
+
+## Spec 13 (built): the open Harbor
+
+- **Overlay.** `ui/dom/shopOverlay.ts` draws only the header, the dock and the cat bar. Each dock button opens a `HarborSheet`: `gearSheet.ts`
+  (Upgrades and Customize), `placesSheet.ts` (Locations) and `pierHub.ts` (Activities & Calendar).
+- **Closing.** A click outside closes a sheet only if the press began outside too, so a slip off a button doesn't.
+- **Badges.** `systems/HarborCalls.ts` decides what is in reach, what calls from the pier, and the week ahead. It only reads the run.
+- **World doors.** The 2D dock and the 3D set each report where the boat, the shop and the surfboard rack are (`doors()`). The scene asks every
+  frame, because the 3D camera moves, and `worldSpots.ts` gives each an invisible button, a light and a name. The old box gets none of these.
+- **The cat.** His strip spans the open pier (`HARBOR_STRIP`). On a long strip he runs faster (`CHASE.longStrip`): he must
+  catch a still dot from either end in 3 s.
+- **Keepsakes** and other rare buttons go in the overlay's `more` corner.

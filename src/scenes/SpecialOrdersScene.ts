@@ -1,4 +1,4 @@
-// Harbor > Pier Activities > Special Orders (v0.6): a weathered corkboard with three local bounties.
+// Harbor > Activities > Special Orders (v0.6): a weathered corkboard with three local bounties.
 // Opened from the Harbor (read today's notes, hand in last night's raw leftovers) or on the way back in
 // from fishing when the catch matches a note. Rules and payouts live in src/systems/PierActivities.ts,
 // the orders in src/config/ordersData.ts, the art in src/ui/orders/boardArt.ts.

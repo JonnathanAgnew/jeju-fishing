@@ -8,7 +8,7 @@ import { SaveSystem } from '../src/state/SaveSystem';
 import { buyTrap, nextTrapCost, potsActivity } from '../src/systems/PierActivities';
 import { cleanBonus, lootValue, PotHaul, rollLoot, type Loot } from '../src/systems/TrapHaul';
 import { seeded } from '../src/systems/Weather';
-import pierHub from '../src/ui/dom/pierHub.ts?raw';
+import gearSheet from '../src/ui/dom/gearSheet.ts?raw';
 
 const GRADES: SpotGrade[] = ['low', 'good', 'perfect'];
 const same = (a: Loot, b: Loot) => LOOT_KINDS.every((k) => a[k] === b[k]);
@@ -29,7 +29,7 @@ describe('the price', () => {
 
   it('is on the Harbor card, with the three Perfect spots', () => {
     expect(potsActivity().note).toContain('$150 each. About three Perfect spots pay one back.');
-    expect(pierHub).toMatch(/\.note/);
+    expect(gearSheet).toMatch(/potsActivity\(\)[^]*a\.note/);
   });
 
   it('an older save with 2 pots keeps them and its cash, and the third costs $150', () => {

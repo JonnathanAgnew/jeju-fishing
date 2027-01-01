@@ -1,11 +1,8 @@
-// Harbor shop: boat/cooler, rod and Beach Grill (v0.7) upgrades, the Fruit Juicer Stand (v0.8), the pier
-// buttons (Special Orders, pots, Pier Activities), and the places to cook: buy the Food Truck, the Pier Sunset
-// Restaurant and their add-ons, and pick where tonight is served. Esc or P pauses.
-// v0.3 Pass 4: a golden-hour boathouse dock in pixel art (src/ui/shop/harborArt.ts) under an HTML
-// "Boathouse Lantern Glass" overlay (src/ui/dom/shopOverlay.ts). The overlay is removed on shutdown.
-// v0.4: pettable pier cats with a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing,
-// Sunset Hangout (with his black-cat girlfriend). Debug: set `window.__catMode = 0..3` before entering
-// the Harbor to force a routine. Treats, the laser, the yarn ball and petting (spec 09c) go through `catPlay`.
+// The Harbor, between the night and the next morning: an open view of the pier, the boat and the cats (src/ui/shop/harborArt.ts, or
+// src/render3d/HarborBackdrop3D.ts), under a slim header and a glass dock (src/ui/dom/shopOverlay.ts). Upgrades, looks, places to cook
+// and the pier's games are sheets behind the dock's buttons. The boat, the shop's sign and the surfboard rack open them too.
+// The cats have a 4-day routine (day % 4): Cooler Nap, Pier Stroll, Pier Fishing, Sunset Hangout (with his black-cat girlfriend).
+// Debug: set `window.__catMode = 0..3` before entering the Harbor to force one. Treats, the laser, the yarn ball and petting go through `catPlay`.
 import Phaser from 'phaser';
 import { COPY } from '../config/copy';
 import { HARBOR_HOMES, HARBOR_STRIP, HARBOR_STRIP_3D } from '../config/catCareData';
@@ -30,11 +27,11 @@ import { photoHint } from '../ui/photo/photoHint';
 import { showLine } from '../ui/dom/dockLine';
 import { openOldBox, withOldBox } from '../ui/oldBox';
 import type { KeepSheet } from '../ui/ending';
-import { createSurfboardModal } from '../ui/SurfboardCustomizeModal';
-import { createHarborDock, type HarborDock } from '../ui/shop/harborArt';
+import { createSurfboardModal, type SurfboardModal } from '../ui/SurfboardCustomizeModal';
+import { createHarborDock, type HarborDock, type HarborDoor } from '../ui/shop/harborArt';
 import { festivalDress } from '../ui/festival/state';
 import { harborCup } from '../ui/volleyball/harborCup';
-import { beforeActions, onAction, setSteps } from '../ui/actions';
+import { beforeActions, device, onAction, setSteps } from '../ui/actions';
 import type { Hint } from '../ui/dom/padHints';
 import { mountSceneUi } from '../ui/dom/UiOverlay';
 import { worldSpot, type WorldBox, type WorldSpot } from '../ui/dom/worldSpots';
@@ -46,11 +43,15 @@ const HARBOR_3D = backdropModule<HarborState>(() => import('../render3d/HarborBa
 
 /** A friend sits where he is for a moment, then trots over. */
 const GREET_AFTER_MS = 900;
+/** The names on the things in the picture that open a sheet. */
+const DOOR_NAMES: Record<HarborDoor, string> = { boat: 'Your boat', shop: 'Jay’s Bait & Tackle', rack: 'Surfboard rack' };
+const DOORS = Object.keys(DOOR_NAMES) as HarborDoor[];
+
 /** Photo Mode's one-time hint comes once the screen has settled. */
 const PHOTO_HINT_MS = 1500;
 
-const SHOP_KEYS: readonly Hint[] = [['harbor.shop/choose', 'Choose'], [['harbor.shop/tabPrev', 'harbor.shop/tabNext'], 'Jump'], ['harbor.shop/laser', 'Laser'], ['harbor.shop/logbook', COPY.journal], ['harbor.shop/pause', 'Pause']];
-const CAT_KEYS: readonly Hint[] = [['harbor.cat/petCat', 'Pet'], ['harbor.cat/rubCat', 'Belly rub'], ['harbor.cat/treat', 'Treat'], ['harbor.cat/yarn', 'Roll yarn'], ['harbor.cat/laser', 'Laser'], ['harbor.cat/logbook', COPY.journal], ['harbor.cat/pause', 'Pause']];
+const SHOP_KEYS: readonly Hint[] = [['harbor.shop/choose', 'Choose'], [['harbor.shop/tabPrev', 'harbor.shop/tabNext'], 'Jump'], ['harbor.shop/laser', 'Laser'], ['harbor.shop/bare', 'Hide'], ['harbor.shop/logbook', COPY.journal]];
+const CAT_KEYS: readonly Hint[] = [['harbor.cat/petCat', 'Pet'], ['harbor.cat/rubCat', 'Belly rub'], ['harbor.cat/treat', 'Treat'], ['harbor.cat/yarn', 'Roll yarn'], ['harbor.cat/laser', 'Laser']];
 const DOT_KEYS: readonly Hint[] = [['harbor.shop/laserDot', 'Move the dot'], ...SHOP_KEYS.slice(2)];
 
 export class UpgradeShopScene extends Phaser.Scene {
@@ -66,14 +67,17 @@ export class UpgradeShopScene extends Phaser.Scene {
   private keeps: KeepSheet | null = null;
   /** Closes the old box while it is open; null while it is shut. */
   private closeBox: (() => boolean) | null = null;
-  /** See-through buttons over the cats and the old box, for the focus ring. */
-  private spots!: Record<'tom' | 'queen' | 'box', WorldSpot>;
+  private boards!: SurfboardModal;
+  /** Where the things that open a sheet are on the screen in this frame. */
+  private doors: Record<HarborDoor, WorldBox> | null = null;
+  /** See-through buttons over the cats, the old box and the things that open a sheet, for the focus ring. */
+  private spots!: Record<'tom' | 'queen' | 'box' | HarborDoor, WorldSpot>;
 
   constructor() { super('UpgradeShop'); }
 
   /**
-   * Coming back from a pier scene: `pots: true` reopens the pots sheet. `pier: true` reopens Pier
-   * Activities, but only after one of its own side games.
+   * Coming back from a pier scene: `pots: true` reopens the Activities sheet at the pots. `pier: true` reopens it too, but only
+   * after one of its own side games.
    */
   create(data?: { pier?: boolean; pots?: boolean }): void {
     // Always come up live: input on, and Continue brings you back here if you quit from the Harbor.
@@ -109,12 +113,12 @@ export class UpgradeShopScene extends Phaser.Scene {
         Object.assign(this.catPlay.spot.strip, !on ? HARBOR_STRIP : catMode % 4 === 2 ? HARBOR_STRIP_3D.mirrored : HARBOR_STRIP_3D.plain);
       },
     });
-    this.pet3d();
+    this.feelAround();
     if (trotsOver(state)) this.time.delayedCall(GREET_AFTER_MS, () => { const { x0, x1 } = this.catPlay.spot.strip; if (!this.catPlay.chase.busy) this.catPlay.chase.greet(x0 + (x1 - x0) * 0.35); });
-    this.watchBox();
-    const boards = createSurfboardModal(this, { changed: () => { this.dock.syncBoards(); this.set3d.sync(); } });
+    this.watchWorld();
+    this.boards = createSurfboardModal(this, { changed: () => { this.dock.syncBoards(); this.set3d.sync(); } });
     this.ui = mountShopOverlay(this, {
-      surfboards: () => { audio.click(); boards.open(); },
+      surfboards: () => { audio.click(); this.boards.open(); },
       buyBoat: () => this.buy('boat'),
       buyRod: () => this.buy('rod'),
       buyGrill: () => this.buy('grill'),
@@ -130,14 +134,13 @@ export class UpgradeShopScene extends Phaser.Scene {
         SaveSystem.save();
         this.ui.refresh();
       },
-      title: () => this.leave('Title'),
       fisher: () => this.leave('AvatarCustomize', { returnTo: 'UpgradeShop' }),
       boatLook: () => this.leave('BoatCustomize', { returnTo: 'UpgradeShop' }),
       cat: () => this.leave('CatCustomize', { returnTo: 'UpgradeShop' }),
       journal: () => this.leave('FishJournal', { returnTo: 'UpgradeShop' }),
       play: (key) => { this.lastPlayed = key; this.leave(key, { from: 'harbor' }); },
       catPlay: this.catPlay,
-      catLive: () => this.input.enabled && !this.pause.paused && !this.closeBox && !boards.isOpen && !this.ui.customize.isOpen && !this.keeps?.isOpen && !this.ui.pier.activities.isOpen && !this.ui.pier.pots.isOpen,
+      catLive: () => this.live(),
       spent: () => { SaveSystem.save(); audio.click(); audio.coin(); this.ui.refresh(); this.ui.celebrate(); },
       headOut: () => {
         audio.click();
@@ -147,20 +150,20 @@ export class UpgradeShopScene extends Phaser.Scene {
       },
     });
     this.keeps = null;
-    withOldBox(this, (box) => { this.keeps = box.openKeepsakes(this, this.ui.nav, () => this.bought()); });
+    withOldBox(this, (box) => { this.keeps = box.openKeepsakes(this, this.ui.more, () => this.bought()); });
     this.pause = new PauseMenu(this, () => this.input.enabled && !this.closeBox, this.ui.pauseSlot);
-    const { activities, pots } = this.ui.pier;
-    if (data?.pots) pots.open();
-    else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) activities.open();
+    if (data?.pots) this.ui.games.open(undefined, 'traps');
+    else if (data?.pier && pierActivities().some((a) => a.scene === this.lastPlayed)) this.ui.games.open();
     showUnlockNews(this);
     showTrophyNote(this);
     this.time.delayedCall(PHOTO_HINT_MS, () => photoHint(this));
     this.standSpots();
-    setSteps(this, () => (!this.input.enabled ? null : document.activeElement === this.spots.tom.el ? 'harbor.cat' : 'harbor.shop'));
+    setSteps(this, () => (!this.input.enabled ? null : this.ui.hidden ? 'harbor.view' : document.activeElement === this.spots.tom.el ? 'harbor.cat' : 'harbor.shop'));
     onAction(this, (e) => {
       if (!e.down) return;
       // The box and the boards may still be open; closing them comes before pausing.
-      if (e.id === 'pause') { if (!this.closeBox?.() && !boards.close()) this.pause.toggle(); }
+      if (e.id === 'pause') { if (!this.closeBox?.() && !this.boards.close()) this.pause.toggle(); }
+      else if (e.id === 'bare') { if (this.live()) { audio.click(); this.ui.hide(!this.ui.hidden); } }
       else if (e.id === 'logbook') this.leave('FishJournal', { returnTo: 'UpgradeShop' });
       else if (e.id === 'tabPrev') this.ui.jump(-1);
       else if (e.id === 'tabNext') this.ui.jump(1);
@@ -168,13 +171,34 @@ export class UpgradeShopScene extends Phaser.Scene {
   }
 
   update(): void {
+    this.findDoors();
     for (const s of Object.values(this.spots)) s.follow();
     const nearCat = document.activeElement === this.spots.tom.el;
     this.ui.nearCat(nearCat);
     this.ui.keys(nearCat ? CAT_KEYS : this.catPlay.laser ? DOT_KEYS : SHOP_KEYS);
   }
 
+  /** Whether a press reaches the view, and not a sheet, a menu or the way out. */
+  private live(): boolean {
+    return this.input.enabled && !this.pause.paused && !this.closeBox && !this.boards.isOpen && !this.keeps?.isOpen && !this.ui.sheetOpen;
+  }
+
+  /** Phaser also hears presses on the buttons over the canvas. */
+  private pressesView(p: Phaser.Input.Pointer): boolean { return this.live() && p.downElement === this.game.canvas; }
+
+  private pass(door: HarborDoor): void {
+    audio.click();
+    if (door === 'rack') this.boards.open();
+    else this.ui.gear.open('upgrades', door === 'boat' ? 'boat' : undefined);
+  }
+
+  private findDoors(): void {
+    const set = this.set3d.current;
+    this.doors = set ? set.doors() : this.dock.doors();
+  }
+
   private standSpots(): void {
+    this.findDoors();
     const layer = mountSceneUi(this, 'boathouse', 'harbor-spots');
     /** From the cats' own strip to the screen, whichever way the 3D set faces. */
     const seen = (r: WorldBox | undefined): WorldBox | null => {
@@ -187,6 +211,7 @@ export class UpgradeShopScene extends Phaser.Scene {
       tom: worldSpot(layer, 'Your cat', cat('tom'), () => { this.dock.cats.press('tom'); this.catPlay.letGo(); }),
       queen: worldSpot(layer, 'His friend', cat('queen'), () => this.dock.cats.press('queen')),
       box: worldSpot(layer, 'An old box', () => { const set = this.set3d.current; return set ? set.boxRect() : this.dock.boxRect; }, () => this.pressBox()),
+      ...Object.fromEntries(DOORS.map((d) => [d, worldSpot(layer, DOOR_NAMES[d], () => this.doors?.[d] ?? null, () => this.pass(d), true)])) as Record<HarborDoor, WorldSpot>,
     };
     // Tab skips it: nothing else here says it can be pressed.
     this.spots.box.el.tabIndex = -1;
@@ -208,16 +233,20 @@ export class UpgradeShopScene extends Phaser.Scene {
     });
   }
 
-  /** In 3D the dock's own cat zones are hidden and get no input, so clicks and hover look the cats up in the set. */
-  private pet3d(): void {
+  /** In 3D the dock's own cat zones are hidden and get no input, so clicks look the cats up in the set. Hover, in both, also lights what opens a sheet. */
+  private feelAround(): void {
     const over = () => {
       const p = this.input.activePointer, cam = this.cameras.main;
       return this.set3d.current?.catAt(p.x / cam.zoom, p.y / cam.zoom) ?? null;
     };
-    this.input.on(Phaser.Input.Events.POINTER_DOWN, () => { const cat = over(); if (cat) this.dock.cats.press(cat); });
+    this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer) => { const cat = this.pressesView(p) ? over() : null; if (cat) this.dock.cats.press(cat); });
     let hand = false;
+    // The old box lights nothing and keeps the plain cursor: nothing here says it can be pressed.
     const hover = () => {
-      const now = over() !== null;
+      const p = this.input.activePointer, free = this.input.isOver && !p.wasTouch && device.now !== 'pad' && this.live() && this.input.hitTestPointer(p).length === 0;
+      const at = free ? this.under(p) : null;
+      for (const d of DOORS) this.spots[d].light(at === d);
+      const now = at !== null && at !== 'box';
       if (now !== hand) { hand = now; this.input.manager.setDefaultCursor(now ? 'pointer' : ''); }
     };
     this.events.on(Phaser.Scenes.Events.UPDATE, hover);
@@ -227,14 +256,23 @@ export class UpgradeShopScene extends Phaser.Scene {
     });
   }
 
-  /** A press on the old box, in either renderer. It never changes the cursor: nothing here says it can be pressed. */
-  private watchBox(): void {
+  /** A press on the view itself, in either renderer: the cats come first, then the old box, then the things that open a sheet. */
+  private watchWorld(): void {
     this.closeBox = null;
     this.input.on(Phaser.Input.Events.POINTER_DOWN, (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      const x = p.x / this.cameras.main.zoom, y = p.y / this.cameras.main.zoom, set = this.set3d.current;
-      if (this.pause.paused || this.closeBox || over.length || set?.catAt(x, y) || !(set ? set.boxAt(x, y) : this.dock.boxAt(x, y))) return;
-      this.pressBox();
+      if (!this.pressesView(p) || over.length) return;
+      const at = this.under(p);
+      if (at === 'box') this.pressBox();
+      else if (at !== null && at !== 'cat') this.pass(at);
     });
+  }
+
+  private under(p: Phaser.Input.Pointer): HarborDoor | 'box' | 'cat' | null {
+    const x = p.x / this.cameras.main.zoom, y = p.y / this.cameras.main.zoom, set = this.set3d.current;
+    if (set?.catAt(x, y)) return 'cat';
+    if (set ? set.boxAt(x, y) : this.dock.boxAt(x, y)) return 'box';
+    // With the laser out, a click is part of the chase.
+    return this.catPlay.laser ? null : DOORS.find((d) => this.spots[d].has(x, y)) ?? null;
   }
 
   private pressBox(): void {

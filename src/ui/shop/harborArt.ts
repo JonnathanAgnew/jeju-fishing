@@ -1,15 +1,13 @@
-// Harbor Shop pixel art (v0.3 Pass 4): a golden-hour boathouse dock in the 480x270 world.
+// Harbor pixel art: a golden-hour boathouse dock in the 480x270 world.
 //
-// Composition: the DOM shop cards sit on the left (x 8-190) and right (x 290-472) of the frame, so the
-// story of the scene lives in the clear column between them: the sun setting on the horizon, a piling
-// with the "Jay's Bait & Tackle" chalkboard, the showcase surfboard above it and a seagull, the player's
-// real boat moored to a cleat at the pier end, a swaying brass lantern reflected on the water, the
-// surfboard rack, a coiled rope and a sleepy dock cat on a cooler (it perks up when you buy an upgrade).
-// The boathouse and more pier lanterns glow softly through the glass cards.
+// Composition: nothing covers it between the header (to y 24) and the dock of buttons (from y 222), so the whole picture tells the
+// story: the boathouse on the left, the sun setting on the horizon, a piling with the "Jay's Bait & Tackle" chalkboard, the showcase
+// surfboard above it and a seagull, the player's real boat moored to a cleat at the pier end, a swaying brass lantern reflected on
+// the water, and the long pier with the surfboard rack, a coiled rope and a sleepy cat on a cooler (he perks up when you buy an upgrade).
 //
 // Static scenery is painted once into a cached canvas texture; the water shimmer, lanterns, gulls,
 // rope and cats are small Graphics layers redrawn at a stepped rate from delta time (the cats faster while one plays). The only input
-// objects are the small hit zones that follow the pettable cats (v0.4); the DOM cards never cover them.
+// objects are the small hit zones that follow the pettable cats.
 import Phaser from 'phaser';
 import { DEFAULT_CAT, type CatCosmetics } from '../../config/catCosmeticsData';
 import type { CatPlay } from '../cat/catPlay';
@@ -42,7 +40,7 @@ const SUN_X = 240;
 const BG_KEY = 'harbor-dock-bg-v1';
 const LATE_KEY = 'harbor-dock-bg-late';
 const HOUSE_KEY = 'harbor-dock-house';
-const FG_KEY = 'harbor-dock-fg-v2';
+const FG_KEY = 'harbor-dock-fg';
 const OLD_BOX_KEY = 'harbor-dock-box';
 const BOARDS_KEY = 'harbor-dock-boards';
 
@@ -162,10 +160,31 @@ function paintBackdrop(ctx: Ctx, sky = SKY, sea = SEA): void {
 
 }
 
+/** What the lantern over the boathouse door shows inside: rods on the wall, a shelf of tins, a life ring and a half-painted board. */
+function paintWorkshop(ctx: Ctx): void {
+  const px = (c: string, ...r: [number, number, number, number]) => { ctx.fillStyle = c; ctx.fillRect(...r); };
+  for (let x = 54; x < 110; x += 7) px('#281a26', x, 120, 1, 30);
+  // Lamplight pooled on the floor and the back wall, thinning out in a dither.
+  for (let y = 121; y < 170; y++) for (let x = 53; x < 109; x++) {
+    const d = Math.hypot((x - 81) / 24, (y - 134) / 20);
+    if (d < 1 && (d < 0.55 ? (x + y) % 2 === 0 : (x + y * 2) % 4 === 0)) px(y < 150 ? '#4a2c2e' : '#5c3a2c', x, y, 1, 1);
+  }
+  [['#b88a4c', 57], ['#8a5a3c', 61], ['#5a86a0', 65]].forEach(([c, x]) => { px(c as string, x as number, 124, 1, 26); px('#1a1018', (x as number) - 1, 142, 3, 4); });
+  px('#1a1018', 56, 130, 12, 1);
+  px('#8a5a3c', 89, 135, 19, 2); px('#3c2620', 89, 137, 19, 1);
+  for (const [x, hgt, c] of [[90, 5, '#4a8a86'], [95, 7, '#b8503c'], [101, 4, '#d0a850'], [105, 6, '#7a6a9a']] as const) { px(c, x, 135 - hgt, 3, hgt); px('#f0dcb0', x, 136 - hgt, 3, 1); }
+  // The life ring.
+  for (let y = -5; y <= 5; y++) for (let x = -5; x <= 5; x++) { const d = Math.hypot(x, y); if (d > 2.6 && d <= 5.3) px(Math.abs(x) < 2 || Math.abs(y) < 2 ? '#d8543c' : '#e8d8c0', 81 + x, 133 + y, 1, 1); }
+  // The bench, and a board across it with its first coat.
+  px('#a06a3e', 72, 158, 34, 2); px('#5a3a22', 74, 160, 2, 10); px('#5a3a22', 102, 160, 2, 10);
+  px('#1a1018', 74, 153, 30, 5); px('#f0dcb0', 75, 154, 28, 3); px('#3aa6b0', 75, 154, 13, 3); px('#c8a878', 75, 156, 28, 1);
+  px('#4a3a5a', 56, 160, 9, 10); px('#8a7a9a', 56, 160, 9, 1); px('#d8b478', 58, 158, 5, 2);
+}
+
 /** Structures in front of the water shimmer: boathouse, pier, posts, cooler, sign. */
 function paintStructures(ctx: Ctx): void {
   ctx.imageSmoothingEnabled = false;
-  // ---- Boathouse (left, glows through the Boat card) ----
+  // ---- Boathouse (left) ----
   for (let x = 16; x < 148; x += 16) piling(ctx, x, 178, 3);
   ctx.fillStyle = '#6e4630'; ctx.fillRect(10, 172, 142, 6);
   ctx.fillStyle = '#a8764a'; ctx.fillRect(10, 172, 142, 1);
@@ -181,6 +200,7 @@ function paintStructures(ctx: Ctx): void {
   ctx.fillStyle = '#1c1420'; ctx.fillRect(52, 120, 58, 52);
   ctx.fillStyle = '#3a2424'; ctx.fillRect(52, 150, 58, 22);
   ctx.fillStyle = '#6a4232'; ctx.fillRect(50, 118, 62, 2);
+  paintWorkshop(ctx);
   for (const wx of [28, 118]) {
     ctx.fillStyle = '#4a2c20'; ctx.fillRect(wx - 1, 101, 17, 13);
     ctx.fillStyle = '#ffcf7a'; ctx.fillRect(wx, 102, 15, 11);
@@ -201,7 +221,7 @@ function paintStructures(ctx: Ctx): void {
   ctx.fillStyle = '#8a6040'; ctx.fillRect(PIER_X - 1, 114, 5, 2);
   ctx.fillStyle = '#3a2418'; ctx.fillRect(PIER_X - 7, 120, 7, 1);
   ctx.fillStyle = '#6a4a34'; ctx.fillRect(PIER_X - 7, 119, 7, 1);
-  // Pier lantern posts behind the Rod card.
+  // Lantern posts along the pier.
   for (const px of PIER_POSTS) {
     ctx.fillStyle = '#4a3024'; ctx.fillRect(px, 134, 2, DECK - 134);
     ctx.fillStyle = '#8a6040'; ctx.fillRect(px - 1, 133, 4, 1);
@@ -213,7 +233,7 @@ function paintStructures(ctx: Ctx): void {
   ctx.fillStyle = '#6a4a3a'; ctx.fillRect(420, 162, 11, 14);
   ctx.fillStyle = '#3a3a44'; ctx.fillRect(420, 165, 11, 1); ctx.fillRect(420, 172, 11, 1);
 
-  // Cleat and coiled mooring rope on the deck in the clear column.
+  // Cleat and coiled mooring rope on the deck.
   ctx.fillStyle = '#26242c'; ctx.fillRect(258, 174, 5, 2); ctx.fillRect(259, 173, 3, 1);
   ctx.fillStyle = '#8a8c98'; ctx.fillRect(258, 174, 5, 1);
   ctx.fillStyle = '#7a5a30'; ctx.fillRect(264, 172, 8, 4); ctx.fillRect(263, 173, 10, 2);
@@ -242,7 +262,7 @@ function paintStructures(ctx: Ctx): void {
 }
 
 // ---------- surfboards (v0.8) ------------------------------------------------------------------------
-/** The rack stands on the pier between the lantern post and the shop card, tall enough to show over the cats. */
+/** The rack stands on the pier beside the lantern post, tall enough to show over the cats. */
 const RACK = { x: 257, y: 121, w: 33, h: DECK - 121, len: 49, half: 3.6 };
 /** The board on show lies on brackets above the chalkboard, like a surf shop's sign. */
 const SHOW = { x: 222, foot: 132, len: 44, half: 4 };
@@ -361,7 +381,7 @@ const FX_PAL: Record<string, number> = {
   o: 0x6a1630, p: 0xff6688, h: 0xffd6e0, a: 0x5a86b0, b: 0x8ab8d8, w: 0xeef6fa, k: 0x1a1a22, '#': 0xfff0c0,
 };
 
-/** Yeti-style cooler, 16x11, lid top at y 166 (x 273 is its usual spot in the clear column). */
+/** Yeti-style cooler, 16x11, lid top at y 166 (x 273 is its usual spot). */
 function drawCooler(g: Phaser.GameObjects.Graphics, x: number): void {
   g.fillStyle(0x24223a).fillRect(x, 165, 16, 11);
   g.fillStyle(0xeef2f2).fillRect(x + 1, 168, 14, 7);
@@ -408,14 +428,12 @@ export interface HarborCats {
   info(): { mode: CatMode; name: string; activity: string; act: CatAct; pets: number; meows: number; pounces: number; hitboxes: Partial<Record<CatKind, Rect>> };
 }
 
-// Everything the cats do stays in the clear column between the cards (x ~196-290): at Normal UI Scale
-// and up the Rod card reaches down to y ~184 over the rest of the pier. The stroll does wander a little
-// way behind that glass card and back.
+// The cats' days happen around the pier's end, where the eye goes first. The stroll goes down the pier and back.
 const COOLER_X = 273;
 const STROLL_STOPS: { x: number; face: -1 | 1; act: 'sniff' | 'sit' | 'look'; dur: number }[] = [
   { x: 277, face: -1, act: 'sniff', dur: 2.8 }, // nose down over the coiled mooring rope
   { x: 264, face: -1, act: 'sit', dur: 4.2 }, // sits at the pier end and watches the water
-  { x: 318, face: 1, act: 'look', dur: 1.8 }, // wanders down the pier, looks back over his shoulder
+  { x: 372, face: 1, act: 'look', dur: 1.8 }, // wanders down the pier, looks back over his shoulder
   { x: 290, face: -1, act: 'sit', dur: 3.4 }, // sits by the cooler, eyes on the sunset
 ];
 const FISH_X = COOLER_X + 2; // fishing tom sits on the cooler (sit sprite left edge)
@@ -770,8 +788,14 @@ export interface HarborDock {
   boxAt(x: number, y: number): boolean;
   boxRect: Rect;
   rattleBox(): void;
+  /** Where the things that open something are drawn. */
+  doors(): Record<HarborDoor, Rect>;
 }
+/** What in the picture opens one of the Harbor's sheets: your boat, the shop's sign and the surfboard rack. */
+export type HarborDoor = 'boat' | 'shop' | 'rack';
 
+/** The most of a boat's height that takes a click: the hull and the cabin, not the top of the mast. */
+const BOAT_TALL = 34;
 const BOX_RECT: Rect = { x: OLD_BOX_AT.x - 1, y: OLD_BOX_AT.y - OLD_BOX_PX.h / SPRITE_DENSITY - 1, w: OLD_BOX_PX.w / SPRITE_DENSITY + 2, h: OLD_BOX_PX.h / SPRITE_DENSITY + 3 };
 
 /** Another hour for the dock, brought by a screen that has one. `house` paints behind the pier, over the water, in dock pixels. */
@@ -949,10 +973,14 @@ export function createHarborDock(scene: Phaser.Scene, opts: HarborDockOptions): 
     boxRect: BOX_RECT,
     boxAt: (x, y) => x >= BOX_RECT.x && x <= BOX_RECT.x + BOX_RECT.w && y >= BOX_RECT.y && y <= BOX_RECT.y + BOX_RECT.h,
     rattleBox() { shake = OLD_BOX.rattleSec; },
+    doors() {
+      const { w, h } = boatDims(boat.look.level), up = Math.min(h, BOAT_TALL);
+      return { boat: { x: boat.x - w / 2, y: WATER + 4 - up, w, h: up }, shop: { x: 197, y: 120, w: 48, h: 37 }, rack: { x: RACK.x - 1, y: RACK.y, w: RACK.w + 2, h: RACK.h } };
+    },
   };
 }
 
-// ---------- crisp gear previews for the DOM cards --------------------------------------------------
+// ---------- crisp gear previews for the Upgrades sheet --------------------------------------------------
 export const PREVIEW_W = 100;
 export const PREVIEW_H = 44;
 const PV_WATER = 38; // room for a flag above the biggest boat, and just enough below it

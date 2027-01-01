@@ -17,7 +17,7 @@
   /* It grows inside its own box, so it covers nothing on the way in either. */
   animation: toast-in 220ms ease-out both;
 }
-.toast-lane.is-foot .toast { translate: -50% -100%; }
+.toast-lane.is-hung .toast { translate: -50% 0; }
 .toast-lane .toast.is-leaving { animation: toast-out 220ms ease-in both; }
 .toast-lane .toast.is-waiting { visibility: hidden; }
 .toast-lane .lane-note { padding: 0.34em 1em; font-size: calc(min(1em, 17px * var(--k, 1)) * max(var(--fit, 1), 0.74)); text-align: center; text-wrap: balance; line-height: 1.2; }

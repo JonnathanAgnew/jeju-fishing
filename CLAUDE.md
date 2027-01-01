@@ -1,7 +1,7 @@
 # Jeju Fishing
 
 A cozy pixel-art web game: fish by day, cook the catch by night, upgrade at the Harbor. Phaser 3.90, TypeScript and
-Vite, with Three.js sets behind the scenes. Current version: **v1.0.1**, live on Vercel from `main`.
+Vite, with Three.js sets behind the scenes. Current version: **v1.0.2**, live on Vercel from `main`.
 
 ## The one command
 

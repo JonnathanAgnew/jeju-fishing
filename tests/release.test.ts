@@ -7,12 +7,12 @@ import { VERSION_BADGE } from '../src/config/gameConfig';
 const json = (f: string) => JSON.parse(readFileSync(f, 'utf8'));
 const sources = readdirSync('src', { recursive: true, encoding: 'utf8' }).filter((f) => /\.(ts|css)$/.test(f) && !f.startsWith('demo'));
 
-describe('v1.0.1', () => {
+describe('v1.0.2', () => {
   it('is what the package, its lock file, the title badge, CLAUDE.md and the README say', () => {
     const lock = json('package-lock.json');
-    expect([json('package.json').version, lock.version, lock.packages[''].version]).toEqual(['1.0.1', '1.0.1', '1.0.1']);
-    expect(VERSION_BADGE).toBe('v1.0.1');
-    for (const f of ['CLAUDE.md', 'README.md']) expect(readFileSync(f, 'utf8'), f).toContain('**v1.0.1**');
+    expect([json('package.json').version, lock.version, lock.packages[''].version]).toEqual(['1.0.2', '1.0.2', '1.0.2']);
+    expect(VERSION_BADGE).toBe('v1.0.2');
+    for (const f of ['CLAUDE.md', 'README.md']) expect(readFileSync(f, 'utf8'), f).toContain('**v1.0.2**');
   });
 
   it('nothing in the game says Alpha', () => {

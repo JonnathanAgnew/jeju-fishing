@@ -1,6 +1,5 @@
-// The Harbor's Customize sheet: you, your cat, your boards, your boat and your truck, each a door to where its look is changed.
+// The Customize tab of the Harbor's Upgrades sheet: you, your cat, your boards, your boat and your truck, each a door to where its look is changed.
 // Every picture shows what the player has now, in a window with the same evening behind it.
-import type Phaser from 'phaser';
 import { TRUCK_PIC } from '../../config/truckStudioData';
 import { state } from '../../state/GameState';
 import { catLookOf } from '../../systems/CatCare';
@@ -10,13 +9,12 @@ import { boatDims, boatLayers, currentBoatLook } from '../boatArt';
 import { playerCat } from '../cat/catCanvas';
 import { paintRack } from '../surf/rackArt';
 import { truckThumb } from '../truck/truckPicture';
-import { harborSheet, type HarborSheet } from './harborSheet';
 import { glassButton, h } from './UiOverlay';
-import './customizeSheet.css';
+import './customizeTiles.css';
 
 export interface CustomizeActions { fisher(): void; cat(): void; surfboards(): void; boatLook(): void; paintTruck(): void }
 
-/** Art pixels of the rack; its height is the picture's in customizeSheet.css. */
+/** Art pixels of the rack; its height is the picture's in customizeTiles.css. */
 const RACK_W = 84, RACK_H = 50;
 
 function canvasOf(w: number, hgt: number, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
@@ -25,7 +23,7 @@ function canvasOf(w: number, hgt: number, draw: (ctx: CanvasRenderingContext2D) 
   return c;
 }
 
-const PICTURES: Record<keyof CustomizeActions, () => HTMLCanvasElement> = {
+export const PICTURES: Record<keyof CustomizeActions, () => HTMLCanvasElement> = {
   fisher: () => canvasOf(FW, FH, (ctx) => {
     const img = ctx.createImageData(FW, FH);
     img.data.set(renderFrame(state.avatar, { legs: 'stand', bob: 0, blink: false, look: 0, swing: 0 }));
@@ -52,19 +50,15 @@ const TILES: { id: keyof CustomizeActions; name: string; line: string; label?: s
   { id: 'paintTruck', name: 'Food Truck', line: 'Paint it any way you like', label: 'Paint the Food Truck' },
 ];
 
-export function customizeSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: () => HTMLElement; act: CustomizeActions }): HarborSheet {
-  const tile = ({ id, name, line, label }: (typeof TILES)[number]): HTMLElement => {
+/** `go` closes the sheet before the door opens. */
+export function customizeTiles(act: CustomizeActions, go: (to: () => void) => void): HTMLElement[] {
+  return TILES.filter((t) => t.id !== 'paintTruck' || state.truckOwned).map(({ id, name, line, label }) => {
     const art = PICTURES[id]();
     // The canvas's own size is in art pixels; the css multiplies it by a whole number of screen pixels.
     art.style.setProperty('--w', String(art.width)); art.style.setProperty('--h', String(art.height));
     const b = glassButton([h('span', { class: `cz-art cz-art--${id}`, 'aria-hidden': 'true' }, art), h('span', { class: 'cz-name' }, name), h('span', { class: 'cz-line', id: `cz-${id}` }, line)],
-      () => { sheet.close(); o.act[id](); }, { class: 'cz-tile', ariaLabel: label ?? name });
+      () => go(() => act[id]()), { class: 'cz-tile', ariaLabel: label ?? name });
     b.setAttribute('aria-describedby', `cz-${id}`);
     return b;
-  };
-  const sheet = harborSheet(scene, layer, {
-    title: 'Customize', className: 'pier-sheet--customize', opener: o.opener,
-    rows: () => TILES.filter((t) => t.id !== 'paintTruck' || state.truckOwned).map(tile),
   });
-  return sheet;
 }

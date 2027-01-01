@@ -205,11 +205,14 @@ export const VIEWS = [
   },
   {
     name: 'harbor', scenes: ['UpgradeShop'], save: SAVE, states: [
-      { name: 'upgrades', async go(t) { await t.start('UpgradeShop'); await t.until(() => !document.querySelector('.award')); await t.wait(500); } },
-      { name: 'pier activities', async go(t) { await t.click(/^Pier Activities/); await t.wait(300); } },
-      { name: 'crab pots', async go(t) { await t.key('Escape'); await t.click(/Crab & Shrimp Pots/); await t.wait(300); } },
-      { name: 'customize', async go(t) { await t.key('Escape'); await t.click('Customize', true); await t.wait(300); } },
-      { name: 'surfboards', async go(t) { await t.click(/surfboards/i); await t.wait(300); } },
+      { name: 'open view', async go(t) { await t.start('UpgradeShop'); await t.until(() => !document.querySelector('.award')); await t.wait(500); } },
+      { name: 'hidden buttons', async go(t) { await t.key('h'); await t.wait(400); } },
+      { name: 'upgrades', async go(t) { await t.key('h'); await t.wait(400); await t.click('Upgrades', true); await t.wait(300); } },
+      { name: 'customize', async go(t) { await t.key('ArrowRight'); await t.wait(300); } },
+      { name: 'locations', async go(t) { await t.key('Escape'); await t.click('Locations', true); await t.wait(300); } },
+      { name: 'activities', async go(t) { await t.key('Escape'); await t.click('Mini-Games', true); await t.wait(300); } },
+      { name: 'your cat', async go(t) { await t.key('Escape'); await t.click('How your cat is doing', true); await t.wait(300); } },
+      { name: 'surfboards', async go(t) { await t.key('Escape'); await t.click('Upgrades', true); await t.key('ArrowRight'); await t.click('Surfboards', true); await t.wait(300); } },
       { name: 'paused', async go(t) { await t.key('Escape'); await pause(t); } },
       { name: 'replays', async go(t) { await t.click('Replay cutscenes'); await t.wait(200); } },
       { name: 'controls', async go(t) { await t.key('Escape'); await t.click('Controls', true); } },
@@ -217,13 +220,16 @@ export const VIEWS = [
   },
   {
     name: 'harbor-new', scenes: ['UpgradeShop'], save: NEW, states: [
-      { name: 'upgrades', async go(t) { await t.start('UpgradeShop'); await t.until(() => !document.querySelector('.award')); await t.wait(500); } },
+      { name: 'open view', async go(t) { await t.start('UpgradeShop'); await t.until(() => !document.querySelector('.award')); await t.wait(500); } },
+      { name: 'upgrades', async go(t) { await t.click('Upgrades', true); await t.wait(300); } },
+      { name: 'locations', async go(t) { await t.key('Escape'); await t.click('Locations', true); await t.wait(300); } },
+      { name: 'activities', async go(t) { await t.key('Escape'); await t.click('Mini-Games', true); await t.wait(300); } },
     ],
   },
   {
     name: 'harbor-late', scenes: ['UpgradeShop'], save: SAILED, states: [
-      { name: 'upgrades', async go(t) { await t.start('UpgradeShop', { state: { day: MARKET_DAY } }); await t.until(() => document.querySelector('.ks-open') && !document.querySelector('.award')); await t.wait(500); } },
-      { name: 'keepsakes', async go(t) { await t.press('.ks-open'); await t.wait(300); } },
+      { name: 'open view', async go(t) { await t.start('UpgradeShop', { state: { day: MARKET_DAY } }); await t.until(() => document.querySelector('.ks-scrim') && !document.querySelector('.award')); await t.wait(500); } },
+      { name: 'keepsakes', async go(t) { await t.click('Upgrades', true); await t.key('ArrowRight'); await t.press('.ks-open'); await t.wait(300); } },
       { name: 'old box', async go(t) { await t.key('Escape'); await t.on('UpgradeShop', (s) => s.openBox()); await t.page.locator('.keepbox').waitFor(); await t.wait(900); } },
     ],
   },

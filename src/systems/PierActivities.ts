@@ -1,5 +1,5 @@
 // v0.6 pier side activities: the rules for Special Orders and crab traps, and the list the Harbor's
-// Pier Activities hub shows. Every rule that touches money or the save lives here, so the scenes only
+// Activities sheet shows. Every rule that touches money or the save lives here, so the scenes only
 // draw and play. To add an activity, add an entry to pierActivities().
 import { DERBY_EVERY } from '../config/derbyData';
 import { rollOrders } from '../config/ordersData';
@@ -198,7 +198,7 @@ export interface PierActivity {
   action: string; // button label
   note?: string; // a second line under the blurb
 }
-/** A side game on the Pier Activities sheet. `game` keeps its last day played, which the "Odd jobs" trophy counts. */
+/** A side game on the Activities sheet. `game` keeps its last day played, which the "Odd jobs" trophy counts. */
 export interface PierGame extends PierActivity { game: DailyGame; }
 
 /** Before its day, an activity shows as a locked card that names the day it opens. */
@@ -248,7 +248,7 @@ function volleyballActivity(): PierGame {
     : { ...card, blurb: `Friendly matches any time.${cup}`, status: 'DONE TODAY', tone: 'done', action: 'Friendly' };
 }
 
-/** The Pier Activities sheet: the five side games, in unlock order. */
+/** The Activities sheet: the five side games, in unlock order. */
 export function pierActivities(): PierGame[] {
   const best = state.derbyBestScore ? ` Your best is ${state.derbyBestScore.toLocaleString('en-US')}.` : '';
   const nextDerby = (Math.floor(state.day / DERBY_EVERY) + 1) * DERBY_EVERY;
@@ -264,5 +264,3 @@ export function pierActivities(): PierGame[] {
   ].map(gate);
 }
 
-/** Something in the Pier Activities sheet wants attention (drives its button's badge). */
-export const pierHighlights = (): PierActivity[] => pierActivities().filter((a) => a.tone === 'hot' || a.tone === 'derby').sort((a, b) => Number(b.tone === 'derby') - Number(a.tone === 'derby'));

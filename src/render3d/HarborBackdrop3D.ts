@@ -1,9 +1,8 @@
 // The Harbor Shop and Title set: a pier, a shack and a basalt headland at sunset, with the player's own
 // boat, fisher, cat and surfboard. One world, two camera framings (FRAMES).
 //
-// Harbor: the glass cards leave a clear column of about 200 canvas px in the middle and a strip above the
-// Locations bar, so the fisher and the cats stand in the column with the
-// surfboard rack behind them, and the boat floats in the strip below.
+// Harbor: the whole set is in view between a slim header and the dock of buttons. The fisher stands at the pier's end, the cats have
+// the planks beside them to run on, the surfboard rack is behind them and the boat floats in front.
 import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import type { CatCosmetics } from '../config/catCosmeticsData';
@@ -11,7 +10,7 @@ import { OLD_BOX as OLD_BOX_RATTLE } from '../config/oldBoxData';
 import type { AvatarSettings, CustomSurfboardData, SurfboardDesign } from '../state/GameState';
 import type { BoatLook } from '../ui/boatArt';
 import type { FestivalDress } from '../ui/festival/state';
-import type { CatKind, HarborCats } from '../ui/shop/harborArt';
+import type { CatKind, HarborCats, HarborDoor } from '../ui/shop/harborArt';
 import { grassTex, hallasan, label, labelWidth, seongsan } from './art/backdrops';
 import { CAT_DENSITY, playerBoat, playerCat, swish } from './art/gameArt';
 import { type BoatArt, type Canvas, citrusTree, DIVER, fromRows, makeCanvas, person, pineTree, rng, rod, stoneGrandfather } from './art/sprites';
@@ -43,7 +42,7 @@ export const FRAMES = {
 
 // The cats are painted by the Harbor's own 2D painter into one small canvas that stands on the pier's
 // front edge, so every pose, heart, note and the fishing line match the 2D dock exactly.
-const CATS = { x: 216, y: 116, w: 130, h: 92, deck: 176, mid: 281, scale: 1.3 };
+const CATS = { x: 150, y: 116, w: 262, h: 92, deck: 176, mid: 281, scale: 1.3 };
 const CATS_X = 0.75, CATS_Z = 2.02;
 const CUP_COUNTER = { x: 2.2, z: 0.2, scale: 0.75 };
 export const CUP_BANNER = { y: 3.9, /** Clear of the boathouse window. */ low: 1.75, z: -1.2, scale: 0.62 };
@@ -120,6 +119,9 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
   private titleCat: Billboard | null = null;
   private oldBox: Billboard | null = null;
   private shake = 0;
+  private sign!: THREE.Object3D;
+  private span = new THREE.Box3();
+  private corner = new THREE.Vector3();
   private festival: Festival3D | null = null;
 
   mount(s: HarborState): void {
@@ -283,7 +285,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
 
     const sign = chalkSign(), sm = pixTex(sign), dark = flat(0x3a2424);
     const board = new THREE.Mesh(new THREE.BoxGeometry(sign.width * U * 0.95, sign.height * U * 0.95, 0.12), [0, 0, 0, 0, 1, 0].map((f) => (f ? new THREE.MeshStandardMaterial({ map: sm, emissiveMap: sm, emissive: 0xffffff, emissiveIntensity: 0.5 }) : dark)));
-    board.position.set(4.75, DECK_Y + 2.1, 1.2); board.castShadow = true; s.add(board);
+    board.position.set(4.75, DECK_Y + 2.1, 1.2); board.castShadow = true; s.add(this.sign = board);
     s.add(box(0.12, 2.9, 0.12, dark, 6.1, DECK_Y + 1.45, 1.12), box(2.9, 0.12, 0.12, dark, 4.7, DECK_Y + 2.85, 1.12));
 
     const pose = (p: string) => person(st.avatar, p);
@@ -293,7 +295,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     for (const [x, y, z] of [[-3.15, DECK_Y + 5.36, 1.25], [8.5, DECK_Y + 3.76, 8.0]]) this.gulls.push({ b: this.stand(gull, x, z, y, 1.15, 0.4), phase: x });
   }
 
-  /** Title only (the Harbor's cards would cut her in half): a haenyeo resting on her tewak float. */
+  /** Title only: a haenyeo resting on her tewak float. */
   private haenyeo(): void {
     this.diver.position.set(-8.6, 0, 4.4);
     const her = new Billboard(person(DIVER, 'idle0'), 0, -1.0, 0, 0.42, 0.95); her.castShadow = false; this.faces.push(her);
@@ -402,7 +404,7 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     if (cup.banner) this.stand(bannerCanvas(), 0, CUP_BANNER.z, cup.low ? CUP_BANNER.low : CUP_BANNER.y, CUP_BANNER.scale, 0.5);
   }
   // ---------- festival ----------
-  /** The morning of a festival, in the column between the cards: strings overhead, and a stall going up behind the pier. */
+  /** The morning of a festival, around the pier's end: strings overhead, and a stall going up behind the pier. */
   private buildFestival(dress: FestivalDress): void {
     const f = this.festival = new Festival3D(dress, { tint: 0xf0c8b0, power: 0.85, seed: 4 }), p = (x: number, z: number, y = DECK_Y) => new THREE.Vector3(x, y, z);
     f.floor([-4.4, 4.4], [-6.4, -1.7], DECK_Y - 0.02);
@@ -412,6 +414,16 @@ export class HarborBackdrop3D implements Backdrop3D<HarborState> {
     f.string(poles[0], poles[1], { count: 9, sag: 0.8, scale: 0.8 }).string(poles[2], poles[3], { count: 9, sag: 0.9, scale: 0.8 });
     f.petalsIn(p(0, -1, 6), new THREE.Vector3(12, 9, 8), 34);
     this.scene.add(f.finish());
+  }
+
+  /** Where the boat, the shop's sign and the surfboards are on the screen, in Phaser's world. */
+  doors(): Record<HarborDoor, { x: number; y: number; w: number; h: number }> | null {
+    return this.view ? { boat: this.onScreen(this.boatG), shop: this.onScreen(this.sign), rack: this.onScreen(this.surf) } : null;
+  }
+  private onScreen(o: THREE.Object3D): { x: number; y: number; w: number; h: number } {
+    const { min, max } = this.span.setFromObject(o), at = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => toPhaser(this.corner.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z), this.camera, this.view!));
+    const xs = at.map((p) => p.x), ys = at.map((p) => p.y), x = Math.min(...xs), y = Math.min(...ys);
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
   }
 
   rattleBox(): void { this.shake = OLD_BOX_RATTLE.rattleSec; }

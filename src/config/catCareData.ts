@@ -63,6 +63,8 @@ export const SHELLS = ['Scallop', 'Moon snail', 'Cowrie', 'Top shell', 'Sand dol
 /** How he moves, in world px and seconds. */
 export const CHASE = {
   topSpeed: 95,
+  /** On a long strip he runs faster: this share of its length a second, so a dot at the far end is still caught within 3 seconds. */
+  longStrip: 0.67,
   /** Seconds from standing to top speed. */
   ramp: 0.5,
   /** He starts to crouch once the dot has stayed this close, for this long. */
@@ -90,10 +92,10 @@ export const CUDDLE = { holdSec: 0.5, bellySec: 1.8, loafSec: 3, dashes: 2, petS
 /** Eating: Big Eyes, then a Happy face, then his own. */
 export const MEAL = { eyesSec: 0.9, crunchSec: 0.8, happySec: 4, /** A polite sniff when he's full. */ sniffSec: 1.2 };
 
-/** The stretch he plays on, in world px: a finger dock at the Harbor, a ledge between two guests at night. */
-export const HARBOR_STRIP = { x0: 200, x1: 286 };
+/** The stretch he plays on, in world px: at the Harbor from the finger dock far down the pier, at night a ledge between two guests. */
+export const HARBOR_STRIP = { x0: 200, x1: 440 };
 /** The same in the Harbor's 3D set, where the open pier sits elsewhere. `mirrored` is for days he fishes off its other side. */
-export const HARBOR_STRIP_3D = { plain: { x0: 240, x1: 306 }, mirrored: { x0: 256, x1: 322 } };
+export const HARBOR_STRIP_3D = { plain: { x0: 240, x1: 400 }, mirrored: { x0: 162, x1: 322 } };
 /** Where he joins and leaves it, for each of his four daily routines. */
 export const HARBOR_HOMES: readonly number[] = [280, 277, 281, 281];
 export const NIGHT_STRIP = { x0: 276, x1: 360 };
