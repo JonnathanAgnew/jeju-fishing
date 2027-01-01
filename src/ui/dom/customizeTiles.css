@@ -24,7 +24,8 @@
 }
 .shop-ui .cz-art canvas { flex: none; image-rendering: pixelated; width: calc(var(--w) * var(--px)); height: calc(var(--h) * var(--px)); margin-bottom: calc(3 * var(--px)); }
 .shop-ui .cz-art--fisher canvas { filter: drop-shadow(0 0 var(--px) rgba(40, 20, 40, 0.5)); }
-/* The cat is painted twice as fine as everything else. */
+/* People and the cat are painted twice as fine as everything else. */
+.shop-ui .cz-art--fisher canvas { --fine: max(1px, round(nearest, calc(var(--px) * 0.6), 1px)); width: calc(var(--w) * var(--fine)); height: calc(var(--h) * var(--fine)); }
 .shop-ui .cz-art--cat canvas { --cat: max(1px, round(down, calc(var(--px) * 0.75), 1px)); width: calc(var(--w) * var(--cat)); height: calc(var(--h) * var(--cat)); }
 .shop-ui .cz-art--surfboards canvas { margin: 0; }
 .shop-ui .cz-art--paintTruck canvas { margin-bottom: calc(1 * var(--px)); }

@@ -4,11 +4,16 @@
 import Phaser from 'phaser';
 import { TILT, groundDist, seeded, type Clue, type Point, type Seafloor } from '../../systems/PotSpots';
 import { bayer, lerpRGB, rgb } from '../art';
-import { INK, PixelGrid } from '../boat/pixelGrid';
+import { PixelGrid } from '../boat/pixelGrid';
+import { addHiResTexture, SPRITE_DENSITY } from '../hires';
+import { type Person, STAND } from '../people/person';
+import { personCanvas } from '../people/sprites';
 import { Px, clamp01, hash, texture } from '../hallabong/px';
 
 const W = 480, H = 270;
-export const SKIFF_W = 34, SKIFF_H = 24;
+export const SKIFF_W = 34, SKIFF_H = 30;
+/** How far the keel hangs below the skiff's own position. Its deck is 11 rows above the keel. */
+export const SKIFF_DRAFT = 12;
 const MURK_W = 1040, MURK_H = 600;
 
 // ---------------------------------------------------------------- noise
@@ -190,24 +195,26 @@ const buoyIcon = (): PixelGrid => {
   return g;
 };
 
-/** The pot skiff, side on, with the fisher in the stern. Bow to the right. */
-const skiff = (look: { skin: number; hair: number; shirt: number }): PixelGrid => {
-  const g = new PixelGrid(SKIFF_W, SKIFF_H, 0, 0);
-  g.stamp(1, 13, [
+/** The pot skiff, side on, with the fisher in the stern under a straw hat. Bow to the right. */
+const skiff = (who: Person): HTMLCanvasElement => {
+  const g = new PixelGrid(SKIFF_W, SKIFF_H, 0, 0), y = SKIFF_H - 11;
+  g.stamp(1, y, [
     'wwwwwwwwwwwwwwwwwwwwwwwwwwwww...',
     'rccccccccccccccccccccccccccccww.',
     '.rcccccccccccccccccccccccccccc..',
     '.rddddddddddddddddddddddddddd...',
     '..rrrrrrrrrrrrrrrrrrrrrrrrrr....',
   ], { w: 0xfff3d6, c: 0xe2604a, d: 0xb8423c, r: 0x7e2c34 });
-  g.rect(1, 9, 2, 5, 0x5d7078); g.rect(1, 9, 3, 2, 0x9fb3b2); // outboard
-  // Fisher: sun hat, head, shirt, arm on the tiller.
-  g.rect(7, 8, 5, 5, look.shirt); g.rect(7, 4, 5, 4, look.skin); g.rect(6, 4, 2, 4, look.hair);
-  g.rect(5, 3, 9, 1, 0xd8b878); g.rect(7, 1, 5, 2, 0xf0d8a0); g.rect(7, 2, 5, 1, 0xc05a40);
-  g.line(6, 10, 4, 11, look.skin);
+  g.rect(1, y - 4, 2, 5, 0x5d7078); g.rect(1, y - 4, 3, 2, 0x9fb3b2); // outboard
   g.outline();
-  g.set(10, 6, INK);
-  return g;
+  const boat = document.createElement('canvas'), out = document.createElement('canvas'), ctx = out.getContext('2d')!, k = 1.25;
+  boat.width = SKIFF_W; boat.height = SKIFF_H; g.paint(boat.getContext('2d')!);
+  out.width = SKIFF_W * SPRITE_DENSITY; out.height = SKIFF_H * SPRITE_DENSITY;
+  ctx.imageSmoothingEnabled = false;
+  // One hand on the tiller.
+  ctx.drawImage(personCanvas({ ...who, hat: { kind: 'straw', color: 0xf0d8a0, band: 0xc05a40 } }, { ...STAND, legs: 'sit', look: 1, left: [[4.6, 18], [2.4, 20.4]] }, k, { x: -4, y: 0, w: 32, h: 32 }), 2, (y + 1) * SPRITE_DENSITY - Math.round(26 * k));
+  ctx.drawImage(boat, 0, 0, out.width, out.height);
+  return out;
 };
 
 /** Crab from above, 11 x 8, in two leg poses. */
@@ -224,8 +231,8 @@ function bakeGrid(scene: Phaser.Scene, key: string, g: PixelGrid): void {
   tex.refresh();
 }
 
-export function ensureSpotSprites(scene: Phaser.Scene, look: { skin: number; hair: number; shirt: number }): void {
-  bakeGrid(scene, 'spot-skiff', skiff(look)); // repainted each visit: the avatar may have changed
+export function ensureSpotSprites(scene: Phaser.Scene, who: Person): void {
+  addHiResTexture(scene, 'spot-skiff', skiff(who)); // repainted each visit: the avatar may have changed
   if (scene.textures.exists('spot-pot')) return;
   bakeGrid(scene, 'spot-pot', potIcon());
   bakeGrid(scene, 'spot-buoy', buoyIcon());

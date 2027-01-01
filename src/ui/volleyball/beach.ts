@@ -5,9 +5,10 @@ import { COURT } from '../../config/volleyballData';
 import { state } from '../../state/GameState';
 import { catLookOf } from '../../systems/CatCare';
 import { restCat, drawCatPose } from '../shop/harborArt';
-import { beachgoerSheet, type Look } from '../detector/people';
+import { beachSheet } from '../detector/people';
+import { BEACH_PEOPLE } from '../people/cast';
 import { StoryStage } from '../story/storyStage';
-import { addHiResTexture } from '../hires';
+import { addHiResTexture, SPRITE_DENSITY } from '../hires';
 import { type Ctx, D, hash } from '../paint/pixels';
 import { beachStage, GROUND, NET_TOP, NET_X, ROOF } from './court';
 
@@ -84,18 +85,9 @@ function paintBoard(ctx: Ctx, now: [number, number], was: [number, number], turn
   });
 }
 
-type Fan = [x: number, foot: number, back: boolean, look: Look];
-const fan = (body: 'male' | 'female', hair: number, hairColor: number, skin: number, top: number, bottom: number, suit: Look['suit'], hat?: Look['hat']): Look => ({ body, hair, hairColor, skin, outfit: 0, top, bottom, suit, hat });
+type Fan = [x: number, foot: number, back: boolean];
 /** Two behind the serving line, and heads along the bottom corners. */
-const FANS: Fan[] = [
-  [8, 208, false, fan('female', 2, 3, 5, 1, 2, 'onepiece')],
-  [50, 201, false, fan('male', 8, 0, 6, 0, 4, 'trunks')],
-  [470, 212, false, fan('female', 6, 1, 2, 3, 9, 'tee', { kind: 'sun', color: 0xffd98a })],
-  [30, 298, true, fan('male', 4, 2, 2, 9, 4, 'tee')],
-  [72, 302, true, fan('female', 5, 0, 4, 0, 4, 'bikini')],
-  [412, 302, true, fan('male', 1, 4, 1, 1, 4, 'tee', { kind: 'cap', color: 0x3fc6c0 })],
-  [452, 297, true, fan('female', 3, 0, 7, 2, 4, 'tee')],
-];
+const FANS: Fan[] = [[8, 208, false], [50, 201, false], [470, 212, false], [30, 298, true], [72, 302, true], [412, 302, true], [452, 297, true]];
 const FAN_SCALE = 2;
 
 export class VolleyBeach {
@@ -128,8 +120,8 @@ export class VolleyBeach {
     scene.add.image(ROOF.x, ROOF.y + 5, BOARD_KEY).setOrigin(0.5, 0).setDepth(2.1);
     this.cat = scene.add.graphics().setDepth(2.2);
 
-    this.fans = FANS.map(([x, foot, back, look], i) => {
-      const key = beachgoerSheet(scene, look), s = scene.add.sprite(x, foot, key, 0).setOrigin(0.5, 1).setScale(FAN_SCALE).setDepth(back ? 30 : 2).setFlipX(x > NET_X);
+    this.fans = FANS.map(([x, foot, back], i) => {
+      const key = beachSheet(scene, `volley-fan${i}`, BEACH_PEOPLE.fans[i], { [back ? 'back' : 'front']: ['idle', 'reach'], density: SPRITE_DENSITY * FAN_SCALE }), s = scene.add.sprite(x, foot, key, 0).setOrigin(0.5, 1).setScale(FAN_SCALE).setDepth(back ? 30 : 2).setFlipX(x > NET_X);
       s.play({ key: `${key}-${back ? 'back' : 'front'}-idle`, startFrame: i % 4 });
       if (!back) {
         const g = scene.add.graphics().setDepth(1.9).fillStyle(0x3a1444, 0.36);

@@ -41,6 +41,7 @@ import { asHud } from '../ui/hud';
 import { h, mountSceneUi } from '../ui/dom/UiOverlay';
 import { badgeIconTexture, medalTexture } from '../ui/milestonePopup';
 import { AlbumPage } from '../ui/photo/albumPage';
+import { addHiResTexture } from '../ui/hires';
 import { portraitCanvas } from '../ui/regulars/regularArt';
 import { light } from '../ui/screens/shine';
 import { stickerTexture } from '../ui/stickers';
@@ -608,8 +609,8 @@ export class FishJournalScene extends Phaser.Scene {
       g.fillStyle(0xe2cc98, 0.5).fillRect(LP.x + 10, y, LP.w - 20, 31);
       g.lineStyle(0.75, SEPIA, 0.9).strokeRect(LP.x + 10.5, y + 0.5, LP.w - 21, 30);
       const key = `logbook-${r.id}`;
-      if (!this.textures.exists(key)) this.textures.addCanvas(key, portraitCanvas(r.id));
-      const face = this.P(this.add.image(LP.x + 25, y + 16, key).setDepth(3));
+      if (!this.textures.exists(key)) addHiResTexture(this, key, portraitCanvas(r.id));
+      const face = this.P(this.add.image(LP.x + 25, y + 18.5, key).setDepth(3));
       if (!friend) face.setTexture(silhouette(this, key, SEPIA)).setAlpha(0.55);
       this.ink(x, y + 2, friend ? r.name : '???', 7.5, friend ? INK : INK_SOFT, { bold: true });
       this.ink(LP.x + LP.w - 14, y + 3, rankName(rankOf(points)) ?? (friend ? 'New face' : 'Not met yet'), 6.5, INK_RED, { origin: [1, 0], italic: true });

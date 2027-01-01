@@ -21,6 +21,8 @@ const MARKET_DAY = 12, SURF_DAY = 20, QUIET_DAY = 13, CUP_DAY = 15;
 
 const pause = async (t) => { await t.press('.pause-hud'); await t.page.locator('.sheet').waitFor(); };
 
+/** An older save's trophies are announced once. 3D runs slower here, so that is waited out by what is on screen and not by the clock. */
+const toastsGone = async (t) => { await t.page.locator('.award').waitFor(); await t.until(() => !document.querySelector('.award, .lane-note')); await t.wait(200); };
 /** The platter hint's own time is over, and it has left. A slow machine keeps it up for longer than its 4.5 seconds. */
 const hintGone = async (t) => { await t.wait(4500); await t.until(() => !document.querySelector('.lane-note')); };
 
@@ -92,7 +94,7 @@ export const VIEWS = [
   },
   {
     name: 'fishing', scenes: ['Fishing'], save: SAVE, states: [
-      { name: 'first day', async go(t) { await t.start('Fishing', { state: { day: 1 } }); await t.on('Fishing', (s) => s.dismissBriefing()); await t.wait(500); } },
+      { name: 'first day', async go(t) { await t.start('Fishing', { state: { day: 1 } }); await t.on('Fishing', (s) => s.dismissBriefing()); await toastsGone(t); } },
       { name: 'ready', async go(t) { await t.start('Fishing', { state: { day: QUIET_DAY } }); await t.on('Fishing', (s) => s.dismissBriefing()); await t.wait(500); } },
       { name: 'fight', async go(t) { await t.on('Fishing', (s) => s.startFight(s.fish.find((f) => !f.hooked && f.tier === 4) ?? s.fish.find((f) => !f.hooked))); await t.on('Fishing', hold); await t.wait(300); } },
       { name: 'legendary fight', async go(t) {
@@ -290,7 +292,7 @@ export const VIEWS = [
   },
   {
     name: 'crossing', scenes: ['Voyage', 'Cove'], save: saved('save-v19', { ...JSON.parse(SAILED), resumeAt: 'shore' }), states: [
-      { name: 'ashore', async go(t) { await t.key('Enter'); await t.scene('Cove'); await t.wait(2600); } },
+      { name: 'ashore', async go(t) { await t.key('Enter'); await t.scene('Cove'); await t.when('Cove', (s) => s.t > 2.5); await t.wait(300); } },
       { name: 'by the hammock', async go(t) { await t.on('Cove', (s) => { s.walk.x = 236; }); await t.wait(200); } },
       { name: 'the photo', async go(t) { await t.on('Cove', (s) => { s.begin('photo'); s.clock = 6; }); await t.wait(200); } },
       { name: 'credits', async go(t) { await t.on('Cove', (s) => { s.clock = 1000; }); await t.when('Cove', (s) => s.act === 'credits'); await t.on('Cove', (s) => { s.clock = 15; }); await t.wait(200); } },

@@ -4,7 +4,8 @@ import { TRUCK_PIC } from '../../config/truckStudioData';
 import { state } from '../../state/GameState';
 import { catLookOf } from '../../systems/CatCare';
 import { isShowcased } from '../../systems/SurfboardRack';
-import { FH, FW, renderFrame } from '../avatar/render';
+import { personOf } from '../people/person';
+import { personCanvas } from '../people/sprites';
 import { boatDims, boatLayers, currentBoatLook } from '../boatArt';
 import { playerCat } from '../cat/catCanvas';
 import { paintRack } from '../surf/rackArt';
@@ -24,11 +25,7 @@ function canvasOf(w: number, hgt: number, draw: (ctx: CanvasRenderingContext2D) 
 }
 
 export const PICTURES: Record<keyof CustomizeActions, () => HTMLCanvasElement> = {
-  fisher: () => canvasOf(FW, FH, (ctx) => {
-    const img = ctx.createImageData(FW, FH);
-    img.data.set(renderFrame(state.avatar, { legs: 'stand', bob: 0, blink: false, look: 0, swing: 0 }));
-    ctx.putImageData(img, 0, 0);
-  }),
+  fisher: () => personCanvas(personOf(state.avatar)),
   cat: () => playerCat(catLookOf(state)),
   surfboards: () => canvasOf(RACK_W, RACK_H, (ctx) => {
     const len = RACK_H - 5;

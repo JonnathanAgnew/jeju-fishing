@@ -1,4 +1,4 @@
-// Spec 13: an open Harbor. What is on the screen by itself, what is behind each of the dock's buttons, and how a sheet closes.
+// Spec 14: an open Harbor. What is on the screen by itself, what is behind each of the dock's buttons, and how a sheet closes.
 // Layout, the world's own doors and the share of open view are measured by the smoke run (scripts/smoke/harbor.mjs).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PIER_UNLOCKS } from '../src/systems/PierActivities';

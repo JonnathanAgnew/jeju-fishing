@@ -18,7 +18,8 @@ request can open. Tick the box in the same pull request: `npm run lint` rejects 
 - [x] `docs/specs/10-progression-economy-and-achievements.md` — Economy Balance, Trophy Log & Endless Retirement (pacing pass over locations, festivals, regulars and upgrades; Trophies in the Navigator's Logbook; "Golden Retirement" mode)
 - [x] `docs/specs/11-v1-launch-polish-and-gamepad.md` — v1.0.0 Launch Polish & ROG Ally X Gamepad Support (auto-swapping prompts, controls guide, 3D + 2D Lite parity, `v1.0.0`)
 - [x] `docs/specs/12-ui-navigation-overhaul.md` — v1.0.1 UI, Menu Navigation & Ship-Readiness Overhaul (Customize menu, one footer, toast lane, readable Controls guide, save export and import, faster startup)
-- [x] `docs/specs/13-open-scenic-harbor.md` — v1.0.2 Open Scenic Harbor (no standing cards, four-button dock, tabbed sheets, clickable world, cat play on the open pier)
+- [x] `docs/specs/13-hd2d-people.md` — v1.0.3 HD-2D People (Your Fisher, regulars, guests, rivals and crowds in the detail of the Harbor cat, in 3D and 2D Lite)
+- [x] `docs/specs/14-open-scenic-harbor.md` — v1.0.4 Open Scenic Harbor (no standing cards, four-button dock, tabbed sheets, clickable world, cat play on the open pier)
 
 ## True for every spec
 

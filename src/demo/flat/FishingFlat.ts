@@ -6,6 +6,7 @@ import { SEA, type SwimFish } from '../shared/sims';
 import type { DemoEvent } from '../shared/stage';
 import { FlatScene, type Img, MID, VIEW_H } from './base';
 import { look } from './pipelines';
+import { SPRITE_DENSITY } from '../../ui/hires';
 
 const FLOOR = SURFACE + SEA.depth + 46;
 
@@ -62,7 +63,7 @@ export class FishingFlat extends FlatScene {
     this.rig.removeAll(true);
     this.art = boat(this.ctx.gear.boat);
     const hull = this.add.image(0, 0, this.tex(`boat-${this.ctx.gear.boat}`, () => this.art.canvas)).setOrigin(0.5, this.art.waterRow / this.art.h);
-    const rider = this.add.image(this.art.seat.x, this.art.seat.y, this.tex('p-sit', () => person(PLAYER, 'sit'))).setOrigin(0.5, 0.9);
+    const rider = this.add.image(this.art.seat.x, this.art.seat.y, this.tex('p-sit', () => person(PLAYER, 'sit'))).setOrigin(0.5, 0.9).setScale(1 / SPRITE_DENSITY);
     this.rig.add([rider, hull]);
   }
   override onEvent(e: DemoEvent): void {

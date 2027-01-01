@@ -40,6 +40,7 @@ import { BeachShackArt, drawCuttingBoard, drawKnife, makeBambooFan, makeSauceBot
 import { GRATE_Y, GRILL_LAYOUTS, makeGrillTierArt, type GrillLayout, type GrillTierArt } from '../ui/cooking/grillTierArt';
 import { GuestSpotlight } from '../ui/cooking/guestSpotlight';
 import { jugFull, jugLevel, JuicerStand, newJug, STAND_AT, type Jug } from '../ui/cooking/juicerStand';
+import { GuestList } from '../ui/people/guests';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { ensureJuiceIcon } from '../ui/hallabong/glassArt';
 import { critterImage, netKey } from '../ui/reef/critterArt';
@@ -52,7 +53,7 @@ import { laneNote, type Tone } from '../ui/dom/toastLane';
 
 const GRILL_3D = backdropModule<GrillSetState>(() => import('../render3d/GrillBackdrop3D').then((m) => m.GrillBackdrop3D));
 
-interface Guest extends GrillGuest { tex: string; regular?: RegularId; }
+interface Guest extends GrillGuest { tex: number; regular?: RegularId; }
 interface SeatView { sprite: Phaser.GameObjects.Image; }
 interface Puff { s: Phaser.GameObjects.Image; vx: number; vy: number; life: number; max: number; }
 /** v0.5 what's been done to a fillet, drawn over it (fish-local px, origin at the fish centre). */
@@ -102,6 +103,7 @@ export class CookingScene extends Phaser.Scene {
   private layout!: GrillLayout; // slot and prop positions for the owned grill
   private grillArt!: GrillTierArt;
   private queue: Guest[] = [];
+  private faces = new GuestList();
   private seats: (Guest | null)[] = [];
   private seatViews: SeatView[] = [];
   private spotlight!: GuestSpotlight;
@@ -223,7 +225,7 @@ export class CookingScene extends Phaser.Scene {
     // The player's avatar runs the grill from behind the counter, between the first two guests.
     makeAvatar(this, 162, 116, { anim: 'idle' });
 
-    this.queue = planGrillGuests(state.cooler, !!festivalOn(state.day)).map((g) => ({ ...g, tex: `cust-${Phaser.Math.Between(0, 5)}` }));
+    this.queue = planGrillGuests(state.cooler, !!festivalOn(state.day)).map((g) => ({ ...g, tex: this.faces.next() }));
     seatRegular(state, this.queue, (g) => tableOrders(g).map((o) => o.species));
     this.total = state.cooler.length;
 
@@ -283,7 +285,7 @@ export class CookingScene extends Phaser.Scene {
   private makeSeats() {
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
       const cx = this.seatCX(i);
-      const sprite = this.add.image(cx, GUEST_FEET_Y, 'cust-0').setOrigin(0.5, 1).setScale(2).setVisible(false);
+      const sprite = this.add.image(cx, GUEST_FEET_Y, '__DEFAULT').setOrigin(0.5, 1).setVisible(false);
       // The guest's click area. Their DOM ticket sits on top of its upper part and forwards clicks here.
       const zone = this.add.zone(cx, 62, 150, 96).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.clickSeat(i));

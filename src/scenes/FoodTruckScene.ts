@@ -23,6 +23,7 @@ import { FESTIVAL_HINT, festivalNight, platterView, type FestivalNight } from '.
 import { showAwards } from '../ui/milestonePopup';
 import { PauseMenu } from '../ui/PauseMenu';
 import { asHud } from '../ui/hud';
+import { GuestList } from '../ui/people/guests';
 import { guestTexture, RegularNight, WallView } from '../ui/regulars/regularNight';
 import { glassPanel, goTo, money, text } from '../ui/widgets';
 import { onAction, rumble, setSteps, type ActionEvent } from '../ui/actions';
@@ -64,6 +65,7 @@ export class FoodTruckScene extends Phaser.Scene {
   /** The window seat whose ticket is picked, or -1. */
   selected = -1;
   private seatSprites: Phaser.GameObjects.Image[] = [];
+  private faces = new GuestList();
   private boards: PoBoyView[] = [];
   /** The boards and their dressing, away while the workbench is out. */
   private boardImgs: Phaser.GameObjects.Image[] = [];
@@ -211,7 +213,7 @@ export class FoodTruckScene extends Phaser.Scene {
   // ---------- setup ----------
   private makeSeats(): void {
     for (let i = 0; i < MAX_SEATED_CUSTOMERS; i++) {
-      this.seatSprites.push(this.add.image(SEAT_X[i], GUEST_FEET_Y, 'cust-0').setOrigin(0.5, 1).setScale(2).setDepth(2).setVisible(false));
+      this.seatSprites.push(this.add.image(SEAT_X[i], GUEST_FEET_Y, '__DEFAULT').setOrigin(0.5, 1).setDepth(2).setVisible(false));
       // The guest's click area. Their ticket sits on top of its upper part and forwards clicks here.
       const zone = this.add.zone(SEAT_X[i], 62, 150, 96).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.select(i));
@@ -412,7 +414,7 @@ export class FoodTruckScene extends Phaser.Scene {
   }
 
   // ---------- guests ----------
-  private dress(s: Phaser.GameObjects.Image, g: TruckGuest): Phaser.GameObjects.Image { return s.setTexture(guestTexture(this, g.regular, `cust-${Phaser.Math.Between(0, 5)}`)); }
+  private dress(s: Phaser.GameObjects.Image, g: TruckGuest): Phaser.GameObjects.Image { return s.setTexture(guestTexture(this, g.regular, this.faces.next())); }
 
   /** A cheerful little jump. */
   private hop(s: Phaser.GameObjects.Image, delay = 0): void {

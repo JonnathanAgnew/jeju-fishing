@@ -4,7 +4,6 @@
 // Rules and flight: systems/DerbyCast.ts and DerbyRivals.ts. Tuning: config/derbyData.ts. Money: systems/PierActivities.ts.
 import Phaser from 'phaser';
 import { PAD } from '../config/controlsData';
-import { SKIN_TONES } from '../config/avatarData';
 import { CAST, DERBY_EVERY, RINGS } from '../config/derbyData';
 import { RENDER_ZOOM } from '../config/gameConfig';
 import { attachBackdrop, backdropModule, showArt, type BackdropHandle } from '../render3d/backdrop';
@@ -15,6 +14,7 @@ import { DerbyRound, arcAt, calmPower, fillAfter, fillFor, medalFor, powerAt, tr
 import { DerbyRivals } from '../systems/DerbyRivals';
 import { beginDaily, derbyOpen, settleDerby } from '../systems/PierActivities';
 import { makeAvatar } from '../ui/avatarArt';
+import { castingArm, personOf } from '../ui/people/person';
 import { ROD_COLORS } from '../ui/boatArt';
 import { drawAimLine, drawArm, drawBobber, drawLine, drawMarker, drawRing, drawRod, drawSmear, type Box, type Pt } from '../ui/derby/castArt';
 import { Port } from '../ui/derby/portArt';
@@ -52,6 +52,7 @@ export class CastingDerbyScene extends Phaser.Scene {
   private aimG!: Phaser.GameObjects.Graphics;
   private markG!: Phaser.GameObjects.Graphics;
   private rod!: Phaser.GameObjects.Graphics;
+  private arm = castingArm(personOf(state.avatar));
   private air!: Phaser.GameObjects.Graphics; // line, bobber, spray
   private phase: Phase = 'ready';
   private u = 0; // seconds in this phase
@@ -94,7 +95,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     this.aimG = asHud(this.add.graphics().setDepth(3.9));
     this.markG = asHud(this.add.graphics().setDepth(4.1));
     const at = project(0, 0, DECK);
-    this.me = makeAvatar(this, at.x, at.y).setDepth(15);
+    this.me = makeAvatar(this, at.x, at.y, { oneArm: true }).setDepth(15);
     this.rod = this.add.graphics().setDepth(16);
     this.air = this.add.graphics().setDepth(18);
     this.ui = new DerbyOverlay(this, { onMode: (m) => this.play(m), onLeave: () => this.stop(), onMain: () => this.main(), onAgain: () => this.again(), onFreshWind: () => this.freshWind() }, this.still);
@@ -490,7 +491,7 @@ export class CastingDerbyScene extends Phaser.Scene {
   }
 
   private paintAngler(): void {
-    const g = this.rod.clear(), base = project(0, 0, DECK), gx = Math.round(base.x), gy = Math.round(base.y), skin = SKIN_TONES[state.avatar.skin]?.color ?? SKIN_TONES[3].color;
+    const g = this.rod.clear(), base = project(0, 0, DECK), gx = Math.round(base.x), gy = Math.round(base.y);
     // Rod angle: 50 = resting over the water, past 90 = back over the shoulder, loaded.
     const arcLift = (this.arc - 0.5) * 22;
     let angle = 52, bend = -14, lean = 0, smear = 0;
@@ -508,7 +509,7 @@ export class CastingDerbyScene extends Phaser.Scene {
     g.fillStyle(0x7c6c60, 0.55).fillRect(gx - 9, gy - 1, 19, 2);
     if (smear > 0.2) for (const back of [26, 14]) drawSmear(g, hx, hy, angle + back, bend, 38, smear * (back > 20 ? 0.5 : 1));
     this.tip = drawRod(g, hx, hy, angle, bend, 38, ROD_COLORS[Math.max(1, Math.min(ROD_COLORS.length, state.rodLevel)) - 1]);
-    drawArm(g, gx + lean + 4, gy - 16, hx, hy, skin);
+    drawArm(g, gx + lean + 4, gy - 16, hx, hy, this.arm);
   }
 
   /** Where the landed bobber floats now. */

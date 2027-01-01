@@ -1,4 +1,4 @@
-# 13: Open Scenic Harbor (v1.0.2)
+# 14: Open Scenic Harbor (v1.0.4)
 
 The owner's request of 1 January 2027. Nothing here changes a rule of play, a price or the save format.
 

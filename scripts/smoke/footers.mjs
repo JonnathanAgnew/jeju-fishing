@@ -85,6 +85,9 @@ export async function fisherFooter({ page, scene, shot }) {
   });
   if (inks.some((c) => c !== '#0c2a44')) throw new Error(`The numbers on the fisher's tabs are ${JSON.stringify(inks)} on a cream key, expected navy. ROOT CAUSE: the canvas renderer ignores tints. FIX: draw them with text() in widgets.ts.`);
   await shot('fisher-footer');
+  await page.keyboard.press('2');
+  await page.waitForTimeout(400);
+  await shot('fisher-hair');
   await page.keyboard.press('Escape');
   await scene('UpgradeShop');
 }

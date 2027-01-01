@@ -30,4 +30,13 @@ describe('high-res sprites', () => {
     expect([f.cutWidth, f.cutHeight]).toEqual([32, 16]);
     expect([f.u0, f.v0, f.u1, f.v1]).toEqual([0, 0, 1, 1]);
   });
+
+  it.each([['WebGL', Phaser.WEBGL], ['Canvas', Phaser.CANVAS]])('can be cropped in world units on %s', (_, renderer) => {
+    const f = register(renderer), why = 'ROOT CAUSE: Phaser takes the crop for source pixels, so a cropped sprite shows its top left quarter. FIX: cropFrame() in src/ui/hires.ts.';
+    const crop = f.setCropUVs({}, 0, 0, 32, 8, false, false) as Record<string, number>;
+    expect([crop.width, crop.height, crop.u0, crop.v0, crop.u1, crop.v1], why).toEqual([32, 8, 0, 0, 1, 0.5]);
+    expect([crop.cw, crop.ch], why).toEqual([64, 16]);
+    const flipped = f.setCropUVs({}, 0, 0, 8, 16, true, false) as Record<string, number>;
+    expect([flipped.u0, flipped.u1], why).toEqual([0.75, 1]);
+  });
 });

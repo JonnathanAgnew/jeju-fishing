@@ -2,6 +2,7 @@
 import { LETTER_LINES, MARKET } from '../../config/storyData';
 import { listingPrice } from '../../systems/Cutscene';
 import { clamp01, type Ctx, hash } from '../paint/pixels';
+import { paintLetterHands, paintThumb } from './hands';
 import { truckCanvas } from '../truck/truckPicture';
 
 /** Canvas pixels per stage unit. */
@@ -33,13 +34,7 @@ export function paintPage(ctx: Ctx): void {
   ctx.strokeStyle = '#3a2348'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x + 190, y + h - 44);
   for (let i = 0; i < 40; i++) ctx.lineTo(x + 190 + i * 4.4, y + h - 46 + Math.sin(i * 0.9) * (18 - i * 0.35) * (i % 7 ? 1 : 0.2));
   ctx.stroke();
-  // Two thumbs and the cuffs behind them.
-  for (const s of [-1, 1]) {
-    ctx.save(); ctx.translate(W / 2, H); ctx.scale(s, 1);
-    ctx.fillStyle = '#2a2746'; round(ctx, 150, -44, 110, 70, 14); ctx.fill(); ctx.fillStyle = '#c0a0aa'; ctx.fillRect(152, -52, 90, 14);
-    ctx.fillStyle = '#4a2c42'; round(ctx, 160, -104, 74, 70, 26); ctx.fill(); ctx.translate(176, -84); ctx.rotate(-0.35); round(ctx, -18, -50, 40, 84, 20); ctx.fill();
-    ctx.fillStyle = '#7a4a58'; round(ctx, -9, -42, 22, 26, 10); ctx.fill(); ctx.restore();
-  }
+  paintLetterHands(ctx, W, H);
 }
 
 // ---------- the phone ----------
@@ -70,7 +65,7 @@ function photo(ctx: Ctx, i: number, x: number, y: number, w: number, h: number):
 }
 
 /** `frame`: how far it has scrolled in posts, what the thumb is doing, and "open" or how far the stamp has landed. */
-export function paintPhone(ctx: Ctx, frame: string): void {
+export function paintPhone(ctx: Ctx, frame: string, skin: number): void {
   const [scroll, thumb, state] = frame.split(' '), W = 96 * Q /* the phone; the canvas runs on for the hand */, ox = (W - SW) / 2 - 14, oy = 20;
   ctx.fillStyle = '#1c1626'; round(ctx, ox - 14, oy - 16, SW + 28, SH + 60, 40); ctx.fill();
   ctx.fillStyle = '#4a3f58'; round(ctx, ox - 14, oy - 16, 5, SH + 60, 3); ctx.fill();
@@ -107,7 +102,5 @@ export function paintPhone(ctx: Ctx, frame: string): void {
   ctx.restore();
   // The thumb: resting off the glass, swiping up it, or reaching for the button.
   const at = { rest: [W - 34, oy + SH - 60, -0.5], flick: [W - 110, oy + SH - 190, -0.75], buy: [W - 88, oy + SH - 18, -0.95], tap: [W - 98, oy + SH - 28, -0.95] }[thumb] ?? [W - 34, oy + SH - 60, -0.5];
-  ctx.save(); ctx.translate(at[0], at[1]); ctx.rotate(at[2]);
-  ctx.fillStyle = '#5a3440'; round(ctx, -27, -6, 60, 380, 28); ctx.fill(); ctx.fillStyle = '#c98a68'; round(ctx, -24, -4, 52, 380, 26); ctx.fill(); ctx.fillStyle = '#f0c0a0'; round(ctx, -15, 6, 32, 34, 14); ctx.fill();
-  ctx.restore();
+  paintThumb(ctx, at[0], at[1], at[2], skin);
 }

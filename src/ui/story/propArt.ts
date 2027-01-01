@@ -3,11 +3,12 @@
 // each prop stands on the middle of its canvas's bottom row, and frames are the words systems/Cutscene.ts uses.
 import type { CatCosmetics } from '../../config/catCosmeticsData';
 import type { CutsceneId } from '../../config/storyData';
+import { SKIN_TONES } from '../../config/avatarData';
 import { TRUCK_PIC } from '../../config/truckStudioData';
 import type { PropId } from '../../systems/Cutscene';
 import type { AvatarSettings } from '../../state/GameState';
 import type { TruckLook } from '../../systems/TruckLook';
-import { FH, FW, type FramePose, renderFrame } from '../avatar/render';
+import { avatarId } from '../avatarArt';
 import { paintStick } from '../boatArt';
 import { clamp01, type Ctx, dither, hash, mixRgb, perPixel, rgb, stroke } from '../paint/pixels';
 import { CAMPING_GRILL_PX, paintCampingGrill } from '../truck/campingGrill';
@@ -15,6 +16,10 @@ import { truckCanvas } from '../truck/truckPicture';
 import type { TruckDress } from '../truck/truckPixels';
 import { OLD_BOX_PX, paintOldBox } from '../shop/oldBoxArt';
 import { CAT_DENSITY, CAT_H, CAT_W, playerCat } from '../cat/catCanvas';
+import { CHEFS } from '../people/cast';
+import { personOf, type Pose, STAND } from '../people/person';
+import { personCanvas, rasterCanvas } from '../people/sprites';
+import { paintSuit, SUIT_FRAME } from './suitArt';
 import { paintHouse } from './houseArt';
 import { paintPage, paintPhone } from './paperArt';
 
@@ -94,55 +99,19 @@ const gull = art(12, 8, 2, (px, _ctx, frame) => {
   else rows(px, 2, 0, ['.w..............w.', '.ww............ww.', '..sww........wws..', '...sww......wws...', '....swwwwwwwws....', '.......wwwwo......', '........ss........'], { w, s, o: '#f0a040' });
 });
 
-/** Someone in a suit, with the sunset behind them. No face and no hair color: the player hasn't chosen theirs yet. */
-const JACKET = '#322f52', FOLD = '#433f68', TROUSER = '#282546', SHOE = '#16142a', SKIN = '#4a2e42', HAIR = '#1d1629', SHIRT = '#b89aa4';
-const suit = art(48, 40, 2, (px, ctx, frame) => {
-  const f = frame.split(' '), pose = f[0], has = (w: string) => f.includes(w), step = Number(pose.at(-1)) || 0, foot = 79;
-  const limb = (pts: [number, number][], a: number, b: number, c: string) => stroke(ctx, pts, a, b, c);
-  const head = (x: number, y: number, back = false) => {
-    for (let j = -8; j <= 7; j++) { const half = Math.round(Math.sqrt(Math.max(0, 1 - (j / 8) ** 2)) * 7); px(back || j < -1 ? HAIR : SKIN, x - half, y + j, half * 2); if (!back && j >= -1) px(HAIR, x - half, y + j, Math.max(2, half)); }
-    if (!back) px(SKIN, x + 6, y + 1, 2, 2);
-  };
-  const legs = (x: number, hip: number, stride: number, lift: number) => {
-    limb([[x, hip], [x - stride * 0.4, (hip + foot) / 2], [x - stride, foot - 3 - lift]], 8, 6, '#1f1c38'); px(SHOE, x - stride - 3, foot - 3 - lift, 9, 3);
-    limb([[x, hip], [x + stride * 0.6, (hip + foot) / 2], [x + stride, foot - 3]], 8, 6, TROUSER); px(SHOE, x + stride - 2, foot - 2, 10, 3);
-  };
-  const paper = (x: number, y: number) => { px('#fff2dc', x, y, 9, 11); px('#d8b8b0', x + 1, y + 3, 6, 1); px('#d8b8b0', x + 1, y + 6, 5, 1); };
-  const bag = (x: number, y: number) => { px('#241827', x - 1, y - 1, 24, 17); px('#6a3f34', x, y, 22, 15); px('#8a5844', x, y, 22, 3); px('#241827', x + 7, y - 4, 8, 2); px('#e0b060', x + 5, y + 4, 2, 3); px('#e0b060', x + 15, y + 4, 2, 3); };
+/** People are painted once per frame and kept, because they step and breathe several times a second. */
+const PEOPLE_DENSITY = 4, kept = new Map<string, HTMLCanvasElement>();
+const keep = (key: string, paint: () => HTMLCanvasElement): HTMLCanvasElement => { let c = kept.get(key); if (!c) { if (kept.size > 60) kept.clear(); kept.set(key, c = paint()); } return c; };
 
-  if (pose.startsWith('away')) {
-    // From behind, walking off: one shoe leaves the sand at a time, and the coat tails swing.
-    const x = 48, up = step === 0 ? [4, 0] : step === 2 ? [0, 4] : [1, 1], sway = step === 0 ? 1 : step === 2 ? -1 : 0;
-    for (const s of [0, 1]) { px(s ? TROUSER : '#221f3c', x - 9 + s * 10, 48, 8, 29 - up[s]); px(SHOE, x - 10 + s * 10, 76 - up[s], 9, 3); }
-    limb([[x - 11, 27], [x - 15, 38], [x - 13 + sway * 2, 49]], 6, 5, JACKET); px(SKIN, x - 16 + sway * 2, 49, 4, 4);
-    for (let j = 0; j < 30; j++) { const half = j < 4 ? 8 + j : j < 20 ? 12 - Math.floor((j - 4) / 7) : 11 + Math.floor((j - 20) / 5); px(JACKET, x - half, 24 + j, half * 2); }
-    px(FOLD, x, 30, 1, 22); px('#26233f', x - 1, 44, 2, 10); px(SHIRT, x - 4, 22, 8, 2);
-    limb([[x + 11, 27], [x + 16, 34], [x + 13, 42]], 6, 5, FOLD);
-    head(x, 14, true);
-    if (has('stick')) { ctx.save(); ctx.scale(2, 2); paintStick(penFor(ctx), { x: 29, y: 23 }, { x: 46, y: 2 }); ctx.restore(); }
-    px(SKIN, x + 11, 41, 5, 4);
-  } else if (pose === 'stoop') {
-    limb([[40, 52], [46, 60], [40, 76]], 8, 6, '#1f1c38'); px(SHOE, 36, 76, 9, 3); limb([[38, 52], [36, 64], [28, 76]], 8, 6, TROUSER); px(SHOE, 25, 76, 9, 3);
-    limb([[38, 50], [46, 40], [57, 40]], 20, 19, JACKET); limb([[36, 46], [44, 36], [56, 34]], 4, 3, FOLD);
-    head(69, 42);
-    const hand: [number, number] = has('stick') ? [66, 66] : [64, 65];
-    limb([[58, 44], [62, 54], hand], 7, 5, FOLD); px(SKIN, hand[0] - 2, hand[1], 5, 4);
-    if (has('case')) bag(53, 64);
-    if (has('stick')) { ctx.save(); ctx.scale(2, 2); paintStick(penFor(ctx), { x: 29, y: 36 }, { x: 47, y: 28 }); ctx.restore(); }
-  } else {
-    const walking = pose.startsWith('walk'), x = 46, bob = walking && step % 2 === 0 ? 1 : 0;
-    legs(x, 50 + bob, walking ? [11, 4, 9, 3][step] : 4, walking ? [2, 0, 3, 1][step] : 0);
-    const y = 24 + bob;
-    if (has('case')) { limb([[x - 3, y + 4], [x - 10, y + 16], [x - 9, y + 27]], 7, 5, '#26233f'); bag(x - 20, y + 32); }
-    else limb([[x - 2, y + 4], [x - (walking ? 8 : 5), y + 15], [x - (walking ? 6 : 6), y + 27]], 7, 5, '#26233f');
-    for (let j = 0; j < 30; j++) { const half = j < 3 ? 6 + j : j < 20 ? 9 - Math.floor((j - 3) / 9) : 8 + Math.floor((j - 20) / 5); px(JACKET, x - half, y + j, half * 2 - 1); }
-    px(FOLD, x + 5, y + 6, 2, 22); px(SHIRT, x + 2, y, 5, 3); px('#8a3c50', x + 6, y + 3, 2, 8);
-    head(x + 1, y - 10);
-    if (pose === 'reach') { limb([[x + 1, y + 5], [x + 14, y + 3], [x + 28, y - 3]], 7, 5, FOLD); px(SKIN, x + 28, y - 7, 5, 5); px(SKIN, x + 32, y - 9, 2, 3); if (has('paper')) paper(x + 31, y - 14); }
-    else if (has('paper')) { limb([[x + 1, y + 5], [x + 6, y + 15], [x + 14, y + 13]], 7, 5, FOLD); px(SKIN, x + 14, y + 11, 4, 4); paper(x + 16, y + 4); }
-    else limb([[x + 1, y + 5], [x + 6, y + 16], [x + (walking ? [12, 7, 9, 6][step] : 5), y + 26]], 7, 5, FOLD);
-  }
-  backlight(ctx, 96, 80, '#ffb070', 0.75);
+const suit = art(SUIT_FRAME.w / 2, SUIT_FRAME.h / 2, PEOPLE_DENSITY, (_px, ctx, frame) => {
+  ctx.drawImage(keep(`suit ${frame}`, () => {
+    const D = PEOPLE_DENSITY, p = paintSuit(frame, D / 2), c = rasterCanvas(p.under), on = c.getContext('2d')!;
+    on.imageSmoothingEnabled = false;
+    if (p.grip && p.tip) { on.save(); on.scale(D, D); paintStick(penFor(on), { x: p.grip[0], y: p.grip[1] }, { x: p.tip[0], y: p.tip[1] }); on.restore(); }
+    if (p.over) on.drawImage(rasterCanvas(p.over), 0, 0);
+    backlight(on, c.width, c.height, '#ffb070', 0.7);
+    return c;
+  }), 0, 0);
 });
 /** The rod painter speaks Phaser's Graphics; this is the little of it that it uses. */
 function penFor(ctx: Ctx): Parameters<typeof paintStick>[0] {
@@ -188,15 +157,14 @@ const steps = art(110, 40, 2, (px) => {
 
 // ---------- the player and the cat ----------
 
-const POSES: Record<string, Partial<FramePose>> = {
-  idle0: {}, idle1: { bob: 1 }, cheer: { bob: 0, swing: 0 }, sit0: { legs: 'sit' }, sit1: { legs: 'sit', bob: 1 }, 'sit-cheer': { legs: 'sit' },
+const UP: Partial<Pose> = { mood: 'cheer', left: [[4, 11], [3, 4]], right: [[20, 11], [21, 4]] };
+const POSES: Record<string, Partial<Pose>> = {
+  idle0: {}, idle1: { bob: 1 }, cheer: UP, sit0: { legs: 'sit' }, sit1: { legs: 'sit', bob: 1 }, 'sit-cheer': { ...UP, legs: 'sit' },
   walk0: { legs: 'stepL', bob: 1, look: 1, swing: 1 }, walk1: { look: 1 }, walk2: { legs: 'stepR', bob: 1, look: 1, swing: -1 }, walk3: { look: 1 },
 };
-const me = art(FW, FH + 4, 1, (px, ctx, frame, skin) => {
-  const img = ctx.createImageData(FW, FH);
-  img.data.set(renderFrame(skin.avatar, { legs: 'stand', bob: 0, blink: false, look: 0, swing: 0, ...POSES[frame] }).subarray(0, img.data.length));
-  ctx.putImageData(img, 0, 4);
-  if (frame.endsWith('cheer')) for (const x of [1, 21]) { px('#ffe48a', x, 1, 2, 2); px('#fff8d8', x, 1); }
+const ROOM = { x: 0, y: -4, w: 24, h: 36 };
+const me = art(ROOM.w, ROOM.h, PEOPLE_DENSITY, (_px, ctx, frame, skin) => {
+  ctx.drawImage(keep(`me ${avatarId(skin.avatar)} ${frame}`, () => personCanvas(personOf(skin.avatar), { ...STAND, ...POSES[frame] }, PEOPLE_DENSITY, ROOM)), 0, 0);
 });
 const CAT_STATES = { nap: { pose: 'nap' }, perk: { happy: true }, sit: {}, trot0: { pose: 'walk' }, trot1: { pose: 'walk', step: true } } as const;
 const pal = art(CAT_W, CAT_H, CAT_DENSITY, (_px, ctx, frame, skin) => { ctx.drawImage(playerCat(skin.cat, CAT_STATES[frame as keyof typeof CAT_STATES] ?? {}), 0, 0); });
@@ -222,28 +190,9 @@ const flake = art(6, 4, 2, (px, _ctx, frame) => { const [a, b] = [['#3fc6c0', '#
 
 // ---------- opening day ----------
 
-/** Four cooks, four kitchens: a raw-fish hut, a sunrise grill, a diver's kitchen and a peanut shack. The second forgot to take the apron off. */
-const CHEFS = [
-  { coat: '#e8ecf4', fold: '#aab4cc', hat: 'band', trim: '#2f5a9a', skin: '#e0a880', hair: '#2a2030', apron: '' },
-  { coat: '#c8483c', fold: '#8c2c34', hat: 'toque', trim: '#f4ecd8', skin: '#c98c64', hair: '#4a2c24', apron: '#f4e4c0' },
-  { coat: '#3c4c5c', fold: '#28343f', hat: 'scarf', trim: '#e87a90', skin: '#e8b48c', hair: '#b8b4bc', apron: '' },
-  { coat: '#e0b45a', fold: '#a87a34', hat: 'cap', trim: '#6a4226', skin: '#d89c70', hair: '#2a2030', apron: '' },
-];
-const chef = art(20, 34, 2, (px, ctx, frame) => {
-  const c = CHEFS[Number(frame[0])], clap = frame.endsWith('clap'), y = 14, ink = '#2a2036';
-  for (const x of [13, 21]) { px(ink, x - 1, y + 38, 8, 16); px('#3a3450', x, y + 38, 6, 13); px(ink, x - 1, y + 50, 8, 4); }
-  px(ink, 9, y + 16, 22, 25); px(c.coat, 10, y + 17, 20, 23); px(c.fold, 10, y + 36, 20, 4); px(c.fold, 25, y + 17, 5, 23);
-  if (c.apron) { px(c.apron, 13, y + 21, 14, 21); px('#c8b080', 13, y + 32, 14, 2); px('#b85a4c', 16, y + 35, 4, 3); } else for (const k of [21, 26, 31]) px(c.trim, 19, y + k, 2, 2);
-  // Head, then the hat that says which kitchen.
-  px(ink, 11, y, 18, 17); px(c.skin, 12, y + 1, 16, 15); px(c.hair, 12, y + 1, 16, 5); px(c.hair, 12, y + 1, 2, 10); px(c.hair, 26, y + 1, 2, 10);
-  px(ink, 16, y + 8, 2, 3); px(ink, 23, y + 8, 2, 3); px('#e88a78', 14, y + 11, 2, 1); px('#e88a78', 25, y + 11, 2, 1); px(clap ? ink : '#8a4a3c', 18, y + 12, 5, clap ? 2 : 1);
-  if (c.hat === 'toque') { px(ink, 11, y - 13, 18, 15); px('#fffaf0', 12, y - 12, 16, 9); px('#fffaf0', 14, y - 4, 12, 5); px('#d8ccc8', 14, y - 1, 12, 2); px('#d8ccc8', 18, y - 11, 1, 7); px('#d8ccc8', 23, y - 11, 1, 7); }
-  else if (c.hat === 'scarf') { px(ink, 10, y - 2, 20, 8); px(c.trim, 11, y - 1, 18, 6); px('#fff0f0', 14, y + 1, 2, 1); px('#fff0f0', 20, y, 2, 1); px('#fff0f0', 25, y + 2, 2, 1); px(c.trim, 7, y + 3, 4, 6); }
-  else if (c.hat === 'cap') { px(ink, 11, y - 4, 18, 8); px(c.trim, 12, y - 3, 16, 6); px(ink, 25, y + 2, 9, 3); px('#e0b45a', 18, y - 1, 4, 3); }
-  else { px(ink, 11, y - 1, 18, 6); px('#f4f4fa', 12, y, 16, 4); px('#e05a4a', 19, y + 1, 3, 2); }
-  const hand = (x: number, h: number) => { px(ink, x - 1, h - 1, 6, 6); px(c.skin, x, h, 4, 4); };
-  if (clap) { stroke(ctx, [[11, y + 20], [10, y + 27], [17, y + 24]], 5, 4, c.fold); stroke(ctx, [[29, y + 20], [30, y + 27], [23, y + 24]], 5, 4, c.coat); hand(17, y + 20); hand(20, y + 20); px('#fff0b0', 14, y + 16, 2, 2); px('#fff0b0', 26, y + 16, 2, 2); }
-  else { stroke(ctx, [[10, y + 19], [8, y + 27], [10, y + 34]], 5, 4, c.fold); stroke(ctx, [[30, y + 19], [32, y + 27], [30, y + 34]], 5, 4, c.fold); hand(8, y + 34); hand(28, y + 34); }
+const CHEF_ROOM = { x: -2, y: -4, w: 28, h: 36 };
+const chef = art(CHEF_ROOM.w, CHEF_ROOM.h, PEOPLE_DENSITY, (_px, ctx, frame) => {
+  ctx.drawImage(keep(`chef ${frame}`, () => personCanvas(CHEFS[Number(frame[0])], { ...STAND, ...(frame.endsWith('clap') ? { mood: 'cheer', left: [[5.4, 19.4], [10.9, 18]], right: [[18.6, 19.4], [13.1, 18]] } : {}) }, PEOPLE_DENSITY, CHEF_ROOM)), 0, 0);
 });
 /** As long as an arm. */
 const scissors = art(28, 24, 2, (px, ctx, frame) => {
@@ -279,7 +228,7 @@ const grill = art(CAMPING_GRILL_PX.w / 2, CAMPING_GRILL_PX.h / 2, 2, (_px, ctx) 
 export const PROP_ART: Record<PropId, PropArt> = {
   palm, tower, jetty, gull, suit, case: briefcase, sheet, stick, prop7, shell, weed, steps, me, pal, crate, lantern, truck, puff, flake, chef, scissors, ribbon, grill,
   page: { w: 124, h: 118, density: 4, draw: (ctx) => paintPage(ctx) },
-  phone: { w: 152, h: 132, density: 4, draw: (ctx, frame) => paintPhone(ctx, frame) },
+  phone: { w: 152, h: 132, density: 4, draw: (ctx, frame, skin) => paintPhone(ctx, frame, (SKIN_TONES[skin.avatar.skin] ?? SKIN_TONES[3]).color) },
   house: { w: 128, h: 80, density: 2, draw: (ctx, frame) => paintHouse(ctx, Number(frame) || 0) },
 };
 /** Paint a prop's frame onto a canvas of its own size. */

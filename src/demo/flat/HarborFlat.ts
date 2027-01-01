@@ -5,6 +5,7 @@ import { boat, cat, type CatFrame, citrusTree, heart, lantern, person, pineTree,
 import type { DemoEvent } from '../shared/stage';
 import { FlatScene, type Img } from './base';
 import { look, water } from './pipelines';
+import { SPRITE_DENSITY } from '../../ui/hires';
 
 const WATER = 208;
 const DECK = 179;
@@ -53,7 +54,7 @@ export class HarborFlat extends FlatScene {
 
     // The player's boat, player and cats
     this.boatImg = this.reflect(this.pic('px', 284, WATER, 7, 0.5, 1));
-    this.rider = this.reflect(this.pic(this.tex('p-idle0', () => person(PLAYER, 'idle0')), 384, DECK + 2, 7, 0.5, 1));
+    this.rider = this.reflect(this.pic(this.tex('p-idle0', () => person(PLAYER, 'idle0')), 384, DECK + 2, 7, 0.5, 1).setScale(1 / SPRITE_DENSITY));
     for (const [k, i] of [['idle1', 1], ['blink', 2]] as const) this.tex(`p-${k}`, () => person(PLAYER, k)), void i;
     this.tex('heart', heart);
     for (const kind of ['tom', 'queen'] as const) {
