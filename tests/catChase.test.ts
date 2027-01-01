@@ -1,7 +1,7 @@
 // Playing with the dock cat (docs/specs/09c-interactive-cat-companion.md): the laser dot, the chase, the pounce and the belly rub.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CHASE, CUDDLE, HARBOR_HOMES, HARBOR_STRIP, NIGHT_STRIP } from '../src/config/catCareData';
+import { CHASE, CUDDLE, HARBOR_HOMES, HARBOR_STRIP, HARBOR_STRIP_3D, NIGHT_STRIP } from '../src/config/catCareData';
 import { aimDot, CatChase, touchKind, type CatHooks } from '../src/systems/CatChase';
 import { GrillMinigame } from '../src/systems/GrillMinigame';
 import { seeded } from '../src/systems/Weather';
@@ -29,7 +29,7 @@ describe('the chase', () => {
   });
 
   it('pounces within 3 seconds on a dot that stops, from anywhere to anywhere', () => {
-    for (const strip of [STRIP, HARBOR_STRIP, NIGHT_STRIP]) for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+    for (const strip of [STRIP, HARBOR_STRIP, HARBOR_STRIP_3D.plain, HARBOR_STRIP_3D.mirrored, NIGHT_STRIP]) for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
       const at = (k: number) => strip.x0 + ((strip.x1 - strip.x0) * k) / 10, k = cat(at(i), 1, {}, strip);
       run(k, 3, () => k.setDot(at(j)));
       expect(k.pounces, `${at(i)} to ${at(j)}`).toBeGreaterThan(0);

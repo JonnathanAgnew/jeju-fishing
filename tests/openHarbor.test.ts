@@ -95,6 +95,11 @@ describe('the sheets', () => {
     expect(all('.pier-tab').map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
     expect(all('.cz-tile').length).toBeGreaterThan(3);
   });
+  it('the boat\'s card goes on to its paint', () => {
+    hb.ui.gear.open('upgrades', 'boat');
+    (document.querySelector('[data-part="boat"] .card__more') as HTMLButtonElement).click();
+    expect([hb.act.boatLook.mock.calls.length, hb.ui.gear.isOpen]).toEqual([1, false]);
+  });
   it('never takes money for what is out of reach', () => {
     Object.assign(state, { money: 50, truckOwned: false });
     hb.ui.gear.open();

@@ -41,6 +41,26 @@ function openShare() {
   return open / seen;
 }
 
+/** A new game's gear, two halfway ones and the last: each has its longest words and its tallest card somewhere else. */
+const SHOPS = [
+  { money: 60, boatLevel: 1, rodLevel: 1, grillLevel: 1, hasJuicer: false, truckOwned: false, hasSmoothieStation: false, sushiOwned: false, hasFullBar: false },
+  { money: 664, boatLevel: 4, rodLevel: 3, grillLevel: 1, hasJuicer: false, truckOwned: false, hasSmoothieStation: false, sushiOwned: false, hasFullBar: false },
+  { money: 9000, boatLevel: 5, rodLevel: 5, grillLevel: 2, hasJuicer: true, truckOwned: true, hasSmoothieStation: false, sushiOwned: false, hasFullBar: false },
+  { money: 300, boatLevel: 5, rodLevel: 4, grillLevel: 2, hasJuicer: true, truckOwned: true, hasSmoothieStation: true, sushiOwned: true, hasFullBar: false },
+];
+/** What doesn't fit in the open sheet. Runs in the page. */
+function misfits({ q, tap }) {
+  const list = document.querySelector(`${q} .pier-list`), out = [];
+  if (list.scrollHeight > list.clientHeight + 1) out.push(`its list is ${list.scrollHeight - list.clientHeight}px taller than its room`);
+  for (const el of document.querySelectorAll(`${q} .pier-sheet *`)) {
+    const s = getComputedStyle(el), words = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+    if (words && !el.querySelector('.pad-badge') && s.display !== 'inline' && el.scrollWidth > el.clientWidth + 1) out.push(`"${el.textContent}" is cut short`);
+    const b = el.getBoundingClientRect();
+    if (el.matches('button:not(:disabled)') && Math.min(b.width, b.height) < tap - 0.5) out.push(`"${el.textContent}" is ${Math.round(b.width)}x${Math.round(b.height)}`);
+  }
+  return out;
+}
+
 /** On an open Harbor with nothing on top of it. Leaves the UI Scale and the sheets as they were. */
 export async function harborChecks({ page, shot }) {
   const was = await page.evaluate(() => getComputedStyle(document.getElementById('ui-root')).getPropertyValue('--ui-scale'));
@@ -79,15 +99,20 @@ export async function harborChecks({ page, shot }) {
     await page.evaluate((s) => globalThis.__ui.setScale(s), i);
     for (const [picture, name, tab] of [['harbor-upgrades', 'Upgrades'], ['harbor-customize', 'Upgrades', 'Customize'], ['harbor-locations', 'Locations'], ['harbor-mini-games', 'Mini-Games']]) {
       await openSheet(page, name, tab);
-      const bad = await page.evaluate((q) => {
-        const list = document.querySelector(`${q} .pier-list`), out = [];
-        if (list.scrollHeight > list.clientHeight + 1) out.push(`its list is ${list.scrollHeight - list.clientHeight}px taller than its room`);
-        for (const b of document.querySelectorAll(`${q} button`)) if (!b.querySelector('.pad-badge') && b.scrollWidth > b.clientWidth + 1) out.push(`"${b.textContent}" is wider than its button`);
-        return out;
-      }, OPEN);
-      check(!bad.length, `The ${tab ?? name} sheet doesn't fit at UI Scale step ${i}: ${bad.join(', ')}. ROOT CAUSE: it holds more than its type size leaves room for. FIX: lower the cap on that sheet's font-size in its own css.`);
+      const bad = await page.evaluate(misfits, { q: OPEN, tap: TAP });
+      check(!bad.length, `The ${tab ?? name} sheet doesn't fit at UI Scale step ${i}: ${bad.join(', ')}. ROOT CAUSE: it holds more than its type size leaves room for, or a button follows its text. FIX: lower the cap on that sheet's font-size in its own css, let the words wrap, or give the button min-height var(--tap).`);
       if (i === back) await shot(picture);
       await closeSheet(page);
+    }
+    for (const [n, gear] of SHOPS.entries()) {
+      const had = await page.evaluate((g) => { const s = globalThis.__state, old = Object.fromEntries(Object.keys(g).map((k) => [k, s[k]])); Object.assign(s, g); return old; }, gear);
+      for (const name of ['Upgrades', 'Locations']) {
+        await openSheet(page, name);
+        const bad = await page.evaluate(misfits, { q: OPEN, tap: TAP });
+        check(!bad.length, `The ${name} sheet doesn't fit at UI Scale step ${i} with the gear of SHOPS[${n}]: ${bad.join(', ')}. ROOT CAUSE: it is taller or wordier before everything is bought. FIX: lower the cap on its font-size, or let the words wrap.`);
+        await closeSheet(page);
+      }
+      await page.evaluate((old) => Object.assign(globalThis.__state, old), had);
     }
   }
   await page.evaluate((s) => { globalThis.__ui.setScale(s); globalThis.__game.scene.getScene('UpgradeShop').ui.refreshCat(); }, back);
