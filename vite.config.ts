@@ -5,8 +5,8 @@ export default defineConfig({
   server: { host: true, port: 5173 },
   build: {
     chunkSizeWarningLimit: 1250, // kB, just above Phaser, the largest chunk
-    // Scenes fetch their script by import() alone. A browser can remember that a preload failed and refuse the import without asking the
-    // server again, and then "Try again" (src/ui/dom/sceneWait.ts) never works.
+    // Scenes fetch their script by import() alone, after their stylesheet. A browser can remember that a script failed, a preload too, and
+    // refuse it until the page reloads (LostScript in src/scenes/sceneLoader.ts). This way a lost stylesheet doesn't cost the script as well.
     modulePreload: { resolveDependencies: (file, deps) => (/\/(first|rest)-/.test(file) ? deps.filter((d) => d.endsWith('.css')) : deps) },
     // demo.html is the HD-2D style showcase (src/demo/). It shares src/render3d with the game but not its startup.
     rollupOptions: {

@@ -77,6 +77,26 @@ describe('fetching them', () => {
     await fetchAllScenes(game); await allScenes;
     expect(order.length).toBe(FIRST.length + REST.length);
   });
+  it.each([['answers', true, 1], ['is out of reach', false, 0]])('a script lost again after "Try again" reloads the page only when the site %s', async (_, ok, reloads) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const reload = vi.spyOn(location, 'reload').mockImplementation(() => undefined), site = vi.fn(async () => ({ ok }));
+    vi.stubGlobal('fetch', site);
+    first.mockImplementation(() => { throw new Error('refused'); });
+    const { waitForScene } = await import('../src/ui/dom/sceneWait'), { game } = fakeGame();
+    const again = async () => { await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeTruthy()); [...document.querySelectorAll('button')].find((b) => b.textContent === 'Try again')!.click(); };
+    let over = false;
+    const waiting = waitForScene(game, 'UpgradeShop', () => over);
+    await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeTruthy());
+    expect([site, reload].map((f) => f.mock.calls.length)).toEqual([0, 0]);
+    await again();
+    await vi.waitFor(() => expect(site).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(document.querySelector('[role="alertdialog"]')).toBeTruthy());
+    expect(reload).toHaveBeenCalledTimes(reloads);
+    over = true;
+    await again();
+    expect(await waiting).toBe(false);
+    vi.unstubAllGlobals(); vi.restoreAllMocks();
+  });
   it('asks again after a failure, for the stylesheet too', async () => {
     const { settings } = (window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }).happyDOM;
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

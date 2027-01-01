@@ -30,6 +30,10 @@ const again = (old: HTMLLinkElement) => new Promise<void>((ok, fail) => {
 let mending: Promise<unknown> | null = null;
 const mendStyles = (): Promise<unknown> => mending ??= Promise.all([...deadStyles].map(again)).finally(() => { mending = null; });
 
+/** A script didn't arrive. Some browsers then refuse it for as long as the page is open, without asking the server again. */
+export class LostScript extends Error {}
+const load = (p: Part) => p.load().catch((err: unknown) => { throw deadStyles.size ? err : new LostScript(String(err)); });
+
 let everyone!: () => void;
 /** Resolves once every scene has been added to the game. */
 export const allScenes = new Promise<void>((ok) => { everyone = ok; });
@@ -38,7 +42,7 @@ function fetchPart(game: Phaser.Game, p: Part): Promise<void> {
   return p.coming ??= (async () => {
     try {
       await mendStyles();
-      const { scenes } = await p.load(), manager = game.scene;
+      const { scenes } = await load(p), manager = game.scene;
       // Without a key, Phaser uses the one the class gives itself.
       for (const s of scenes) manager.add('', s, false);
       for (const key of ON_TOP) manager.bringToTop(key);

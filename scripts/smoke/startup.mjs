@@ -68,24 +68,38 @@ export async function lateScenes(t) {
     await page.evaluate(() => globalThis.__ready);
   });
 
-  // Everything is lost at first, then the stylesheet again, then the script, and at the last try nothing.
+  // Everything is lost at first, then the stylesheet again, then the script. Some browsers refuse a script they lost until the page reloads.
   let lose = /\/first-/;
   await visit(t, (r) => (lose?.test(r.request().url()) ? r.abort() : r.continue()), async (page, harbor) => {
     const preloads = await page.locator('link[rel="modulepreload"]').evaluateAll((l) => l.map((el) => el.href).filter((href) => /\/(first|rest)-/.test(href)));
-    check(!preloads.length, `A scene's script is preloaded: ${preloads}. ROOT CAUSE: a browser can remember a failed preload and refuse the import after it, so "Try again" never works. FIX: modulePreload in vite.config.ts.`);
+    check(!preloads.length, `A scene's script is preloaded: ${preloads}. ROOT CAUSE: a browser can remember a failed preload and refuse the import after it. FIX: modulePreload in vite.config.ts.`);
     const card = page.getByRole('alertdialog');
     await card.waitFor();
     await page.keyboard.press('Escape');
-    for (const next of [/\/first-.*\.css/, /\/first-.*\.js/]) {
-      lose = next;
-      // The next card can be there within a frame, so tell them apart by a mark.
-      await card.evaluate((el) => { el.dataset.old = ''; });
-      await card.getByRole('button', { name: 'Try again' }).click();
-      await page.locator('[role="alertdialog"]:not([data-old])').waitFor();
-    }
+    lose = /\/first-.*\.css/;
+    // The next card can be there within a frame, so tell them apart by a mark.
+    await card.evaluate((el) => { el.dataset.old = ''; });
+    await card.getByRole('button', { name: 'Try again' }).click();
+    await page.locator('[role="alertdialog"]:not([data-old])').waitFor();
+    lose = /\/first-.*\.js/;
+    page.once('framenavigated', () => { lose = null; });
+    await page.evaluate(() => { globalThis.__samePage = true; });
+    await card.getByRole('button', { name: 'Try again' }).click();
+    await page.waitForFunction(() => !globalThis.__samePage).catch(() => check(false, 'The page did not reload after losing a script. ROOT CAUSE: some browsers never ask for a lost script again. FIX: LostScript in src/ui/dom/sceneWait.ts.'));
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await harbor();
+    check(await page.evaluate(() => [...document.styleSheets].some((s) => /first-/.test(s.href ?? ''))), 'The Harbor opened without its stylesheet.');
+  });
+
+  // Only the stylesheet is lost, once: the next try mends it on the same page.
+  lose = /\/first-.*\.css/;
+  await visit(t, (r) => (lose?.test(r.request().url()) ? r.abort() : r.continue()), async (page, harbor) => {
+    const card = page.getByRole('alertdialog');
+    await card.waitFor();
     lose = null;
+    await page.evaluate(() => { globalThis.__samePage = true; });
     await card.getByRole('button', { name: 'Try again' }).click();
     await harbor();
-    check(await page.evaluate(() => [...document.styleSheets].some((s) => /first-/.test(s.href ?? ''))), 'The Harbor opened without its stylesheet. ROOT CAUSE: Vite asks for a lost stylesheet only once. FIX: mendStyles() in src/scenes/sceneLoader.ts.');
+    check(await page.evaluate(() => globalThis.__samePage && [...document.styleSheets].some((s) => /first-/.test(s.href ?? ''))), 'The Harbor opened without its stylesheet, or only after a reload. ROOT CAUSE: Vite asks for a lost stylesheet only once. FIX: mendStyles() in src/scenes/sceneLoader.ts.');
   });
 }
