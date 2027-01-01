@@ -6,12 +6,13 @@ import { getGraphicsMode } from '../render3d/graphicsMode';
 import { ALL_FISH, CLASSIC_SPECIES, FISH_TIERS, OCEAN, fishTexture, speciesById } from '../config/fishData';
 import { GAME_HEIGHT, GAME_WIDTH, PALETTE } from '../config/gameConfig';
 import { fetchAllScenes } from './sceneLoader';
+import { loadAnglers } from '../ui/lake/lakeArt';
 import { registerPixelFont } from '../ui/pixelFont';
 import { bayer, css, ditherGradient, fromRows, makeFish, rgb, silhouette } from '../ui/art';
 
 const W = GAME_WIDTH;
 const SLICE_MS = 22; // texture work per frame, so the loading screen keeps moving
-const FONT_MS = 700, SET_MS = 1500; // the longest fonts and the 3D code may hold the title back
+const FONT_MS = 700, SET_MS = 1500; // the longest the fonts, the lake's anglers and the 3D code may hold the title back
 
 /** The loading screen drawn by index.html before the game's code arrives. */
 interface BootScreen { step(k: number): void; done(): void }
@@ -43,11 +44,12 @@ export class BootScene extends Phaser.Scene {
 
   create(): void {
     const fish = ALL_FISH.map((sp) => () => makeFish(this, fishTexture(sp.id), sp.art));
-    this.jobs = [() => registerPixelFont(this), () => this.makeBasics(), ...fish, () => this.makeTierFish(), () => this.makeCustomers(),
+    this.jobs = [() => registerPixelFont(this), () => this.makeBasics(), ...fish, () => this.makeTierFish(),
       () => this.makeOcean(), () => this.makeFarCliffs(), () => this.makeNight(), () => this.makeTitle()];
     this.total = this.jobs.length;
     // These load alongside the textures. None of them may stop the game from opening.
     this.rest = [within(FONT_MS, Promise.all(['700 16px Fredoka', '600 16px "Plus Jakarta Sans"'].map((f) => document.fonts.load(f))))];
+    this.rest.push(within(SET_MS, loadAnglers()));
     if (getGraphicsMode() === '3d') {
       preloadBackdrops();
       this.rest.push(within(SET_MS, Promise.all([import('../render3d/Stage3D'), import('../render3d/HarborBackdrop3D')])));
@@ -117,23 +119,6 @@ export class BootScene extends Phaser.Scene {
   /** One texture per species (fish-<id>) is made in create(); these are the fish-1..fish-5 tier icons. */
   private makeTierFish() {
     for (const t of FISH_TIERS) makeFish(this, `fish-${t}`, speciesById(CLASSIC_SPECIES[t]).art);
-  }
-
-  private makeCustomers() {
-    const rows = [
-      '...kkkkk...', '..kHHHHHk..', '.kHHHHHHHk.', '.kHSSSSSHk.', '.kSSeSSeSk.', '.kSSSSSSSk.',
-      '..kSSmSSk..', '...kkkkk...', '..kTTTTTk..', '.kTTTTTTTk.', 'kSkTTTTTkSk', 'kSkTTTTTkSk',
-      '.k.TTTTT.k.', '..kPPPPPk..', '..kPPkPPk..', '..kPPkPPk..', '..kkk.kkk..',
-    ];
-    const skins = [0xf0c8a0, 0xd8a878, 0xb07850, 0xe8b890, 0x8a5a3a, 0xf4d0b0];
-    const hairs = [0x2a1a14, 0x5a3a1a, 0x141018, 0xc8a050, 0x6a6a7a, 0x8a2a1a];
-    const shirts = [PALETTE.turquoise, PALETTE.tangerine, 0xe86a8a, PALETTE.canola, 0x7a6ad0, 0x5ab06a];
-    const pants = [0x2a3a5a, 0x4a4352, 0x5a4a3a, 0x2a2630, 0x3a5a6a, 0x6a5a4a];
-    for (let i = 0; i < 6; i++) {
-      fromRows(this, `cust-${i}`, rows, {
-        k: 0x141020, H: hairs[i], S: skins[(i * 2) % 6], e: 0x141020, m: 0x8a3a3a, T: shirts[i], P: pants[(i + 3) % 6],
-      });
-    }
   }
 
   private makeOcean() {

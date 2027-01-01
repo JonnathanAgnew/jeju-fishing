@@ -6,6 +6,7 @@ import { FLIP_TIME, searStep } from '../shared/sims';
 import type { DemoEvent } from '../shared/stage';
 import { FlatScene, type Img, MID } from './base';
 import { look, water } from './pipelines';
+import { SPRITE_DENSITY } from '../../ui/hires';
 
 const GRATE = 184;
 export const SLOT_X = [MID - 68, MID, MID + 68];
@@ -33,10 +34,10 @@ export class GrillFlat extends FlatScene {
     sea.add(this.add.image(0, 0, 'glow').setAlpha(0.01));
     sea.setPostPipeline('Ripple');
 
-    this.chef = this.pic(this.tex('p-idle0', () => person(PLAYER, 'idle0')), MID + 4, 167, 3, 0.5, 1);
+    this.chef = this.pic(this.tex('p-idle0', () => person(PLAYER, 'idle0')), MID + 4, 167, 3, 0.5, 1).setScale(1 / SPRITE_DENSITY);
     this.tex('p-idle1', () => person(PLAYER, 'idle1')); this.tex('p-blink', () => person(PLAYER, 'blink'));
-    this.pic(this.tex('diver', () => person(DIVER, 'idle0')), 206, 167, 3, 0.5, 1);
-    this.pic(this.tex('guest', () => person(GUEST, 'idle0')), 440, 167, 3, 0.5, 1).setFlipX(true);
+    this.pic(this.tex('diver', () => person(DIVER, 'idle0')), 206, 167, 3, 0.5, 1).setScale(1 / SPRITE_DENSITY);
+    this.pic(this.tex('guest', () => person(GUEST, 'idle0')), 440, 167, 3, 0.5, 1).setScale(1 / SPRITE_DENSITY).setFlipX(true);
     this.pic(this.tex('g-stand', grillStand), 0, 0, 4);
     this.pic(this.tex('g-sign', () => signboard("JAY'S GRILL")), MID, 24, 5, 0.5, 0);
     this.tex('heart', heart);

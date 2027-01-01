@@ -76,7 +76,7 @@ export class PierSet extends ScreenSet<PierState> {
       this.lampPost(1.35, DY, -0.85, 3.05, 7, -0.55);
       this.crate(-1.05, DY, -0.75, 0.62, 0.2); this.float(-1.02, DY + 0.53, -0.74, 0xf39a2b, 0.17); this.float(-0.7, DY, -0.4, 0xe0402a, 0.17);
       this.ropeCoil(0.98, DY, 0.15, 0.25);
-      this.me = this.fisher(s.avatar, 0, DY, 0, 1, 0.34);
+      this.me = this.fisher(s.avatar, 0, DY, 0, 1, 0.34, true);
       this.scene.add(contactShadow(1.25, 0.6, 0, DY + 0.02, 0.05, 0.6));
       this.gull(1.75, DY + 0.75, back - 0.1, 0.75);
     } else if (s.mode === 'cat') {

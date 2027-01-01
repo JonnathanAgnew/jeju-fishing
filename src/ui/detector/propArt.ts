@@ -3,8 +3,12 @@
 import type Phaser from 'phaser';
 import type { PropKind } from '../../config/detectorData';
 import { bayer } from '../art';
-import { mix, ramp } from '../avatar/color';
+import { mix } from '../avatar/color';
 import { hash, Px, texture } from '../hallabong/px';
+import { addHiResTexture, SPRITE_DENSITY } from '../hires';
+import { BEACH_PEOPLE } from '../people/cast';
+import { STAND } from '../people/person';
+import { personCanvas } from '../people/sprites';
 
 const INK = 0x1a1830;
 /** Four tones for painted things: shade leans to dusty violet, so pastels stay pastel. */
@@ -289,15 +293,26 @@ export function propArt(scene: Phaser.Scene, kind: Exclude<PropKind, 'towel'>, v
   }
 }
 
-/** A pink flamingo float with somebody asleep in it. */
+/** A pink flamingo float with somebody asleep in it, arms over the sides. */
 export function flamingo(scene: Phaser.Scene): Art {
-  return cached(scene, 'flamingo', 20, 26, () => {
-    const p = new Px(41, 32), c = soft(0xff7fa8), skin = ramp(0xb87c50);
-    p.ellipse(20, 24, 17, 6, c[1]); p.ellipse(20, 22, 17, 6, c[2]); p.ellipse(15, 20, 9, 3, c[3]); p.ellipse(21, 21, 10, 3, 0x8a3f66);
-    p.rect(14, 18, 16, 4, skin[2]); p.rect(14, 18, 16, 1, skin[3]); p.rect(20, 18, 5, 4, 0xffdf7a); p.ellipse(12, 18, 3.4, 3.4, skin[2]); p.rect(9, 14, 5, 3, 0x24202a); p.rect(13, 17, 2, 2, 0x20202c);
-    for (let i = 0; i < 16; i++) p.rect(Math.round(33 + Math.sin(i * 0.28) * 3), 20 - i, 3, 1, i % 5 ? c[2] : c[3]);
-    p.ellipse(33, 4, 3.6, 3, c[2]); p.rect(28, 4, 3, 2, 0xfff6e2); p.rect(27, 5, 2, 2, 0x20202c); p.set(33, 3, 0x20202c);
-    p.outline(INK);
-    return p;
-  });
+  const key = 'beach-flamingo', art = { key, ox: 20, oy: 26 }, D = SPRITE_DENSITY;
+  if (scene.textures.exists(key)) return art;
+  const c = soft(0xff7fa8), ring = new Px(41 * D, 32 * D), front = new Px(41 * D, 32 * D);
+  const inside = (x: number, y: number, rx: number, ry: number, cy: number) => ((x - 19) / rx) ** 2 + ((y - cy) / ry) ** 2 < 1;
+  for (let j = 0; j < 32 * D; j++) for (let i = 0; i < 41 * D; i++) {
+    const x = (i + 0.5) / D, y = (j + 0.5) / D;
+    if (!inside(x, y, 17, 6.6, 23)) continue;
+    const hole = inside(x, y, 11, 2.9, 20.6), near = y > 20.6 && !hole, seam = Math.abs(Math.sin(x * 0.55)) < 0.07;
+    const tone = hole ? 0x8a3f66 : y > 27.4 || x > 33.5 ? c[1] : seam ? c[1] : !inside(x, y, 15.6, 5, 24) && x < 27 && near ? c[3] : y < 24 && near && x < 24 ? c[3] : c[2];
+    (near ? front : ring).set(i, j, tone);
+  }
+  const neck = (x: number, y: number, rx: number, ry: number, k: number) => front.ellipse(x * D, y * D, rx * D, ry * D, k);
+  for (let i = 0; i <= 40; i++) { const k = i / 40, x = 33.5 + Math.sin(k * 4.4) * 2.6, y = 22 - k * 17; neck(x + 0.4, y, 1.9, 1.5, c[1]); neck(x, y, 1.6, 1.4, c[2]); neck(x - 0.7, y - 0.2, 0.6, 1, c[3]); }
+  neck(31.6, 4.6, 3.4, 2.7, c[2]); neck(30.8, 3.6, 2, 1.2, c[3]); neck(28.2, 5.8, 1.7, 1.2, 0xfff6e2); neck(26.9, 6.6, 1.1, 1, 0x2c2030); front.rect(61, 7, 3, 3, 0x2c2030); front.set(61, 7, 0xffffff);
+  ring.outline(INK); front.outline(INK);
+  const out = ring.canvas(), ctx = out.getContext('2d')!;
+  ctx.drawImage(personCanvas(BEACH_PEOPLE.dozer, { ...STAND, legs: 'sit', blink: true, left: [[3, 15.4], [0.8, 19]], right: [[21, 15.4], [23.4, 19]] }, D), 7 * D, -3 * D);
+  ctx.drawImage(front.canvas(), 0, 0);
+  addHiResTexture(scene, key, out);
+  return art;
 }

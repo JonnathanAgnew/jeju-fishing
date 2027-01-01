@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { coals, hallasan, sandTex, seongsan } from '../shared/backdrops';
 import { cat, type CatFrame, citrusTree, DIVER, FILLETS, fillet, fromRows, GUEST, heart, person, pineTree, PLAYER, SEAR_STEPS, SEASONINGS, shaker, stoneGrandfather } from '../shared/sprites';
+import { SPRITE_DENSITY } from '../../ui/hires';
 import { FLIP_TIME, searStep } from '../shared/sims';
 import type { DemoCtx, DemoEvent } from '../shared/stage';
 import { Billboard, Bits, box, columns, darkWood, deck, Diorama, Embers, flat, ground, halo, hexGrid, Lantern, makeWater, pixTex, shack, skyDome, Smoke, U, voxels, waterTime, wire, wood } from './kit';
@@ -112,8 +113,8 @@ export class Grill3D extends Diorama {
 
     // People, cats and trees
     const stand = (c: HTMLCanvasElement, x: number, z: number, y: number, scale = 1, self = 0.2) => { const b = new Billboard(c, x, y, z, self, scale); this.faces.push(b); s.add(b); return b; };
-    this.chef = stand(person(PLAYER, 'idle0'), 0.2, -1.2, FLOOR + 0.6, 1.12, 0.26).add2('idle0', person(PLAYER, 'idle0')).add2('idle1', person(PLAYER, 'idle1')).add2('blink', person(PLAYER, 'blink'));
-    stand(person(DIVER, 'idle0'), -5.1, -1.7, FLOOR, 1.08, 0.24); stand(person(GUEST, 'idle0'), 5.8, -0.4, FLOOR, 1.08, 0.24);
+    this.chef = stand(person(PLAYER, 'idle0'), 0.2, -1.2, FLOOR + 0.6, 1.12 / SPRITE_DENSITY, 0.26).add2('idle0', person(PLAYER, 'idle0')).add2('idle1', person(PLAYER, 'idle1')).add2('blink', person(PLAYER, 'blink'));
+    stand(person(DIVER, 'idle0'), -5.1, -1.7, FLOOR, 1.08 / SPRITE_DENSITY, 0.24); stand(person(GUEST, 'idle0'), 5.8, -0.4, FLOOR, 1.08 / SPRITE_DENSITY, 0.24);
     const crate = wood([0.5, 0.25]);
     s.add(box(2.2, 0.6, 1.2, crate, 0.2, FLOOR + 0.3, -1.3)); // step for the cook
     s.add(box(1.5, 0.9, 1.1, crate, -5.6, FLOOR + 0.45, 3.0), box(1.5, 0.7, 1.1, crate, 5.8, FLOOR + 0.35, 3.0));

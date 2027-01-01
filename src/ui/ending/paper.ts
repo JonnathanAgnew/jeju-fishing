@@ -15,7 +15,7 @@ import './paper.css';
 const PER_PAGE = 6;
 
 /** One regular can have several cards on a page, so each gets a copy of the portrait. */
-const stamp = (c: Card) => { const art = portraitCanvas(c.from).cloneNode() as HTMLCanvasElement; art.getContext('2d')!.drawImage(portraitCanvas(c.from), 0, 0); art.className = 'pc-stamp'; art.setAttribute('aria-hidden', 'true'); return art; };
+const stamp = (c: Card) => { const art = portraitCanvas(c.from); art.className = 'pc-stamp'; art.setAttribute('aria-hidden', 'true'); return art; };
 const sender = (c: Card) => regularById(c.from).name;
 
 /** Today's wish, for the corner of the screen at sea. */

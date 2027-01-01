@@ -3,11 +3,12 @@
 // one mesh each for the woodwork, the glowing parts, the hangers, the halos, the pixel sprites and the petals.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { CLOTH_COLORS, HAIR_COLORS, HAIRSTYLES, OUTFITS, SKIN_TONES } from '../config/avatarData';
 import { SEASON_LOOKS, type Season, type SeasonLook } from '../config/festivalData';
-import type { AvatarSettings } from '../state/GameState';
-import { FH, FW, renderFrame, type FramePose } from '../ui/avatar/render';
 import type { FestivalDress } from '../ui/festival/state';
+import { SPRITE_DENSITY } from '../ui/hires';
+import { DRUMMER, FESTIVAL_GOERS } from '../ui/people/cast';
+import { beatPose, GOER_FRAME, paintGoer } from '../ui/people/crowd';
+import { personCanvas, rasterCanvas } from '../ui/people/sprites';
 import { drawBoard } from '../ui/surf/boardArt';
 import { type Canvas, type Ctx, glow, hex, makeCanvas, rng } from './art/sprites';
 import { pixTex, tex, U } from './kit3d';
@@ -61,21 +62,6 @@ const flame = (n: number): Canvas => makeCanvas(18, 26, (c) => {
     c.fillStyle = heat > 0.62 ? '#fff0a8' : heat > 0.36 ? '#ffc040' : heat > 0.14 ? '#ff8420' : '#d8401a'; c.fillRect(x, y, 1, 1);
   }
 });
-const step = (legs: FramePose['legs'], bob: 0 | 1, swing: -1 | 0 | 1): FramePose => ({ legs, bob, blink: false, look: 0, swing });
-const FRAMES: FramePose[] = [step('stand', 0, 0), step('stand', 1, 0), step('stepL', 1, 1), step('stepR', 1, -1)];
-function figure(look: AvatarSettings, i: number, carry: number | null): Canvas {
-  return makeCanvas(FW, FH, (c) => {
-    const img = c.createImageData(FW, FH); img.data.set(renderFrame(look, FRAMES[i])); c.putImageData(img, 0, 0);
-    if (carry === null) return;
-    // A little lantern on a stick, held out to the side.
-    const px = (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-    px(18, 12, 1, 9, '#3a2418'); px(18, 12, 4, 1, '#3a2418'); px(19, 13, 5, 6, '#8a3a1a'); px(20, 14, 3, 4, hex(carry)); px(21, 15, 1, 2, '#ffffff');
-  });
-}
-const crowdLook = (r: () => number): AvatarSettings => {
-  const n = (k: number) => Math.floor(r() * k), body = r() < 0.5 ? 'male' : 'female';
-  return { body, hair: n(HAIRSTYLES[body].length), hairColor: n(HAIR_COLORS.length), skin: n(SKIN_TONES.length), outfit: n(OUTFITS.length), top: n(CLOTH_COLORS.length), bottom: n(CLOTH_COLORS.length) };
-};
 /** Rows of woven, ribbed paper: brightest across the middle, where the candle is. */
 const paper = (): Canvas => makeCanvas(16, 16, (c) => {
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const v = Math.round((1 - Math.abs(y - 8.5) / 14) * (y % 3 === 0 ? 172 : 255)); c.fillStyle = `rgb(${v},${v},${v})`; c.fillRect(x, y, 1, 1); }
@@ -110,6 +96,7 @@ export class Festival3D extends THREE.Group {
   private halos: { at: V3; size: number; color: THREE.Color }[] = [];
   private art: Canvas[] = [];
   private sprites: Sprite[] = [];
+  private waiting: number[] = [];
   private drift: { at: V3; size: V3; n: number; px: number } | null = null;
 
   private hang: THREE.InstancedMesh | null = null;
@@ -152,9 +139,10 @@ export class Festival3D extends THREE.Group {
     this.lit.push(this.paint(new THREE.BoxGeometry(...size).translate(...at).applyMatrix4(m), color, k * this.power));
   }
   private place(at: V3, scale: number, turn = 0): THREE.Matrix4 { return new THREE.Matrix4().compose(at, new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), turn), v3(scale, scale, scale)); }
-  private sprite(cells: Canvas[], at: V3, scale: number, o: Partial<Pick<Sprite, 'lean' | 'phase' | 'move' | 'flip'>> & { tint?: THREE.Color } = {}): void {
-    const first = this.art.length; this.art.push(...cells);
-    this.sprites.push({ cells: cells.map((_, i) => first + i), at: at.clone(), w: cells[0].width * U * scale, h: cells[0].height * U * scale, tint: o.tint ?? this.tint, lean: o.lean ?? 0, phase: o.phase ?? this.r() * 6, move: o.move ?? 'still', flip: o.flip ?? false });
+  /** `density` is how many pixels of the art go into one of the set's. */
+  private sprite(cells: Canvas[], at: V3, scale: number, o: Partial<Pick<Sprite, 'lean' | 'phase' | 'move' | 'flip'>> & { tint?: THREE.Color; density?: number } = {}): void {
+    const first = this.art.length, unit = (U * scale) / (o.density ?? 1); this.art.push(...cells);
+    this.sprites.push({ cells: cells.map((_, i) => first + i), at: at.clone(), w: cells[0].width * unit, h: cells[0].height * unit, tint: o.tint ?? this.tint, lean: o.lean ?? 0, phase: o.phase ?? this.r() * 6, move: o.move ?? 'still', flip: o.flip ?? false });
   }
 
   /** A pole for a string to hang from. Returns its top. */
@@ -215,9 +203,14 @@ export class Festival3D extends THREE.Group {
     return this;
   }
 
-  private person(at: V3, scale: number, move: Sprite['move'], tint?: THREE.Color): void {
-    const look = crowdLook(this.r), carry = move !== 'drum' && this.market && this.r() < 0.4 ? this.color(Math.floor(this.r() * 3)) : null;
-    this.sprite(FRAMES.map((_, i) => figure(look, i, carry)), at, scale, { move, tint, flip: this.r() < 0.5 });
+  private person(at: V3, scale: number, move: 'stand' | 'stroll' | 'drum', tint?: THREE.Color): void {
+    const D = SPRITE_DENSITY;
+    if (move === 'drum') { this.sprite([beatPose(null), beatPose(null), beatPose('left'), beatPose('right')].map((p) => personCanvas(DRUMMER, p, D, GOER_FRAME)), at, scale, { move, tint, density: D }); return; }
+    // Everyone is somebody else until the cast runs out.
+    const cast = FESTIVAL_GOERS[this.market ? 'market' : 'surf'];
+    if (!this.waiting.length) this.waiting = cast.map((_, i) => i).sort(() => this.r() - 0.5);
+    const g = cast[this.waiting.pop()!], light = this.color(Math.floor(this.r() * 3));
+    this.sprite((move === 'stand' ? ['rest', 'breath'] as const : ['rest', 'breath', 'left', 'right'] as const).map((p) => rasterCanvas(paintGoer(g, p, D, light))), at, scale, { move, tint, density: D, flip: this.r() < 0.5 });
   }
   /** Festival-goers with their feet at each spot. `stroll` ones wander a little to either side. */
   crowd(spots: { at: V3; scale: number; stroll?: boolean }[]): this {
@@ -307,7 +300,7 @@ export class Festival3D extends THREE.Group {
   private buildSprites(): void {
     if (!this.sprites.length) return;
     // Shelves of cells, a clear pixel apart.
-    const W = 512, spots: [number, number][] = [];
+    const W = 1024, spots: [number, number][] = [];
     let x = 0, y = 0, row = 0;
     for (const c of this.art) { if (x + c.width > W) { x = 0; y += row + 1; row = 0; } spots.push([x, y]); x += c.width + 1; row = Math.max(row, c.height); }
     const H = y + row, sheet = makeCanvas(W, H, (ctx) => this.art.forEach((c, i) => ctx.drawImage(c, ...spots[i])));
@@ -357,11 +350,11 @@ export class Festival3D extends THREE.Group {
       if (s.move === 'stand') cell = Math.floor(w * 1.8) % 2;
       else if (s.move === 'flame') cell = Math.floor(w * 7) % 4;
       else if (s.move === 'sway') lean = Math.sin(w * 1.1) * 0.06;
-      else if (s.move === 'drum') { const beat = Math.floor(w * 4) % 4; cell = [2, 0, 3, 0][beat]; y += beat % 2 ? 0 : s.h / FH; }
+      else if (s.move === 'drum') { const beat = Math.floor(w * 4) % 4; cell = [2, 0, 3, 0][beat]; y += beat % 2 ? 0 : s.h / GOER_FRAME.h; }
       else if (s.move === 'stroll') {
         // Out, a pause, back, a pause.
         const k = (w * 0.05) % 1, go = Math.min(1, Math.max(0, k < 0.5 ? k * 2.5 : (1 - k) * 2.5)), on = go > 0 && go < 1;
-        x += (go - 0.5) * s.w * 1.8; cell = on ? [2, 0, 3, 0][Math.floor(w * 6) % 4] : Math.floor(w * 1.8) % 2; if (on) flip = k > 0.5;
+        x += (go - 0.5) * (s.h / GOER_FRAME.h) * 43; cell = on ? [2, 0, 3, 0][Math.floor(w * 6) % 4] : Math.floor(w * 1.8) % 2; if (on) flip = k > 0.5;
       }
       const [u0, v0, u1, v1] = this.uvs[s.cells[cell]], a = flip ? u1 : u0, b = flip ? u0 : u1;
       const c = Math.cos(lean), d = Math.sin(lean), h = s.w / 2;

@@ -4,6 +4,9 @@ import type Phaser from 'phaser';
 import type { RegularId, WallItem } from '../../config/regularsData';
 import { css, rgb } from '../art';
 import { addHiResTexture, SPRITE_DENSITY } from '../hires';
+import { REGULAR_PEOPLE } from '../people/cast';
+import { STAND } from '../people/person';
+import { personCanvas } from '../people/sprites';
 import { REGULAR_COLORS } from './regularArt';
 
 export type WallPlace = 'grill' | 'truck' | 'sushi';
@@ -21,15 +24,13 @@ type Ctx = CanvasRenderingContext2D;
 const box = (c: Ctx, col: number, x: number, y: number, w = 1, h = 1, a = 1) => { c.fillStyle = css(rgb(col), a); c.fillRect(x, y, w, h); };
 const INK = 0x1c1420, SHADE = 0x0c0810;
 
-/** What makes each regular's tiny Polaroid theirs: backdrop, hat or hair, skin, coat, and beard for the Captain. */
-const FACES: Record<RegularId, { sky: number; ground: number; top: number; brim: number; skin: number; coat: number; chin: number | null }> = {
-  moon: { sky: 0x7cc4e8, ground: 0x2a88a8, top: 0xf8f6ec, brim: 0x1c3060, skin: 0xe0a878, coat: 0x2c4a86, chin: 0xf6f6f2 },
-  bora: { sky: 0x9ae4ec, ground: 0x2ab4bc, top: 0xffe08a, brim: 0xe0a850, skin: 0xd8935a, coat: 0x20607a, chin: null },
-  baek: { sky: 0x8a4a3e, ground: 0xb0643c, top: 0xb03a5c, brim: 0x7a2444, skin: 0xf0c8a0, coat: 0xf0b83a, chin: null },
-  haneul: { sky: 0x2c2868, ground: 0x181a40, top: 0x9a78e0, brim: 0x3a2430, skin: 0xf2ccaa, coat: 0x4a7a6a, chin: null },
-  sora: { sky: 0xffb870, ground: 0xf0cc30, top: 0xa8452a, brim: 0xa8452a, skin: 0xf6d4b4, coat: 0xf6efdc, chin: null },
-  elder: { sky: 0xa8dcec, ground: 0x5a9a4a, top: 0xfafaf4, brim: 0xe0e0e0, skin: 0xd8a47a, coat: 0x3f9a6a, chin: null },
+/** The backdrop of each regular's tiny Polaroid. */
+const BACKDROP: Record<RegularId, { sky: number; ground: number }> = {
+  moon: { sky: 0x7cc4e8, ground: 0x2a88a8 }, bora: { sky: 0x9ae4ec, ground: 0x2ab4bc }, baek: { sky: 0x8a4a3e, ground: 0xb0643c },
+  haneul: { sky: 0x2c2868, ground: 0x181a40 }, sora: { sky: 0xffb870, ground: 0xf0cc30 }, elder: { sky: 0xa8dcec, ground: 0x5a9a4a },
 };
+/** Close enough to know them by face, hat and beard. */
+const CLOSE_UP = { x: 7, y: 2.5, w: 10, h: 10 };
 
 /** The keepsakes again, small enough for a wall: at most 13 by 13. */
 const TINY: Record<RegularId, { rows: string[]; pal: Record<string, number> }> = {
@@ -72,13 +73,11 @@ function note(c: Ctx, id: RegularId, x: number, y: number): void {
   box(c, col, x + 8, y + 8, 4, 3); box(c, 0xfff6d8, x + 8, y + 8, 1, 1);
 }
 function photo(c: Ctx, id: RegularId, x: number, y: number): void {
-  const f = FACES[id];
+  const f = BACKDROP[id];
   box(c, 0xa8a094, x, y, 13, 15); box(c, 0xffffff, x, y, 12, 14);
   box(c, f.sky, x + 1, y + 1, 10, 6); box(c, f.ground, x + 1, y + 7, 10, 4);
-  box(c, f.top, x + 3, y + 2, 6, 2); box(c, f.brim, x + 3, y + 4, 6, 1); box(c, f.brim, x + 3, y + 5, 1, 3); box(c, f.brim, x + 8, y + 5, 1, 3);
-  box(c, f.skin, x + 4, y + 5, 4, 4); box(c, INK, x + 4, y + 6); box(c, INK, x + 7, y + 6);
-  if (f.chin !== null) box(c, f.chin, x + 4, y + 7, 4, 2);
-  box(c, f.coat, x + 3, y + 9, 6, 2); box(c, REGULAR_COLORS[id], x + 4, y + 12, 4, 1);
+  c.drawImage(personCanvas({ ...REGULAR_PEOPLE[id], held: undefined }, STAND, SPRITE_DENSITY, CLOSE_UP), x + 1, y + 1, 10, 10);
+  box(c, REGULAR_COLORS[id], x + 4, y + 12, 4, 1);
 }
 function keepsake(c: Ctx, id: RegularId, x: number, y: number): void {
   const { rows, pal } = TINY[id];

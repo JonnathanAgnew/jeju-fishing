@@ -3,6 +3,8 @@
 // Everything is procedural pixel art in 480x270 world units (drawn at 2x by the camera). Textures are
 // built once on first use (guarded by textures.exists) and the animation runs on delta time.
 import Phaser from 'phaser';
+import { addHiResTexture, SPRITE_DENSITY } from '../hires';
+import type { Seat } from './anglers';
 import { GAME_HEIGHT, GAME_WIDTH } from '../../config/gameConfig';
 import { RGB, bayer, ditherGradient, fromRows, lerpRGB, rgb } from '../art';
 
@@ -307,7 +309,9 @@ function makeEgret(scene: Phaser.Scene): void {
 
 // ---------- boats ----------
 
-interface AnglerDef { at: number; dir: 1 | -1; shirt: number; hat: number; }
+export const loadAnglers = () => import('./anglers');
+
+interface AnglerDef { at: number; dir: 1 | -1; who: number; }
 interface BoatDef {
   key: string; L: number; x: number; y: number; flip: boolean;
   hull: number; trim: number; stripe?: number; motor: boolean; anglers: AnglerDef[]; haze: number;
@@ -316,13 +320,13 @@ interface BoatDef {
 
 const BOATS: BoatDef[] = [
   { key: 'lake-boat-a', L: 12, x: 198, y: 159, flip: false, hull: 0xb8b0a0, trim: 0xe8e0d0, motor: true, haze: 0.45, drift: 3,
-    anglers: [{ at: 0.45, dir: 1, shirt: 0xd86a50, hat: 0xe8dcc0 }] },
+    anglers: [{ at: 0.45, dir: 1, who: 0 }] },
   { key: 'lake-boat-b', L: 18, x: 404, y: 166, flip: true, hull: 0x5f8fae, trim: 0xe4eef0, motor: true, haze: 0.3, drift: 4,
-    anglers: [{ at: 0.45, dir: -1, shirt: 0xf2c84a, hat: 0x3a6a5a }] },
+    anglers: [{ at: 0.45, dir: -1, who: 1 }] },
   { key: 'lake-boat-c', L: 30, x: 286, y: 186, flip: false, hull: 0x2f7a6e, trim: 0xf0ece0, stripe: 0xf2b632, motor: true, haze: 0.12, drift: 5,
-    anglers: [{ at: 0.42, dir: 1, shirt: 0xf4f0e6, hat: 0xc84a3a }] },
+    anglers: [{ at: 0.42, dir: 1, who: 2 }] },
   { key: 'lake-boat-d', L: 46, x: 344, y: 228, flip: true, hull: 0xd8463a, trim: 0xf6f2ea, stripe: 0x14a3b8, motor: true, haze: 0, drift: 3,
-    anglers: [{ at: 0.3, dir: 1, shirt: 0x14a3b8, hat: 0xf6f2ea }, { at: 0.68, dir: -1, shirt: 0xf2b632, hat: 0x2a4a6a }] },
+    anglers: [{ at: 0.3, dir: 1, who: 3 }, { at: 0.68, dir: -1, who: 4 }] },
 ];
 
 interface BoatGeom { w: number; h: number; hullTop: number; bottom: number; hands: { x: number; y: number }[]; }
@@ -333,7 +337,7 @@ const geomCache = new Map<string, BoatGeom>();
 function makeBoat(scene: Phaser.Scene, d: BoatDef): BoatGeom {
   const L = d.L;
   const hullH = Math.max(2, Math.round(L / 7));
-  const anglerH = Math.max(4, Math.round(L / 4));
+  const anglerH = Math.max(4, Math.round(L / 3.2));
   const mw = d.motor ? (L >= 20 ? 3 : 1) : 0;
   const w = L + mw + 2;
   const h = anglerH + hullH + 2;
@@ -365,24 +369,13 @@ function makeBoat(scene: Phaser.Scene, d: BoatDef): BoatGeom {
       set(0, y0 - 1, 0x2a2e38); set(0, y0, 0x2a2e38); set(0, y0 + 1, 0x3a404c);
     }
   }
-  // Anglers: seated torso, head, hat (with a brim on the bigger boats).
   const hands: { x: number; y: number }[] = [];
-  const skin = 0xe2a878;
-  for (const a of d.anglers) {
-    const ax = sx + Math.round(a.at * L);
-    const bw = Math.max(1, Math.round(L / 15));
-    const bodyH = Math.max(2, Math.round(anglerH * 0.5));
-    const hs = Math.max(1, Math.round(L / 18));
-    for (let y = y0 - bodyH; y < y0; y++) for (let x = 0; x < bw; x++) set(ax + x, y, a.shirt);
-    const hy = y0 - bodyH - hs;
-    for (let y = hy; y < hy + hs; y++) for (let x = 0; x < Math.max(1, hs); x++) set(ax + x + (bw > hs ? Math.floor((bw - hs) / 2) : 0), y, skin);
-    const hatW = L >= 20 ? hs + 2 : Math.max(1, hs);
-    const hx = ax + Math.floor((bw - hatW) / 2);
-    for (let x = 0; x < hatW; x++) set(hx + x, hy - 1, a.hat);
-    if (L >= 30) for (let x = 1; x < hatW - 1; x++) set(hx + x, hy - 2, a.hat);
-    const td = d.flip ? -a.dir : a.dir;
-    hands.push({ x: ax + (td > 0 ? bw : 0), y: y0 - Math.ceil(bodyH * 0.6) });
-  }
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d')!, D = SPRITE_DENSITY;
+  canvas.width = w * D; canvas.height = h * D;
+  // Smaller boats are farther off.
+  const k = (anglerH * D) / 23;
+  const seats = d.anglers.map((a): Seat => ({ who: a.who, x: (sx + Math.round(a.at * L)) * D, y: y0 * D, scale: k, dir: d.flip ? -a.dir : a.dir, haze: d.haze }));
+  for (const s of seats) hands.push({ x: (s.x + ((s.dir > 0 ? 23 : 1) - 12) * k) / D, y: y0 - 10 * (k / D) });
   // Navy outline on the nearer boats.
   const out = grid.map((rw) => rw.slice());
   if (L >= 18) {
@@ -392,14 +385,14 @@ function makeBoat(scene: Phaser.Scene, d: BoatDef): BoatGeom {
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => grid[y + dy]?.[x + dx] != null)) out[y][x] = ink;
     }
   }
-  const tex = scene.textures.createCanvas(d.key, w, h)!;
-  const ctx = tex.getContext();
   out.forEach((rw, y) => rw.forEach((c, x) => {
     if (c === null) return;
     ctx.fillStyle = `#${c.toString(16).padStart(6, '0')}`;
-    ctx.fillRect(x, y, 1, 1);
+    ctx.fillRect(x * D, y * D, D, D);
   }));
-  tex.refresh();
+  const tex = addHiResTexture(scene, d.key, canvas);
+  // Boot has usually fetched them by now. Without them the boats still float.
+  loadAnglers().then(({ paintAnglers }) => { paintAnglers(ctx, seats, rgb(HAZE)); if (scene.textures.exists(d.key)) tex.refresh(); }, () => undefined);
   const geom = { w, h, hullTop: y0, bottom: y0 + hullH - 1, hands };
   geomCache.set(d.key, geom);
   return geom;

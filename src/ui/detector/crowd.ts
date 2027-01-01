@@ -6,7 +6,9 @@ import Phaser from 'phaser';
 import { BEACH, CHATTER, PROPS, type Voice } from '../../config/detectorData';
 import { asHud } from '../hud';
 import { TEXT_SIZE, text } from '../widgets';
-import { beachgoerSheet, dogFrame, playMove, type Look, type Move } from './people';
+import { BEACH_PEOPLE } from '../people/cast';
+import { BODY_FRAME, type Person as Look } from '../people/person';
+import { beachSheet, dogFrame, playMove, type Move, type Views } from './people';
 import { DECK, flamingo, towerRail } from './propArt';
 
 /** Things on the sand are layered by the line their feet stand on. */
@@ -19,13 +21,7 @@ interface Person extends Talker { s: Phaser.GameObjects.Sprite; key: string; }
 interface Stroller extends Person { dir: 1 | -1; v: number; lane: number; dodge: number; x0: number; x1: number; dog?: Phaser.GameObjects.Image; board?: boolean; }
 interface Player extends Person { side: 0 | 1; home: { x: number; y: number }; to: { x: number; y: number }; up: number; }
 
-const look = (body: Look['body'], hair: number, hairColor: number, skin: number, suit: Look['suit'], top: number, bottom: number, hat?: Look['hat']): Look => ({ body, hair, hairColor, skin, outfit: 0, top, bottom, suit, hat });
 const NET = PROPS.find((p) => p.kind === 'net')!;
-const CAST = {
-  volley: [look('male', 2, 4, 3, 'trunks', 1, 3), look('female', 2, 1, 5, 'bikini', 3, 3), look('male', 8, 0, 6, 'trunks', 2, 1), look('female', 5, 4, 2, 'bikini', 1, 1)],
-  guard: [look('female', 2, 3, 4, 'onepiece', 3, 3), look('male', 3, 1, 5, 'trunks', 3, 3, { kind: 'cap', color: 0xe84a4a })],
-  vendor: look('male', 1, 6, 6, 'tee', 1, 8, { kind: 'cap', color: 0xffdf7a }),
-};
 const SPEED = { stroll: 24, jog: 58, skate: 92 };
 
 export class Crowd {
@@ -43,37 +39,37 @@ export class Crowd {
 
   /** `hud` gives the screen areas (world units, from the top-left of the view) that bubbles stay out of. */
   constructor(private scene: Phaser.Scene, private hud: () => Rect[]) {
-    const stroll = (l: Look, x: number, y: number, dir: 1 | -1, v: number, voice: Voice, extra: Partial<Stroller> = {}) => this.strollers.push({ ...this.person(l, x, y, voice), dir, v, lane: y, dodge: 0, x0: -30, x1: BEACH.width + 30, ...extra });
-    stroll(look('female', 4, 1, 3, 'tee', 9, 3, { kind: 'sun', color: 0xf6d490 }), 330, 172, 1, SPEED.stroll, 'stroll');
-    stroll(look('male', 9, 6, 2, 'tee', 2, 1), 760, 166, -1, SPEED.stroll * 0.8, 'stroll');
-    stroll(look('female', 6, 0, 6, 'tee', 3, 9), 1180, 180, -1, SPEED.stroll, 'stroll');
-    stroll(look('male', 5, 7, 4, 'tee', 7, 1), 90, 176, 1, SPEED.skate, 'skate', { board: true });
-    stroll(look('female', 9, 4, 4, 'onepiece', 0, 0), 640, 498, 1, SPEED.stroll, 'stroll');
-    stroll(look('male', 6, 4, 3, 'trunks', 9, 2), 660, 503, 1, SPEED.stroll, 'stroll');
-    stroll(look('female', 0, 5, 1, 'tee', 1, 4, { kind: 'sun', color: 0xff9fbc }), 1250, 500, -1, SPEED.stroll * 1.15, 'dog', { dog: scene.add.image(0, 0, dogFrame(scene, 0)).setOrigin(0.5, 1) });
-    stroll(look('male', 0, 0, 7, 'trunks', 9, 6), 200, 505, 1, SPEED.jog, 'stroll');
+    const stroll = (i: number, x: number, y: number, dir: 1 | -1, v: number, voice: Voice, extra: Partial<Stroller> = {}) => this.strollers.push({ ...this.person(`stroll${i}`, BEACH_PEOPLE.strollers[i], x, y, voice), dir, v, lane: y, dodge: 0, x0: -30, x1: BEACH.width + 30, ...extra });
+    stroll(0, 330, 172, 1, SPEED.stroll, 'stroll');
+    stroll(1, 760, 166, -1, SPEED.stroll * 0.8, 'stroll');
+    stroll(2, 1180, 180, -1, SPEED.stroll, 'stroll');
+    stroll(3, 90, 176, 1, SPEED.skate, 'skate', { board: true });
+    stroll(4, 640, 498, 1, SPEED.stroll, 'stroll');
+    stroll(5, 660, 503, 1, SPEED.stroll, 'stroll');
+    stroll(6, 1250, 500, -1, SPEED.stroll * 1.15, 'dog', { dog: scene.add.image(0, 0, dogFrame(scene, 0)).setOrigin(0.5, 1) });
+    stroll(7, 200, 505, 1, SPEED.jog, 'stroll');
 
-    CAST.volley.forEach((l, i) => {
+    BEACH_PEOPLE.volley.forEach((l, i) => {
       const side = i < 2 ? 0 : 1, home = { x: NET.x + (i % 2 ? 28 : -28), y: NET.y + (side ? 30 : -26) } as const;
-      this.team.push({ ...this.person(l, home.x, home.y, 'volley'), side, home: { ...home }, to: { ...home }, up: 0 });
+      this.team.push({ ...this.person(`volley${i}`, l, home.x, home.y, 'volley', { [side ? 'back' : 'front']: ['idle', 'walk', 'reach'] }), side, home: { ...home }, to: { ...home }, up: 0 });
     });
     PROPS.filter((p) => p.kind === 'tower').forEach((p, i) => {
-      const g = this.person(CAST.guard[i], p.x + DECK.x, p.y + DECK.y - 4, 'guard');
+      const g = this.person(`guard${i}`, BEACH_PEOPLE.guard[i], p.x + DECK.x, p.y + DECK.y - 4, 'guard', { front: ['idle'] });
       g.s.setDepth(LAYER(p.y) + 0.1);
       const rail = towerRail(scene, p.v);
       scene.add.image(p.x - rail.ox, p.y - rail.oy, rail.key).setOrigin(0).setDepth(LAYER(p.y) + 0.2);
     });
     const cart = PROPS.find((p) => p.kind === 'cart')!;
-    this.person(CAST.vendor, cart.x - 1, cart.y - 5, 'vendor').s.setDepth(LAYER(cart.y) - 1).setCrop(0, 0, 24, 26); // behind the counter
+    this.person('vendor', BEACH_PEOPLE.vendor, cart.x - 1, cart.y - 5, 'vendor', { front: ['idle'], rows: 26 }).s.setDepth(LAYER(cart.y) - 1); // behind the counter
     // Sunbathers are part of their towels; they only need a place to talk from.
     for (const p of PROPS) if (p.kind === 'towel') this.others.push({ x: p.x - 8, y: p.y + 24, voice: 'sun' });
 
     const f = flamingo(scene), afloat = (img: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, y: number, ph: number) => this.floats.push({ img: img.setDepth(5), y, ph });
     afloat(scene.add.image(356, 0, f.key).setOrigin(0.5, 1), 566, 0);
     this.others.push({ x: 350, y: 572, voice: 'float' });
-    [[590, 556, look('male', 2, 0, 4, 'trunks', 9, 1)], [614, 560, look('female', 1, 3, 2, 'bikini', 2, 2)], [1176, 562, look('male', 8, 0, 7, 'trunks', 9, 1)]].forEach(([x, y, l], i) => {
-      const key = beachgoerSheet(scene, l as Look), s = scene.add.sprite(x as number, 0, key, 0).setOrigin(0.5, 0).setCrop(0, 0, 24, 15);
-      afloat(s, (y as number) - 13, 1 + i * 1.7);
+    [[590, 556], [614, 560], [1176, 562]].forEach(([x, y], i) => {
+      const key = beachSheet(scene, `beach-swim${i}`, BEACH_PEOPLE.swimmers[i], { front: ['idle'], rows: 15 }), s = scene.add.sprite(x, 0, key, 0).setOrigin(0.5, 0);
+      afloat(s, y - 13, 1 + i * 1.7);
     });
     this.ball = scene.add.graphics();
     this.shade = scene.add.graphics().setDepth(6);
@@ -84,9 +80,9 @@ export class Crowd {
   /** Where everybody on foot stands, for their shadows in 3D. */
   each(f: (x: number, y: number) => void): void { for (const p of this.strollers) f(p.x, p.y); for (const p of this.team) f(p.x, p.y); }
 
-  private person(l: Look, x: number, y: number, voice: Voice): Person {
-    const key = beachgoerSheet(this.scene, l), s = this.scene.add.sprite(x, y, key, 0).setOrigin(0.5, 1).setDepth(LAYER(y));
-    playMove(s, key, 'idle', false);
+  private person(id: string, l: Look, x: number, y: number, voice: Voice, views?: Views): Person {
+    const key = beachSheet(this.scene, `beach-${id}`, l, views), s = this.scene.add.sprite(x, y, key, 0).setOrigin(0.5, BODY_FRAME.h / (views?.rows ?? BODY_FRAME.h)).setDepth(LAYER(y));
+    playMove(s, key, 'idle', !!views?.back);
     s.anims.setProgress(Math.abs(Math.sin(x)) * 0.9); // so nobody breathes in step
     const p = { s, key, x, y, voice };
     if (voice === 'guard' || voice === 'vendor') this.others.push(p);

@@ -19,7 +19,8 @@ export function fakeScene(): { scene: Phaser.Scene; textures: string[]; placed: 
     o.setTexture = (k: string) => { textures.push(k); return o; };
     return o;
   };
-  const texture = () => anything({ get: () => ({ source: {}, data: { sourceSize: {} } }), getContext: () => document.createElement('canvas').getContext('2d') });
+  const frame = () => ({ cutWidth: 1, cutHeight: 1, source: {}, data: { sourceSize: {} } });
+  const texture = () => anything({ get: frame, add: frame, getContext: () => document.createElement('canvas').getContext('2d') });
   const scene = {
     textures: { exists: (k: string) => known.has(k), remove: (k: string) => known.delete(k), get: texture, addCanvas: (k: string) => { known.add(k); return texture(); }, createCanvas: (k: string) => { known.add(k); return texture(); } },
     sys: { renderer: { type: 2 }, isActive: () => true },

@@ -14,6 +14,8 @@ import { onAction } from '../actions';
 import { prompt } from '../dom/prompts';
 import { lineToast, queueToast } from '../dom/toastLane';
 import { mountSceneUi } from '../dom/UiOverlay';
+import { addHiResTexture } from '../hires';
+import { guestSprite } from '../people/guests';
 import { besideBubble, type Seat } from './bubbleSpot';
 import { keepsakeCanvas, polaroidCanvas, portraitCanvas, regularTexture } from './regularArt';
 import { WALL_AT, wallItemAt, wallTexture, type WallPlace } from './wallArt';
@@ -44,11 +46,11 @@ export class WallView {
 }
 
 /** The texture for the guest at a seat: the regular themself, or an everyday guest. */
-export const guestTexture = (scene: Phaser.Scene, regular: RegularId | undefined, everyday: string): string => (regular ? regularTexture(scene, regular) : everyday);
+export const guestTexture = (scene: Phaser.Scene, regular: RegularId | undefined, everyday: number): string => (regular ? regularTexture(scene, regular) : guestSprite(scene, everyday));
 
 function faceTexture(scene: Phaser.Scene, id: RegularId): string {
   const key = `regular-face-${id}`;
-  if (!scene.textures.exists(key)) scene.textures.addCanvas(key, portraitCanvas(id));
+  if (!scene.textures.exists(key)) addHiResTexture(scene, key, portraitCanvas(id));
   return key;
 }
 

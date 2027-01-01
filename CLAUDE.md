@@ -1,7 +1,7 @@
 # Jeju Fishing
 
 A cozy pixel-art web game: fish by day, cook the catch by night, upgrade at the Harbor. Phaser 3.90, TypeScript and
-Vite, with Three.js sets behind the scenes. Current version: **v1.0.1**, live on Vercel from `main`.
+Vite, with Three.js sets behind the scenes. Current version: **v1.0.3**, live on Vercel from `main`.
 
 ## The one command
 
@@ -91,6 +91,8 @@ The secret ending also starts there: Harbor -> Voyage -> Cove -> Harbor. It load
 - **Photos:** Photo Mode works in every scene by itself. Mark HUD that Phaser draws with `asHud()` from `ui/hud.ts`, or it shows up in them.
 - **3D:** Phaser keeps every rule, hitbox and gameplay sprite; a 3D set only draws scenery. Every scene must also look
   right in 2D Lite. `import type` only for Three.js outside `render3d/`.
+- **People:** describe a `Person` in `ui/people/cast.ts` and paint it with `ui/people/` (`addPerson`, `ensureStill`, `personCanvas`), never pixel by
+  pixel. Textures denser than the world go through `addHiResTexture()`.
 - **Pier side games:** add an entry to `pierActivities()` and a scene that returns with
   `goTo(this, 'UpgradeShop', { pier: true })`. Rules go in `systems/`, tuning in `config/`.
 - **Look:** 16-bit pixel art, integer scaling, dithered gradients. Use the `frontend-design` skill in `.claude/skills/` for

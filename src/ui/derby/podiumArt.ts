@@ -1,14 +1,16 @@
 // The podium on the results card: basalt-and-tangerine steps with the round's first three on them, cups beside
 // them, and whoever came fourth on the ground. Places only: the purse is a matter of the player's own score.
-import type Phaser from 'phaser';
 import { DERBY_RIVALS } from '../../config/derbyData';
 import { state } from '../../state/GameState';
 import { AVATAR_SIZE } from '../../config/avatarData';
 import type { Standing } from '../../systems/DerbyRivals';
-import { ensureAvatar } from '../avatarArt';
 import { hash } from '../hallabong/px';
-import { drawRival } from './rivalArt';
+import { SPRITE_DENSITY } from '../hires';
+import { type FramePose, personOf, STAND } from '../people/person';
+import { personCanvas } from '../people/sprites';
+import { RIVALS } from './rivalArt';
 
+const IDLE: FramePose[] = [STAND, { ...STAND, bob: 1 }, { ...STAND, blink: true }];
 const POD_W = 188, POD_H = 128;
 const FLOOR = 118, INK = '#1c1a2c';
 type Cup = 'gold' | 'silver' | 'bronze';
@@ -37,9 +39,11 @@ export class Podium {
   private bits: { x: number; y: number; vx: number; vy: number; c: string; ph: number }[] = [];
   private hue = ['#e2503c', '#ffd23e', '#2f8fb0', '#f8f2e2', '#3f9c70', '#f39a2b'];
   private yours: number;
+  /** Breathing in, out and blinking: the three rivals, then you. */
+  private people: HTMLCanvasElement[][] = [];
 
-  constructor(private scene: Phaser.Scene, private standings: Standing[], private still: boolean) {
-    this.canvas.width = POD_W; this.canvas.height = POD_H;
+  constructor(private standings: Standing[], private still: boolean) {
+    this.canvas.width = POD_W * SPRITE_DENSITY; this.canvas.height = POD_H * SPRITE_DENSITY;
     this.yours = standings.find((s) => s.you)!.place;
     const n = still ? 0 : [90, 48, 22, 0][this.yours - 1];
     for (let i = 0; i < n; i++) this.bits.push({ x: Math.random() * POD_W, y: -Math.random() * 190, vx: 6 + Math.random() * 10, vy: 26 + Math.random() * 26, c: this.hue[i % 6], ph: Math.random() * 6 });
@@ -47,15 +51,15 @@ export class Podium {
   }
 
   private person(c: C, place: number, x: number, y: number, frame: number): void {
-    const who = this.standings[place - 1];
-    if (!who.you) { drawRival(this.scene, c, DERBY_RIVALS.findIndex((d) => d.name === who.name), x, y, frame); return; }
-    const src = this.scene.textures.get(ensureAvatar(this.scene, state.avatar).texture).getSourceImage() as HTMLCanvasElement, { w, h } = AVATAR_SIZE;
-    c.drawImage(src, frame * w, 0, w, h, Math.round(x - w / 2), Math.round(y - h), w, h);
+    const who = this.standings[place - 1], i = who.you ? 3 : DERBY_RIVALS.findIndex((d) => d.name === who.name), { w, h } = AVATAR_SIZE;
+    const pics = (this.people[i] ??= IDLE.map((p) => personCanvas(who.you ? personOf(state.avatar) : RIVALS[i], p)));
+    c.drawImage(pics[frame], Math.round(x - w / 2), Math.round(y - h), w, h);
   }
 
   draw(t: number, dt: number): void {
     const c = this.canvas.getContext('2d')!;
     c.imageSmoothingEnabled = false;
+    c.setTransform(SPRITE_DENSITY, 0, 0, SPRITE_DENSITY, 0, 0);
     c.clearRect(0, 0, POD_W, POD_H);
     // Sun rays behind your step.
     const mine = STEPS.find((s) => s.place === this.yours);

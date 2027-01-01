@@ -2,7 +2,6 @@
 // and the sonar, and drop each pot where you like. Nothing is final until the closing card is
 // confirmed, so leaving early drops nothing. Runs inside TrapHaulScene. Rules: systems/PotSpots.ts.
 import Phaser from 'phaser';
-import { CLOTH_COLORS, HAIR_COLORS, SKIN_TONES } from '../../config/avatarData';
 import type { StepId } from '../../config/controlsData';
 import { SPOT, type SpotGrade } from '../../config/trapData';
 import { state } from '../../state/GameState';
@@ -13,7 +12,8 @@ import { asHud } from '../hud';
 import { onAction, rumble } from '../actions';
 import { padCap } from '../dom/pierPad';
 import { Steering } from '../steering';
-import { SKIFF_H, SKIFF_W, SeafloorView, ensureSpotSprites } from './seafloorArt';
+import { personOf } from '../people/person';
+import { SKIFF_DRAFT, SKIFF_H, SKIFF_W, SeafloorView, ensureSpotSprites } from './seafloorArt';
 
 const LIFT = 30; // the skiff floats this far up the screen from the ground beneath it
 const TOSS = 0.16, SINK = 0.72; // seconds a pot spends in the air and in the water
@@ -58,15 +58,14 @@ export class PotPlacement {
   private over = false;
 
   constructor(private scene: Phaser.Scene, private total: number, private hooks: PlacementHooks, private still: boolean) {
-    const look = state.avatar;
-    ensureSpotSprites(scene, { skin: (SKIN_TONES[look.skin] ?? SKIN_TONES[3]).color, hair: (HAIR_COLORS[look.hairColor] ?? HAIR_COLORS[0]).color, shirt: (CLOTH_COLORS[look.top] ?? CLOTH_COLORS[0]).color });
+    ensureSpotSprites(scene, personOf(state.avatar));
     this.steering = new Steering(scene);
     this.map = makeSeafloor(state.day);
     this.pos = { ...this.map.start };
     this.view = new SeafloorView(scene, this.map, still);
     this.sonarG = asHud(scene.add.graphics().setDepth(10));
     this.lineG = scene.add.graphics().setDepth(11);
-    this.skiff = scene.add.image(0, 0, 'spot-skiff').setDepth(16);
+    this.skiff = scene.add.image(0, 0, 'spot-skiff').setOrigin(0.5, 1 - SKIFF_DRAFT / SKIFF_H).setDepth(16);
     this.topG = scene.add.graphics().setDepth(18);
     this.ui = new PotSpotOverlay(scene, total, {
       onLeave: () => this.askLeave(), onLeaveSure: () => this.leave(), onStay: () => { audio.click(); this.ui.closeCard(); },
@@ -330,7 +329,7 @@ export class PotPlacement {
     const dir = this.skiff.flipX ? -1 : 1;
     this.skiff.setPosition(x, y);
     // Pots still aboard ride on the foredeck.
-    const deck = y - SKIFF_H / 2 + 13;
+    const deck = y + SKIFF_DRAFT - 11;
     const aboard = this.total - this.pots.length;
     for (let i = 0; i < aboard; i++) {
       const cx = x + dir * [2, 11, 6][i], w = 8, h = 6, px = cx - w / 2, py = deck - h - (i === 2 ? 6 : 0);
@@ -339,7 +338,7 @@ export class PotPlacement {
       g.fillStyle(0x3f5f66, 1).fillRect(px + 1, py + 1, 2, 2).fillRect(px + 5, py + 1, 2, 2).fillRect(px + 3, py + 3, 2, 2).fillRect(px + 1, py + 4, 1, 1).fillRect(px + 6, py + 4, 1, 1);
     }
     // Foam along the hull, and a wake that stretches with speed.
-    const run = Math.hypot(vel.x, vel.y), foam = y + SKIFF_H / 2 - 1;
+    const run = Math.hypot(vel.x, vel.y), foam = y + SKIFF_DRAFT - 1;
     for (let i = -14; i <= 13; i += 3) g.fillStyle(0xf2fff8, 0.8).fillRect(x + i + (Math.floor(this.t * 5 + i) % 2), foam, 2, 1);
     if (run > 24 && Math.random() < dt * run * 0.4) {
       const back = -dir * (SKIFF_W / 2 - 2);
