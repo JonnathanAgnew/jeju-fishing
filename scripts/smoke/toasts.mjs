@@ -1,7 +1,8 @@
 // Toasts never cover anything a player presses or has to read: raised for real in each scene and measured at every UI Scale, in this
 // computer's font and in a wide one.
-const UI_SCALES = 4;
-const COVERED = 'button, [role="button"], .card__title, .cat-card, h1, h2, h3, .cook-ticket, .truck-ticket, .sushi-tag, .cook-tray, .truck-tray, .sushi-tray, .fh-toast';
+import { ALL_THEN_NORMAL, NORMAL } from './scales.mjs';
+
+const COVERED = 'button, [role="button"], .card__title, .cat-bar, h1, h2, h3, .cook-ticket, .truck-ticket, .sushi-tag, .cook-tray, .truck-tray, .sushi-tray, .fh-toast';
 /** The longest of each kind. */
 const RAISE = {
   'a new species': { id: 'smoke-fish', title: 'New species: Spanish Mackerel', detail: 'Tier 3 from the Mid-Water', cash: 480 },
@@ -27,7 +28,7 @@ export async function toastClear(page, key, where, picture) {
   const style = await page.addStyleTag({ content: '/* the wide font goes here */' }), bad = [];
   for (const wide of [false, true]) {
     await style.evaluate((tag, on) => { tag.textContent = on ? `#ui-root * { font-family: 'DejaVu Sans', sans-serif !important; }` : ''; }, wide);
-    for (const scale of [0, 2, 3, 1]) {
+    for (const scale of ALL_THEN_NORMAL) {
       await page.evaluate((i) => globalThis.__ui.setScale(i), scale);
       await frames(page);
       bad.push(...await page.evaluate(([toast, covered]) => {
@@ -47,7 +48,7 @@ export async function toastClear(page, key, where, picture) {
     }
   }
   await style.evaluate((tag) => tag.remove());
-  await page.evaluate(() => globalThis.__ui.setScale(1));
+  await page.evaluate((i) => globalThis.__ui.setScale(i), NORMAL);
   await frames(page);
   if (bad.length) throw new Error(`The toast ${where} ${bad.join(', ')}. ROOT CAUSE: no band of this scene is clear there, or the lane doesn't know that thing is in its way. FIX: LANES and NEVER_COVER in src/config/toastData.ts.`);
   if (picture) await picture();
@@ -68,7 +69,7 @@ async function newsClearOfHook(page) {
   const style = await page.addStyleTag({ content: `#ui-root * { font-family: 'DejaVu Sans', sans-serif !important; }` });
   await page.keyboard.down('Space');
   const wrong = [];
-  for (const scale of [0, 2, 3, 1]) {
+  for (const scale of ALL_THEN_NORMAL) {
     wrong.push(...await page.evaluate(([sel, step]) => new Promise((done) => {
       globalThis.__ui.setScale(step);
       const s = globalThis.__game.scene.getScene('Fishing'), c = globalThis.__game.canvas.getBoundingClientRect(), k = c.width / 480, found = new Set(), end = performance.now() + 2500;

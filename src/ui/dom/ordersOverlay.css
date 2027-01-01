@@ -1,6 +1,6 @@
 /* Special Orders board (Harbor), v0.6. Scoped under .orders-ui.
    Glass controls size with UI Scale like the rest of the Harbor. The handwriting has to stay on the
-   canvas-drawn paper, so it grows with UI Scale only as far as the note has room (--pen). */
+   canvas-drawn paper, so its size follows the canvas and not UI Scale (--pen). */
 
 .orders-ui {
   --brass-1: #ffe3a2;
@@ -13,7 +13,7 @@
   --edge: calc(16px * var(--k, 1));
   container-type: size;
 }
-.orders-ui.has-pen { --pen: calc(16px * var(--k, 1) * clamp(0.96, var(--ui-scale, 0.85), 1.06)); }
+.orders-ui.has-pen { --pen: calc(16px * var(--k, 1) * 0.96); }
 .orders-ui p, .orders-ui h1, .orders-ui h2 { margin: 0; }
 
 /* ---------- Header and footer ---------- */

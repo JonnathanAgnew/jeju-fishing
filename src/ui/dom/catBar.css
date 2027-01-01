@@ -1,0 +1,53 @@
+/* The cat's toys over the Harbor's dock (catBar.ts), and the sheet behind the paw. Scoped under .shop-ui. */
+.shop-ui .cat-bar {
+  position: relative; display: flex; gap: 0.15em; padding: 0.12em; border-radius: 999px; font-size: min(1em, 1.5cqw);
+  background: var(--sheen), var(--clear-glass);
+  -webkit-backdrop-filter: blur(5px) saturate(150%); backdrop-filter: blur(5px) saturate(150%);
+}
+.shop-ui .cat-bar .g-btn {
+  position: relative;
+  min-width: var(--tap); min-height: var(--tap); padding: 0.2em 0.7em; gap: 0.35em; font-size: max(0.86em, var(--tiny));
+  border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+  text-shadow: var(--over-view);
+}
+.shop-ui .cat-bar .g-btn:hover:not(:disabled) { background: rgba(255, 236, 200, 0.18); }
+.shop-ui .cat-bar .g-btn[hidden], .shop-ui .cat-bar [hidden] { display: none; }
+.shop-ui .cat-bar .g-btn:disabled { cursor: default; opacity: 0.6; transform: none; filter: none; }
+.shop-ui .cat-bar .is-full { opacity: 0.6; }
+.shop-ui .cat-bar svg { width: 1.55em; height: 1.55em; flex: none; filter: drop-shadow(0 1px 1px rgba(20, 10, 20, 0.6)); }
+.shop-ui .cat-bar .cat-yarn[aria-pressed='true'] { background: rgba(36, 100, 140, 0.9); border-color: rgba(200, 244, 248, 0.85); }
+.shop-ui .cat-bar .cat-btn--laser[aria-pressed='true'] { background: rgba(210, 44, 56, 0.82); border-color: rgba(255, 190, 190, 0.85); }
+/* V is on a key cap you can find, not a faint letter. */
+.shop-ui :is(.cat-bar .cat-btn__key, .tip__key) { min-width: 1.6em; padding: 0 0.35em; border: 1px solid rgba(255, 236, 200, 0.7); border-bottom-width: 2px; border-radius: 0.35em; font-size: max(0.88em, var(--tiny)); font-weight: 800; line-height: 1.25; text-align: center; color: #fff6e8; background: rgba(8, 12, 24, 0.55); opacity: 1; }
+.cat-bar:not(.is-near) .cat-pad, :is(.cat-fish, .cat-yarn):not(.is-next) .cat-pad, .cat-btn:disabled .cat-pad { visibility: hidden; }
+.shop-ui .heart-meter { position: relative; display: block; width: 1.8em; height: 1.8em; }
+.shop-ui .heart-meter svg { position: absolute; inset: 0; width: 100%; height: 100%; color: rgba(255, 236, 226, 0.4); }
+.shop-ui .heart-meter svg:last-child { color: #ff6e8e; clip-path: inset(calc((1 - var(--full, 0)) * 76% + 14%) 0 0 0); }
+
+/* Over the jar it fills. */
+.shop-ui .cat-offer { position: absolute; left: 0; bottom: calc(100% + 0.55em); z-index: 5; display: flex; align-items: center; gap: 0.8em; padding: 0.4em 0.45em 0.4em 1em; border-radius: 1.1em; white-space: nowrap; font-weight: 700; color: #fff6e6; background: rgba(14, 16, 32, 0.94); box-shadow: 0 0 0 1px rgba(255, 226, 170, 0.4), 0 0.4em 1.2em rgba(10, 6, 20, 0.5); animation: pop-in 140ms ease-out both; }
+.shop-ui:has(.cat-offer:not([hidden])) .tip { display: none; }
+.shop-ui .cat-offer p { margin: 0; font-size: max(0.92em, 11px); }
+.shop-ui .cat-bar .cat-offer__buy { border-radius: 0.9em; color: var(--accent-ink); text-shadow: none; background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); }
+.shop-ui .cat-bar .cat-offer__buy:hover:not(:disabled) { background: linear-gradient(180deg, #fff0c4, var(--brass-2)); }
+
+.shop-ui .pier-sheet--cat { width: 34em; }
+.shop-ui .pier-sheet--cat .pier-list { grid-template-columns: 1fr 1fr; gap: 0.9em 1.4em; }
+.shop-ui .pier-sheet--cat :is(h3, h4, p) { margin: 0; }
+.shop-ui .pier-sheet--cat p { font-size: max(0.88em, var(--tiny)); color: var(--glass-text-soft); text-wrap: pretty; }
+.shop-ui .pier-sheet--cat h3 { font-family: 'Fredoka', system-ui, sans-serif; font-weight: 600; font-size: 1.35em; }
+.shop-ui .pier-sheet--cat h4 { font-size: 1em; font-weight: 700; }
+.shop-ui .cat-who { grid-column: 1 / -1; display: grid; grid-template-columns: 11em minmax(0, 1fr); gap: 1.1em; align-items: center; }
+.shop-ui .cat-who .cz-art { border-radius: 0.8em; }
+.shop-ui .cat-who__text { display: grid; gap: 0.4em; }
+.shop-ui .cat-bond-bar { display: block; height: 0.5em; border-radius: 1em; background: rgba(8, 10, 22, 0.5); overflow: hidden; }
+.shop-ui .cat-bond-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8ea6, #ff5c80); }
+.shop-ui .cat-shop { display: flex; flex-direction: column; justify-content: space-between; gap: 0.6em; }
+.shop-ui .cat-shop__buy { min-height: var(--tap); font-size: max(0.9em, var(--tiny)); padding: 0.4em 1.1em; }
+.shop-ui .cat-shop__buy:disabled { cursor: default; transform: none; filter: none; color: var(--glass-text-soft); }
+.shop-ui .cat-shells { grid-column: 1 / -1; }
+/* A little driftwood shelf. */
+.shop-ui .cat-shelf { list-style: none; margin: 0.4em 0 0.2em; padding: 0; display: flex; border-bottom: 0.32em solid #8a5a34; border-radius: 0.12em; box-shadow: 0 0.1em 0 #4e301d; }
+.shop-ui .cat-shelf li { flex: 1 1 0; min-width: 0; line-height: 0; text-align: center; }
+.shop-ui .cat-shelf img { width: 100%; max-width: 2.25em; aspect-ratio: 9 / 8; object-fit: contain; image-rendering: pixelated; }
+.shop-ui .cat-shelf li:not(.is-found) img { filter: brightness(0); opacity: 0.28; }

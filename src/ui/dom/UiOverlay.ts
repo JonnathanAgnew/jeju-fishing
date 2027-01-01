@@ -3,7 +3,7 @@
 // #ui-root is kept exactly on top of the canvas (same CSS rect), whatever the window size, aspect
 // ratio or OS display scaling. Inside it:
 //   --k         canvas CSS width / 960 (so 1em tracks the canvas the way world units do)
-//   --ui-scale  the UI Scale setting's factor (0.425 / 0.85 / 1.02 / 1.275), updated live
+//   --ui-scale  the UI Scale setting's factor (0.425 / 0.6375 / 0.85), updated live
 // and the root font-size is 16px × --k × --ui-scale, so every DOM control sized in em scales crisply
 // (with a small floor so Mini stays readable, see glass.css).
 //

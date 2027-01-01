@@ -4,7 +4,7 @@
  * Pairs that belong on top of each other, as CSS selectors: [one, other, why]. Everything else that meets is a bug.
  */
 export const ALLOWED = [
-  ['.world-spot', '.world-spot, .glass', 'these outline things in the picture, which stand in front of each other. The mouse goes through them to the game'],
+  ['.world-spot', '.world-spot, .glass, .pad-glyph', 'these outline things in the picture, which stand in front of each other. The mouse goes through them to the game'],
   ['.title-ui .settings', '.title-ui .foot, .title-ui .title-head, .title-ui .menu', 'the settings open over the title like a sheet, and a click outside closes them'],
 ];
 /** Cards that cover the whole scene without saying so to a screen reader, so what is behind them is out of play. */

@@ -26,7 +26,7 @@ function canvasOf(w: number, hgt: number, draw: (ctx: CanvasRenderingContext2D) 
   return c;
 }
 
-const PICTURES: Record<keyof CustomizeActions, () => HTMLCanvasElement> = {
+export const PICTURES: Record<keyof CustomizeActions, () => HTMLCanvasElement> = {
   fisher: () => personCanvas(personOf(state.avatar)),
   cat: () => playerCat(catLookOf(state)),
   surfboards: () => canvasOf(RACK_W, RACK_H, (ctx) => {
@@ -49,19 +49,26 @@ const TILES: { id: keyof CustomizeActions; name: string; line: string; label?: s
   { id: 'paintTruck', name: 'Food Truck', line: 'Paint it any way you like', label: 'Paint the Food Truck' },
 ];
 
-export function customizeSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: () => HTMLElement; act: CustomizeActions }): HarborSheet {
-  const tile = ({ id, name, line, label }: (typeof TILES)[number]): HTMLElement => {
+/** `go` closes the sheet before the door opens. */
+function tiles(act: CustomizeActions, go: (to: () => void) => void): HTMLElement[] {
+  return TILES.filter((t) => t.id !== 'paintTruck' || state.truckOwned).map(({ id, name, line, label }) => {
     const art = PICTURES[id]();
     // The canvas's own size is in art pixels; the css multiplies it by a whole number of screen pixels.
     art.style.setProperty('--w', String(art.width)); art.style.setProperty('--h', String(art.height));
     const b = glassButton([h('span', { class: `cz-art cz-art--${id}`, 'aria-hidden': 'true' }, art), h('span', { class: 'cz-name' }, name), h('span', { class: 'cz-line', id: `cz-${id}` }, line)],
-      () => { sheet.close(); o.act[id](); }, { class: 'cz-tile', ariaLabel: label ?? name });
+      () => go(() => act[id]()), { class: 'cz-tile', ariaLabel: label ?? name });
     b.setAttribute('aria-describedby', `cz-${id}`);
     return b;
-  };
+  });
+}
+
+/** `more` goes under the tiles once it holds something. */
+export function customizeSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: () => HTMLElement; act: CustomizeActions; more: HTMLElement }): HarborSheet {
   const sheet = harborSheet(scene, layer, {
     title: 'Customize', className: 'pier-sheet--customize', opener: o.opener,
-    rows: () => TILES.filter((t) => t.id !== 'paintTruck' || state.truckOwned).map(tile),
+    rows: () => [...tiles(o.act, (to) => { sheet.close(); to(); }), ...(o.more.childElementCount ? [o.more] : [])],
   });
+  // What it opens covers the Harbor, not this sheet. Capture closes this one before that one opens.
+  o.more.addEventListener('click', () => sheet.close(), true);
   return sheet;
 }

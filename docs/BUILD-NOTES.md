@@ -3,7 +3,7 @@
 How each version was built, moved here from CLAUDE.md. Look up the section for the scene you're changing.
 Where sections disagree, the newest one wins, and the code wins over all of them.
 
-**Current version: `v1.0.3`** (everything below).
+**Current version: `v1.0.4`** (everything below).
 
 ## Project Overview
 **Jeju Fishing** is a 2D pixel-art **day/night fishing and restaurant cooking** web game inspired by the 16/32-bit visual style and progression loop of *Dave the Diver*.
@@ -481,3 +481,18 @@ jeju-fishing/
   before the match.
 - **3D sets** use the same pictures on their billboards (`render3d/art/sprites.ts`), scaled by `SPRITE_DENSITY`.
 - **The diver** in the reef (`reef/diverArt.ts`) swims sideways with bending limbs and keeps a painter of its own, at the same density.
+
+## Spec 14 (built): the open Harbor
+
+- **Overlay.** `ui/dom/shopOverlay.ts` draws only the header, the dock and the cat bar. Each dock button opens a `HarborSheet`: `gearSheet.ts`
+  (Upgrades), `customizeSheet.ts`, `placesSheet.ts` (Locations) and `pierHub.ts` (Activities & Calendar).
+- **Closing.** A click outside closes a sheet only if the press began outside too, so a slip off a button doesn't.
+- **Badges.** `systems/HarborCalls.ts` decides what is in reach, what calls from the pier, and the week ahead. It only reads the run.
+- **World doors.** The 2D dock and the 3D set each report where the boat, the shop and the surfboard rack are (`doors()`). The scene asks every
+  frame, because the 3D camera moves, and `worldSpots.ts` gives each an invisible button, a light and a name. The old box gets none of these.
+- **The cat.** His strip spans the open pier (`HARBOR_STRIP`). On a long strip he runs faster (`CHASE.longStrip`): he must
+  catch a still dot from either end in 3 s.
+- **Fetch.** `systems/YarnBall.ts` moves the ball; `CatChase.ts` runs the cat (`wait`, `fetch`, `leap`, `carry`, `drop`) and steps both at 120 a
+  second. `catPlay.ts` turns clicks, drags and the pad into throws in the coordinates of his strip, so both renderers share them. Tuning is `FETCH`.
+- **UI Scale** (key `...-v4`): 0.425, 0.6375 (default) and 0.85. `savedScale()` maps older choices. Scripts take the list from `smoke/scales.mjs`.
+- **Keepsakes** and other rare buttons go in the overlay's `more` slot, at the end of Customize.

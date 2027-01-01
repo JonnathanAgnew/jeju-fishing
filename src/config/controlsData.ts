@@ -90,7 +90,7 @@ const TABS = [
   act('tabPrev', 'Switch tabs', { mouse: 'Click a tab', pad: ['LB'], row: 'Switch tabs' }),
   act('tabNext', 'Switch tabs', { mouse: 'Click a tab', pad: ['RB'], row: 'Switch tabs' }),
 ];
-/** The Harbor has no tabs, so LB and RB jump between its groups of cards. */
+/** The open Harbor has no tabs, so LB and RB jump between its header, its dock and the cat's toys. */
 const PARTS = [
   act('tabPrev', 'Jump to another part', { mouse: 'Point', pad: ['LB'], row: 'Jump to another part' }),
   act('tabNext', 'Jump to another part', { mouse: 'Point', pad: ['RB'], row: 'Jump to another part' }),
@@ -120,6 +120,7 @@ const GUESTS = [
   act('guestNext', 'Pick a guest', { keys: ['ArrowRight'], pad: ['Right'], row: 'Pick a guest' }),
 ];
 const WALL = act('wall', 'Read your wall', { keys: ['KeyN'], pad: ['Down'] });
+const BARE = act('bare', 'Hide the buttons', { keys: ['KeyH'], pad: ['B'] });
 const SEAT_KEYS = ['Digit1', 'Digit2', 'Digit3'];
 const NIGHTS = ['Cooking', 'FoodTruck', 'Sushi'];
 const PIER_GAMES = ['TrapHaul', 'MetalDetector', 'ReefDive', 'CastingDerby', 'Volleyball'];
@@ -260,14 +261,23 @@ const TABLE = {
 
   // ---------- the Harbor ----------
   'harbor.shop': {
-    title: 'The Harbor', scenes: ['UpgradeShop'], focus: true, actions: [...MENU, ...PARTS, act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), PAUSE, ...LASER],
+    title: 'The Harbor', scenes: ['UpgradeShop'], focus: true, actions: [...MENU, ...PARTS, act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), BARE, PAUSE, ...LASER],
   },
   'harbor.cat': {
     title: 'The cat, at the Harbor', scenes: ['UpgradeShop'], focus: true, actions: [
       ...FOCUS, act('petCat', 'Pet him', { keyText: 'Enter', mouse: 'Click him', pad: ['A'] }), act('rubCat', 'Belly rub', { mouse: 'Hold on him', pad: ['A'], hold: true }),
-      act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Roll the yarn', { mouse: 'Click the yarn', pad: ['Y'] }), ...PARTS,
-      act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), PAUSE, ...LASER,
+      act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Take the yarn out', { mouse: 'Click the yarn', pad: ['Y'] }), ...PARTS,
+      act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), BARE, PAUSE, ...LASER,
     ],
+  },
+  'harbor.yarn': {
+    title: 'Fetch, at the Harbor', scenes: ['UpgradeShop'], actions: [
+      act('lob', 'Throw the yarn', { keys: ['Space', 'Enter'], mouse: 'Click the pier, or drag and flick', pad: ['A', 'Y'] }), ...sideways('Aim'), act('lobAim', 'Aim', { mouse: 'Move the mouse', pad: ['R'], row: 'Aim' }),
+      act('stow', 'Put the yarn away', { keys: ['Escape'], mouse: 'Click the yarn again', pad: ['B'] }), act('pause', 'Pause', { keys: ['KeyP'], pad: ['Menu'] }), LASER[0],
+    ],
+  },
+  'harbor.view': {
+    title: 'The open view', scenes: ['UpgradeShop'], actions: [act('bare', 'Bring the buttons back', { keys: ['KeyH', 'Escape'], mouse: 'Click Show', pad: ['B', 'A', 'Menu'] }), ...LASER],
   },
   'logbook.pages': {
     title: COPY.journal, scenes: ['FishJournal'], actions: [
@@ -394,7 +404,7 @@ export const GUIDE: readonly { name: string; steps: readonly StepId[]; later?: t
   { name: 'Beach Grill', steps: ['grill.cook', 'grill.fillet', 'grill.juicer', 'wall.notes', 'night.closed'] },
   { name: 'Food Truck', steps: ['truck.window', 'truck.bake', 'truck.smoothie'] },
   { name: 'Sushi', steps: ['sushi.counter', 'sushi.slice', 'sushi.build', 'sushi.bar', 'wall.trophies'] },
-  { name: 'Harbor', steps: ['harbor.shop', 'harbor.cat', 'logbook.pages', 'logbook.album', 'logbook.photo', 'boat.look', 'cat.look', 'avatar.look'] },
+  { name: 'Harbor', steps: ['harbor.shop', 'harbor.cat', 'harbor.yarn', 'harbor.view', 'logbook.pages', 'logbook.album', 'logbook.photo', 'boat.look', 'cat.look', 'avatar.look'] },
   { name: 'Studios', steps: ['studio.paint'] },
   { name: 'Pier games', steps: ['pots.place', 'pots.haul', 'beach.sweep', 'reef.dive', 'derby.cast', 'volley.play', 'pier.card'] },
   { name: 'Photos', steps: ['photo.frame', 'photo.print'] },

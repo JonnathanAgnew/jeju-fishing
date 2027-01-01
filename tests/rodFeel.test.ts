@@ -5,8 +5,7 @@ import { RODS, rodPerk } from '../src/config/upgradeData';
 import { stepNeedle, type NeedleInput } from '../src/systems/FightNeedle';
 import fishingScene from '../src/scenes/FishingScene.ts?raw';
 import minigame from '../src/systems/CatchMinigame.ts?raw';
-import upgradeScene from '../src/scenes/UpgradeShopScene.ts?raw';
-import shopOverlay from '../src/ui/dom/shopOverlay.ts?raw';
+import gearSheet from '../src/ui/dom/gearSheet.ts?raw';
 
 const LONG = 5000; // a bar with no end in reach, so only the steering is measured
 const HOLD: NeedleInput = { left: false, right: true, target: null };
@@ -74,6 +73,6 @@ describe('the Harbor card', () => {
   it('every rod mentions the faster steering', () => {
     for (const r of RODS.slice(1)) expect(rodPerk(r)).toMatch(/steers? .*faster/i);
     expect(rodPerk(RODS[0])).toMatch(/steer/i);
-    expect(shopOverlay + upgradeScene).toMatch(/rodPerk\(/);
+    expect(gearSheet).toMatch(/rodPerk\(/);
   });
 });

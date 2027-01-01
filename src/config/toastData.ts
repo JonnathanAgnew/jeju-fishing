@@ -11,9 +11,9 @@ const band = (x: number, y: number, w: number, h: number): Band => ({ x, y, w, h
 const LEFT_GAP = band(162, 92, 118, 27), RIGHT_GAP = band(318, 92, 118, 27);
 
 export const LANES: Readonly<Record<string, LanePlan>> = {
-  // Its bottom bar keeps a gap open for toasts (.toast-slot), which the lane tries first in every scene. When that's too small there is
-  // the header, between the name and the money, which is lower at Mini. The picture won't do: the cat walks about in it, and he can be clicked.
-  UpgradeShop: { theme: 'boathouse', bands: [band(222, 15, 196, 20), band(222, 11.5, 196, 17)] },
+  // Its header keeps a gap open for toasts (.toast-slot), which the lane tries first in every scene. When that's too small, or the header
+  // is hidden, there is the sky right under it.
+  UpgradeShop: { theme: 'boathouse', bands: [band(240, 40, 220, 24)] },
   // The sky between the two boats, then beside the callout for a catch. Both are above the hook, which the camera holds mid-screen.
   Fishing: { theme: 'nautical', bands: [band(332, 45, 94, 38), band(88, 90, 126, 34)] },
   // The front of the grill, clear of the cooking gauges.
@@ -30,7 +30,7 @@ export const ANY_SCENE: LanePlan = { theme: 'boathouse', bands: [band(140, 62, 2
 
 /** What a toast may never cover, whatever else is on the screen. */
 export const NEVER_COVER = [
-  'button', '[role="button"]', '[role="tab"]', '[role="switch"]', 'a[href]', 'input', 'select', 'h1', 'h2', 'h3', '.card__title', '.cat-card',
+  'button', '[role="button"]', '[role="tab"]', '[role="switch"]', 'a[href]', 'input', 'select', 'h1', 'h2', 'h3', '.card__title', '.cat-bar',
   '.cook-ticket', '.truck-ticket', '.sushi-tag', '.cook-tray', '.truck-tray', '.sushi-tray', '.regular-bubble .rb-card', '.nt-card', '.fh-toast',
 ].join();
 /** What it keeps off while another band is free. */
@@ -48,6 +48,6 @@ export const TOAST = {
   noteStaleMs: 4000,
   /** Tried in turn until a toast fits its band: a share of its usual type size, and whether it keeps the small line over its title. */
   fits: [[1, true], [0.86, true], [1, false], [0.86, false], [0.74, false], [0.64, false], [0.54, false]],
-  /** How far a toast may stand out over the top of the Harbor's slot, in world px, where nothing is above it. */
-  slotRise: 8,
+  /** How far a toast may hang out under the Harbor's slot, in world px, over nothing but sky. */
+  slotDrop: 14,
 } as const;

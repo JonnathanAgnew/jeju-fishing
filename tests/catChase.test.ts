@@ -1,7 +1,7 @@
 // Playing with the dock cat (docs/specs/09c-interactive-cat-companion.md): the laser dot, the chase, the pounce and the belly rub.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { CHASE, CUDDLE, HARBOR_HOMES, HARBOR_STRIP, NIGHT_STRIP } from '../src/config/catCareData';
+import { CHASE, CUDDLE, HARBOR_HOMES, HARBOR_STRIP, HARBOR_STRIP_3D, NIGHT_STRIP } from '../src/config/catCareData';
 import { aimDot, CatChase, touchKind, type CatHooks } from '../src/systems/CatChase';
 import { GrillMinigame } from '../src/systems/GrillMinigame';
 import { seeded } from '../src/systems/Weather';
@@ -29,7 +29,7 @@ describe('the chase', () => {
   });
 
   it('pounces within 3 seconds on a dot that stops, from anywhere to anywhere', () => {
-    for (const strip of [STRIP, HARBOR_STRIP, NIGHT_STRIP]) for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
+    for (const strip of [STRIP, HARBOR_STRIP, HARBOR_STRIP_3D.plain, HARBOR_STRIP_3D.mirrored, NIGHT_STRIP]) for (let i = 0; i <= 10; i++) for (let j = 0; j <= 10; j++) {
       const at = (k: number) => strip.x0 + ((strip.x1 - strip.x0) * k) / 10, k = cat(at(i), 1, {}, strip);
       run(k, 3, () => k.setDot(at(j)));
       expect(k.pounces, `${at(i)} to ${at(j)}`).toBeGreaterThan(0);
@@ -83,7 +83,9 @@ describe('the chase', () => {
       else if (r < 0.065) k.feed();
       else if (r < 0.07) k.press();
       else if (r < 0.08) k.release();
-      else if (r < 0.085) k.rollYarn();
+      else if (r < 0.083) k.takeYarn(rng() * 120 - 15);
+      else if (r < 0.12) k.lobYarn(rng() * 120 - 15);
+      else if (r < 0.122) k.stowYarn();
       expect(k.x).toBeGreaterThanOrEqual(STRIP.x0);
       expect(k.x).toBeLessThanOrEqual(STRIP.x1);
       if (k.dot !== null) { expect(k.dot).toBeGreaterThanOrEqual(STRIP.x0); expect(k.dot).toBeLessThanOrEqual(STRIP.x1); }
@@ -181,13 +183,12 @@ describe('petting', () => {
   });
 });
 
-describe('food and yarn', () => {
+describe('food', () => {
   it('finishes his meal whatever is pressed meanwhile', () => {
     const hooks = { crunch: vi.fn(), purr: vi.fn() }, k = cat(20, 1, hooks);
     k.feed();
     run(k, 0.4);
     k.sniff();
-    expect(k.rollYarn()).toBe(false);
     run(k, 3);
     expect([hooks.crunch, hooks.purr].map((f) => f.mock.calls.length)).toEqual([1, 1]);
   });
@@ -202,18 +203,9 @@ describe('food and yarn', () => {
     expect(k.act).toBe('belly');
   });
 
-  it('leaves a resting ball for the dot', () => {
-    const k = cat(40);
-    k.rollYarn();
-    run(k, 3, () => k.setDot(20));
-    expect(k.yarn?.rest).toBe(true);
-    run(k, 3, () => k.setDot(20));
-    expect(k.pounces).toBeGreaterThan(0);
-  });
-
-  it('counts play across screens', () => {
-    const played = vi.fn(), tally = { pounces: 0, rolls: 0 };
-    for (let i = 0; i < 2; i++) new CatChase(STRIP, 20, seeded(1), { played }, tally).rollYarn();
+  it('counts pounces across screens', () => {
+    const played = vi.fn(), tally = { pounces: 2 }, k = new CatChase(STRIP, 20, seeded(1), { played }, tally);
+    while (k.pounces < 1) { k.setDot(30); k.update(1 / 60); }
     expect(played).toHaveBeenCalledTimes(1);
   });
 
@@ -226,19 +218,5 @@ describe('food and yarn', () => {
     run(k, 10);
     expect([hooks.crunch, hooks.purr, hooks.hearts].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
     expect(k.busy).toBe(false);
-  });
-
-  it('bats each roll back, and tangles on the fifth hit', () => {
-    const played = vi.fn(), k = cat(40, 1, { played }), acts: string[] = [];
-    for (let roll = 1; roll <= 5; roll++) {
-      expect(k.rollYarn()).toBe(true);
-      expect(k.rollYarn()).toBe(false);
-      expect(played).toHaveBeenCalledTimes(Math.floor(roll / 2));
-      run(k, 3, () => acts.push(k.act));
-    }
-    expect(acts).toContain('bat');
-    expect(acts).toContain('tangle');
-    run(k, 5);
-    expect([k.yarn, k.busy]).toEqual([null, false]);
   });
 });

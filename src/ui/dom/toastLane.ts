@@ -15,8 +15,8 @@ export interface Toast {
 }
 interface Entry extends Toast { note: boolean; waited: number }
 interface Box { left: number; top: number; right: number; bottom: number }
-/** `foot`: stand on the band's lower edge, not in its middle. */
-type Spot = Band & { foot?: boolean };
+/** `hung`: from the band's upper edge, not in its middle. */
+type Spot = Band & { hung?: boolean };
 interface InTheWay { never: Box[]; rather: Box[] }
 
 const lanes = new WeakMap<Phaser.Scene, ToastLane>();
@@ -127,33 +127,33 @@ class ToastLane {
     return false;
   }
 
-  /** The Harbor keeps a gap open for toasts. One that is too tall for it may stand out over its top. */
+  /** The Harbor keeps a gap open for toasts in its header. One that is too tall for it may hang out under it. */
   private slotSpots(slot: Element | null): Spot[] {
     const frame = uiRoot().getBoundingClientRect(), k = frame.width / GAME_WIDTH, s = slot?.getBoundingClientRect();
     if (!s || s.width < 1) return [];
     const spot = { x: ((s.left + s.right) / 2 - frame.left) / k, y: ((s.top + s.bottom) / 2 - frame.top) / k, w: s.width / k, h: s.height / k };
-    return [spot, { ...spot, y: spot.y - TOAST.slotRise / 2, h: spot.h + TOAST.slotRise, foot: true }];
+    return [spot, { ...spot, y: spot.y + TOAST.slotDrop / 2, h: spot.h + TOAST.slotDrop, hung: true }];
   }
 
   /** True when `el` stands on `s` whole and covers nothing in `avoid`. */
   private stands(el: HTMLElement, s: Spot, avoid: Box[]): boolean {
-    const frame = uiRoot().getBoundingClientRect(), k = frame.width / GAME_WIDTH, foot = s.y + s.h / 2;
+    const frame = uiRoot().getBoundingClientRect(), k = frame.width / GAME_WIDTH, top = s.y - s.h / 2;
     if (!this.fits(el, s, k)) return false;
     const w = el.offsetWidth / 2 - TOUCH, high = el.offsetHeight / 2 - TOUCH;
-    const x = frame.left + s.x * k, y = frame.top + (s.foot ? foot * k - el.offsetHeight / 2 : s.y * k);
+    const x = frame.left + s.x * k, y = frame.top + (s.hung ? top * k + el.offsetHeight / 2 : s.y * k);
     return !avoid.some((o) => meet({ left: x - w, right: x + w, top: y - high, bottom: y + high }, o));
   }
 
   private last = { el: null as HTMLElement | null, key: '', fits: false };
   /** Put `el` on `s` in the largest type that fits there. World units, so CSS keeps it in place. Measured once for each spot and size, as this is asked every frame. */
   private fits(el: HTMLElement, s: Spot, k: number): boolean {
-    const key = [s.x, s.y, s.w, s.h, s.foot, k, uiRoot().style.getPropertyValue('--ui-scale')].join();
+    const key = [s.x, s.y, s.w, s.h, s.hung, k, uiRoot().style.getPropertyValue('--ui-scale')].join();
     if (this.last.el === el && this.last.key === key) return this.last.fits;
     const { style, classList } = this.layer;
     style.setProperty('--x', s.x.toFixed(2));
-    style.setProperty('--y', (s.foot ? s.y + s.h / 2 : s.y).toFixed(2));
+    style.setProperty('--y', (s.hung ? s.y - s.h / 2 : s.y).toFixed(2));
     style.setProperty('--w', s.w.toFixed(2));
-    classList.toggle('is-foot', Boolean(s.foot));
+    classList.toggle('is-hung', Boolean(s.hung));
     const fits = TOAST.fits.some(([fit, label]) => {
       style.setProperty('--fit', String(fit));
       classList.toggle('is-brief', !label);

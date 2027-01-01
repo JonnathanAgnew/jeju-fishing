@@ -1,7 +1,7 @@
 // Caring for the dock cat: feeding, play and petting, the bond that only ever grows, today's mood, and what a happy cat
 // brings (lucky fish, admirers' tips, morning gifts). He is never worse than Content, and a Content cat changes nothing.
 import { BOND_RANKS, CARE_POINTS, CAT_TIP, GIFT, LUCKY_TIER, MEAL, MEAL_TIER, MOODS, RANK, SHELLS, TREAT, YARN, type BondRank, type CatMood, type GiftKind, type MoodPerks } from '../config/catCareData';
-import { EXPRESSIONS, type CatCosmetics } from '../config/catCosmeticsData';
+import { EXPRESSIONS, type CatCosmetics, type ExpressionId } from '../config/catCosmeticsData';
 import { LEGENDARY, type FishTier } from '../config/fishData';
 import type { CaughtFish, GameState } from '../state/GameState';
 import { daySeed, seeded, type Rng } from './Weather';
@@ -99,12 +99,13 @@ export function feedFish(s: GameState, id: number): Meal | null {
   return served(care(s, 'food', CARE_POINTS.fish));
 }
 
-const face = (id: string) => EXPRESSIONS.findIndex((e) => e.id === id);
+/** The same cat with another face on. */
+export const withFace = (look: CatCosmetics, id: ExpressionId): CatCosmetics => ({ ...look, expression: EXPRESSIONS.findIndex((e) => e.id === id) });
 /** His look `t` seconds into a meal: Big Eyes, then Happy, then the face the player picked. */
 export function mealFor(look: CatCosmetics, t: number): CatCosmetics {
   const eating = MEAL.eyesSec + MEAL.crunchSec;
-  if (t < eating) return { ...look, expression: face('big-eyes') };
-  return t < eating + MEAL.happySec ? { ...look, expression: face('happy') } : look;
+  if (t < eating) return withFace(look, 'big-eyes');
+  return t < eating + MEAL.happySec ? withFace(look, 'happy') : look;
 }
 
 // ---------- play, petting and the yarn ball ----------

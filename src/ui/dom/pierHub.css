@@ -1,23 +1,8 @@
-/* Pier buttons and what is on their sheets (Harbor). Scoped under .shop-ui; type sizes are em, so they follow UI Scale. */
-.shop-ui .pier-buttons { flex: none; align-self: stretch; display: flex; gap: 0.35em; }
-.shop-ui .pier-btn {
-  flex-direction: column; gap: 0.2em; min-height: var(--tap);
-  padding: 0.25em 0.7em 0.3em; border-radius: 0.8em;
-  font-size: max(0.84em, var(--small)); line-height: 1.15;
-  background: rgba(150, 214, 236, 0.13); border-color: rgba(178, 226, 240, 0.34); box-shadow: none;
-  -webkit-backdrop-filter: none; backdrop-filter: none;
-}
-.shop-ui .pier-btn.is-locked {
-  cursor: default; transform: none; filter: none;
-  color: var(--glass-text-soft); text-shadow: none; box-shadow: none;
-  border-color: rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.05);
-}
-
+/* The Harbor's Activities sheet, and the pot shelf it shares with Upgrades. Scoped under .shop-ui; type sizes are em. */
 .shop-ui .pier-pill {
   flex: none;
   display: inline-flex; align-items: center; gap: 0.35em;
-  font-size: max(0.78em, var(--tiny)); font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
+  font-size: max(0.78em, var(--tiny)); font-weight: 800; line-height: 1; letter-spacing: 0.02em; word-spacing: var(--caps-gap); white-space: nowrap;
   padding: 0.35em 0.75em; border-radius: 999px;
   text-shadow: none;
 }
@@ -44,12 +29,6 @@
 .shop-ui .pier-row p { margin: 0.25em 0 0; font-size: max(0.86em, var(--tiny)); color: var(--glass-text-soft); }
 .shop-ui .pier-go { flex: none; min-height: var(--tap); font-size: max(0.86em, var(--tiny)); padding: 0.4em 1.1em; }
 .shop-ui .pier-row--locked { opacity: 0.62; }
-/* Crab & shrimp pots: one narrow column */
-.shop-ui .pier-sheet--pots { width: 30em; }
-.shop-ui .pier-sheet--pots .pier-list { display: flex; flex-direction: column; gap: 0.8em; }
-.shop-ui .pier-sheet--pots p { margin: 0; font-size: max(0.9em, var(--tiny)); color: var(--glass-text-soft); }
-.shop-ui .pier-sheet--pots .pier-note { color: var(--brass-2); font-weight: 600; }
-.shop-ui .pier-haul { font-size: 1em; }
 .shop-ui .pier-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5em 0.9em; }
 .shop-ui .pier-tools .g-switch { width: auto; gap: 0.7em; font-size: max(0.86em, var(--tiny)); padding: 0.2em; }
 .shop-ui .pier-buy { min-height: var(--tap); font-size: max(0.84em, var(--tiny)); padding: 0.4em 1.1em; }
@@ -60,3 +39,17 @@
   border-color: var(--brass-2);
   background: repeating-linear-gradient(45deg, var(--brass-2) 0 1px, transparent 1px 0.25em), repeating-linear-gradient(-45deg, var(--brass-2) 0 1px, rgba(240, 192, 96, 0.2) 1px 0.25em);
 }
+
+.shop-ui .pier-sheet--games { font-size: min(max(1em, 11px), 1.6cqw, 2.5cqh); width: 56em; }
+.shop-ui .pier-sheet--games .pier-tools { margin-top: 0.5em; }
+/* The week: one plank, a place on it for each day. */
+.shop-ui .pier-week { grid-column: 1 / -1; list-style: none; margin: 0 0 0.5em; min-height: min-content; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-radius: 0.9em; overflow: hidden; background: rgba(255, 236, 200, 0.07); }
+.shop-ui .pier-day { min-height: 4.9em; padding: 0.5em 0.6em; display: flex; flex-direction: column; gap: 0.3em; font-size: max(0.84em, var(--tiny)); color: var(--glass-text-soft); }
+.shop-ui .pier-day + .pier-day { border-left: 1px solid rgba(255, 220, 160, 0.14); }
+.shop-ui .pier-day.is-on b { color: var(--glass-text); }
+.shop-ui .pier-day.is-today { background: rgba(255, 200, 110, 0.16); }
+.shop-ui .pier-day.is-today b { color: var(--brass-1); }
+.shop-ui .pier-event { display: flex; align-items: center; gap: 0.35em; line-height: 1.15; font-weight: 700; color: var(--glass-text); }
+.shop-ui .pier-event canvas { flex: none; width: 1.1em; height: 1.5em; image-rendering: pixelated; }
+.shop-ui .pier-event--cup canvas { width: 1.2em; height: 1.2em; }
+.shop-ui .pier-event--opens { color: var(--ink-next); }
