@@ -13,10 +13,18 @@ import { glassButton, h } from './UiOverlay';
 
 export interface CatButtons { treat: HTMLButtonElement; laser: HTMLButtonElement; refresh(): void; }
 
+export interface CatButtonOptions {
+  /** What the jar does once it is empty. Left out, its button is off. */
+  empty?: () => void;
+  /** Names a button, where a plain title won't do. */
+  name?: (b: HTMLElement, words: string, key?: HTMLElement) => void;
+}
+
 /** `live` says whether the scene is taking input now. */
-export function catButtons(scene: Phaser.Scene, play: CatPlay, live: () => boolean = () => true): CatButtons {
+export function catButtons(scene: Phaser.Scene, play: CatPlay, live: () => boolean = () => true, o: CatButtonOptions = {}): CatButtons {
+  const name = o.name ?? ((b: HTMLElement, words: string) => { b.title = words; });
   const count = h('span', { class: 'cat-btn__count' });
-  const treat = glassButton([treatIcon(), count], () => { if (live()) { play.treat(); refresh(); } }, { class: 'cat-btn cat-btn--treat' });
+  const treat = glassButton([treatIcon(), count], () => { if (!live()) return; if (state.catCare.treats < 1 && o.empty) { o.empty(); return; } play.treat(); refresh(); }, { class: 'cat-btn cat-btn--treat' });
   const toggle = () => { if (!live()) return; audio.click(); play.setLaser(!play.laser); refresh(); };
   const laser = glassButton([laserIcon(), prompt('grill.cook/laser', { class: 'cat-btn__key' })], toggle, { class: 'cat-btn cat-btn--laser', ariaLabel: 'Laser pointer' });
   onAction(scene, (e) => {
@@ -25,16 +33,16 @@ export function catButtons(scene: Phaser.Scene, play: CatPlay, live: () => boole
     if (e.id === 'laser') toggle();
     else if (e.id === 'treat') treat.click();
     else if (e.id === 'petCat' && live()) { play.press(); play.letGo(); }
-    else if (e.id === 'yarn' && live()) play.roll();
+    else if (e.id === 'yarn' && live()) play.toggleYarn();
   });
   function refresh(): void {
     const { treats } = state.catCare, full = isFull(state);
     count.textContent = String(treats);
-    treat.disabled = treats < 1 && !full;
+    treat.disabled = treats < 1 && !full && !o.empty;
     treat.classList.toggle('is-full', full);
     treat.setAttribute('aria-label', full ? 'He is full for today' : `Give a treat, ${treats} of ${TREAT.max} left`);
-    treat.title = full ? 'He’s full for today' : 'Give him a treat';
-    laser.title = 'Laser pointer (V)';
+    name(treat, full ? 'He’s full for today' : 'Give treat');
+    name(laser, 'Laser', prompt('grill.cook/laser', { class: 'tip__key' }));
     laser.setAttribute('aria-pressed', String(play.laser));
   }
   refresh();

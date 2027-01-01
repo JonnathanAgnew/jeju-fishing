@@ -456,7 +456,7 @@ function createHarborCats(scene: Phaser.Scene, mode: CatMode, hooks: CatHooks, p
 
   const makeActor = (kind: CatKind): CatActor => {
     const zone = scene.add.zone(0, 0, 10, 10).setOrigin(0).setDepth(4).setInteractive({ useHandCursor: true });
-    zone.on(Phaser.Input.Events.POINTER_DOWN, () => api.press(kind));
+    zone.on(Phaser.Input.Events.POINTER_DOWN, () => { if (!play.yarnOut) api.press(kind); });
     return { kind, zone, happyT: 0, mouthT: 0, glanceT: 0, hopT: 0, blinkT: 2 + Math.random() * 3, purrAt: -9 };
   };
   const tom = makeActor('tom');

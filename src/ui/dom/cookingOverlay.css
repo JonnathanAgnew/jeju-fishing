@@ -89,8 +89,9 @@
 .cook-ui .cook-ticket {
   --lift: 0px;
   position: absolute; top: 0;
-  /* Guests stand 312 canvas px apart, so 304 leaves a gap between tickets at every UI Scale. */
-  width: min(max(20em, 215px * var(--k, 1)), 304px * var(--k, 1));
+  /* Guests stand 312 canvas px apart, so 304 leaves a gap between tickets at every UI Scale. Below the largest one
+     the ticket is wider for its type, so three pills stay readable on one row. */
+  width: min(max(20em, min(24.5em, 250px * var(--k, 1)), 215px * var(--k, 1)), 304px * var(--k, 1));
   /* Capped so the tallest ticket still ends above the marker over a guest's head (world y 70). */
   font-size: min(1em, 15.8px * var(--k, 1));
   line-height: 1.2;

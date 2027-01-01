@@ -3,7 +3,7 @@
 import type { FishTier } from './fishData';
 
 export const TREAT = { cost: 3, start: 3, max: 9 };
-export const YARN = { cost: 15, /** Hits before it tangles. */ tangleAt: 5, /** Rolls that count as today's play. */ rollsForPlay: 2, speed: 80, /** Seconds the tangle lasts. */ tangleSec: 1.6, batSec: 0.3, /** How close the ball rolls before he bats it. */ reach: 8 };
+export const YARN = { cost: 15 };
 
 /** Bond points for each kind of care, once a day each. */
 export const CARE_POINTS = { treat: 2, fish: 3, play: 2, pet: 1 };
@@ -87,6 +87,39 @@ export const CHASE = {
   zoomSpeed: 130,
   /** Seconds after the last bit of attention before he goes back to his day. */
   settleSec: 4,
+};
+/** Fetch with the yarn ball at the Harbor: how it flies, and how he brings it back. */
+export const FETCH = {
+  gravity: 300,
+  /** Share of its speed it keeps: upward from the planks, sideways at each bounce, and back from the pier's ends. */
+  bounce: 0.58,
+  grip: 0.8,
+  edge: 0.6,
+  /** A hop slower than this is a roll. */
+  lowHop: 22,
+  /** What rolling takes off its speed in a second. */
+  drag: 42,
+  /** Half its width. */
+  radius: 3.25,
+  /** The fastest flick, and the highest it may fly: the 3D set's picture of the cats ends above that. */
+  topSpeed: 300,
+  ceiling: 46,
+  /** A click's lob: seconds in the air from the shortest to the longest, and px it covers for each second more. */
+  lobSec: [0.5, 1] as [number, number],
+  lobPace: 360,
+  /** He leaps once it has bounced and is this near, and this low. */
+  reach: 20,
+  low: 10,
+  leapSec: 0.26,
+  leapHeight: 8,
+  carrySpeed: 85,
+  /** He puts it down this far from his paws. */
+  dropGap: 13,
+  dropSec: 1.1,
+  /** Seconds he waits for a throw before the ball is put away. */
+  stowSec: 30,
+  /** Where you stand, in from the pier's end. */
+  you: 16,
 };
 export const CUDDLE = { holdSec: 0.5, bellySec: 1.8, loafSec: 3, dashes: 2, petSec: 2.2 };
 /** Eating: Big Eyes, then a Happy face, then his own. */

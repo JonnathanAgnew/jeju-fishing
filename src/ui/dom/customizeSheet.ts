@@ -1,5 +1,6 @@
-// The Customize tab of the Harbor's Upgrades sheet: you, your cat, your boards, your boat and your truck, each a door to where its look is changed.
+// The Harbor's Customize sheet: you, your cat, your boards, your boat and your truck, each a door to where its look is changed.
 // Every picture shows what the player has now, in a window with the same evening behind it.
+import type Phaser from 'phaser';
 import { TRUCK_PIC } from '../../config/truckStudioData';
 import { state } from '../../state/GameState';
 import { catLookOf } from '../../systems/CatCare';
@@ -10,12 +11,13 @@ import { boatDims, boatLayers, currentBoatLook } from '../boatArt';
 import { playerCat } from '../cat/catCanvas';
 import { paintRack } from '../surf/rackArt';
 import { truckThumb } from '../truck/truckPicture';
+import { harborSheet, type HarborSheet } from './harborSheet';
 import { glassButton, h } from './UiOverlay';
-import './customizeTiles.css';
+import './customizeSheet.css';
 
 export interface CustomizeActions { fisher(): void; cat(): void; surfboards(): void; boatLook(): void; paintTruck(): void }
 
-/** Art pixels of the rack; its height is the picture's in customizeTiles.css. */
+/** Art pixels of the rack; its height is the picture's in customizeSheet.css. */
 const RACK_W = 84, RACK_H = 50;
 
 function canvasOf(w: number, hgt: number, draw: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement {
@@ -48,7 +50,7 @@ const TILES: { id: keyof CustomizeActions; name: string; line: string; label?: s
 ];
 
 /** `go` closes the sheet before the door opens. */
-export function customizeTiles(act: CustomizeActions, go: (to: () => void) => void): HTMLElement[] {
+function tiles(act: CustomizeActions, go: (to: () => void) => void): HTMLElement[] {
   return TILES.filter((t) => t.id !== 'paintTruck' || state.truckOwned).map(({ id, name, line, label }) => {
     const art = PICTURES[id]();
     // The canvas's own size is in art pixels; the css multiplies it by a whole number of screen pixels.
@@ -58,4 +60,15 @@ export function customizeTiles(act: CustomizeActions, go: (to: () => void) => vo
     b.setAttribute('aria-describedby', `cz-${id}`);
     return b;
   });
+}
+
+/** `more` goes under the tiles once it holds something. */
+export function customizeSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: () => HTMLElement; act: CustomizeActions; more: HTMLElement }): HarborSheet {
+  const sheet = harborSheet(scene, layer, {
+    title: 'Customize', className: 'pier-sheet--customize', opener: o.opener,
+    rows: () => [...tiles(o.act, (to) => { sheet.close(); to(); }), ...(o.more.childElementCount ? [o.more] : [])],
+  });
+  // What it opens covers the Harbor, not this sheet. Capture closes this one before that one opens.
+  o.more.addEventListener('click', () => sheet.close(), true);
+  return sheet;
 }

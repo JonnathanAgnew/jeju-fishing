@@ -1,35 +1,37 @@
-// UI Scale setting (Pause menu): Mini 50%, Normal 100%, Large 120%, Extra large 150%.
-// The percentages are relative to Normal; uiScale() returns the raw layout factor (Normal = 0.85).
+// UI Scale setting (Pause menu and title): Mini 50%, Normal 100% and Large. uiScale() returns the layout factor.
 // Persisted on this device and applied live: scenes subscribe with onUiScale() and re-lay out
 // their HUD groups. Where a group would run off screen or into the play area at the chosen size,
 // it is capped at the largest size that still fits (see fitScale).
 import Phaser from 'phaser';
 import { readPref, writePref } from '../state/SaveSystem';
 
-// v3 (v0.8): the old Compact 85% is the new Normal 100%, and Mini 50% was added. Both keys store an index.
-const KEY = 'jeju-fishing-ui-scale-v3';
-const KEY_V2 = 'jeju-fishing-ui-scale-v2';
-/** v2 index (Compact, Normal, Large, Extra large) to v3 index. */
-const FROM_V2 = [1, 2, 2, 3];
+/** Each key stores an index into the sizes of its time. */
+const KEY = 'jeju-fishing-ui-scale-v4';
+/** v3 was Mini 0.425, Normal 0.85, Large 1.02, Extra large 1.275. Whoever chose a size keeps it, or the nearest there is. */
+const FROM_V3 = [0, 2, 2, 2];
+/** v2 (Compact 0.85, Normal, Large, Extra large) had nothing smaller than today's Large. */
+const FROM_V2 = [2, 2, 2, 2];
 
 export const UI_SCALES = [
-  { label: 'Mini', value: 0.425 },
-  { label: 'Normal', value: 0.85 },
-  { label: 'Large', value: 1.02 },
-  { label: 'Extra large', value: 1.275 },
+  { label: 'Mini 50%', value: 0.425 },
+  { label: 'Normal 100%', value: 0.6375 },
+  { label: 'Large', value: 0.85 },
 ] as const;
+const NORMAL = 1;
+
+/** The size to start with: the one chosen on this device, by whichever version, or Normal. */
+export function savedScale(read: (key: string) => string | null): number {
+  const now = read(KEY), v3 = read('jeju-fishing-ui-scale-v3'), v2 = read('jeju-fishing-ui-scale-v2');
+  const i = now !== null ? Number(now) : v3 !== null ? FROM_V3[Number(v3)] : v2 !== null ? FROM_V2[Number(v2)] : NORMAL;
+  return UI_SCALES[i] ? i : NORMAL;
+}
 
 const events = new Phaser.Events.EventEmitter();
-const NORMAL = 1;
-let index = NORMAL;
-const raw = readPref(KEY);
-const old = readPref(KEY_V2);
-const start = raw !== null ? Number(raw) : old !== null ? FROM_V2[Number(old)] : NORMAL;
-if (UI_SCALES[start]) index = start;
+let index = savedScale(readPref);
 
 export function uiScaleIndex(): number { return index; }
 export function uiScale(): number { return UI_SCALES[index].value; }
-export function uiScaleLabel(): string { return `${UI_SCALES[index].label} ${Math.round((uiScale() / UI_SCALES[NORMAL].value) * 100)}%`; }
+export function uiScaleLabel(): string { return UI_SCALES[index].label; }
 
 export function setUiScaleIndex(i: number): void {
   index = ((i % UI_SCALES.length) + UI_SCALES.length) % UI_SCALES.length;

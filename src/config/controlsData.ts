@@ -90,7 +90,6 @@ const TABS = [
   act('tabPrev', 'Switch tabs', { mouse: 'Click a tab', pad: ['LB'], row: 'Switch tabs' }),
   act('tabNext', 'Switch tabs', { mouse: 'Click a tab', pad: ['RB'], row: 'Switch tabs' }),
 ];
-const SHEET_TABS = TABS.map((b, i) => ({ ...b, keys: [i ? 'ArrowRight' : 'ArrowLeft'] }));
 /** The open Harbor has no tabs, so LB and RB jump between its header, its dock and the cat's toys. */
 const PARTS = [
   act('tabPrev', 'Jump to another part', { mouse: 'Point', pad: ['LB'], row: 'Jump to another part' }),
@@ -139,7 +138,6 @@ const TABLE = {
     act('back', 'Back', { keys: ['Escape'], pad: ['B', 'Menu'] })] },
   'replays.list': { title: 'Replay Cutscenes', scenes: 'any', focus: true, actions: [...MENU, BACK] },
   'sheet.open': { title: 'An open card', scenes: 'any', focus: true, actions: [...MENU, BACK] },
-  'sheet.tabs': { title: 'An open card with tabs', scenes: 'any', focus: true, actions: [...MENU, ...SHEET_TABS, BACK] },
   'transition.play': { title: 'Morning and evening', scenes: ['Transition'], actions: [act('skip', 'Skip', { keys: ['Space', 'Enter', 'NumpadEnter'], mouse: 'Click', pad: ['A'] })] },
   'cutscene.play': { title: 'Story scenes', scenes: ['Cutscene'], actions: [act('skip', 'Skip', { keys: ['Space', 'Enter', 'NumpadEnter', 'Escape'], mouse: 'Click', pad: ['A'] })] },
   'night.receipt': { title: 'Night Summary', scenes: ['NightSummary'], focus: true, actions: [...MENU, act('scroll', 'Scroll the receipt or reviews', { mouse: 'Scroll', pad: ['R'] })] },
@@ -268,8 +266,14 @@ const TABLE = {
   'harbor.cat': {
     title: 'The cat, at the Harbor', scenes: ['UpgradeShop'], focus: true, actions: [
       ...FOCUS, act('petCat', 'Pet him', { keyText: 'Enter', mouse: 'Click him', pad: ['A'] }), act('rubCat', 'Belly rub', { mouse: 'Hold on him', pad: ['A'], hold: true }),
-      act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Roll the yarn', { mouse: 'Click the yarn', pad: ['Y'] }), ...PARTS,
+      act('treat', 'Treat or leftover fish', { mouse: 'Click the jar', pad: ['X'] }), act('yarn', 'Take the yarn out', { mouse: 'Click the yarn', pad: ['Y'] }), ...PARTS,
       act('logbook', COPY.journal, { mouse: `Click ${COPY.journal}`, pad: ['View'] }), BARE, PAUSE, ...LASER,
+    ],
+  },
+  'harbor.yarn': {
+    title: 'Fetch, at the Harbor', scenes: ['UpgradeShop'], actions: [
+      act('lob', 'Throw the yarn', { keys: ['Space', 'Enter'], mouse: 'Click the pier, or drag and flick', pad: ['A', 'Y'] }), ...sideways('Aim'), act('lobAim', 'Aim', { mouse: 'Move the mouse', pad: ['R'], row: 'Aim' }),
+      act('stow', 'Put the yarn away', { keys: ['Escape'], mouse: 'Click the yarn again', pad: ['B'] }), act('pause', 'Pause', { keys: ['KeyP'], pad: ['Menu'] }), LASER[0],
     ],
   },
   'harbor.view': {
@@ -395,12 +399,12 @@ export function bindingOf(step: StepId, id: ActionId): Binding {
 
 /** The Controls guide's tabs. Steps that belong to every scene are under Menus. */
 export const GUIDE: readonly { name: string; steps: readonly StepId[]; later?: true }[] = [
-  { name: 'Menus', steps: ['title.menu', 'pause.menu', 'sheet.open', 'sheet.tabs', 'guide.pages', 'replays.list', 'transition.play', 'cutscene.play', 'night.receipt', 'pad.lost'] },
+  { name: 'Menus', steps: ['title.menu', 'pause.menu', 'sheet.open', 'guide.pages', 'replays.list', 'transition.play', 'cutscene.play', 'night.receipt', 'pad.lost'] },
   { name: 'Fishing', steps: ['fishing.sea', 'fishing.fight', 'fishing.paper', 'orders.board', 'cooler.pack'] },
   { name: 'Beach Grill', steps: ['grill.cook', 'grill.fillet', 'grill.juicer', 'wall.notes', 'night.closed'] },
   { name: 'Food Truck', steps: ['truck.window', 'truck.bake', 'truck.smoothie'] },
   { name: 'Sushi', steps: ['sushi.counter', 'sushi.slice', 'sushi.build', 'sushi.bar', 'wall.trophies'] },
-  { name: 'Harbor', steps: ['harbor.shop', 'harbor.cat', 'harbor.view', 'logbook.pages', 'logbook.album', 'logbook.photo', 'boat.look', 'cat.look', 'avatar.look'] },
+  { name: 'Harbor', steps: ['harbor.shop', 'harbor.cat', 'harbor.yarn', 'harbor.view', 'logbook.pages', 'logbook.album', 'logbook.photo', 'boat.look', 'cat.look', 'avatar.look'] },
   { name: 'Studios', steps: ['studio.paint'] },
   { name: 'Pier games', steps: ['pots.place', 'pots.haul', 'beach.sweep', 'reef.dive', 'derby.cast', 'volley.play', 'pier.card'] },
   { name: 'Photos', steps: ['photo.frame', 'photo.print'] },

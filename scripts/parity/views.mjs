@@ -210,11 +210,11 @@ export const VIEWS = [
       { name: 'open view', async go(t) { await t.start('UpgradeShop'); await t.until(() => !document.querySelector('.award')); await t.wait(500); } },
       { name: 'hidden buttons', async go(t) { await t.key('h'); await t.wait(400); } },
       { name: 'upgrades', async go(t) { await t.key('h'); await t.wait(400); await t.click('Upgrades', true); await t.wait(300); } },
-      { name: 'customize', async go(t) { await t.key('ArrowRight'); await t.wait(300); } },
+      { name: 'customize', async go(t) { await t.key('Escape'); await t.click('Customize', true); await t.wait(300); } },
       { name: 'locations', async go(t) { await t.key('Escape'); await t.click('Locations', true); await t.wait(300); } },
       { name: 'activities', async go(t) { await t.key('Escape'); await t.click('Mini-Games', true); await t.wait(300); } },
       { name: 'your cat', async go(t) { await t.key('Escape'); await t.click('How your cat is doing', true); await t.wait(300); } },
-      { name: 'surfboards', async go(t) { await t.key('Escape'); await t.click('Upgrades', true); await t.key('ArrowRight'); await t.click('Surfboards', true); await t.wait(300); } },
+      { name: 'surfboards', async go(t) { await t.key('Escape'); await t.click('Customize', true); await t.click('Surfboards', true); await t.wait(300); } },
       { name: 'paused', async go(t) { await t.key('Escape'); await pause(t); } },
       { name: 'replays', async go(t) { await t.click('Replay cutscenes'); await t.wait(200); } },
       { name: 'controls', async go(t) { await t.key('Escape'); await t.click('Controls', true); } },
@@ -231,7 +231,7 @@ export const VIEWS = [
   {
     name: 'harbor-late', scenes: ['UpgradeShop'], save: SAILED, states: [
       { name: 'open view', async go(t) { await t.start('UpgradeShop', { state: { day: MARKET_DAY } }); await t.until(() => document.querySelector('.ks-scrim') && !document.querySelector('.award')); await t.wait(500); } },
-      { name: 'keepsakes', async go(t) { await t.click('Upgrades', true); await t.key('ArrowRight'); await t.press('.ks-open'); await t.wait(300); } },
+      { name: 'keepsakes', async go(t) { await t.click('Customize', true); await t.press('.ks-open'); await t.wait(300); } },
       { name: 'old box', async go(t) { await t.key('Escape'); await t.on('UpgradeShop', (s) => s.openBox()); await t.page.locator('.keepbox').waitFor(); await t.wait(900); } },
     ],
   },

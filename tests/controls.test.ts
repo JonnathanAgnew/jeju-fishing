@@ -39,7 +39,7 @@ describe('the table', () => {
     ['sushi.bar', ['pour', 'shake', 'stir', 'garnishPrev', 'garnishNext', 'hand', 'back']], ['wall.trophies', ['choose', 'back']],
     ['studio.paint', ['stick', 'paint', 'toolPrev', 'toolNext', 'swatchLeft', 'swatchRight', 'undo', 'clear', 'restore', 'hullOrFlag', 'leave']], ['replays.list', ['choose', 'back']], ['cutscene.play', ['skip']],
     ['fishing.paper', ['go', 'slowTide', 'postcards']], ['photo.frame', ['take', 'zoomIn', 'zoomOut', 'lookPrev', 'lookNext', 'swing']], ['photo.print', ['savePng', 'caption']],
-    ['logbook.album', ['choose', 'savePng', 'caption', 'deletePhoto', 'back']], ['harbor.cat', ['petCat', 'rubCat', 'treat', 'yarn', 'laser', 'laserDot']],
+    ['logbook.album', ['choose', 'savePng', 'caption', 'deletePhoto', 'back']], ['harbor.cat', ['petCat', 'rubCat', 'treat', 'yarn', 'laser', 'laserDot']], ['harbor.yarn', ['lob', 'left', 'right', 'lobAim', 'stow', 'pause']],
     ['derby.cast', ['cast', 'ringPrev', 'ringNext', 'leave']], ['volley.play', ['stick', 'hit', 'leave']], ['far.crossing', ['skip', 'pause']], ['far.shore', ['stick', 'use', 'stand', 'pause']],
   ])('%s has its own pad buttons for everything the specs ask', (step, ids) => {
     for (const id of ids) expect(bindingOf(step, id).pad?.length, `${step}/${id}`).toBeTruthy();

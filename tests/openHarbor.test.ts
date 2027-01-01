@@ -1,6 +1,6 @@
 // Spec 14: an open Harbor. What is on the screen by itself, what is behind each of the dock's buttons, and how a sheet closes.
 // Layout, the world's own doors and the share of open view are measured by the smoke run (scripts/smoke/harbor.mjs).
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PIER_UNLOCKS } from '../src/systems/PierActivities';
 import { HARBOR_WEEK } from '../src/config/harborData';
 import { state } from '../src/state/GameState';
@@ -23,8 +23,8 @@ describe('the open view', () => {
       .toEqual(['shop-head', 'above-dock', 'shop-dock']);
     expect(all('.shop-ui .card, .shop-ui .loc')).toHaveLength(0);
   });
-  it('keeps the dock to four buttons and one way out', () => {
-    expect(all('.shop-dock button').map((b) => nameOf(b).replace('→', ''))).toEqual(['Upgrades', 'Locations', 'Mini-Games', 'Fish Journal', 'Head out for Day 1']);
+  it('keeps the dock to five buttons and one way out, with Customize between Upgrades and Locations', () => {
+    expect(all('.shop-dock button').map((b) => nameOf(b).replace('→', ''))).toEqual(['Upgrades', 'Customize', 'Locations', 'Mini-Games', 'Fish Journal', 'Head out for Day 1']);
     expect(all('.shop-head .g-btn--primary, .above-dock .g-btn--primary, .shop-dock .g-btn--primary').map((b) => b.className)).toEqual([expect.stringContaining('head-out')]);
   });
   it('leaves the title to the pause menu', () => {
@@ -67,7 +67,7 @@ describe('the dock\'s badges', () => {
 });
 
 describe('the sheets', () => {
-  const SHEETS: [string, string, (ui: Harbor['ui']) => HarborSheet<never>][] = [['Upgrades', 'Upgrades', (ui) => ui.gear], ['Locations', 'Locations', (ui) => ui.places], ['Mini-Games', 'Activities & Calendar', (ui) => ui.games]];
+  const SHEETS: [string, string, (ui: Harbor['ui']) => HarborSheet][] = [['Upgrades', 'Upgrades', (ui) => ui.gear], ['Customize', 'Customize', (ui) => ui.customize], ['Locations', 'Locations', (ui) => ui.places], ['Mini-Games', 'Activities & Calendar', (ui) => ui.games]];
   it.each(SHEETS)('%s closes by Close, by a click outside, and not by a press that slipped off it', (button, title, of) => {
     const sheet = of(hb.ui), scrim = () => shownSheet()!.parentElement!;
     dock(button).click();
@@ -85,18 +85,15 @@ describe('the sheets', () => {
     (foot.firstElementChild as HTMLButtonElement).click();
     expect([sheet.isOpen, document.activeElement]).toEqual([false, dock(button)]);
   });
-  it('Upgrades sells all the gear, the kitchens, the drink stations and the pots, and its other tab changes looks', () => {
-    hb.ui.gear.open('upgrades', 'boat');
-    expect(all('.pier-tab').map((t) => [nameOf(t), t.getAttribute('aria-selected')])).toEqual([['Upgrades', 'true'], ['Customize', 'false']]);
+  it('Upgrades sells all the gear, the kitchens, the drink stations and the pots, on one page without tabs', () => {
+    hb.ui.gear.open('boat');
     expect(all('.pier-sheet--gear article').map(nameOf)).toEqual(['Boat & Cooler', 'Fishing Rod', 'Beach Grill', 'Kitchens', 'Drink Stations', 'Crab & Shrimp Pots']);
     expect(all('.offer h4').map((e) => e.firstChild!.textContent)).toEqual(['Food Truck', 'Pier Sunset Restaurant', 'Fruit Juicer Stand', 'Smoothie Station', 'Full Bar']);
     expect(all('.is-called').map(nameOf)).toEqual(['Boat & Cooler']);
-    all('.pier-tab')[1].click();
-    expect(all('.pier-tab').map((t) => t.getAttribute('aria-selected'))).toEqual(['false', 'true']);
-    expect(all('.cz-tile').length).toBeGreaterThan(3);
+    expect(all('[role="tab"], .cz-tile')).toEqual([]);
   });
   it('the boat\'s card goes on to its paint', () => {
-    hb.ui.gear.open('upgrades', 'boat');
+    hb.ui.gear.open('boat');
     (document.querySelector('[data-part="boat"] .card__more') as HTMLButtonElement).click();
     expect([hb.act.boatLook.mock.calls.length, hb.ui.gear.isOpen]).toEqual([1, false]);
   });
@@ -125,5 +122,50 @@ describe('the sheets', () => {
     hb.ui.games.open();
     expect(all('.pier-day')).toHaveLength(HARBOR_WEEK);
     expect(all('.pier-row h3').map((e) => e.textContent)).toEqual(['Special Orders', 'Crab & Shrimp Pots', ...PIER_UNLOCKS.filter((u) => u.id !== 'orders' && u.id !== 'traps').map((u) => u.name)]);
+  });
+});
+
+describe('the cat\'s toys', () => {
+  const toy = (name: string) => all('.cat-bar > button').find((b) => b.dataset.tip === name) as HTMLButtonElement;
+  const play = () => hb.act.catPlay as unknown as Record<'press' | 'letGo' | 'treat' | 'toggleYarn', ReturnType<typeof vi.fn>>;
+  const offer = () => document.querySelector<HTMLElement>('.cat-offer')!;
+
+  it('each has a name to show under the mouse, and the browser adds none of its own', () => {
+    Object.assign(state.catCare, { treats: 3, yarn: true });
+    hb.ui.refreshCat();
+    for (const name of ['Pet', 'Give treat', 'Laser', 'Roll yarn']) expect(toy(name), name).toBeTruthy();
+    expect(all('.cat-bar [title]')).toEqual([]);
+  });
+  it('the heart pets him and the yarn is taken out to throw', () => {
+    state.catCare.yarn = true;
+    hb.ui.refreshCat();
+    toy('Pet').click();
+    toy('Roll yarn').click();
+    expect([play().press, play().letGo, play().toggleYarn].map((f) => f.mock.calls.length)).toEqual([1, 1, 1]);
+  });
+  it('an empty jar offers a treat for $3, and buys one', () => {
+    Object.assign(state, { money: 10 });
+    state.catCare.treats = 0;
+    hb.ui.refreshCat();
+    toy('Give treat').click();
+    expect([offer().hidden, hb.ui.sheetOpen, offer().querySelector('button')!.textContent]).toEqual([false, true, 'Buy a treat for $3']);
+    expect(play().treat).not.toHaveBeenCalled();
+    offer().querySelector('button')!.click();
+    expect([state.money, state.catCare.treats, offer().hidden, hb.ui.sheetOpen]).toEqual([7, 1, true, false]);
+    hb.ui.refreshCat();
+    toy('Give treat').click();
+    expect(play().treat).toHaveBeenCalledTimes(1);
+  });
+  it('the offer goes away by a click outside or on the jar, and never sells what you can\'t pay', () => {
+    Object.assign(state, { money: 2 });
+    state.catCare.treats = 0;
+    hb.ui.refreshCat();
+    toy('Give treat').click();
+    expect(offer().querySelector('button')!.disabled).toBe(true);
+    toy('Give treat').click();
+    expect(offer().hidden).toBe(true);
+    toy('Give treat').click();
+    press(document.querySelector<HTMLElement>('.shop-head')!, 'pointerdown');
+    expect([offer().hidden, state.money, state.catCare.treats]).toEqual([true, 2, 0]);
   });
 });

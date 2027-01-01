@@ -1,10 +1,11 @@
 // What scripts/verify-smoke.mjs checks about the Controls guide, the pause button and the questions that come before something is lost.
-const UI_SCALES = 4;
+import { scaleNow, UI_SCALES } from './scales.mjs';
+
 const check = (ok, message) => { if (!ok) throw new Error(message); };
 
 /** Run `look` at every UI Scale, then put the player's own scale back. */
 async function everyScale(page, look) {
-  const was = await page.evaluate(() => Number(localStorage.getItem('jeju-fishing-ui-scale-v3') ?? 1));
+  const was = await scaleNow(page);
   for (let i = 0; i < UI_SCALES; i++) {
     await page.evaluate((s) => globalThis.__ui.setScale(s), i);
     // Two frames for the layout, and one for the observers that follow it.

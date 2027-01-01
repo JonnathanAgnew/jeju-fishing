@@ -2,8 +2,9 @@
 // laser dot, his shadow, crumbs, wool, a z). Everything paints with fillStyle and fillRect, for a Graphics or a canvas.
 import { CUDDLE, MEAL } from '../../config/catCareData';
 import type { CatCosmetics } from '../../config/catCosmeticsData';
-import { mealFor } from '../../systems/CatCare';
-import type { CatChase } from '../../systems/CatChase';
+import { mealFor, withFace } from '../../systems/CatCare';
+import type { CatAct, CatChase } from '../../systems/CatChase';
+import { type Ball, lobTo, stepBall } from '../../systems/YarnBall';
 import { catRuns, drawCat, idle, type Pen } from '../shop/catStyle';
 import { paintHeart, paintTreat, paintYarn, WOOL } from './catProps';
 import { buildCat, type CatView } from './paintCat';
@@ -18,11 +19,15 @@ export interface PlayScene {
   /** Clock in seconds, for tails and breathing. */
   t: number;
   hearts: readonly Heart[];
+  /** Where a lob would come down now. */
+  aim?: number | null;
   /** Draw him asleep while nobody plays. Off where a daily routine draws him instead. */
   naps: boolean;
 }
 
 const HEART_SEC = 1.4;
+/** Where his mouth is when he trots, from the middle of his paws, and the underside of what hangs from it. */
+const MOUTH = { x: 12, y: 5 };
 /** A pose whose swish is tied to its stride, so a sprint paints 8 sprites and not hundreds. */
 const still = (gait: number): Partial<CatView> => ({ gait, tail: gait, breath: 0, ear: 0 });
 
@@ -49,26 +54,33 @@ export function playView(chase: Pick<CatChase, 'act' | 't' | 'facing' | 'speed'>
     case 'pet': return { view: { body: 'sit', look, eyes: 'happy', blush: true }, flip: false };
     case 'belly': return { view: { body: 'belly', gait: at(6), eyes: 'happy', blush: true }, flip };
     case 'loaf': return { view: { body: 'loaf', look, eyes: chase.t < CUDDLE.loafSec * 0.3 ? 'half' : 'shut' }, flip: false };
-    case 'wait': return { view: { body: 'crouch', ...still(at(8)), look: 1 }, flip };
-    case 'bat': return { view: { body: 'sit', reach: true, look }, flip: false };
-    case 'tangle': return { view: { body: 'belly', gait: at(12), eyes: 'wide', mouth: true }, flip };
+    // Ready to spring for a moment, then he sits and looks from the ball to you.
+    case 'wait': return chase.t % 4 < 1.4 ? { view: { body: 'crouch', ...still(at(14)), look: 1 }, flip } : { view: { body: 'sit', look }, flip: false };
+    case 'fetch': return Math.abs(chase.speed) < 4 ? { view: { body: 'crouch', ...still(at(22)), look: 1 }, flip } : { view: { body: 'run', ...still(at(20)), look: 1 }, flip };
+    case 'leap': return { view: { body: 'pounce', ...still(0), look: 1 }, flip };
+    case 'carry': return { view: { body: 'walk', ...still(at(16)), look: 1, blush: true }, flip };
+    case 'drop': return { view: { body: 'sit', look, blush: true }, flip: false };
     case 'sit': return { view: { body: 'sit', look }, flip: false };
   }
 }
 
+/** The face that goes with fetch, whatever face he wears the rest of the day. */
+const FETCH_FACE: Partial<Record<CatAct, 'big-eyes' | 'happy'>> = { wait: 'big-eyes', fetch: 'big-eyes', leap: 'big-eyes', carry: 'happy', drop: 'happy' };
+
 export function paintPlay(g: Pen, s: PlayScene): void {
-  const { chase, floor, t } = s, eating = MEAL.eyesSec + MEAL.crunchSec;
-  if (chase.yarn && chase.act !== 'tangle') paintWool(g, chase.yarn.x, chase.yarn.v, floor);
+  const { chase, floor, t } = s, eating = MEAL.eyesSec + MEAL.crunchSec, { yarn } = chase, faced = FETCH_FACE[chase.act];
+  if (yarn?.where === 'hand' && s.aim != null) paintLob(g, chase, s.aim, floor, t);
+  if (yarn && yarn.where !== 'mouth') paintWool(g, yarn, floor);
   if (chase.busy || s.naps) {
     const { view, flip } = playView(chase, t), fed = chase.mealT !== null && chase.mealT < eating + MEAL.happySec;
-    const cat = buildCat(fed ? mealFor(s.look, chase.mealT!) : s.look, s.collar), blink = view.eyes === undefined && t % 3.7 < 0.12 ? 'shut' as const : view.eyes ?? 'open';
+    const cat = buildCat(faced ? withFace(s.look, faced) : fed ? mealFor(s.look, chase.mealT!) : s.look, s.collar), blink = view.eyes === undefined && t % 3.7 < 0.12 ? 'shut' as const : view.eyes ?? 'open';
     const full = { ...idle(t), ...view, eyes: chase.act === 'eat' ? 'open' as const : blink }, y = floor - Math.round(chase.air * 2) / 2;
     const half = Math.max(4, catRuns(cat, full).w / 2 - 2 - chase.air * 0.4), sunk = chase.air > 0 ? 0.12 : 0.2;
     for (const [w, h] of [[half, 1], [half - 1.5, 1.5]]) g.fillStyle(0x1c1034, sunk).fillRect(chase.x - w, floor - h / 2, w * 2, h);
     if (chase.act === 'skid') paintDust(g, chase.x + chase.facing * 9, chase.facing, floor, chase.t);
     drawCat(g, cat, full, chase.x, y, flip);
     if (chase.act === 'eat') paintMeal(g, chase.x + chase.facing * 12.5 * cat.scale, floor, chase.t);
-    else if (chase.act === 'tangle') paintTangle(g, chase.x, floor, chase.t);
+    else if (yarn?.where === 'mouth') paintYarn(g, chase.x + chase.facing * MOUTH.x * cat.scale, y - MOUTH.y * cat.scale);
     else if (chase.act === 'routine' || (chase.act === 'loaf' && view.eyes === 'shut')) paintSnore(g, chase.x + 8, floor - 15, t);
   }
   if (chase.dot !== null) paintDot(g, chase.dot, floor, t);
@@ -93,21 +105,27 @@ function paintMeal(g: Pen, x: number, floor: number, t: number): void {
   }
 }
 
-/** The ball, and the loose end lying behind it. */
-function paintWool(g: Pen, x: number, v: number, floor: number): void {
-  const back = v > 0 ? -1 : 1, X = Math.round(x * 2) / 2;
-  for (let i = 0; i < 20; i++) g.fillStyle(i % 5 ? WOOL.mid : WOOL.light).fillRect(X + back * (2 + i / 2), floor - 0.5 - (Math.sin((x + i) * 0.55) > 0.2 ? 0.5 : 0), 0.5, 0.5);
-  paintYarn(g, X, floor);
+/** The ball with its shadow under it and, while it rolls, the loose end lying behind it. */
+function paintWool(g: Pen, b: Ball, floor: number): void {
+  const X = Math.round(b.x * 2) / 2, high = Math.min(1, b.h / 40), half = 3.5 - high * 1.5;
+  g.fillStyle(0x1c1034, 0.24 - high * 0.1).fillRect(X - half, floor - 0.5, half * 2, 1);
+  if (b.h === 0 && b.vx !== 0) {
+    const back = b.vx > 0 ? -1 : 1;
+    for (let i = 0; i < 20; i++) g.fillStyle(i % 5 ? WOOL.mid : WOOL.light).fillRect(X + back * (2 + i / 2), floor - 0.5 - (Math.sin((b.x + i) * 0.55) > 0.2 ? 0.5 : 0), 0.5, 0.5);
+  }
+  paintYarn(g, X, floor - Math.round(b.h * 2) / 2, b.turn);
 }
 
-/** Wool round his middle and every paw. */
-function paintTangle(g: Pen, x: number, floor: number, t: number): void {
-  const X = Math.round(x), sway = Math.sin(t * 14) > 0 ? 0.5 : 0;
-  for (let loop = 0; loop < 4; loop++) for (let i = 0; i <= 22; i++) {
-    const a = (i / 22) * Math.PI, px = X - 9 + loop * 3.4 + Math.cos(a) * 1.8 + (loop % 2 ? sway : -sway), py = floor - 1 - Math.sin(a * 0.5) * (6.5 + (loop % 2));
-    g.fillStyle(i % 6 === 2 ? WOOL.light : loop % 2 ? WOOL.dark : WOOL.mid).fillRect(Math.round(px * 2) / 2, Math.round(py * 2) / 2, 1, 0.5);
+/** A dotted arc to where the ball would come down, and a ring on the planks there. */
+function paintLob(g: Pen, chase: CatChase, to: number, floor: number, t: number): void {
+  const b = { ...chase.yarn!, ...lobTo(chase.yarn!, to), bounces: 0 }, every = 6;
+  for (let i = 0; i < 400 && b.bounces === 0; i++) {
+    stepBall(b, chase.strip, 1 / 120);
+    if ((i - Math.floor(t * 40)) % every === 0 && b.bounces === 0) g.fillStyle(0x1c1034, 0.35).fillRect(b.x - 1, floor - b.h - 4, 2.5, 2.5).fillStyle(0xfff0d0, 0.95).fillRect(b.x - 0.5, floor - b.h - 3.5, 1.5, 1.5);
   }
-  for (let i = 0; i < 24; i++) g.fillStyle(i % 5 ? WOOL.mid : WOOL.light).fillRect(X - 15 - i / 2, floor - 0.5 - (Math.sin(i * 0.7 + t * 4) > 0.2 ? 0.5 : 0), 0.5, 0.5);
+  const X = Math.round(b.x), wide = 5 + Math.round(Math.sin(t * 6));
+  for (const [dy, half] of [[-1.5, wide - 2], [1, wide - 2]]) g.fillStyle(0xfff0d0, 0.95).fillRect(X - half, floor + dy, half * 2, 0.5);
+  for (const side of [-1, 1]) g.fillStyle(0xfff0d0, 0.95).fillRect(X + side * wide - 0.5, floor - 1, 1, 1.5);
 }
 
 /** Puffs kicked up in front of his heels. */

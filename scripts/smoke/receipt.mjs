@@ -1,4 +1,6 @@
 // The night receipt shows its longest lines whole, words apart and amounts in one column, at every UI Scale and in a wide font.
+import { ALL_THEN_NORMAL } from './scales.mjs';
+
 const LONGEST = ['1× Spanish Mackerel sushi', 'Perfect Spanish Mackerel (×12)', 'Missed order details (12 plates)', 'Perfect plates, 12 kinds (×24)', 'Trending Spanish Mackerel (×12)', 'Tip from Captain Moon', 'New species: Spanish Mackerel'];
 /** Every computer has this one, and the spacing makes it as wide as Plus Jakarta Sans, the game's own. */
 const USUAL = ".night-ui * { font-family: 'Liberation Sans', Arial, sans-serif !important; letter-spacing: 0.027em; }";
@@ -28,7 +30,7 @@ export async function receiptFits(page) {
   const font = await page.addStyleTag({ content: '/* the wide font goes here */' }), bad = [];
   for (const wide of [false, true]) {
     await font.evaluate((tag, css) => { tag.textContent = css; }, wide ? WIDE : USUAL);
-    for (const scale of [0, 2, 3, 1]) {
+    for (const scale of ALL_THEN_NORMAL) {
       await page.evaluate((i) => globalThis.__ui.setScale(i), scale);
       bad.push(...(await page.evaluate(([space, wide]) => {
         const cut = (el) => el.scrollWidth > el.clientWidth + 1 || getComputedStyle(el).textOverflow === 'ellipsis', out = [], ends = new Set();

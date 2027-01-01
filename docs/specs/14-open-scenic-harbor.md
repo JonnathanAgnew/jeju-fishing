@@ -12,9 +12,10 @@ The owner's request of 1 January 2027. Nothing here changes a rule of play, a pr
 
 ## Part 2: The dock
 
-- `Upgrades`, `Locations`, `Mini-Games`, `Fish Journal` and the one primary button, `Head out for Day N`.
-- `Upgrades` opens a sheet with two tabs. Upgrades has the boat and cooler, the rod, the grill, the kitchens, the drink stations and the pots.
-  Customize has your fisher, your cat, the surfboards, the boat's look and the truck's paint studio. A dot shows while something new can be paid for.
+- `Upgrades`, `Customize`, `Locations`, `Mini-Games`, `Fish Journal` and the one primary button, `Head out for Day N`.
+- `Upgrades` opens one sheet, without tabs: the boat and cooler, the rod, the grill, the kitchens, the drink stations and the pots. A dot shows
+  while something new can be paid for.
+- `Customize` opens your fisher, your cat, the surfboards, the boat's look and the truck's paint studio.
 - `Locations` says tonight's place under its name. Its sheet picks the place, sells the next one and goes on to what belongs to each: the grill's
   upgrades, the truck's paint studio, the restaurant's drinks.
 - `Mini-Games` opens Activities & Calendar: the week ahead, Special Orders, the pots and the five side games. A dot shows while pots are ready, an
@@ -32,12 +33,33 @@ The owner's request of 1 January 2027. Nothing here changes a rule of play, a pr
 - The Harbor is dimmed and blurred only while a sheet is open. A click outside it, `Close` at the bottom left, Esc and the pad's `B` all close it.
 - Every sheet fits its window without scrolling at every UI Scale, in 3D and in 2D Lite, with controls of 44 px or more.
 
+## Part 5: The cat's toys
+
+- Each picture button names itself under the mouse and with the keyboard's focus: `Pet`, `Give treat`, `Laser` with its `V`, `Roll yarn`. The paw at
+  the end opens `Your cat`.
+- With the jar empty, `Give treat` offers one for $3 on the spot.
+- `Roll yarn` takes the ball out. A click on the pier lobs it there along the arc that shows, and a drag lifts it and flicks it. On a pad, `Y` on the
+  cat takes it out, the right stick aims, `A` throws and `B` puts it away; on the keyboard the arrows aim, Space throws and Esc puts it away.
+- The ball arcs, bounces and rolls, and the ends of the pier turn it back. The cat sprints after it with Big Eyes, leaps on it, trots back with it in
+  his mouth and lays it at your feet, Happy, with hearts, a purr and a meow. It can be thrown again at once, for as long as you like.
+- The first one he brings back counts as today's play with him. More of them are for fun, so nobody has to throw it forty times for the bond.
+
+## Part 6: UI Scale
+
+- Three sizes: `Mini 50%` as before, `Normal 100%` at three quarters of the old 100% and the one to start with, and `Large` at the old 100%.
+- A size chosen before keeps its look: 50% stays 50% and 100% becomes Large. The two bigger ones become Large, the nearest there is.
+- The smallest words stay 11 px at Normal and Large and 9 px at Mini. Words in capitals on pills stand clearly apart.
+
 ## Acceptance tests
 
 - `tests/openHarbor.test.ts`: no card in the open view, the dock's buttons and badges, and each sheet's contents and ways to close.
-- `tests/customizeMenu.test.ts`: the Customize tab and where each of its tiles goes.
+- `tests/customizeMenu.test.ts`: the Customize sheet and where each of its tiles goes.
 - `tests/harborCalls.test.ts`: what lights the dots, and the week ahead.
 - `tests/catChase.test.ts`: the cat catches the dot within 3 seconds from any end of the longer strip.
+- `tests/yarnFetch.test.ts`: the ball's arc, bounces, roll and edges; waiting, sprint, leap, carry and drop, again and again; the bond once a day.
+- `tests/uiScale.test.ts`: the three sizes and what becomes of every older choice.
+- `scripts/smoke/fetch.mjs`: the toys' names (`cat-toy-tip.png`), the empty jar (`cat-treat-offer.png`), and fetch by mouse and by pad
+  (`yarn-aim.png`, `yarn-throw.png`, `yarn-carry.png`, `yarn-drop.png`).
 - `scripts/smoke/harbor.mjs`: measures the free middle (`harbor-open.png`), overlaps, 44 px, and that the sheets fit (`harbor-upgrades.png`,
   `harbor-customize.png`, `harbor-locations.png`, `harbor-mini-games.png`); closes each one by a click outside; hovers and clicks the world's doors
   (`harbor-hover-boat.png`); hides the buttons (`harbor-hidden.png`).

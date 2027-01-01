@@ -485,11 +485,14 @@ jeju-fishing/
 ## Spec 14 (built): the open Harbor
 
 - **Overlay.** `ui/dom/shopOverlay.ts` draws only the header, the dock and the cat bar. Each dock button opens a `HarborSheet`: `gearSheet.ts`
-  (Upgrades and Customize), `placesSheet.ts` (Locations) and `pierHub.ts` (Activities & Calendar).
+  (Upgrades), `customizeSheet.ts`, `placesSheet.ts` (Locations) and `pierHub.ts` (Activities & Calendar).
 - **Closing.** A click outside closes a sheet only if the press began outside too, so a slip off a button doesn't.
 - **Badges.** `systems/HarborCalls.ts` decides what is in reach, what calls from the pier, and the week ahead. It only reads the run.
 - **World doors.** The 2D dock and the 3D set each report where the boat, the shop and the surfboard rack are (`doors()`). The scene asks every
   frame, because the 3D camera moves, and `worldSpots.ts` gives each an invisible button, a light and a name. The old box gets none of these.
 - **The cat.** His strip spans the open pier (`HARBOR_STRIP`). On a long strip he runs faster (`CHASE.longStrip`): he must
   catch a still dot from either end in 3 s.
-- **Keepsakes** and other rare buttons go in the overlay's `more` corner.
+- **Fetch.** `systems/YarnBall.ts` moves the ball; `CatChase.ts` runs the cat (`wait`, `fetch`, `leap`, `carry`, `drop`) and steps both at 120 a
+  second. `catPlay.ts` turns clicks, drags and the pad into throws in the coordinates of his strip, so both renderers share them. Tuning is `FETCH`.
+- **UI Scale** (key `...-v4`): 0.425, 0.6375 (default) and 0.85. `savedScale()` maps older choices. Scripts take the list from `smoke/scales.mjs`.
+- **Keepsakes** and other rare buttons go in the overlay's `more` slot, at the end of Customize.

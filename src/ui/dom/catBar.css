@@ -1,10 +1,11 @@
-/* The cat's toys over the Harbor's dock (catBar.ts), and the sheet behind the heart. Scoped under .shop-ui. */
+/* The cat's toys over the Harbor's dock (catBar.ts), and the sheet behind the paw. Scoped under .shop-ui. */
 .shop-ui .cat-bar {
-  display: flex; gap: 0.15em; padding: 0.12em; border-radius: 999px; font-size: min(1em, 1.5cqw);
+  position: relative; display: flex; gap: 0.15em; padding: 0.12em; border-radius: 999px; font-size: min(1em, 1.5cqw);
   background: var(--sheen), var(--clear-glass);
   -webkit-backdrop-filter: blur(5px) saturate(150%); backdrop-filter: blur(5px) saturate(150%);
 }
 .shop-ui .cat-bar .g-btn {
+  position: relative;
   min-width: var(--tap); min-height: var(--tap); padding: 0.2em 0.7em; gap: 0.35em; font-size: max(0.86em, var(--tiny));
   border-color: transparent; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   text-shadow: var(--over-view);
@@ -14,13 +15,21 @@
 .shop-ui .cat-bar .g-btn:disabled { cursor: default; opacity: 0.6; transform: none; filter: none; }
 .shop-ui .cat-bar .is-full { opacity: 0.6; }
 .shop-ui .cat-bar svg { width: 1.55em; height: 1.55em; flex: none; filter: drop-shadow(0 1px 1px rgba(20, 10, 20, 0.6)); }
+.shop-ui .cat-bar .cat-yarn[aria-pressed='true'] { background: rgba(36, 100, 140, 0.9); border-color: rgba(200, 244, 248, 0.85); }
 .shop-ui .cat-bar .cat-btn--laser[aria-pressed='true'] { background: rgba(210, 44, 56, 0.82); border-color: rgba(255, 190, 190, 0.85); }
 /* V is on a key cap you can find, not a faint letter. */
-.shop-ui .cat-bar .cat-btn__key { min-width: 1.6em; padding: 0 0.35em; border: 1px solid rgba(255, 236, 200, 0.7); border-bottom-width: 2px; border-radius: 0.35em; font-size: max(0.88em, var(--tiny)); font-weight: 800; line-height: 1.25; text-align: center; color: #fff6e8; background: rgba(8, 12, 24, 0.55); opacity: 1; }
+.shop-ui :is(.cat-bar .cat-btn__key, .tip__key) { min-width: 1.6em; padding: 0 0.35em; border: 1px solid rgba(255, 236, 200, 0.7); border-bottom-width: 2px; border-radius: 0.35em; font-size: max(0.88em, var(--tiny)); font-weight: 800; line-height: 1.25; text-align: center; color: #fff6e8; background: rgba(8, 12, 24, 0.55); opacity: 1; }
 .cat-bar:not(.is-near) .cat-pad, :is(.cat-fish, .cat-yarn):not(.is-next) .cat-pad, .cat-btn:disabled .cat-pad { visibility: hidden; }
 .shop-ui .heart-meter { position: relative; display: block; width: 1.8em; height: 1.8em; }
 .shop-ui .heart-meter svg { position: absolute; inset: 0; width: 100%; height: 100%; color: rgba(255, 236, 226, 0.4); }
 .shop-ui .heart-meter svg:last-child { color: #ff6e8e; clip-path: inset(calc((1 - var(--full, 0)) * 76% + 14%) 0 0 0); }
+
+/* Over the jar it fills. */
+.shop-ui .cat-offer { position: absolute; left: 0; bottom: calc(100% + 0.55em); z-index: 5; display: flex; align-items: center; gap: 0.8em; padding: 0.4em 0.45em 0.4em 1em; border-radius: 1.1em; white-space: nowrap; font-weight: 700; color: #fff6e6; background: rgba(14, 16, 32, 0.94); box-shadow: 0 0 0 1px rgba(255, 226, 170, 0.4), 0 0.4em 1.2em rgba(10, 6, 20, 0.5); animation: pop-in 140ms ease-out both; }
+.shop-ui:has(.cat-offer:not([hidden])) .tip { display: none; }
+.shop-ui .cat-offer p { margin: 0; font-size: max(0.92em, 11px); }
+.shop-ui .cat-bar .cat-offer__buy { border-radius: 0.9em; color: var(--accent-ink); text-shadow: none; background: linear-gradient(180deg, var(--brass-1), var(--brass-2)); }
+.shop-ui .cat-bar .cat-offer__buy:hover:not(:disabled) { background: linear-gradient(180deg, #fff0c4, var(--brass-2)); }
 
 .shop-ui .pier-sheet--cat { width: 34em; }
 .shop-ui .pier-sheet--cat .pier-list { grid-template-columns: 1fr 1fr; gap: 0.9em 1.4em; }

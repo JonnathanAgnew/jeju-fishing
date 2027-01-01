@@ -13,7 +13,7 @@ import { snapshotGrill } from '../shop/grillPreview';
 import { PREVIEW_H, PREVIEW_W } from '../shop/harborArt';
 import { paintHouse } from '../story/houseArt';
 import { money } from '../widgets';
-import { PICTURES } from './customizeTiles';
+import { PICTURES } from './customizeSheet';
 import { type GearPart, sushiMissing } from './gearSheet';
 import { harborSheet, type HarborSheet } from './harborSheet';
 import { checkIcon } from './icons';

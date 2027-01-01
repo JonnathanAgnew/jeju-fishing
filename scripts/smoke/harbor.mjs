@@ -1,6 +1,7 @@
 // Opens the Harbor's sheets, and measures the Harbor as a thumb and an eye would: an open view, targets big enough to hit, nothing on
 // top of anything, one way out to sea, and sheets a click outside closes.
-const UI_SCALES = 4;
+import { scaleNow, UI_SCALES } from './scales.mjs';
+
 const TAP = 44;
 /** How much of the middle must be picture, whatever the UI Scale. */
 const OPEN_VIEW = 0.7;
@@ -10,11 +11,10 @@ function check(ok, message) { if (!ok) throw new Error(message); }
 const OPEN = '.pier-scrim:not([hidden])';
 const arrived = (page) => page.waitForFunction((q) => { const s = document.querySelector(q); return s && [s, ...s.querySelectorAll('.pier-sheet')].every((e) => e.getAnimations().every((a) => a.playState === 'finished')); }, OPEN);
 
-/** Open one of the dock's sheets ('Upgrades', 'Locations' or 'Mini-Games'), and a tab of it. Returns the sheet. */
-export async function openSheet(page, name, tab) {
+/** Open one of the dock's sheets ('Upgrades', 'Customize', 'Locations' or 'Mini-Games'). Returns the sheet. */
+export async function openSheet(page, name) {
   await page.locator('.shop-dock').getByRole('button', { name, exact: true }).click();
   await arrived(page);
-  if (tab) await page.getByRole('tab', { name: tab, exact: true }).click();
   return page.locator(`${OPEN} .pier-sheet`);
 }
 export async function closeSheet(page) {
@@ -64,9 +64,7 @@ function misfits({ q, tap }) {
 
 /** On an open Harbor with nothing on top of it. Leaves the UI Scale and the sheets as they were. */
 export async function harborChecks({ page, shot }) {
-  const was = await page.evaluate(() => getComputedStyle(document.getElementById('ui-root')).getPropertyValue('--ui-scale'));
-  const back = [0.425, 0.85, 1.02, 1.275].indexOf(Number(was));
-  check(back >= 0, `The UI Scale is ${was}, which harborChecks() doesn't know. FIX: list the factors of UI_SCALES in src/ui/uiScale.ts here.`);
+  const back = await scaleNow(page);
   // The cat's toys at their fullest: with a leftover fish to toss.
   await page.evaluate(() => { document.querySelector('.cat-fish').hidden = false; });
   for (let i = 0; i < UI_SCALES; i++) {
@@ -81,12 +79,12 @@ export async function harborChecks({ page, shot }) {
       const frame = box(document.querySelector('.shop-ui')), off = all.filter((el) => box(el).left < frame.left || box(el).right > frame.right || box(el).top < frame.top || box(el).bottom > frame.bottom).map(name);
       const head = document.querySelector('.head-out'), slot = box(document.querySelector('.toast-slot'));
       return {
-        small, over, off, dock: [...document.querySelectorAll('.shop-dock button')].map(name), toys: document.querySelectorAll('.cat-bar button:not([hidden])').length,
+        small, over, off, dock: [...document.querySelectorAll('.shop-dock button')].map(name), toys: document.querySelectorAll('.cat-bar > button:not([hidden])').length,
         bigger: all.filter((el) => el !== head && size(el) * 1.2 > size(head)).map(name), primary: all.filter((el) => el.matches('.g-btn--primary')).length, slot: slot.width,
       };
     }, TAP);
-    check(seen.dock.slice(0, 4).join() === 'Upgrades,Locations,Mini-Games,Fish Journal' && seen.dock.length === 5, `The dock holds ${JSON.stringify(seen.dock)}. FIX: four buttons and the way out; anything else belongs in one of its sheets.`);
-    check(seen.toys === 5 && !seen.small.length, `Harbor buttons under ${TAP}px at UI Scale step ${i}: ${JSON.stringify(seen.small)} (${seen.toys} on the cat's bar). ROOT CAUSE: a button's size follows its text. FIX: give it min-width and min-height var(--tap).`);
+    check(seen.dock.slice(0, 5).join() === 'Upgrades,Customize,Locations,Mini-Games,Fish Journal' && seen.dock.length === 6, `The dock holds ${JSON.stringify(seen.dock)}. FIX: five buttons and the way out; anything else belongs in one of its sheets.`);
+    check(seen.toys === 6 && !seen.small.length, `Harbor buttons under ${TAP}px at UI Scale step ${i}: ${JSON.stringify(seen.small)} (${seen.toys} on the cat's bar). ROOT CAUSE: a button's size follows its text. FIX: give it min-width and min-height var(--tap).`);
     check(!seen.over.length && !seen.off.length, `Harbor buttons overlap (${JSON.stringify(seen.over)}) or run off the screen (${JSON.stringify(seen.off)}) at UI Scale step ${i}. ROOT CAUSE: a row is wider than the screen. FIX: lower the cap on its type in shopOverlay.css.`);
     check(seen.primary === 1 && !seen.bigger.length, `Head out isn't the one big button at UI Scale step ${i}: ${seen.primary} primary buttons, and ${JSON.stringify(seen.bigger)} come close in size. FIX: only .head-out is primary there.`);
     check(seen.slot >= 200, `The gap for toasts in the Harbor's header is ${Math.round(seen.slot)}px wide at UI Scale step ${i}. ROOT CAUSE: the header's ends take its room. FIX: lower the cap on .shop-head in shopOverlay.css.`);
@@ -98,10 +96,10 @@ export async function harborChecks({ page, shot }) {
   // Every sheet, at every UI Scale: the whole of it on screen without scrolling, and each word inside its button.
   for (let i = 0; i < UI_SCALES; i++) {
     await page.evaluate((s) => globalThis.__ui.setScale(s), i);
-    for (const [picture, name, tab] of [['harbor-upgrades', 'Upgrades'], ['harbor-customize', 'Upgrades', 'Customize'], ['harbor-locations', 'Locations'], ['harbor-mini-games', 'Mini-Games']]) {
-      await openSheet(page, name, tab);
+    for (const [picture, name] of [['harbor-upgrades', 'Upgrades'], ['harbor-customize', 'Customize'], ['harbor-locations', 'Locations'], ['harbor-mini-games', 'Mini-Games']]) {
+      await openSheet(page, name);
       const bad = await page.evaluate(misfits, { q: OPEN, tap: TAP });
-      check(!bad.length, `The ${tab ?? name} sheet doesn't fit at UI Scale step ${i}: ${bad.join(', ')}. ROOT CAUSE: it holds more than its type size leaves room for, or a button follows its text. FIX: lower the cap on that sheet's font-size in its own css, let the words wrap, or give the button min-height var(--tap).`);
+      check(!bad.length, `The ${name} sheet doesn't fit at UI Scale step ${i}: ${bad.join(', ')}. ROOT CAUSE: it holds more than its type size leaves room for, or a button follows its text. FIX: lower the cap on that sheet's font-size in its own css, let the words wrap, or give the button min-height var(--tap).`);
       if (i === back) await shot(picture);
       await closeSheet(page);
     }
@@ -130,7 +128,7 @@ const state = (page) => page.evaluate((q) => ({ open: Boolean(document.querySele
 
 /** A click outside, Close and Escape each close a sheet; a press that slips off it doesn't. */
 async function closesOutside(page) {
-  for (const name of ['Upgrades', 'Locations', 'Mini-Games']) {
+  for (const name of ['Upgrades', 'Customize', 'Locations', 'Mini-Games']) {
     for (const way of ['a click outside', 'Close', 'Escape']) {
       const sheet = await openSheet(page, name), b = await sheet.boundingBox(), y = b.y + b.height / 2;
       if (way === 'a click outside') {

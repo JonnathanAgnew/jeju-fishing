@@ -1,7 +1,8 @@
-// The dock cat at play on one straight strip: chasing a laser dot, batting yarn, eating, and being petted. World px and
+// The dock cat at play on one straight strip: chasing a laser dot, fetching his yarn, eating, and being petted. World px and
 // seconds, no drawing. Scenes feed it the pointer and draw what it says; care and bond live in CatCare.ts.
-import { CHASE, CUDDLE, MEAL, YARN } from '../config/catCareData';
+import { CHASE, CUDDLE, FETCH, MEAL } from '../config/catCareData';
 import type { Rng } from './Weather';
+import { type Ball, flick, keepOn, lobTo, stepBall, type Throw } from './YarnBall';
 
 export interface Strip { x0: number; x1: number; }
 export type CatAct =
@@ -9,26 +10,35 @@ export type CatAct =
   | 'chase' | 'skid' | 'crouch' | 'pounce' | 'proud'
   | 'eat' | 'happy' | 'sniff'
   | 'pet' | 'belly' | 'loaf' | 'zoomies'
-  | 'wait' | 'bat' | 'tangle';
+  | 'wait' | 'fetch' | 'leap' | 'carry' | 'drop';
 /** What the scene should play or count. */
 export interface CatHooks {
   hearts?(): void;
   purr?(): void;
   crunch?(): void;
-  /** Today's play is done (again after every three pounces or two rolls). */
+  /** Today's play is done (again after every three pounces, and each time he brings the yarn back). */
   played?(): void;
   petted?(): void;
+  /** The yarn met the planks, this hard. */
+  bounced?(speed: number): void;
+  /** He laid the yarn at your feet. */
+  returned?(): void;
+  /** Nobody threw it for so long that it was put away. */
+  stowed?(): void;
 }
-/** Pounces and rolls so far. Shared between screens, so leaving one doesn't lose them. */
-export interface PlayTally { pounces: number; rolls: number; }
+/** The ball is in your hand (or at your feet), loose on the pier, or in his mouth. */
+export interface Yarn extends Ball { where: 'hand' | 'loose' | 'mouth'; }
+/** Pounces so far. Shared between screens, so leaving one doesn't lose them. */
+export interface PlayTally { pounces: number; }
 
 /** Fixed step, so the frame rate can't change a chase. */
 const STEP = 1 / 120;
 /** How long each act runs on its own. The others end by what happens in them. */
 const LASTS: Partial<Record<CatAct, number>> = {
   skid: CHASE.skidSec, crouch: CHASE.wiggle, pounce: CHASE.pounceSec, proud: CHASE.proudSec, eat: MEAL.eyesSec + MEAL.crunchSec, happy: MEAL.happySec,
-  sniff: MEAL.sniffSec, pet: CUDDLE.petSec, loaf: CUDDLE.loafSec, bat: YARN.batSec, tangle: YARN.tangleSec,
+  sniff: MEAL.sniffSec, pet: CUDDLE.petSec, loaf: CUDDLE.loafSec, leap: FETCH.leapSec, drop: FETCH.dropSec,
 };
+const YARN_ACTS: readonly CatAct[] = ['wait', 'fetch', 'leap', 'carry', 'drop'];
 const RUNNING: readonly CatAct[] = ['chase', 'skid', 'crouch', 'pounce', 'proud'];
 
 export const touchKind = (who: 'cat' | 'queen', heldSec: number): 'pet' | 'belly' => (who === 'cat' && heldSec >= CUDDLE.holdSec ? 'belly' : 'pet');
@@ -56,7 +66,9 @@ export class CatChase {
   dashes = 0;
   /** Seconds since his last meal began, for mealFor(). Null before the first. */
   mealT: number | null = null;
-  yarn: { x: number; v: number; hits: number; rest: boolean } | null = null;
+  yarn: Yarn | null = null;
+  /** Times he has brought the yarn back. */
+  returns = 0;
 
   private idle = 0;
   private near = 0;
@@ -66,10 +78,14 @@ export class CatChase {
   private to = 0;
   private lastDot: number | null = null;
   private crunched = false;
+  /** Where you stand, which is where he brings the yarn. */
+  private you = 0;
+  /** Seconds since anybody touched the yarn in your hand. */
+  private waited = 0;
 
   private readonly top: number;
   private readonly accel: number;
-  constructor(readonly strip: Strip, private home: number, private readonly rng: Rng, private readonly hooks: CatHooks = {}, private readonly tally: PlayTally = { pounces: 0, rolls: 0 }) {
+  constructor(readonly strip: Strip, private home: number, private readonly rng: Rng, private readonly hooks: CatHooks = {}, private readonly tally: PlayTally = { pounces: 0 }) {
     this.home = this.x = this.clamp(home);
     this.top = Math.max(CHASE.topSpeed, (strip.x1 - strip.x0) * CHASE.longStrip);
     this.accel = this.top / CHASE.ramp;
@@ -114,16 +130,33 @@ export class CatChase {
   /** Trot over to `x` to say hello. */
   greet(x: number): void { this.to = this.clamp(x); this.enter('greet'); }
 
-  /** Roll the ball at him. False while it is still rolling or tangled, or he is eating. */
-  rollYarn(): boolean {
-    if ((this.yarn && !this.yarn.rest) || this.act === 'tangle' || this.act === 'eat') return false;
-    const { x0, x1 } = this.strip, start = this.yarn?.x ?? (this.x - x0 > x1 - this.x ? x0 : x1);
-    this.yarn = { x: start, v: Math.sign(this.x - start || 1) * YARN.speed, hits: this.yarn?.hits ?? 0, rest: false };
-    this.enter('wait');
-    this.tally.rolls += 1;
-    if (this.tally.rolls % YARN.rollsForPlay === 0) this.hooks.played?.();
-    return true;
+  /** Take the yarn out at `you`, where you stand. He drops everything but his dinner to watch it. */
+  takeYarn(you: number): void {
+    this.you = keepOn(you, this.strip);
+    this.yarn = { x: this.you, h: 0, vx: 0, vh: 0, bounces: 0, turn: 0, where: 'hand' };
+    this.waited = 0;
+    if (this.act !== 'eat') this.enter('wait');
   }
+  /** Put it away, wherever it is. */
+  stowYarn(): void {
+    if (!this.yarn) return;
+    this.yarn = null;
+    if (YARN_ACTS.includes(this.act)) this.enter('sit');
+  }
+  /** Lift it to (x, h) before a throw. */
+  liftYarn(x: number, h: number): void {
+    const y = this.inHand();
+    if (!y) return;
+    y.x = keepOn(x, this.strip);
+    y.h = Math.max(0, Math.min(FETCH.ceiling, h));
+    this.waited = 0;
+  }
+  /** Flick it out of your hand. False while you don't have it. */
+  flickYarn(v: Throw): boolean { const y = this.inHand(); return !!y && this.throwYarn(y, flick(v, y.h)); }
+  /** Lob it so that it first comes down at `x`. */
+  lobYarn(x: number): boolean { const y = this.inHand(); return !!y && this.throwYarn(y, lobTo(y, keepOn(x, this.strip))); }
+  /** The ball while it is yours to throw. */
+  inHand(): Yarn | null { return this.yarn?.where === 'hand' ? this.yarn : null; }
 
   update(dt: number): void {
     const from = this.lastDot ?? this.dot, to = this.dot, start = this.lag;
@@ -141,6 +174,8 @@ export class CatChase {
 
   private clamp(x: number): number { return Math.max(this.strip.x0, Math.min(this.strip.x1, x)); }
   private enter(act: CatAct): void {
+    // He can't keep hold of it through anything else.
+    if (this.yarn?.where === 'mouth' && act !== 'carry') this.letFall(this.yarn);
     this.act = act;
     this.t = 0;
     this.air = 0;
@@ -164,7 +199,9 @@ export class CatChase {
     return false;
   }
 
-  private step(dot: number | null): void {
+  private step(pointed: number | null): void {
+    // The yarn has all of him.
+    const dot = this.yarn ? null : pointed;
     this.t += STEP;
     if (this.mealT !== null) this.mealT += STEP;
     if (this.held !== null && this.act !== 'eat') {
@@ -172,7 +209,7 @@ export class CatChase {
       this.held += STEP;
       if (touchKind('cat', before) === 'pet' && touchKind('cat', this.held) === 'belly') { this.dashes = 0; this.enter('belly'); this.cuddle(); }
     }
-    this.rollBall();
+    if (this.yarn?.where === 'loose') { const hit = stepBall(this.yarn, this.strip, STEP); if (hit > FETCH.lowHop) this.hooks.bounced?.(hit); }
     this.near = dot !== null && Math.abs(dot - this.x) <= CHASE.crouchRange ? this.near + STEP : 0;
     const over = this.t >= (LASTS[this.act] ?? Infinity) - 1e-9;
 
@@ -215,13 +252,17 @@ export class CatChase {
         }
         break;
       case 'greet': if (this.walk(this.to, CHASE.trotSpeed)) this.enter('sit'); break;
-      case 'wait': case 'bat': case 'tangle':
-        if (this.yarn) this.face(this.yarn.x);
-        if (over) {
-          if (this.act === 'tangle') { this.yarn = null; this.resume(dot); } else this.act = 'wait';
-        } else if (this.act === 'wait' && this.yarn?.rest) { if (dot === null) this.settle(); else this.resume(dot); }
+      case 'wait': this.wait(); break;
+      case 'fetch': this.fetch(); break;
+      case 'leap': {
+        const k = Math.min(1, this.t / FETCH.leapSec);
+        this.x = this.from + (this.to - this.from) * k;
+        this.air = Math.sin(Math.PI * k) * FETCH.leapHeight;
+        if (over) { this.x = this.to; this.yarn!.where = 'mouth'; this.enter('carry'); }
         break;
-      case 'happy': if (over || (dot !== null && this.t > STEP)) { if (dot !== null) this.resume(dot); else this.settleFrom(CHASE.settleSec); } break;
+      }
+      case 'carry': this.carry(); break;
+      case 'happy': if (this.yarn ? over : over || (dot !== null && this.t > STEP)) { if (dot !== null || this.yarn) this.resume(dot); else this.settleFrom(CHASE.settleSec); } break;
       case 'sit': case 'trot': this.settle(); break;
       default: if (over) this.resume(dot);
     }
@@ -258,8 +299,11 @@ export class CatChase {
     this.to = this.x - x0 > x1 - this.x ? x0 : x1;
   }
 
-  /** Back to the dot if there is one, or start winding down. */
-  private resume(dot: number | null): void { this.enter(dot === null ? 'sit' : 'chase'); this.near = 0; }
+  /** Back to the yarn or the dot if there is one, or start winding down. */
+  private resume(dot: number | null): void {
+    this.enter(this.yarn ? ({ hand: 'wait', loose: 'fetch', mouth: 'carry' } as const)[this.yarn.where] : dot === null ? 'sit' : 'chase');
+    this.near = 0;
+  }
 
   /** Sit a while, then trot home in time to be there `settleSec` after the last attention. */
   private settle(): void {
@@ -267,7 +311,7 @@ export class CatChase {
     if (this.idle >= CHASE.settleSec - 1e-9) { this.settleFrom(CHASE.settleSec); return; }
     if (this.act === 'pounce' || this.act === 'skid') return;
     const left = CHASE.settleSec - this.idle;
-    if (Math.abs(this.home - this.x) / CHASE.trotSpeed >= left - 0.1) { this.act = 'trot'; this.walk(this.home, CHASE.trotSpeed); } else if (this.act !== 'wait') { this.act = 'sit'; this.speed = 0; }
+    if (Math.abs(this.home - this.x) / CHASE.trotSpeed >= left - 0.1) { this.act = 'trot'; this.walk(this.home, CHASE.trotSpeed); } else { this.act = 'sit'; this.speed = 0; }
   }
   /** Home at once, or on the way there. */
   private settleFrom(idle: number): void {
@@ -278,15 +322,51 @@ export class CatChase {
     this.near = 0;
   }
 
-  private rollBall(): void {
-    const y = this.yarn;
-    if (!y || y.rest || this.act === 'tangle') return;
-    const { x0, x1 } = this.strip, before = Math.sign(this.x - y.x);
-    y.x += y.v * STEP;
-    if (this.act === 'wait' && before === Math.sign(y.v) && Math.abs(this.x - y.x) <= YARN.reach) {
-      y.hits += 1;
-      y.v = -y.v;
-      this.enter(y.hits >= YARN.tangleAt ? 'tangle' : 'bat');
-    } else if (y.x <= x0 || y.x >= x1) { y.x = this.clamp(y.x); y.rest = true; }
+  // ---------- fetch ----------
+
+  /** Let go on the planks without an upward push, it has no landing ahead of it, so he need not wait for one. */
+  private throwYarn(y: Yarn, v: Throw): true {
+    Object.assign(y, v, { where: 'loose', bounces: y.h > 0 || v.vh > 0 ? 0 : 1 });
+    if (this.act !== 'eat') this.enter('fetch');
+    return true;
+  }
+  private letFall(y: Yarn): void { Object.assign(y, { where: 'loose', x: keepOn(this.x + this.facing * FETCH.dropGap, this.strip), h: 0, vx: 0, vh: 0, bounces: 1 }); }
+
+  private wait(): void {
+    this.face(this.yarn!.x);
+    this.waited += STEP;
+    if (this.waited < FETCH.stowSec) return;
+    this.stowYarn();
+    this.hooks.stowed?.();
+  }
+
+  /** Flat out after it, then a leap at where it will be. */
+  private fetch(): void {
+    const y = this.yarn!;
+    if (y.bounces === 0 || y.h > FETCH.low || Math.abs(y.x - this.x) > FETCH.reach) {
+      // Right under it he keeps running along with it.
+      if (this.walk(this.clamp(y.x), Math.max(CHASE.zoomSpeed, this.top))) { this.speed = y.vx; if (y.vx) this.facing = y.vx < 0 ? -1 : 1; }
+      return;
+    }
+    const later = { ...y };
+    for (let t = 0; t < FETCH.leapSec; t += STEP) stepBall(later, this.strip, STEP);
+    this.enter('leap');
+    this.face(later.x);
+    this.from = this.x;
+    this.to = this.clamp(later.x);
+  }
+
+  private carry(): void {
+    const y = this.yarn!, side = this.x < this.you ? -1 : 1;
+    if (!this.walk(this.clamp(this.you + side * FETCH.dropGap), FETCH.carrySpeed)) return;
+    Object.assign(y, { where: 'hand', x: this.you, h: 0, vx: 0, vh: 0 });
+    this.waited = 0;
+    this.returns += 1;
+    this.enter('drop');
+    this.face(this.you);
+    this.hooks.hearts?.();
+    this.hooks.purr?.();
+    this.hooks.returned?.();
+    this.hooks.played?.();
   }
 }

@@ -1,9 +1,9 @@
 /* The Harbor's Upgrades sheet (gearSheet.ts). Scoped under .shop-ui; type sizes are em, so they follow UI Scale. */
-/* The type is capped so the whole shop fits the frame at every UI Scale. */
-.shop-ui .pier-sheet--gear { font-size: min(max(1em, 11px), 1.5cqw, 2.25cqh); width: 72em; max-height: 98cqh; }
-.shop-ui .pier-sheet--gear .pier-head { margin-bottom: 0.5em; }
-.shop-ui .pier-sheet--gear .pier-foot { margin-top: 0.5em; }
-.shop-ui .pier-sheet--gear[data-tab='upgrades'] .pier-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55em 0.7em; }
+/* The type is capped so the whole sheet fits the frame at every UI Scale. Customize (customizeSheet.ts) is as big. */
+.shop-ui :is(.pier-sheet--gear, .pier-sheet--customize) { font-size: min(max(1em, 11px), 1.5cqw, 2.25cqh); width: 72em; max-height: 98cqh; }
+.shop-ui :is(.pier-sheet--gear, .pier-sheet--customize) .pier-head { margin-bottom: 0.5em; }
+.shop-ui :is(.pier-sheet--gear, .pier-sheet--customize) .pier-foot { margin-top: 0.5em; }
+.shop-ui .pier-sheet--gear .pier-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.55em 0.7em; }
 .shop-ui .card { min-width: 0; display: flex; flex-direction: column; gap: 0.38em; padding: 0.5em 0.8em 0.55em; border-radius: 0.9em; background: rgba(255, 236, 200, 0.07); border: 1px solid rgba(255, 220, 160, 0.2); }
 .shop-ui .card p { margin: 0; }
 .shop-ui :is(.card, .loc, .pier-row).is-called { animation: part-called 1.3s ease-out; }

@@ -18,7 +18,7 @@
   border-radius: 999px;
 }
 .catlook-ui .cl-head__titles { display: flex; align-items: center; gap: 0.7em; min-width: 0; }
-.catlook-ui .cl-kicker { font-size: max(0.78em, var(--tiny)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass-2); white-space: nowrap; }
+.catlook-ui .cl-kicker { font-size: max(0.78em, var(--tiny)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; word-spacing: var(--caps-gap); color: var(--brass-2); white-space: nowrap; }
 .catlook-ui .cl-title {
   margin: 0;
   font-family: 'Fredoka', 'Plus Jakarta Sans', system-ui, sans-serif;

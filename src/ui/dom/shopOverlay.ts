@@ -1,5 +1,5 @@
 // What the Harbor puts over its view: a slim header, a glass dock along the bottom and the cat's toys on top of it. The middle stays
-// open. Everything to buy, pick or play is in a sheet behind one of the dock's four buttons, and hide() takes the rest away too.
+// open. Everything to buy, pick or play is in a sheet behind one of the dock's buttons, and hide() takes the rest away too.
 import type Phaser from 'phaser';
 import { COPY } from '../../config/copy';
 import type { NightLocation } from '../../config/truckData';
@@ -14,8 +14,9 @@ import { openPhotoMode } from '../photo/photoMode';
 import { ballIcon } from '../volleyball/ballArt';
 import { money } from '../widgets';
 import { mountCatBar } from './catBar';
+import { customizeSheet } from './customizeSheet';
 import { controlsIn } from './focus';
-import { type GearActions, gearSheet, type GearTab } from './gearSheet';
+import { type GearActions, gearSheet } from './gearSheet';
 import type { HarborSheet } from './harborSheet';
 import { cameraIcon, coinIcon, eyeIcon } from './icons';
 import { PadBar, type Hint } from './padHints';
@@ -47,10 +48,13 @@ export interface ShopOverlay {
   nearCat(on: boolean): void;
   /** Wallet shimmer after a purchase. */
   celebrate(): void;
-  gear: HarborSheet<GearTab>;
+  gear: HarborSheet;
+  customize: HarborSheet;
   places: HarborSheet;
   games: HarborSheet;
   readonly sheetOpen: boolean;
+  /** The button that takes the cat's yarn out. */
+  yarnButton: HTMLElement;
   /** Hide everything over the view, or bring it back. */
   hide(on: boolean): void;
   readonly hidden: boolean;
@@ -60,7 +64,7 @@ export interface ShopOverlay {
   keys(hints: readonly Hint[]): void;
   /** Where the header keeps its pause button. */
   pauseSlot: HTMLElement;
-  /** The end of the Customize tab. Empty unless something is put there. */
+  /** The end of the Customize sheet. Empty unless something is put there. */
   more: HTMLElement;
 }
 
@@ -99,13 +103,14 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     const b = glassButton([h('span', { class: 'dock-name' }, name), sub, h('span', { class: 'dock-dot', 'aria-hidden': 'true' })], run, { class: 'dock-btn', ariaLabel: name });
     return b;
   };
-  const opens = (sheet: () => HarborSheet<never>) => () => { audio.click(); sheet().open(); };
+  const opens = (sheet: () => HarborSheet) => () => { audio.click(); sheet().open(); };
   const spot = h('span', { class: 'dock-sub' });
   const gearBtn = dockButton('Upgrades', opens(() => gear));
+  const looksBtn = dockButton('Customize', opens(() => looks));
   const placesBtn = dockButton('Locations', opens(() => places), spot);
   const gamesBtn = dockButton('Mini-Games', opens(() => games));
   const headOut = glassButton([h('span', {}, `Head out for Day ${state.day}`), h('span', { class: 'head-out__arrow', 'aria-hidden': 'true' }, '→')], act.headOut, { variant: 'primary', class: 'head-out' });
-  const dock = h('nav', { class: 'glass shop-dock', 'aria-label': 'Harbor' }, h('div', { class: 'dock-row' }, gearBtn, placesBtn, gamesBtn, dockButton(COPY.journal, act.journal)), headOut);
+  const dock = h('nav', { class: 'glass shop-dock', 'aria-label': 'Harbor' }, h('div', { class: 'dock-row' }, gearBtn, looksBtn, placesBtn, gamesBtn, dockButton(COPY.journal, act.journal)), headOut);
 
   // ---- The cat's toys, and the pad's buttons beside them ----
   const padKeys = new PadBar('shop-keys');
@@ -117,10 +122,11 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   // ---- Sheets ----
   const more = h('div', { class: 'cz-more' });
   const potsChanged = (bought: boolean) => { if (bought) act.spent(); else refresh(); };
-  const gear = gearSheet(scene, layer, { opener: () => gearBtn, act, potsChanged, more });
-  const places = placesSheet(scene, layer, { opener: () => placesBtn, act, toGear: (part) => gear.open('upgrades', part) });
+  const gear = gearSheet(scene, layer, { opener: () => gearBtn, act, potsChanged });
+  const looks = customizeSheet(scene, layer, { opener: () => looksBtn, act, more });
+  const places = placesSheet(scene, layer, { opener: () => placesBtn, act, toGear: (part) => gear.open(part) });
   const games = pierHub(scene, layer, { opener: () => gamesBtn, play: act.play, potsChanged });
-  const sheets = [gear, places, games, cat.sheet];
+  const sheets = [gear, looks, places, games, cat.sheet];
 
   const badge = (b: HTMLElement, reasons: readonly string[]) => {
     b.classList.toggle('has-news', reasons.length > 0);
@@ -132,7 +138,7 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
     badge(gearBtn, inReach().length ? ['You can afford an upgrade'] : []);
     badge(gamesBtn, pierCalls());
     cat.refresh();
-    for (const s of [gear, places, games]) s.refresh();
+    for (const s of [gear, looks, places, games]) s.refresh();
   }
   const celebrate = () => {
     wallet.classList.remove('is-spent');
@@ -155,8 +161,8 @@ export function mountShopOverlay(scene: Phaser.Scene, act: ShopActions): ShopOve
   refresh();
 
   return {
-    refresh, refreshCat: cat.refresh, nearCat: cat.near, celebrate, gear, places, games, jump, hide, pauseSlot, more,
-    get sheetOpen() { return sheets.some((s) => s.isOpen); },
+    refresh, refreshCat: cat.refresh, nearCat: cat.near, yarnButton: cat.yarn, celebrate, gear, customize: looks, places, games, jump, hide, pauseSlot, more,
+    get sheetOpen() { return cat.offering || sheets.some((s) => s.isOpen); },
     get hidden() { return !back.hidden; },
     keys: (hints) => padKeys.show(hints),
   };

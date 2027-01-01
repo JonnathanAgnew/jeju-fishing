@@ -330,7 +330,7 @@
 .fishing-hud .fh-tut { width: 27em; gap: 0.55em; }
 .fishing-hud .fh-tut__eyebrow {
   display: inline-flex; align-items: center; gap: 0.5em;
-  font-size: max(0.78em, var(--tiny)); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--glass-text-soft);
+  font-size: max(0.78em, var(--tiny)); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; word-spacing: var(--caps-gap); color: var(--glass-text-soft);
 }
 .fishing-hud .fh-tut__steps { list-style: none; margin: 0.1em 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.45em; }
 .fishing-hud .fh-tut__step {

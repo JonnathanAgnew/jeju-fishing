@@ -2,7 +2,7 @@
 .shop-ui .pier-pill {
   flex: none;
   display: inline-flex; align-items: center; gap: 0.35em;
-  font-size: max(0.78em, var(--tiny)); font-weight: 800; line-height: 1; letter-spacing: 0.02em; white-space: nowrap;
+  font-size: max(0.78em, var(--tiny)); font-weight: 800; line-height: 1; letter-spacing: 0.02em; word-spacing: var(--caps-gap); white-space: nowrap;
   padding: 0.35em 0.75em; border-radius: 999px;
   text-shadow: none;
 }

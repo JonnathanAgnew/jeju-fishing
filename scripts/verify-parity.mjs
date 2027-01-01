@@ -1,4 +1,4 @@
-// Opens every scene, and the states of it that matter, in 3D and in 2D Lite, at all four UI Scales, at 1280x720 and at 1920x1080,
+// Opens every scene, and the states of it that matter, in 3D and in 2D Lite, at every UI Scale, at 1280x720 and at 1920x1080,
 // with key prompts and with pad prompts. It fails when words or buttons leave the screen or run into each other, when words are too
 // small to read on a handheld, when 3D and Lite say different things, and when a gamepad can't get to a button.
 // `npm run verify:parity` builds and checks everything. `node scripts/verify-parity.mjs harbor` checks one view of the last build.
@@ -19,7 +19,7 @@ const PAGES = 3;
 const MODES = [{ id: '2d', name: '2D Lite' }, { id: '3d', name: '3D' }];
 const SIZES = [{ width: 1280, height: 720 }, { width: 1920, height: 1080 }];
 /** In the order of UI_SCALES in src/ui/uiScale.ts. `min` is the smallest text allowed, in px on the screen. */
-const SCALES = [{ id: 'mini', name: 'Mini', min: 9 }, { id: 'normal', name: 'Normal', min: 11 }, { id: 'large', name: 'Large', min: 11 }, { id: 'extra-large', name: 'Extra large', min: 11 }];
+const SCALES = [{ id: 'mini', name: 'Mini', min: 9 }, { id: 'normal', name: 'Normal', min: 11 }, { id: 'large', name: 'Large', min: 11 }];
 const PAD = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'View', 'Menu', 'LS', 'RS', 'Up', 'Down', 'Left', 'Right'];
 
 /** Runs before the game's own code: a save, dice that can be put back to the start, a pretend pad, and a 3D stage that only draws when told to. */

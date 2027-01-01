@@ -237,4 +237,14 @@ export function paintBowl(g: Pen, x: number, floor: number): void { stand(g, BOW
 export function paintPaw(g: Pen, x: number, y: number, alpha = 1): void { stand(g, PAW_ART, x, y + PAW_ART.rows.length / 4, alpha); }
 /** A heart, centered on (x, y). */
 export function paintHeart(g: Pen, x: number, y: number, alpha = 1): void { stand(g, HEART_ART, x, y + HEART_ART.rows.length / 4, alpha); }
-export function paintYarn(g: Pen, x: number, floor: number): void { stand(g, YARN_ART, x, floor); }
+
+/** The ball after each quarter turn: what was on top rolls forward and down. */
+const YARN_TURNS: readonly Sprite[] = [0, 1, 2, 3].reduce<Sprite[]>((all) => {
+  const last = all.at(-1);
+  return [...all, last ? { ...last, rows: last.rows.map((_, y) => [...last.rows].reverse().map((row) => row[y]).join('')) } : YARN_ART];
+}, []);
+/** `turn` is how far it has rolled to the right, in radians. */
+export function paintYarn(g: Pen, x: number, floor: number, turn = 0): void {
+  const quarter = Math.round(turn / (Math.PI / 2));
+  stand(g, YARN_TURNS[((quarter % 4) + 4) % 4], x, floor);
+}

@@ -1,5 +1,6 @@
 // The way out stands at the bottom left and the main action at the bottom right, on whichever screen is open.
 import { openSheet } from './harbor.mjs';
+import { scaleNow, UI_SCALES } from './scales.mjs';
 
 /** What is wrong with the footer on screen, one line for each fault. Runs in the page. */
 function faults() {
@@ -49,14 +50,12 @@ function faults() {
 /** Wait until whatever is fading or sliding in has arrived. Glows that loop forever don't count. */
 export const fadesOver = (page) => page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running' || a.effect.getComputedTiming().endTime === Infinity));
 
-/** Checks the open screen or card at all four UI Scales, with keys and with a gamepad, then puts the player's own scale back. `where` names it in the message. */
+/** Checks the open screen or card at every UI Scale, with keys and with a gamepad, then puts the player's own scale back. `where` names it in the message. */
 export async function footersInPlace(page, where) {
   await fadesOver(page);
-  const was = await page.evaluate(() => document.getElementById('ui-root').style.getPropertyValue('--ui-scale'));
-  let own = 1;
-  for (let i = 0; i < 4; i++) {
+  const own = await scaleNow(page);
+  for (let i = 0; i < UI_SCALES; i++) {
     await page.evaluate((n) => globalThis.__ui.setScale(n), i);
-    if (await page.evaluate(() => document.getElementById('ui-root').style.getPropertyValue('--ui-scale')) === was) own = i;
     await page.waitForTimeout(150);
     const wrong = await page.evaluate(faults);
     // Gamepad glyphs take room in the row, so it is measured with them too.
@@ -72,7 +71,7 @@ export async function footersInPlace(page, where) {
 
 /** Your Fisher from the Harbor: its footer, and a real gap between the number and the word on each tab. */
 export async function fisherFooter({ page, scene, shot }) {
-  await openSheet(page, 'Upgrades', 'Customize');
+  await openSheet(page, 'Customize');
   await page.getByRole('button', { name: 'Your Fisher', exact: true }).click();
   await scene('AvatarCustomize');
   await page.waitForTimeout(400);

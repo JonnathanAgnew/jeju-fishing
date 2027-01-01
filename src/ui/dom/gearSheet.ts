@@ -1,5 +1,5 @@
-// The Harbor's Upgrades sheet. Its first tab sells everything that makes you better at fishing and cooking: boat, rod, grill, the
-// kitchens, the drink stations and the pots. Its second is the doors to how everything looks (customizeTiles.ts).
+// The Harbor's Upgrades sheet: everything that makes you better at fishing and cooking. Boat, rod, grill, the kitchens, the drink
+// stations and the pots.
 import type Phaser from 'phaser';
 import { FULL_BAR } from '../../config/barData';
 import { SUSHI } from '../../config/sushiData';
@@ -13,7 +13,7 @@ import { boatLookOf, currentBoatLook } from '../boatArt';
 import { snapshotGrill } from '../shop/grillPreview';
 import { snapshotBoat, snapshotRod } from '../shop/harborArt';
 import { money } from '../widgets';
-import { customizeTiles, type CustomizeActions } from './customizeTiles';
+import type { CustomizeActions } from './customizeSheet';
 import { harborSheet, type HarborSheet } from './harborSheet';
 import { checkIcon } from './icons';
 import { potTools } from './pierHub';
@@ -30,7 +30,6 @@ export interface GearActions extends CustomizeActions {
   buySushi(): void;
   buyFullBar(): void;
 }
-export type GearTab = 'upgrades' | 'customize';
 /** What a shortcut may ask to see first. */
 export type GearPart = 'boat' | 'rod' | 'grill' | 'kitchens' | 'drinks' | 'pots';
 
@@ -95,7 +94,7 @@ export function sushiMissing(): string | null {
   return needs === 'truck' ? 'needs the truck' : needs === 'rating' ? `needs a ${SUSHI.minRating.toFixed(1)} rating` : null;
 }
 
-export function gearSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: () => HTMLElement; act: GearActions; potsChanged: (bought: boolean) => void; /** Put into the Customize tab once it holds something. */ more: HTMLElement }): HarborSheet<GearTab> {
+export function gearSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: () => HTMLElement; act: GearActions; potsChanged: (bought: boolean) => void }): HarborSheet {
   const { act } = o;
 
   const boatCard = (): HTMLElement => {
@@ -152,12 +151,9 @@ export function gearSheet(scene: Phaser.Scene, layer: HTMLElement, o: { opener: 
     return card('pots', 'Crab & Shrimp Pots', h('span', { class: `pier-pill pier-pill--${a.tone}` }, a.status), h('p', { class: 'card__blurb' }, a.note ?? a.blurb), a.tone === 'locked' ? null : potTools(o.potsChanged));
   };
 
-  const sheet: HarborSheet<GearTab> = harborSheet<GearTab>(scene, layer, {
-    title: 'Upgrades', className: 'pier-sheet--gear', opener: o.opener, tabs: [{ id: 'upgrades', name: 'Upgrades' }, { id: 'customize', name: 'Customize' }],
-    rows: (tab) => (tab === 'upgrades' ? [boatCard(), rodCard(), grillCard(), kitchensCard(), drinksCard(), potsCard()]
-      : [...customizeTiles(act, (to) => { sheet.close(); to(); }), ...(o.more.childElementCount ? [o.more] : [])]),
+  const sheet = harborSheet(scene, layer, {
+    title: 'Upgrades', className: 'pier-sheet--gear', opener: o.opener,
+    rows: () => [boatCard(), rodCard(), grillCard(), kitchensCard(), drinksCard(), potsCard()],
   });
-  // What it opens covers the Harbor, not this sheet. Capture closes this one before that one opens.
-  o.more.addEventListener('click', () => sheet.close(), true);
   return sheet;
 }

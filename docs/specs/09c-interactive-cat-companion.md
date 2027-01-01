@@ -26,7 +26,7 @@ Needs spec 02b for expressions and fish stock, and spec 03 for the restaurant.
 - Three pounces count as today's play, whether or not he catches it. You can keep going for fun.
 - **At night the laser never pauses the kitchen.** Heat keeps moving, and every control works as before.
 
-**Yarn ball.** $15 once, at the Harbor. Click to roll it, and he bats it back, up to a tangle on the fifth hit. Two rolls count as today's play.
+**Yarn ball.** $15 once, at the Harbor. Spec 14 turned it into a game of fetch: throw it, and he brings it back. The first one he brings back counts as today's play.
 
 **Petting** keeps today's hearts, purrs and squint, for him and for the black cat on sunset days. New: hold for 0.5 seconds for a **belly rub**, and he rolls over. Afterward he
 either settles into a **loaf** or gets the **zoomies**, two mad dashes along his strip. All of it works beside your station too.
@@ -125,7 +125,7 @@ Unit, in `tests/catCare.test.ts`:
 - [ ] Over 10,000 seeded nights, 1 in 4 paid guests admires a Happy cat and 1 in 2 an Overjoyed one, within 2 points, and none a Content one. A reload changes nobody.
 - [ ] Over 10,000 seeded mornings that aren't owed a gift, they come 15% and 35% of the time, within 2 points, and never when Content. The fifth Overjoyed morning after four empty ones always has one.
 - [ ] A gift is given once, even after a reload or a skipped scene. A repeat shell pays $5, and a treat with a full jar $3.
-- [ ] The yarn ball costs $15 once and is still owned after a reload. Two rolls count as play and one doesn't.
+- [ ] The yarn ball costs $15 once and is still owned after a reload. The first time he brings it back counts as play, once a day.
 - [ ] Cash gifts double from Close. The trot starts at Friendly, the lean at Best friends and the collar at Family, and its switch survives a reload.
 - [ ] Feeding asks for hearts and one purr, from the jar, the bowl, the leftovers and the station alike.
 - [ ] Eating shows Big Eyes, then Happy, then the chosen expression, for all five expressions.

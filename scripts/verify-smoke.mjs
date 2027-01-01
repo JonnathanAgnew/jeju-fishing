@@ -26,7 +26,9 @@ import { lateScenes, startupIsSmall } from './smoke/startup.mjs';
 import { closeSheet, cookAt, harborChecks, openSheet } from './smoke/harbor.mjs';
 import { fadesOver, fisherFooter, footersInPlace } from './smoke/footers.mjs';
 import { endDayAsks, endDayEarly, guideReadable, guideScrolls, pauseBigEnough, titleAsks } from './smoke/controls.mjs';
+import { fetchByMouse, fetchByPad, toysNamed } from './smoke/fetch.mjs';
 import { receiptFits } from './smoke/receipt.mjs';
+import { FACTORS, UI_SCALES } from './smoke/scales.mjs';
 import { saveFileWorks } from './smoke/saves.mjs';
 import { noteClearOfRival, toastsJourney } from './smoke/toasts.mjs';
 
@@ -71,7 +73,6 @@ const SAVE_PAD = JSON.stringify({ ...JSON.parse(readFileSync('tests/fixtures/sav
 const cutOff = (page, selector) => page.evaluate((sel) => [...document.querySelectorAll(sel)]
   .filter((el) => getComputedStyle(el).textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth).map((el) => el.textContent), selector);
 const GUEST_WAIT_MINUTES = 5;
-const UI_SCALES = 4;
 /** Pages playing at once. More than this starve each other on a 4-core machine, and the game's clock falls behind the timeouts. */
 const PAGES = 4;
 
@@ -610,7 +611,8 @@ async function pierJourney({ page, scene, shot, click, url }) {
   check(card.includes('$150 each. About three Perfect spots pay one back.') && card.includes('Buy a pot for $150'), `The pots' Harbor card doesn't give the $150 price: ${JSON.stringify(card)}`);
   await page.waitForTimeout(300);
   await shot('pot-prices');
-  await page.getByRole('tab', { name: 'Customize' }).click();
+  await closeSheet(page);
+  await openSheet(page, 'Customize');
   await click(/^Your Cat$/);
   await scene('CatCustomize');
   check(await page.locator('.cl-face').count() === 5, 'The cat customizer does not show five faces.');
@@ -909,16 +911,16 @@ async function trophyWall({ page, shot }) {
     await page.waitForTimeout(250);
     if (i < 2) await shot(i ? 'trophy-wall-bare' : 'trophy-wall-before');
     // The UI Scale steps in the settings, short of the smallest.
-    const tall = await card.evaluate((el) => {
+    const tall = await card.evaluate((el, sizes) => {
       const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale');
-      const steps = () => [0.85, 1.02, 1.275].map((k) => { ui.style.setProperty('--ui-scale', String(k)); return el.scrollHeight - el.clientHeight; });
+      const steps = () => sizes.map((k) => { ui.style.setProperty('--ui-scale', String(k)); return el.scrollHeight - el.clientHeight; });
       const over = steps(), wide = document.head.appendChild(document.createElement('style'));
       wide.textContent = '.trophy-card * { letter-spacing: 0.08em; }'; // about as wide as the fonts on GitHub's runner
       over.push(...steps());
       wide.remove();
       ui.style.setProperty('--ui-scale', was);
       return over;
-    });
+    }, FACTORS.slice(1));
     check(tall.every((px) => px <= 1), `The card of mount ${i + 1} is too tall for the screen: ${JSON.stringify(tall)}. ROOT CAUSE: words wrap in a wide font or at a large UI Scale. FIX: let .trophy-art shrink further in trophyWallOverlay.css.`);
     if (i === 3) {
       const row = await card.locator('.trophy-mini').allInnerTexts();
@@ -951,7 +953,7 @@ async function sushiJourney({ page, scene, shot, click, url }) {
   await scene('UpgradeShop');
   const before = await page.evaluate(() => { const s = globalThis.__state; return [s.day, s.money, s.rating, s.truckOwned, s.sushiOwned, s.hasFullBar]; });
   check(JSON.stringify(before) === '[24,7450,4.2,true,false,false]', `The v11 save came back as [day, money, rating, truck, restaurant, bar] = ${JSON.stringify(before)}, expected [24,7450,4.2,true,false,false].`);
-  await openSheet(page, 'Upgrades', 'Customize');
+  await openSheet(page, 'Customize');
   await exact('Paint the Food Truck');
   await paintTruck({ page, scene, click });
   await exact('Back to harbor');
@@ -1424,7 +1426,7 @@ async function goldenJourney({ page, scene, shot, click, url }) {
   await click(/^Continue/);
   await scene('UpgradeShop');
   await page.waitForFunction(() => globalThis.__game.scene.getScene('UpgradeShop').children.list.some((o) => o.texture?.key === 'harbor-dock-bg-late'));
-  await openSheet(page, 'Upgrades', 'Customize');
+  await openSheet(page, 'Customize');
   await page.getByRole('button', { name: 'Keepsakes', exact: true }).click();
   for (const price of ['$5,000', '$2,000', '$3,000']) await page.locator('.ks-buy', { hasText: price }).click();
   const after = await saved();
@@ -1854,7 +1856,7 @@ async function boatJourney({ page, scene, shot, click, url }) {
   await scene('Title');
   await click(/^Continue/);
   await scene('UpgradeShop');
-  await openSheet(page, 'Upgrades', 'Customize');
+  await openSheet(page, 'Customize');
   await exact('Boat Look');
   await scene('BoatCustomize');
   await footersInPlace(page, 'Boat Look');
@@ -1957,6 +1959,9 @@ async function catJourney({ page, scene, shot, click, url }) {
   await doing('UpgradeShop', ['belly'], 0.5, 'cat-belly-rub');
   await page.mouse.up();
   check((await care()).bond === 5, 'A belly rub did not add its bond point.');
+  await toysNamed({ page, shot });
+  await fetchByMouse({ page, shot });
+  check((await care()).bond === 5, 'Fetch after the laser counted as play twice in one day.');
 
   // Tomorrow's gift is a roll of the day's own dice, so a shell is wrapped for it here.
   await page.evaluate(() => { const s = globalThis.__state; s.catCare.rolledDay = s.day; s.catCare.gift = { day: s.day, kind: 'shell', shell: 1, cash: 0, given: false }; });
@@ -2053,13 +2058,13 @@ async function trophyJourney({ page, scene, shot, click, url }) {
   await page.waitForTimeout(350);
   check(await page.locator('.award').count() === 1, 'Two notes are up at the Night Summary at once.');
   // At every UI Scale, and again in a font as wide as the ones on GitHub's runner. The scene stands still, so the note stays up.
-  const over = await page.evaluate(() => {
+  const over = await page.evaluate((sizes) => {
     globalThis.__game.scene.getScene('NightSummary').time.paused = true;
     const ui = document.getElementById('ui-root'), was = ui.style.getPropertyValue('--ui-scale'), out = [], wideFont = document.createElement('style');
     wideFont.textContent = '.toast-lane *, .night-ui * { letter-spacing: 0.08em; }';
     for (const wider of [false, true]) {
       if (wider) document.head.append(wideFont);
-      for (const k of [0.425, 0.85, 1.02, 1.275]) {
+      for (const k of sizes) {
         ui.style.setProperty('--ui-scale', String(k));
         const el = document.querySelector('.toast-lane .award'), n = el.getBoundingClientRect();
         if (el.scrollWidth > el.clientWidth + 1) out.push(`words cut at ${k}${wider ? ' wide' : ''}`);
@@ -2069,7 +2074,7 @@ async function trophyJourney({ page, scene, shot, click, url }) {
     wideFont.remove();
     ui.style.setProperty('--ui-scale', was);
     return out;
-  });
+  }, FACTORS);
   check(!over.length, `The trophy note covers a card at the Night Summary: ${JSON.stringify(over)}. FIX: its width in awards.css.`);
   await shot('trophy-toast');
   await page.evaluate(() => { globalThis.__game.scene.getScene('NightSummary').time.paused = false; });
@@ -2134,11 +2139,14 @@ async function padJourney({ page, scene, shot, url }) {
   await shot('gamepad-harbor');
   await press('A');
   await walkTo('.shop-ui .card button:not([disabled])');
-  await press('RB');
-  check(await page.locator('.pier-sheet[data-tab="customize"]').isVisible(), 'RB did not turn to the Customize tab. FIX: the sheet.tabs step in controlsData.ts.');
-  await shot('gamepad-customize');
   await press('B');
   check(await page.locator('.pier-scrim:not([hidden])').count() === 0, 'B did not close the Upgrades sheet.');
+  await press('Right');
+  await press('A');
+  check(await page.getByRole('dialog', { name: 'Customize' }).isVisible(), 'Right from Upgrades, then A, did not open Customize. FIX: the order of the dock in shopOverlay.ts.');
+  await shot('gamepad-customize');
+  await press('B');
+  await fetchByPad({ page, press, walkTo, aim: (x) => page.evaluate((v) => { globalThis.__pad.axes = [0, 0, v, 0]; }, x) });
   await walkTo('.head-out');
   await press('A');
   await scene('Transition');

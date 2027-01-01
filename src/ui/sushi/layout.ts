@@ -33,7 +33,7 @@ export const BAR_AT = { x: 366, y: 152, w: 104, h: 72 };
 export const SIDE_WINDOW = { x: 118, y: 62, w: 88, h: 50, frame: 3 };
 /**
  * The low cypress wall left of the first guest, where the Legendaries hang. It starts below the lowest an order tag
- * reaches at Extra large, and ends at the shelf.
+ * reaches at the largest UI Scale, and ends at the shelf.
  */
 export const TROPHY_WALL = { x: 8, y: 75, w: 62, h: 37 };
 /** One mount's board. */

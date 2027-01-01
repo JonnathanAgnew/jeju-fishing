@@ -7,7 +7,7 @@ import type { CatAct } from '../src/systems/CatChase';
 import { CatChase } from '../src/systems/CatChase';
 import { mealFor } from '../src/systems/CatCare';
 import { paintPlay, playView } from '../src/ui/cat/catActs';
-import { paintBowl, paintCash, paintShell, paintTreat } from '../src/ui/cat/catProps';
+import { paintBowl, paintCash, paintShell, paintTreat, WOOL } from '../src/ui/cat/catProps';
 import { buildCat, type CatBody, type CatView, paintCat, REST } from '../src/ui/cat/paintCat';
 import type { Pen } from '../src/ui/shop/catStyle';
 
@@ -16,7 +16,7 @@ const BODIES: CatBody[] = ['sit', 'walk', 'nap', 'stand', 'bow', 'arch', ...NEW]
 /** Every act, checked by the compiler. */
 const ACTS = Object.keys({
   routine: 0, sit: 0, trot: 0, greet: 0, chase: 0, skid: 0, crouch: 0, pounce: 0, proud: 0, eat: 0, happy: 0, sniff: 0,
-  pet: 0, belly: 0, loaf: 0, zoomies: 0, wait: 0, bat: 0, tangle: 0,
+  pet: 0, belly: 0, loaf: 0, zoomies: 0, wait: 0, fetch: 0, leap: 0, carry: 0, drop: 0,
 } satisfies Record<CatAct, 0>) as CatAct[];
 const WIDEST = 38, TALLEST = 56;
 
@@ -107,8 +107,16 @@ describe('at play', () => {
     const all = rects((g) => paintPlay(g, scene));
     expect(all.some((r) => r.color === 0xfff0f0 && Math.abs(r.x - 70) < 1)).toBe(true);
     chase.setDot(null);
-    chase.rollYarn();
-    expect(rects((g) => paintPlay(g, scene)).length).toBeGreaterThan(100);
+    chase.takeYarn(20);
+    const blue = (at: number, aim?: number) => rects((g) => paintPlay(g, { ...scene, aim })).filter((r) => r.color === WOOL.mid && Math.abs(r.x - at) < 5).length;
+    expect(blue(20)).toBeGreaterThan(5);
+    // Aiming adds the arc and its ring; in his mouth the ball hangs over the planks.
+    expect(rects((g) => paintPlay(g, { ...scene, aim: 70 })).length).toBeGreaterThan(rects((g) => paintPlay(g, scene)).length + 8);
+    chase.lobYarn(70);
+    while (chase.act !== 'carry') chase.update(1 / 60);
+    const wool = rects((g) => paintPlay(g, scene)).filter((r) => r.color === WOOL.mid);
+    expect(wool.length).toBeGreaterThan(5);
+    expect(Math.max(...wool.map((r) => r.y + r.h))).toBeLessThan(scene.floor - 2);
   });
 });
 

@@ -1,5 +1,5 @@
-/* The Customize tab of the Harbor's Upgrades sheet. You, the cat and the boards stand on the dock; the boat and the truck get the wide windows below. */
-.shop-ui .pier-sheet--gear[data-tab='customize'] .pier-list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.7em; padding: 4px; margin: -4px; }
+/* The Harbor's Customize sheet. You, the cat and the boards stand on the dock; the boat and the truck get the wide windows below. */
+.shop-ui .pier-sheet--customize .pier-list { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.7em; padding: 4px; margin: -4px; }
 .shop-ui .cz-tile {
   grid-column: span 2; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-content: normal; justify-items: start; gap: 0; padding: 0 0 0.6em;
   border-radius: 1em; overflow: hidden; text-align: left; white-space: normal;

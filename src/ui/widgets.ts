@@ -3,7 +3,7 @@
 //
 // Rendering: the world is 480x270 units drawn on a 960x540 canvas (camera zoom 2, see main.ts).
 // Text is vector type rasterized at TEXT_RESOLUTION and smoothed, so it stays sharp at 1x and at
-// every UI Scale (85-130%). The `scale` option sets the FONT SIZE (font px = TEXT_SIZE * scale); the
+// every UI Scale. The `scale` option sets the FONT SIZE (font px = TEXT_SIZE * scale); the
 // object's own scale starts at 1, so UI Scale can setScale() it later without stacking.
 import Phaser from 'phaser';
 import { COLORS, GLASS, PALETTE, RENDER_ZOOM } from '../config/gameConfig';

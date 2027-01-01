@@ -26,7 +26,7 @@
 /* ---------- Header ---------- */
 .cooler-ui .cl-head { display: flex; flex-direction: column; gap: 0.12em; }
 .cooler-ui .cl-eyebrow {
-  font-size: max(0.72em, var(--tiny)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: max(0.72em, var(--tiny)); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; word-spacing: var(--caps-gap);
   color: var(--accent);
 }
 .cooler-ui .cl-title {
@@ -40,7 +40,7 @@
 .cooler-ui .cl-sub { font-size: max(0.82em, var(--tiny)); color: var(--glass-text-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .cooler-ui .cl-label {
-  font-size: max(0.72em, var(--tiny)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  font-size: max(0.72em, var(--tiny)); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; word-spacing: var(--caps-gap);
   color: var(--glass-text-soft);
 }
 
